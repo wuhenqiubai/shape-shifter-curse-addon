@@ -4,7 +4,6 @@ plugins {
 }
 
 version = project.mod_version
-
 group = project.maven_group
 
 base {
@@ -15,8 +14,7 @@ loom {
     def awFile = file("src/main/resources/ssc_addon.accesswidener")
     if (awFile.exists()) accessWidenerPath = awFile
     mixin {
-        useLegacyMixinAp = true
-        defaultRefmapName = "ssc-addon.refmap.json"
+        add sourceSets.main, "ssc-addon.refmap.json"
     }
 }
 
@@ -94,7 +92,7 @@ repositories {
 def sscJar = file(providers.gradleProperty('ssc_jar_path').getOrElse(
         "../Shape-Shifter-Curse_Unofficial-Port/build/libs/shape-shifter-curse-unofficial-${project.ssc_version}.jar"))
 if (!sscJar.isFile()) {
-    throw new GradleException("SSC JAR not found: ${sscJar}. Build SSC first or pass -Pssc_jar_path=/path/to/ssc.jar.")
+    throw new java.io.FileNotFoundException("SSC JAR not found: ${sscJar}. Build SSC first or pass -Pssc_jar_path=/path/to/ssc.jar.")
 }
 
 def apoliJar = file(providers.gradleProperty('apoli_jar_path').getOrElse(
@@ -142,22 +140,7 @@ dependencies {
     modImplementation "maven.modrinth:additionalentityattributes:2.0.2+1.21.1"
     // GeckoLib embeds mclib in its distributed jar. Expose the animation keyframe types to Loom's dev classpath.
     implementation "com.eliotlash.mclib:mclib:20"
-    if (providers.gradleProperty('accessories_only_test').getOrElse('false').toBoolean()
-            || providers.gradleProperty('accessories_tclayer_test_jar').isPresent()) {
-        modCompileOnly "dev.emi:trinkets:${project.trinkets_version}"
-    } else {
-        modImplementation "dev.emi:trinkets:${project.trinkets_version}"
-    }
-    // Optional real-backend regression; never bundled or required by the release artifact.
-    if (providers.gradleProperty('accessories_test_jar').isPresent()) {
-        def accessoriesTestJar = file(providers.gradleProperty('accessories_test_jar').get())
-        modRuntimeOnly files(accessoriesTestJar)
-        // Local mod files have no Maven transitive metadata; Loom's dev remap omits nested libraries.
-        runtimeOnly zipTree(accessoriesTestJar).matching { include 'META-INF/jars/*.jar' }
-    }
-    if (providers.gradleProperty('accessories_tclayer_test_jar').isPresent()) {
-        modRuntimeOnly files(providers.gradleProperty('accessories_tclayer_test_jar').get())
-    }
+    modImplementation "dev.emi:trinkets:${project.trinkets_version}"
 
     // Pehkui（碰撞箱缩放，原版 SSC 已依赖；附属用于幽雾化形碰撞箱缩放，替代 mixin）
     modImplementation("maven.modrinth:pehkui-rebuilt:${pehkui_version}-fabric")
@@ -171,7 +154,6 @@ dependencies {
     modCompileOnly "me.shedaniel:RoughlyEnoughItems-default-plugin-fabric:16.0.799"
     // JEI 配方查看器（可选依赖）
     modCompileOnly "maven.modrinth:jei:19.44.0.413" // Fr 1.21.1 JEI
-    // 独立实机回归可指定本地查看器目录；默认构建不附带或强制安装任何查看器。
     if (project.hasProperty('neoViewerMods')) {
         modLocalRuntime fileTree(dir: project.property('neoViewerMods'), include: '*.jar')
     }
@@ -211,7 +193,6 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
     it.options.encoding = 'UTF-8'
-
     it.options.release = 21
     // 忽略Java源码过时警告
     options.deprecation = false
@@ -242,5 +223,24 @@ tasks.named('remapJar') {
 jar {
     from("LICENSE") {
         rename { "${it}_${project.base.archivesName.get()}"}
+    }
+}
+
+// This project ships no JVM test suite. Keep Loom's validation in check.
+testing.suites.test.targets.clear()
+
+sourceSets {
+    assetGenerator {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.runtimeClasspath
+    }
+}
+
+[generateSlottedAssets: '--layout-only', generateRuneGlyphs: '--runes-only'].each { taskName, mode ->
+    tasks.register(taskName, JavaExec) {
+        classpath = sourceSets.assetGenerator.runtimeClasspath
+        mainClass = 'net.jackcooper.shapeShifterCurseAddon.client.FormationResearchAssets'
+        args file('src/main/resources/assets/ssc_addon/textures/gui/formation_research').absolutePath, mode
+        systemProperty 'java.awt.headless', 'true'
     }
 }
