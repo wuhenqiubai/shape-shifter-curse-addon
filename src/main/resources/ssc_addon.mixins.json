@@ -173,7 +173,7 @@
       "client.BoughArmorOffsetMixin",
       "client.BoughAttackInputMixin",
       "client.BoughElytraOffsetMixin",
-      "client.BoughFirstPersonItemMixin",
+      "client.BoughFeralViewMixin",
       "client.BoughHandOffsetMixin",
       "client.BoughHeldItemsMixin",
       "client.BoughSwimmingPoseMixin",
