@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.recipe;
 
+import net.jackcooper.shapeShifterCurseAddon.item.RegAddonItems;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.PotionContentsComponent;
 import net.minecraft.item.ItemStack;
@@ -13,7 +14,6 @@ import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.items.RegCustomPotions;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -59,7 +59,7 @@ public class InfiniteEnergyPotionRecipe extends SpecialCraftingRecipe {
 	}
 
 	private boolean isMoonRing(ItemStack stack) {
-		return stack.isOf(SscAddon.SP_UPGRADE_THING);
+        return stack.isOf(RegAddonItems.SP_UPGRADE_THING);
 	}
 
 	private boolean isEnchantedGoldenApple(ItemStack stack) {
@@ -78,7 +78,7 @@ public class InfiniteEnergyPotionRecipe extends SpecialCraftingRecipe {
 
 	@Override
 	public @NotNull ItemStack craft(CraftingRecipeInput input, RegistryWrapper.WrapperLookup lookup) {
-		return new ItemStack(SscAddon.INFINITE_ENERGY_POTION);
+        return new ItemStack(RegAddonItems.INFINITE_ENERGY_POTION);
 	}
 
 	@Override
@@ -89,6 +89,6 @@ public class InfiniteEnergyPotionRecipe extends SpecialCraftingRecipe {
 
 	@Override
 	public RecipeSerializer<?> getSerializer() {
-		return SscAddon.INFINITE_ENERGY_POTION_SERIALIZER;
+        return RegAddonRecipeSerializers.INFINITE_ENERGY_POTION_SERIALIZER;
 	}
 }

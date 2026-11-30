@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.recipe;
 
+import net.jackcooper.shapeShifterCurseAddon.item.RegAddonItems;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -10,7 +11,6 @@ import net.minecraft.recipe.input.CraftingRecipeInput;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.items.RegCustomItem;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -72,7 +72,7 @@ public class SpUpgradeRecipe extends SpecialCraftingRecipe {
 
 	@Override
 	public @NotNull ItemStack craft(CraftingRecipeInput input, RegistryWrapper.WrapperLookup lookup) {
-		return new ItemStack(SscAddon.SP_UPGRADE_THING);
+        return new ItemStack(RegAddonItems.SP_UPGRADE_THING);
 	}
 
 	@Override
@@ -82,6 +82,6 @@ public class SpUpgradeRecipe extends SpecialCraftingRecipe {
 
 	@Override
 	public RecipeSerializer<?> getSerializer() {
-		return SscAddon.SP_UPGRADE_SERIALIZER;
+        return RegAddonRecipeSerializers.SP_UPGRADE_SERIALIZER;
 	}
 }

@@ -8,6 +8,7 @@ import net.jackcooper.shapeShifterCurseAddon.client.tooltip.AddonTooltipFormatte
 import net.jackcooper.shapeShifterCurseAddon.client.tooltip.SpellIconTooltipComponent;
 import net.jackcooper.shapeShifterCurseAddon.item.InfiniteEnergyPotionItem;
 import net.jackcooper.shapeShifterCurseAddon.item.MagicScrollItem;
+import net.jackcooper.shapeShifterCurseAddon.item.RegAddonItems;
 import net.jackcooper.shapeShifterCurseAddon.spell.FormationData;
 import net.jackcooper.shapeShifterCurseAddon.spell.FormationElement;
 import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
@@ -33,7 +34,7 @@ final class AddonItemRendering {
 
     static void registerTooltips() {
         ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
-            if (stack.getItem() == SscAddon.CORAL_BALL) {
+            if (stack.getItem() == RegAddonItems.CORAL_BALL) {
                 addSplitTooltip(lines, "item.ssc_addon.coral_ball.tooltip");
             }
             if (stack.getTooltipData().filter(MagicScrollItem.SpellIconTooltipData.class::isInstance).isPresent()
@@ -68,16 +69,16 @@ final class AddonItemRendering {
 
         ColorProviderRegistry.ITEM.register(
             (stack, tintIndex) -> tintIndex == 0 ? 0x4A403A : 0xFFFFFF,
-            SscAddon.WITHER_POTION, SscAddon.WITHER_POTION_SPLASH, SscAddon.WITHER_POTION_LINGERING
+            RegAddonItems.WITHER_POTION, RegAddonItems.WITHER_POTION_SPLASH, RegAddonItems.WITHER_POTION_LINGERING
         );
 
         // HUD 和背包中的水矛使用平面图标，即使该物品正在手中蓄力。
-        ModelPredicateProviderRegistry.register(SscAddon.WATER_SPEAR, Identifier.of("ssc_addon", "held"), (stack, world, entity, seed) ->
+        ModelPredicateProviderRegistry.register(RegAddonItems.WATER_SPEAR, Identifier.of("ssc_addon", "held"), (stack, world, entity, seed) ->
             RenderContextTracker.isGuiContext() ? 0.0F :
                 (entity != null && (entity.getMainHandStack() == stack || entity.getOffHandStack() == stack) ? 1.0F : 0.0F)
         );
 
-        ModelPredicateProviderRegistry.register(SscAddon.WATER_SPEAR, Identifier.of("ssc_addon", "throwing"), (stack, world, entity, seed) ->
+        ModelPredicateProviderRegistry.register(RegAddonItems.WATER_SPEAR, Identifier.of("ssc_addon", "throwing"), (stack, world, entity, seed) ->
             RenderContextTracker.isGuiContext() ? 0.0F :
                 (entity != null && entity.isUsingItem() && entity.getActiveItem() == stack ? 1.0F : 0.0F)
         );
@@ -89,11 +90,11 @@ final class AddonItemRendering {
             }
             return InfiniteEnergyPotionItem.isEmptyByNbt(stack) ? 1.0F : 0.0F;
         };
-        ModelPredicateProviderRegistry.register(SscAddon.INFINITE_ENERGY_POTION, Identifier.of("ssc_addon", "empty"), infiniteEnergyEmptyPredicate);
-        ModelPredicateProviderRegistry.register(SscAddon.INFINITE_ENERGY_POTION_SPLASH, Identifier.of("ssc_addon", "empty"), infiniteEnergyEmptyPredicate);
-        ModelPredicateProviderRegistry.register(SscAddon.INFINITE_ENERGY_POTION_LINGERING, Identifier.of("ssc_addon", "empty"), infiniteEnergyEmptyPredicate);
+        ModelPredicateProviderRegistry.register(RegAddonItems.INFINITE_ENERGY_POTION, Identifier.of("ssc_addon", "empty"), infiniteEnergyEmptyPredicate);
+        ModelPredicateProviderRegistry.register(RegAddonItems.INFINITE_ENERGY_POTION_SPLASH, Identifier.of("ssc_addon", "empty"), infiniteEnergyEmptyPredicate);
+        ModelPredicateProviderRegistry.register(RegAddonItems.INFINITE_ENERGY_POTION_LINGERING, Identifier.of("ssc_addon", "empty"), infiniteEnergyEmptyPredicate);
 
-        ModelPredicateProviderRegistry.register(SscAddon.FORMATION, Identifier.of("ssc_addon", "universal"),
+        ModelPredicateProviderRegistry.register(RegAddonItems.FORMATION, Identifier.of("ssc_addon", "universal"),
             (stack, world, entity, seed) ->
                 FormationData.getElement(stack) == FormationElement.UNIVERSAL ? 1.0F : 0.0F);
 
@@ -104,7 +105,7 @@ final class AddonItemRendering {
                 }
                 return formationTint(FormationData.getElement(stack));
             },
-            SscAddon.FORMATION
+            RegAddonItems.FORMATION
         );
         ColorProviderRegistry.ITEM.register(
             (stack, tintIndex) -> {
@@ -117,7 +118,7 @@ final class AddonItemRendering {
                 }
                 return formationTint(FormationElement.byId(spell.getConfig().element));
             },
-            SscAddon.MAGIC_SCROLL, SscAddon.SPELL_FORMATION
+            RegAddonItems.MAGIC_SCROLL, RegAddonItems.SPELL_FORMATION
         );
     }
 

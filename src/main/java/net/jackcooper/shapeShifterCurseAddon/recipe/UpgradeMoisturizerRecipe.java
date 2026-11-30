@@ -1,22 +1,21 @@
 package net.jackcooper.shapeShifterCurseAddon.recipe;
 
-import net.minecraft.recipe.input.CraftingRecipeInput;
+import net.jackcooper.shapeShifterCurseAddon.compat.recipeviewer.SscTransferPlan;
+import net.jackcooper.shapeShifterCurseAddon.item.PortableMoisturizerItem;
+import net.jackcooper.shapeShifterCurseAddon.item.RegAddonItems;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.recipe.RecipeSerializer;
 import net.minecraft.recipe.Ingredient;
+import net.minecraft.recipe.RecipeSerializer;
 import net.minecraft.recipe.SpecialCraftingRecipe;
 import net.minecraft.recipe.book.CraftingRecipeCategory;
+import net.minecraft.recipe.input.CraftingRecipeInput;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.screen.CraftingScreenHandler;
 import net.minecraft.screen.slot.Slot;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.item.PortableMoisturizerItem;
-import net.jackcooper.shapeShifterCurseAddon.compat.recipeviewer.SscTransferPlan;
 
 import java.util.List;
 
@@ -42,7 +41,7 @@ public class UpgradeMoisturizerRecipe extends SpecialCraftingRecipe {
 	}
 
 	private static Item material(int level, int slot) {
-		if (slot == 4) return SscAddon.PORTABLE_MOISTURIZER;
+        if (slot == 4) return RegAddonItems.PORTABLE_MOISTURIZER;
 		if (slot % 2 == 0) return level == 1 ? Items.WET_SPONGE : Items.HEART_OF_THE_SEA;
 		return level == 1 ? Items.GOLD_INGOT : Items.DIAMOND;
 	}
@@ -87,7 +86,7 @@ public class UpgradeMoisturizerRecipe extends SpecialCraftingRecipe {
 	public boolean matches(CraftingRecipeInput input, World world) {
 		if (input.getWidth() != 3 || input.getHeight() != 3) return false;
 		ItemStack center = input.getStackInSlot(4);
-		if (center.getItem() != SscAddon.PORTABLE_MOISTURIZER) return false;
+        if (center.getItem() != RegAddonItems.PORTABLE_MOISTURIZER) return false;
 		int level = PortableMoisturizerItem.getLevel(center);
 		if (!acceptsLevel(level)) return false;
 		for (int slot = 0; slot < 9; slot++) if (!input.getStackInSlot(slot).isOf(material(level, slot))) return false;
@@ -97,7 +96,7 @@ public class UpgradeMoisturizerRecipe extends SpecialCraftingRecipe {
 	@Override
 	public ItemStack craft(CraftingRecipeInput input, RegistryWrapper.WrapperLookup registryManager) {
 		ItemStack center = input.getStackInSlot(4);
-		if (center.getItem() != SscAddon.PORTABLE_MOISTURIZER) return ItemStack.EMPTY;
+        if (center.getItem() != RegAddonItems.PORTABLE_MOISTURIZER) return ItemStack.EMPTY;
 		int level = PortableMoisturizerItem.getLevel(center);
 		if (!acceptsLevel(level)) return ItemStack.EMPTY;
 		ItemStack result = center.copy();
@@ -116,9 +115,9 @@ public class UpgradeMoisturizerRecipe extends SpecialCraftingRecipe {
 	@Override
 	public RecipeSerializer<?> getSerializer() {
 		return switch (inputLevel) {
-			case 1 -> SscAddon.MOISTURIZER_TO_2;
-			case 2 -> SscAddon.MOISTURIZER_TO_3;
-			default -> SscAddon.UPGRADE_MOISTURIZER_SERIALIZER;
+            case 1 -> RegAddonRecipeSerializers.MOISTURIZER_TO_2;
+            case 2 -> RegAddonRecipeSerializers.MOISTURIZER_TO_3;
+            default -> RegAddonRecipeSerializers.UPGRADE_MOISTURIZER_SERIALIZER;
 		};
 	}
 }

@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.recipe;
 
+import net.jackcooper.shapeShifterCurseAddon.item.RegAddonItems;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.PotionContentsComponent;
 import net.minecraft.item.ItemStack;
@@ -13,7 +14,6 @@ import net.minecraft.recipe.input.CraftingRecipeInput;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 
 /**
  * 毒液腺体合成配方（特殊配方：中心必须是剧毒药水，原版 shaped 无法按药水 NBT 匹配）。
@@ -61,7 +61,7 @@ public class VenomGlandRecipe extends SpecialCraftingRecipe {
 
 	@Override
 	public ItemStack craft(CraftingRecipeInput input, RegistryWrapper.WrapperLookup lookup) {
-		return new ItemStack(SscAddon.VENOM_GLAND);
+        return new ItemStack(RegAddonItems.VENOM_GLAND);
 	}
 
 	@Override
@@ -71,6 +71,6 @@ public class VenomGlandRecipe extends SpecialCraftingRecipe {
 
 	@Override
 	public RecipeSerializer<?> getSerializer() {
-		return SscAddon.VENOM_GLAND_SERIALIZER;
+        return RegAddonRecipeSerializers.VENOM_GLAND_SERIALIZER;
 	}
 }
