@@ -2,16 +2,18 @@ package net.jackcooper.shapeShifterCurseAddon.loot;
 
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.spell.ArcaneAnalysis;
 import net.jackcooper.shapeShifterCurseAddon.spell.FormationData;
 import net.jackcooper.shapeShifterCurseAddon.spell.FormationElement;
+import net.minecraft.item.ItemStack;
 import net.minecraft.loot.LootPool;
 import net.minecraft.loot.condition.RandomChanceLootCondition;
 import net.minecraft.loot.entry.ItemEntry;
+import net.minecraft.loot.entry.LootPoolEntry;
 import net.minecraft.loot.function.SetCustomDataLootFunction;
 import net.minecraft.loot.provider.number.ConstantLootNumberProvider;
-import net.minecraft.util.Identifier;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.item.ItemStack;
+import net.minecraft.util.Identifier;
 
 /**
  * 增强法阵的自然宝箱生成（jackcooper）。与魔法卷轴同域注入：目标结构箱子 3% 概率触发 →
@@ -76,7 +78,7 @@ public final class FormationLoot {
 
 	// 1.20.1 中 SetCustomDataLootFunction.builder(NbtCompound) 是唯一可用重载（@Deprecated 但无替代，同 MagicScrollLoot）
 	@SuppressWarnings("deprecation")
-	private static net.minecraft.loot.entry.LootPoolEntry.Builder<?> formationEntry(FormationElement element, String variant, int level, int weight) {
+    private static LootPoolEntry.Builder<?> formationEntry(FormationElement element, String variant, int level, int weight) {
 		NbtCompound nbt = net.jackcooper.shapeShifterCurseAddon.util.ItemNbt.getOrNew(createNaturalFormation(element, level, variant));
 		return ItemEntry.builder(SscAddon.FORMATION)
 				.apply(SetCustomDataLootFunction.builder(nbt))
@@ -98,6 +100,6 @@ public final class FormationLoot {
 	}
 
 	public static ItemStack createNaturalFormation(FormationElement element, int level, String variant) {
-		return net.jackcooper.shapeShifterCurseAddon.spell.ArcaneAnalysis.markUnanalyzed(FormationData.create(element, level, variant));
+        return ArcaneAnalysis.markUnanalyzed(FormationData.create(element, level, variant));
 	}
 }

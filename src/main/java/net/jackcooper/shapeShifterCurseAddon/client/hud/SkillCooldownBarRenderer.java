@@ -1,35 +1,32 @@
 package net.jackcooper.shapeShifterCurseAddon.client.hud;
 
+import io.github.apace100.apoli.component.PowerHolderComponent;
+import io.github.apace100.apoli.power.*;
 import net.fabricmc.api.EnvType;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.*;
+import net.jackcooper.shapeShifterCurseAddon.action.SscAddonActions;
+import net.jackcooper.shapeShifterCurseAddon.client.*;
+import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
+import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonConfig;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownHolder;
+import net.jackcooper.shapeShifterCurseAddon.state.RegParasiticFruitStateComponent;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.entity.player.PlayerEntity;
-import io.github.apace100.apoli.component.PowerHolderComponent;
-import io.github.apace100.apoli.power.CooldownPower;
-import io.github.apace100.apoli.power.Power;
-import io.github.apace100.apoli.power.PowerTypeRegistry;
-import io.github.apace100.apoli.power.VariableIntPower;
 import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
-import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
-import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonConfig;
-import net.jackcooper.shapeShifterCurseAddon.client.SkillCooldownClient;
-import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownHolder;
-import net.jackcooper.shapeShifterCurseAddon.ability.KillEmpowerCast;
-import net.jackcooper.shapeShifterCurseAddon.ability.KillEmpowerManager;
-import net.jackcooper.shapeShifterCurseAddon.ability.KillEmpowerState;
-import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkClientState;
-import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkManager;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
+import net.onixary.shapeShifterCurseFabric.util.UIPositionUtils;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Environment(EnvType.CLIENT)
 public class SkillCooldownBarRenderer implements HudRenderCallback {
@@ -73,7 +70,7 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 		if (player == null || mc.world == null) return;
 		IForm form = player.getComponent(RegPlayerFormComponent.PLAYER_FORM).nowForm;
 		Identifier formId = form == null ? null : form.getFormID();
-		if (!java.util.Objects.equals(formId, lastFormId)) {
+        if (!Objects.equals(formId, lastFormId)) {
 			trackedMaxValues.clear();
 			lastFormId = formId;
 			novaChargeAnchor = Long.MIN_VALUE; // 换形态重置朔望蓄力锚（防残留锚跨形态误算）
@@ -87,7 +84,7 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 	private void drawSkills(DrawContext context, PlayerEntity player, Identifier formId,
 	                        SSCAddonClientConfig config, List<SkillHudLayout.Entry<SkillHudCatalog.Skill>> skills) {
 		int extras = SkillHudLayout.extraCount(skills);
-		var anchor = net.onixary.shapeShifterCurseFabric.util.UIPositionUtils
+        var anchor = UIPositionUtils
 				.getCorrectPosition(config.cdBarPosType, 0, 0);
 		int width = mc.getWindow().getScaledWidth();
 		int height = mc.getWindow().getScaledHeight();
@@ -111,24 +108,24 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 			}
 			double internalReady = readInternalReady(player, skill);
             if (formId.equals(FormIdentifiers.BAT_PARASITIC_FRUIT) && skill.primary()) {
-                internalReady = net.jackcooper.shapeShifterCurseAddon.state.RegParasiticFruitStateComponent.STATE.maybeGet(player)
+                internalReady = RegParasiticFruitStateComponent.STATE.maybeGet(player)
                         .map(c -> c.chargeFraction()).orElse(-1.0);
             }
 			if (formId.equals(FormIdentifiers.SNOW_FOX_FROSTSPINE) && !skill.primary()) {
 				// 凝棘（次技能）蓄力进度：读每 tick 缓存的法阵实体 PROGRESS（服务端权威，0-100 tick）
 				// 无缓存值（未蓄力/已被强停）= -1，侧边条不显示
-				internalReady = net.jackcooper.shapeShifterCurseAddon.client.ClientTickCache.frostForgeProgress();
+                internalReady = ClientTickCache.frostForgeProgress();
 			}
 			if (formId.equals(FormIdentifiers.SNOW_FOX_FROSTSPINE) && skill.primary()) {
 				// 寒棘狐主技能辅助栏：环绕冰锥数量（每根 +1/5，少一根少 1/5；无锥不显示）。
 				// countdown 保持默认 false（数量非时间，非倒数条）
-				int thorns = net.jackcooper.shapeShifterCurseAddon.client.ClientTickCache.hoverThornCount();
+                int thorns = ClientTickCache.hoverThornCount();
 				internalReady = thorns > 0 ? thorns / 5.0 : -1;
 			}
 			if (formId.equals(FormIdentifiers.AXOLOTL_FLUORESCENT) && skill.primary()
 					// 海晶吊坠佩戴判定走每 tick 缓存（装备不逐帧变化）
-					&& !net.jackcooper.shapeShifterCurseAddon.client.ClientTickCache.isWearing(
-						net.jackcooper.shapeShifterCurseAddon.SscAddon.SEA_CRYSTAL_PENDANT)) {
+                && !ClientTickCache.isWearing(
+                SscAddon.SEA_CRYSTAL_PENDANT)) {
 				internalReady = -1;
 			}
 			if (formId.equals(FormIdentifiers.FAMILIAR_FOX_MANCIANIMA) && skill.primary()) {
@@ -142,13 +139,13 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 			boolean countdown = false;
 			if (formId.equals(FormIdentifiers.OCELOT_SP) && skill.primary()) {
 				// 风灵主技能辅助栏：飞行期间显示悬浮剩余——RISE 满格，HOVER 自满格倒数 hover_ticks（balance 可调）
-				internalReady = net.jackcooper.shapeShifterCurseAddon.client.DashClientState.hoverRemainingFraction(
+                internalReady = DashClientState.hoverRemainingFraction(
 						SkillHudCatalog.balanceInt("abilities.wind_dash", "hover_ticks", 60));
 				countdown = internalReady >= 0;
 			}
 			if (formId.equals(FormIdentifiers.SPIDER_SALTICIDAE) && skill.primary()) {
 				// 跳蛛主技能辅助栏：安全丝拉回窗口剩余倒数（丝用掉/断掉/超时即归零）
-				double silkFrac = net.jackcooper.shapeShifterCurseAddon.client.JumpKillSilkClient.recallWindowFraction();
+                double silkFrac = JumpKillSilkClient.recallWindowFraction();
 				if (silkFrac >= 0) {
 					internalReady = silkFrac;
 					countdown = true;
@@ -156,7 +153,7 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 			}
 			if (formId.equals(FormIdentifiers.OCELOT_NOVA) && !skill.primary()) {
 				// 朔望次技能辅助栏：第 1 段灵跃后自满格倒数 leap_window（服务端推送），显示第 2 段过期时间
-				internalReady = net.jackcooper.shapeShifterCurseAddon.client.NovaLeapClientState.remainingFraction(mc.world.getTime());
+                internalReady = NovaLeapClientState.remainingFraction(mc.world.getTime());
 				countdown = internalReady >= 0;
 			}
 			if (formId.equals(FormIdentifiers.OCELOT_NOVA) && skill.primary()) {
@@ -171,27 +168,27 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 					&& "form_axolotl_sp_vortex_charge".equals(skill.cooldown().getPath())) {
 				// SP 美西螈主技能（涡流冲击）辅助栏：蓄力力度自小到大涨条（vortex_state=已蓄 tick / max_ticks）
 				int vortexTicks = PowerUtils.getClientResourceValue(player,
-						net.jackcooper.shapeShifterCurseAddon.ability.VortexChargeManager.VORTEX_STATE);
+                    VortexChargeManager.VORTEX_STATE);
 				if (vortexTicks > 0) {
 					internalReady = Math.min(1.0, vortexTicks
-						/ (double) Math.max(1, net.jackcooper.shapeShifterCurseAddon.ability.VortexChargeManager.maxTicksForHud()));
+                        / (double) Math.max(1, VortexChargeManager.maxTicksForHud()));
 					countdown = false; // 涨条（蓄力力度）
 				}
 			}
 			if (formId.equals(FormIdentifiers.AXOLOTL_SP) && !skill.primary()
 					&& "form_axolotl_sp_play_dead_activate".equals(skill.cooldown().getPath())) {
 				// SP 美西螈次技能（假死）辅助栏：装死效果剩余时长倒数（自满格到零，6 秒）
-				var deadEffect = player.getStatusEffect(SscAddon.entry(net.jackcooper.shapeShifterCurseAddon.SscAddon.PLAYING_DEAD));
+                var deadEffect = player.getStatusEffect(SscAddon.entry(SscAddon.PLAYING_DEAD));
 				if (deadEffect != null) {
 					internalReady = Math.min(1.0, Math.max(1, deadEffect.getDuration())
-						/ (double) net.jackcooper.shapeShifterCurseAddon.action.SscAddonActions.PLAY_DEAD_DURATION_TICKS);
+                        / (double) SscAddonActions.PLAY_DEAD_DURATION_TICKS);
 					countdown = true;
 				}
 			}
 			if ((formId.equals(FormIdentifiers.AXOLOTL_FLUORESCENT) || formId.equals(FormIdentifiers.AXOLOTL_ALING))
 					&& !skill.primary() && "form_axolotl_fluorescent_tidal".equals(skill.cooldown().getPath())) {
 				// 荧光幼灵/阿澪次技能（潮汐波动）辅助栏：拴人（潮汐束缚）阶段剩余倒数（只显拴人阶段；每 tick 缓存）
-				double tetherFrac = net.jackcooper.shapeShifterCurseAddon.client.ClientTickCache.tidalTetherFraction();
+                double tetherFrac = ClientTickCache.tidalTetherFraction();
 				if (tetherFrac >= 0) {
 					internalReady = tetherFrac;
 					countdown = true;
@@ -199,7 +196,7 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 			}
 			if (formId.equals(FormIdentifiers.FALLEN_ALLAY_SP) && skill.primary()) {
 				// 堕落悦灵主技能（召唤恼鬼）辅助栏：召唤物存活倒数（自满格到零，提前全灭归零）
-				double vexFrac = net.jackcooper.shapeShifterCurseAddon.client.FallenAllayVexClientState
+                double vexFrac = FallenAllayVexClientState
 						.remainingFraction(mc.world.getTime());
 				if (vexFrac >= 0) {
 					internalReady = vexFrac;
@@ -208,7 +205,7 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 			}
 			if (formId.equals(FormIdentifiers.GOLDEN_SANDSTORM_SP) && !skill.primary()) {
 				// 金沙岚次技能（引爆标记）：场上没有任何可引爆烙印（黄/橙/红；绿色冷却不可引爆）→ 黑色遮罩
-				if (!net.jackcooper.shapeShifterCurseAddon.ability.ErosionBrandClientState.hasAnyDetonatable()) {
+                if (!ErosionBrandClientState.hasAnyDetonatable()) {
 					conditionBlocked = true;
 				}
 			}
@@ -270,7 +267,7 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 	private double readInternalReady(PlayerEntity player, SkillHudCatalog.Skill skill) {
 		Identifier id = skill.internalCooldown();
 		if (id == null || skill.internalTicks() <= 0 || !PowerTypeRegistry.contains(id)) return -1;
-		io.github.apace100.apoli.power.PowerType<?> type = PowerTypeRegistry.get(id);
+        PowerType<?> type = PowerTypeRegistry.get(id);
 		// getPower 的 O(power数) 扫描按 (skillId, tick) 缓存：进度每 tick 变化，帧间直读
 		long tick = player.getWorld().getTime();
 		if (tick != internalCacheTick) {
@@ -312,7 +309,7 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 
 	private Cooldown readCooldown(PlayerEntity player, Identifier id, int authoritativeTotal, boolean skillSlot) {
 		if (id == null) return new Cooldown(0, 0);
-		io.github.apace100.apoli.power.PowerType<?> type = PowerTypeRegistry.contains(id) ? PowerTypeRegistry.get(id) : null;
+        PowerType<?> type = PowerTypeRegistry.contains(id) ? PowerTypeRegistry.get(id) : null;
 		Power power = type == null ? null : PowerHolderComponent.KEY.get(player).getPower(type);
 		if (skillSlot) {
 			var state = SkillCooldownClient.get(id.toString(), power instanceof SkillCooldownHolder);

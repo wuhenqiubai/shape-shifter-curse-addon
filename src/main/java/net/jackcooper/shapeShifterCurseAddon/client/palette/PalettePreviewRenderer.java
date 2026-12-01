@@ -1,12 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.client.palette;
 
+import net.jackcooper.shapeShifterCurseAddon.client.colorpicker.ColorPreviewTextures;
+import net.jackcooper.shapeShifterCurseAddon.palette.PaletteCodec;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.LivingEntity;
 import net.onixary.shapeShifterCurseFabric.player_form.skin.PlayerSkinComponent;
 import net.onixary.shapeShifterCurseFabric.player_form.skin.RegPlayerSkinComponent;
-import net.jackcooper.shapeShifterCurseAddon.palette.PaletteCodec;
 import net.onixary.shapeShifterCurseFabric.util.FormTextureUtils;
 import org.joml.Quaternionf;
 
@@ -63,7 +64,7 @@ public final class PalettePreviewRenderer {
         }
 
         try {
-            net.jackcooper.shapeShifterCurseAddon.client.colorpicker.ColorPreviewTextures.drawPreset(swapped,
+            ColorPreviewTextures.drawPreset(swapped,
                     () -> drawEntityFollowMouse(context, x, y, size, mouseX, mouseY, player));
         } finally {
             if (swapped) {

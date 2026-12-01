@@ -7,13 +7,13 @@ import io.github.apace100.calio.data.SerializableData;
 import io.github.apace100.calio.data.SerializableDataTypes;
 import net.minecraft.block.*;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
 import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 // 寄生果蝠被动：周期性给身周农作物随机一次催生 randomTick
@@ -21,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class FruitBatPlantGrowthPower extends Power {
 
     // <维度Key, <packedBlockPos, 上次判定时的 server tick>>
-    private static final Map<ServerWorld, Map<Long, Long>> RECENT_PROCESSED = new java.util.WeakHashMap<>();
+    private static final Map<ServerWorld, Map<Long, Long>> RECENT_PROCESSED = new WeakHashMap<>();
 
     private final int tickInterval;
     private final int radius;

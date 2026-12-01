@@ -1,13 +1,15 @@
 package net.jackcooper.shapeShifterCurseAddon.network;
 
 import io.github.apace100.apoli.component.PowerHolderComponent;
+import io.github.apace100.apoli.power.CooldownPower;
 import io.github.apace100.apoli.power.PowerType;
+import io.github.apace100.apoli.power.PowerTypeRegistry;
 import io.github.apace100.apoli.power.VariableIntPower;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.network.PacketByteBuf;
@@ -16,14 +18,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import java.util.*;
 
 /** Batches explicitly opted-in Apoli countdowns. No prediction is inferred for mana or arbitrary resources. */
 public final class CountdownSync {
@@ -62,7 +57,7 @@ public final class CountdownSync {
         if (count < 0 || count > buf.readableBytes() / 22)
             throw new IllegalArgumentException("Invalid countdown snapshot size");
         List<State> states = new ArrayList<>(count);
-        var keys = new java.util.HashSet<Key>();
+        var keys = new HashSet<Key>();
         for (int i = 0; i < count; i++) {
             State state = State.read(buf, time);
             if (!keys.add(state.key) || state.clock.value() < state.clock.minimum())
@@ -75,7 +70,7 @@ public final class CountdownSync {
 
     public static void init() {
         ServerTickEvents.END_SERVER_TICK.register(CountdownSync::flush);
-        net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup.register((handler, server) -> {
+        PlayerSessionCleanup.register((handler, server) -> {
             AUDIENCES.remove(handler.player.getUuid());
             ACTIVE.values().removeIf(entry -> entry.owner.networkHandler == handler);
         });
@@ -87,7 +82,7 @@ public final class CountdownSync {
         if (!(entity instanceof LivingEntity) || entity.getWorld().isClient) return;
         var power = PowerHolderComponent.KEY.get(entity).getPower(type);
         // Preserve change_resource semantics if a datapack overrides this target with a CooldownPower.
-        if (power instanceof io.github.apace100.apoli.power.CooldownPower cooldown) {
+        if (power instanceof CooldownPower cooldown) {
             cooldown.modify(-1);
             PowerHolderComponent.syncPower(entity, type);
             return;
@@ -116,10 +111,10 @@ public final class CountdownSync {
      *  （仍用原 setResourceValueAndSync 立即同步，客户端无法预测任意跳变）。 */
     public static void mark(ServerPlayerEntity owner, Identifier resourceId) {
         if (owner == null || owner.getWorld().isClient) return;
-        io.github.apace100.apoli.power.PowerType<?> type =
-                io.github.apace100.apoli.power.PowerTypeRegistry.get(resourceId);
+        PowerType<?> type =
+            PowerTypeRegistry.get(resourceId);
         var power = PowerHolderComponent.KEY.get(owner).getPower(type);
-        if (power instanceof io.github.apace100.apoli.power.CooldownPower) {
+        if (power instanceof CooldownPower) {
             PowerHolderComponent.syncPower(owner, power.getType());
             return;
         }

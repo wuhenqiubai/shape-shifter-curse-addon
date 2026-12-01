@@ -1,8 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
-import java.util.List;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.server.network.ServerPlayerEntity;
+
+import java.util.List;
+
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
 
 /** Spell-owned harmful payload only: never releases a spell, projectile, hit reward or propagation. */
 public final class SpellBacklash {
@@ -39,8 +42,9 @@ public final class SpellBacklash {
             if (!player.isAlive()) return;
             for (var original : effects.debuffs()) {
                 int duration = SpellBacklashRules.duration(original.getDuration(), excess, rarity);
-                if (duration > 0) player.addStatusEffect(new StatusEffectInstance(original.getEffectType(), duration,
-                        original.getAmplifier(), original.isAmbient(), original.shouldShowParticles(), original.shouldShowIcon()), player);
+                if (duration > 0)
+                    player.addStatusEffect(fromAbility(new StatusEffectInstance(original.getEffectType(), duration,
+                        original.getAmplifier(), original.isAmbient(), original.shouldShowParticles(), original.shouldShowIcon())), player);
             }
             int fire = SpellBacklashRules.duration(effects.fireTicks(), excess, rarity);
             if (fire > 0) player.setFireTicks(Math.max(player.getFireTicks(), fire));

@@ -1,6 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin;
 
 import net.jackcooper.shapeShifterCurseAddon.SpUpgradeItem;
+import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionComponent;
+import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionNode;
+import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionRegistry;
+import net.jackcooper.shapeShifterCurseAddon.evolution.RegEvolutionComponent;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
@@ -8,10 +13,6 @@ import net.onixary.shapeShifterCurseFabric.data.CodexData;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.PlayerFormComponent;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
-import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionComponent;
-import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionNode;
-import net.jackcooper.shapeShifterCurseAddon.evolution.RegEvolutionComponent;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -48,7 +49,7 @@ public class SscAddonCodexStatusMixin {
         }
 
         // 根据当前形态选择对应的加点树；非进化形态不处理
-        var route = net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionRegistry.forWorld(player.getWorld())
+        var route = EvolutionRegistry.forWorld(player.getWorld())
                 .getRouteByStartForm(currentForm.getFormID());
         if (route == null) return;
         List<EvolutionNode> nodes = route.nodes;

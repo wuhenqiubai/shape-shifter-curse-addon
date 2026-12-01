@@ -1,7 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
-import com.zigythebird.playeranim.api.PlayerAnimationAccess;
 import com.zigythebird.playeranim.animation.PlayerAnimManager;
+import com.zigythebird.playeranim.api.PlayerAnimationAccess;
 import com.zigythebird.playeranimcore.animation.Animation;
 import com.zigythebird.playeranimcore.animation.AnimationController;
 import com.zigythebird.playeranimcore.animation.layered.AnimationStack;

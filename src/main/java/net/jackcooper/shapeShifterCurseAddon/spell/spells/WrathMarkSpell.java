@@ -1,7 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
 
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.spell.*;
+import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits;
+import net.jackcooper.shapeShifterCurseAddon.spell.FormCastingStyle;
+import net.jackcooper.shapeShifterCurseAddon.spell.FormationElement;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpellBacklash;
+import net.jackcooper.shapeShifterCurseAddon.spell.WrathMark;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneCastContext;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneModifiers;
 import net.minecraft.entity.LivingEntity;
@@ -34,7 +38,7 @@ public final class WrathMarkSpell extends LockedTargetSpell {
             int tier=Math.max(1,Math.min(level,getMaxLevel()));
             boolean alreadyDebuffed=FormCastingStyle.hasHarmfulEffect(target);
             if (WrathMark.apply(caster,target,duration(tier),power)) {
-                net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.hit(caster,target);
+                SpellAnomalyHits.hit(caster, target);
                 FormCastingStyle.onSpellHit(caster,target,FormationElement.CURSE,solo ? null : ssc_addon$getRefundCastId(),alreadyDebuffed);
             }
         }

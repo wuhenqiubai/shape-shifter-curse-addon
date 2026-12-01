@@ -1,29 +1,32 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
-
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration;
 
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
-import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
+import net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.spell.*;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneCastContext;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneModifiers;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
 import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import org.joml.Vector3f;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -52,7 +55,7 @@ public class LunarPhaseSpell extends Spell {
 	public static final int CHANNEL_TICKS = 30;
 
 	/** 蓄力中的目标表（施法者 UUID → 目标实体 UUID）：服务端权威，蓄力演出与结算共用。 */
-	private static final java.util.Map<UUID, UUID> CHANNEL_TARGETS = new java.util.HashMap<>();
+    private static final Map<UUID, UUID> CHANNEL_TARGETS = new HashMap<>();
 
 	// 阶段 5：运行时快照读取（spells.lunar_phase；快照未初始化回退默认常量）。
 	// 瞄准参数被客户端按住预览（raycastEntity 描边）与服务端判定共用 → 双端一致：
@@ -61,19 +64,11 @@ public class LunarPhaseSpell extends Spell {
 
 	/** 瞄准距离（双端一致几何）：客户端读客户端镜像，服务端读权威快照。 */
 	private static double aimRange() {
-		if (BalanceIntegration.isClientThread()) {
-			var s = net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.clientSnapshot();
-			if (s != null) return s.getDouble("spells.lunar_phase", "aim_range");
-		}
 		return BAL.d("aim_range", AIM_RANGE);
 	}
 
 	/** 瞄准容差（双端一致几何，同 aimRange）。 */
 	private static double aimTolerance() {
-		if (BalanceIntegration.isClientThread()) {
-			var s = net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.clientSnapshot();
-			if (s != null) return s.getDouble("spells.lunar_phase", "aim_tolerance");
-		}
 		return BAL.d("aim_tolerance", AIM_TOLERANCE);
 	}
 
@@ -87,16 +82,65 @@ public class LunarPhaseSpell extends Spell {
 		return true;
 	}
 
-	@Override
-	public net.jackcooper.shapeShifterCurseAddon.spell.SpellCastingRules.Mode getCastingMode() {
-		return net.jackcooper.shapeShifterCurseAddon.spell.SpellCastingRules.Mode.RELEASE;
+    public static LivingEntity raycastEntity(PlayerEntity caster, double aimRange, double tolerance) {
+        Vec3d eye = caster.getEyePos();
+        Vec3d look = caster.getRotationVec(1.0F);
+        Vec3d end = eye.add(look.multiply(aimRange));
+		HitResult blockHit = caster.getWorld().raycast(new RaycastContext(eye, end,
+				RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, caster));
+		double maxDist = blockHit.getType() == HitResult.Type.MISS
+				? aimRange : eye.distanceTo(blockHit.getPos());
+		LivingEntity best = null;
+		double bestDist = maxDist; // 墙后目标不算：实体交点必须不晚于方块交点
+		Box searchBox = caster.getBoundingBox().stretch(look.multiply(aimRange)).expand(1.0);
+		for (Entity entity : caster.getWorld().getOtherEntities(caster, searchBox)) {
+			if (!(entity instanceof LivingEntity living) || !living.isAlive() || living.isSpectator()) continue;
+			if (DomainManager.blocksTargeting(caster, living)) continue;
+			// Target nearby crosshair marks, but require actual line of sight and range.
+			Box bounds = living.getBoundingBox();
+			Vec3d visiblePoint = new Vec3d(
+                MathHelper.clamp(eye.x, bounds.minX, bounds.maxX),
+                MathHelper.clamp(eye.y, bounds.minY, bounds.maxY),
+                MathHelper.clamp(eye.z, bounds.minZ, bounds.maxZ));
+			if (eye.distanceTo(visiblePoint) > aimRange || caster.getWorld().raycast(new RaycastContext(
+					eye, visiblePoint, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, caster))
+					.getType() != HitResult.Type.MISS) continue;
+			Box aimBox = bounds.expand(tolerance);
+			var hit = aimBox.raycast(eye, end);
+			if (hit.isPresent()) {
+				double dist = eye.distanceTo(hit.get());
+				if (dist <= bestDist) { bestDist = dist; best = living; }
+			} else if (aimBox.contains(eye)) {
+				// 目标贴脸包住眼位：Box.raycast 返回 empty，按零距离处理
+				best = living;
+				bestDist = 0.0;
+			}
+		}
+		if (best == null) return null;
+		return best;
 	}
 
-	/** 蓄力阶段禁移动（custom 档：0 移速 + 禁跳，蓄力 1.5 秒「正在替换」仪式感）。 */
-	@Override
-	protected net.jackcooper.shapeShifterCurseAddon.spell.SpellCastingRules.Profile getCustomCastingProfile(
-			ServerPlayerEntity caster, int level, boolean solo) {
-		return new net.jackcooper.shapeShifterCurseAddon.spell.SpellCastingRules.Profile(CHANNEL_TICKS, 0, true);
+	private static void spawnPreparationParticles(ServerPlayerEntity caster, int ticks) {
+		if (!(caster.getWorld() instanceof ServerWorld world)) return;
+		if (ticks % 2 != 0 || ticks >= CHANNEL_TICKS) return;
+		UUID targetId = CHANNEL_TARGETS.get(caster.getUuid());
+		Entity target = targetId == null ? null : world.getEntity(targetId);
+		if (!(target instanceof LivingEntity living) || !living.isAlive()) return;
+		// 浅紫+灵魂沙鬼魂小圈（双方脚下，半径 0.8 格 12 采样点）
+		DustParticleEffect lilac = new DustParticleEffect(new Vector3f(0.85f, 0.65f, 0.95f), 1.0f);
+		spawnRing(world, caster, caster.getPos(), lilac, caster.age);
+		spawnRing(world, null, target.getPos(), lilac, living.age);
+		// 密集紫色粒子连线，随双方位置移动。
+		Vec3d from = caster.getPos().add(0, caster.getHeight() * 0.6, 0);
+		Vec3d to = target.getPos().add(0, living.getHeight() * 0.6, 0);
+		double dist = from.distanceTo(to);
+		int points = linkSegments(dist);
+		DustParticleEffect link = new DustParticleEffect(new Vector3f(0.70f, 0.42f, 0.85f), 0.9f);
+		for (int i = 0; i <= points; i++) {
+			Vec3d p = from.lerp(to, i / (double) points);
+            DecorationParticles.spawn(world, caster,
+					link, p.x, p.y, p.z, 1, 0.01, 0.01, 0.01, 0.0);
+		}
 	}
 
 	/** 按住阶段目标捕获（松手时服务端权威实体 raycast，锁定进 Progress）。 */
@@ -120,9 +164,16 @@ public class LunarPhaseSpell extends Spell {
 		return raycastEntity(caster) != null;
 	}
 
-	@Override
-	public net.minecraft.text.Text getCastFailureMessage(ServerPlayerEntity caster) {
-		return net.minecraft.text.Text.translatable("message.ssc_addon.spellbook.no_entity_target");
+	private static void spawnRing(ServerWorld world, ServerPlayerEntity owner, Vec3d pos, DustParticleEffect dust, int seedBase) {
+		for (int i = 0; i < 12; i++) {
+			double angle = i * 2 * Math.PI / 12 + (seedBase % 20) * 0.1;
+            DecorationParticles.spawn(world, owner, dust,
+					pos.x + Math.cos(angle) * 0.8, pos.y + 0.1, pos.z + Math.sin(angle) * 0.8,
+					1, 0.0, 0.03, 0.0, 0.0);
+            DecorationParticles.spawn(world, owner, ParticleTypes.SOUL,
+					pos.x + Math.cos(angle) * 0.8, pos.y + 0.4, pos.z + Math.sin(angle) * 0.8,
+					i % 3 == 0 ? 1 : 0, 0.0, 0.02, 0.0, 0.005);
+		}
 	}
 
 	/** 实体射线（双端一致几何）：眼位出发沿视向，命中最近活体实体；未命中/被墙挡返回 null。
@@ -133,42 +184,14 @@ public class LunarPhaseSpell extends Spell {
         return raycastEntity(caster, RuneCastContext.current().scale(aimRange(), RuneModifiers.Stat.DISTANCE), aimTolerance());
     }
 
-    public static LivingEntity raycastEntity(PlayerEntity caster, double aimRange, double tolerance) {
-        Vec3d eye = caster.getEyePos();
-        Vec3d look = caster.getRotationVec(1.0F);
-        Vec3d end = eye.add(look.multiply(aimRange));
-		HitResult blockHit = caster.getWorld().raycast(new RaycastContext(eye, end,
-				RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, caster));
-		double maxDist = blockHit.getType() == HitResult.Type.MISS
-				? aimRange : eye.distanceTo(blockHit.getPos());
-		LivingEntity best = null;
-		double bestDist = maxDist; // 墙后目标不算：实体交点必须不晚于方块交点
-		Box searchBox = caster.getBoundingBox().stretch(look.multiply(aimRange)).expand(1.0);
-		for (Entity entity : caster.getWorld().getOtherEntities(caster, searchBox)) {
-			if (!(entity instanceof LivingEntity living) || !living.isAlive() || living.isSpectator()) continue;
-			if (DomainManager.blocksTargeting(caster, living)) continue;
-			// Target nearby crosshair marks, but require actual line of sight and range.
-			Box bounds = living.getBoundingBox();
-			Vec3d visiblePoint = new Vec3d(
-					net.minecraft.util.math.MathHelper.clamp(eye.x, bounds.minX, bounds.maxX),
-					net.minecraft.util.math.MathHelper.clamp(eye.y, bounds.minY, bounds.maxY),
-					net.minecraft.util.math.MathHelper.clamp(eye.z, bounds.minZ, bounds.maxZ));
-			if (eye.distanceTo(visiblePoint) > aimRange || caster.getWorld().raycast(new RaycastContext(
-					eye, visiblePoint, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, caster))
-					.getType() != HitResult.Type.MISS) continue;
-			Box aimBox = bounds.expand(tolerance);
-			var hit = aimBox.raycast(eye, end);
-			if (hit.isPresent()) {
-				double dist = eye.distanceTo(hit.get());
-				if (dist <= bestDist) { bestDist = dist; best = living; }
-			} else if (aimBox.contains(eye)) {
-				// 目标贴脸包住眼位：Box.raycast 返回 empty，按零距离处理
-				best = living;
-				bestDist = 0.0;
-			}
+	private static void spawnBurstRing(ServerWorld world, ServerPlayerEntity owner, Vec3d pos) {
+		var dust = new DustParticleEffect(new Vector3f(0.95f, 0.92f, 0.75f), 1.2f);
+		for (int i = 0; i < 24; i++) {
+			double angle = i * 2 * Math.PI / 24;
+            DecorationParticles.spawn(world, owner, dust,
+					pos.x + Math.cos(angle) * 0.9, pos.y + 0.1, pos.z + Math.sin(angle) * 0.9,
+					1, 0.0, 0.05, 0.0, 0.0);
 		}
-		if (best == null) return null;
-		return best;
 	}
 
 	/** 蓄力开始（目标已锁定）：登记目标表，起手音（附魔台轻响）。 */
@@ -182,44 +205,21 @@ public class LunarPhaseSpell extends Spell {
 				SoundEvents.BLOCK_ENCHANTMENT_TABLE_USE, SoundCategory.PLAYERS, 0.7f, 1.6f);
 	}
 
-	/** 蓄力期间持续校验：目标仍存活且在追踪距离内（死亡/远走 → 统一读条安全终止）。 */
 	@Override
-	public boolean canContinueCasting(ServerPlayerEntity caster, net.minecraft.item.ItemStack scroll) {
-		UUID targetId = CHANNEL_TARGETS.get(caster.getUuid());
-		if (targetId == null) return false;
-		Entity target = caster.getServerWorld().getEntity(targetId);
-		return target instanceof LivingEntity living && living.isAlive()
-				&& !living.isSpectator() && !DomainManager.blocksTargeting(caster, living); // Distance is owned by the unified accepted-lock guard.
+    public SpellCastingRules.Mode getCastingMode() {
+        return SpellCastingRules.Mode.RELEASE;
 	}
 
-	/** 蓄力期间演出（每 2t）：双方围浅紫+鬼魂粒子小圈 + 两人之间紫色粒子连线。 */
+	/** 蓄力阶段禁移动（custom 档：0 移速 + 禁跳，蓄力 1.5 秒「正在替换」仪式感）。 */
 	@Override
-	public void tickChannel(ServerPlayerEntity caster, int level,
-			net.minecraft.item.ItemStack scroll, int ticks) {
-		spawnPreparationParticles(caster, ticks);
+    protected SpellCastingRules.Profile getCustomCastingProfile(
+			ServerPlayerEntity caster, int level, boolean solo) {
+        return new SpellCastingRules.Profile(CHANNEL_TICKS, 0, true);
 	}
 
-	private static void spawnPreparationParticles(ServerPlayerEntity caster, int ticks) {
-		if (!(caster.getWorld() instanceof ServerWorld world)) return;
-		if (ticks % 2 != 0 || ticks >= CHANNEL_TICKS) return;
-		UUID targetId = CHANNEL_TARGETS.get(caster.getUuid());
-		Entity target = targetId == null ? null : world.getEntity(targetId);
-		if (!(target instanceof LivingEntity living) || !living.isAlive()) return;
-		// 浅紫+灵魂沙鬼魂小圈（双方脚下，半径 0.8 格 12 采样点）
-		DustParticleEffect lilac = new DustParticleEffect(new Vector3f(0.85f, 0.65f, 0.95f), 1.0f);
-		spawnRing(world, caster, caster.getPos(), lilac, caster.age);
-		spawnRing(world, null, target.getPos(), lilac, living.age);
-		// 密集紫色粒子连线，随双方位置移动。
-		Vec3d from = caster.getPos().add(0, caster.getHeight() * 0.6, 0);
-		Vec3d to = target.getPos().add(0, living.getHeight() * 0.6, 0);
-		double dist = from.distanceTo(to);
-		int points = linkSegments(dist);
-		DustParticleEffect link = new DustParticleEffect(new Vector3f(0.70f, 0.42f, 0.85f), 0.9f);
-		for (int i = 0; i <= points; i++) {
-			Vec3d p = from.lerp(to, i / (double) points);
-			net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(world, caster,
-					link, p.x, p.y, p.z, 1, 0.01, 0.01, 0.01, 0.0);
-		}
+	@Override
+    public Text getCastFailureMessage(ServerPlayerEntity caster) {
+        return Text.translatable("message.ssc_addon.spellbook.no_entity_target");
 	}
 
 	public static int linkSegments(double distance) {
@@ -246,19 +246,52 @@ public class LunarPhaseSpell extends Spell {
 		cast(caster, power, solo, 1);
 	}
 
+	/** 蓄力期间持续校验：目标仍存活且在追踪距离内（死亡/远走 → 统一读条安全终止）。 */
+	@Override
+    public boolean canContinueCasting(ServerPlayerEntity caster, ItemStack scroll) {
+		UUID targetId = CHANNEL_TARGETS.get(caster.getUuid());
+		if (targetId == null) return false;
+		Entity target = caster.getServerWorld().getEntity(targetId);
+		return target instanceof LivingEntity living && living.isAlive()
+				&& !living.isSpectator() && !DomainManager.blocksTargeting(caster, living); // Distance is owned by the unified accepted-lock guard.
+	}
+
+	public static float swappedHealth(float current, float maximum, float otherRatio) {
+		return Math.max(1.0F, Math.min(maximum,
+				current + Math.max(-50.0F, Math.min(50.0F, otherRatio * maximum - current))));
+	}
+
+	/** 按锁定坐标重找目标（onChannelStarted 时 Progress 只存了位置）。 */
+	private static LivingEntity findTargetAt(ServerPlayerEntity caster, Vec3d pos) {
+		if (pos == null) return null;
+		// Capture and start run in the same server task; never substitute a nearby entity.
+		LivingEntity target = raycastEntity(caster);
+		return target != null && target.getPos().squaredDistanceTo(pos) < 1.0e-6 ? target : null;
+	}
+
+	/** 蓄力期间演出（每 2t）：双方围浅紫+鬼魂粒子小圈 + 两人之间紫色粒子连线。 */
+	@Override
+	public void tickChannel(ServerPlayerEntity caster, int level,
+                            ItemStack scroll, int ticks) {
+		spawnPreparationParticles(caster, ticks);
+	}
+
 	/** 蓄满释放：与锁定的目标按百分比交换（服务端权威，重验存活）。 */
 	@Override
 	public void cast(ServerPlayerEntity caster, float power, boolean solo, int level) {
 		UUID targetId = CHANNEL_TARGETS.remove(caster.getUuid());
 		Entity entity = targetId == null ? null : caster.getServerWorld().getEntity(targetId);
-		if(net.jackcooper.shapeShifterCurseAddon.spell.NeoLegacyCasting.shifted()) {
+        if (NeoLegacyCasting.shifted()) {
 			entity=raycastEntity(caster);
-			if(net.jackcooper.shapeShifterCurseAddon.spell.NeoLegacyCasting.wrongTarget()) {
+            if (NeoLegacyCasting.wrongTarget()) {
 				var choices=caster.getServerWorld().getEntitiesByClass(LivingEntity.class,caster.getBoundingBox().expand(aimRange()),
 						e->e!=caster&&e.isAlive()&&!e.isSpectator()&&caster.canSee(e)&&!DomainManager.blocksAimBoundary(caster.getWorld(),caster.getPos(),e.getPos()));
 				entity=choices.isEmpty()?null:choices.get(caster.getRandom().nextInt(choices.size()));
 			}
-			if(entity==null){net.jackcooper.shapeShifterCurseAddon.spell.NeoLegacyCasting.miss();return;}
+            if (entity == null) {
+                NeoLegacyCasting.miss();
+                return;
+            }
 		}
 		if (!(entity instanceof LivingEntity target) || !target.isAlive()) return; // 安全终止（不产生效果）
 		// 百分比交换：各自按自身最大生命换算，单侧变动上限 ±50 点（2026-09-24 用户定稿），
@@ -278,41 +311,6 @@ public class LunarPhaseSpell extends Spell {
 		if (caster.getWorld() instanceof ServerWorld world) {
 			spawnBurstRing(world, caster, caster.getPos());
 			spawnBurstRing(world, null, target.getPos());
-		}
-	}
-
-	public static float swappedHealth(float current, float maximum, float otherRatio) {
-		return Math.max(1.0F, Math.min(maximum,
-				current + Math.max(-50.0F, Math.min(50.0F, otherRatio * maximum - current))));
-	}
-
-	/** 按锁定坐标重找目标（onChannelStarted 时 Progress 只存了位置）。 */
-	private static LivingEntity findTargetAt(ServerPlayerEntity caster, Vec3d pos) {
-		if (pos == null) return null;
-		// Capture and start run in the same server task; never substitute a nearby entity.
-		LivingEntity target = raycastEntity(caster);
-		return target != null && target.getPos().squaredDistanceTo(pos) < 1.0e-6 ? target : null;
-	}
-
-	private static void spawnRing(ServerWorld world, ServerPlayerEntity owner, Vec3d pos, DustParticleEffect dust, int seedBase) {
-		for (int i = 0; i < 12; i++) {
-			double angle = i * 2 * Math.PI / 12 + (seedBase % 20) * 0.1;
-			net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(world, owner, dust,
-					pos.x + Math.cos(angle) * 0.8, pos.y + 0.1, pos.z + Math.sin(angle) * 0.8,
-					1, 0.0, 0.03, 0.0, 0.0);
-			net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(world, owner, ParticleTypes.SOUL,
-					pos.x + Math.cos(angle) * 0.8, pos.y + 0.4, pos.z + Math.sin(angle) * 0.8,
-					i % 3 == 0 ? 1 : 0, 0.0, 0.02, 0.0, 0.005);
-		}
-	}
-
-	private static void spawnBurstRing(ServerWorld world, ServerPlayerEntity owner, Vec3d pos) {
-		var dust = new DustParticleEffect(new Vector3f(0.95f, 0.92f, 0.75f), 1.2f);
-		for (int i = 0; i < 24; i++) {
-			double angle = i * 2 * Math.PI / 24;
-			net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(world, owner, dust,
-					pos.x + Math.cos(angle) * 0.9, pos.y + 0.1, pos.z + Math.sin(angle) * 0.9,
-					1, 0.0, 0.05, 0.0, 0.0);
 		}
 	}
 }

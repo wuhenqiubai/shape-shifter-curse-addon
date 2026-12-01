@@ -2,8 +2,12 @@ package net.jackcooper.shapeShifterCurseAddon.effect;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.attribute.EntityAttributeModifier;
+import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectCategory;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
 
 /**
@@ -30,8 +34,8 @@ public class SheepFormEffect extends StatusEffect {
 		super(StatusEffectCategory.HARMFUL, 0xE8D8C0);
 		// 攻击伤害 -100%（变羊后无法造成任何攻击伤害；击退仍存在，符合「羊乱撞」的直觉）。
 		// 移速/血量上限不走 addAttributeModifier（需要动态系数与换血顺序控制），由 Handler 管理。
-		this.addAttributeModifier(net.minecraft.entity.attribute.EntityAttributes.GENERIC_ATTACK_DAMAGE,
-				ATTACK_MODIFIER_UUID, -1.0, net.minecraft.entity.attribute.EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+        this.addAttributeModifier(EntityAttributes.GENERIC_ATTACK_DAMAGE,
+            ATTACK_MODIFIER_UUID, -1.0, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 	}
 
 	@Override
@@ -49,8 +53,8 @@ public class SheepFormEffect extends StatusEffect {
 		// 变羊期间随机咩叫（演出）：约每 6~9 秒一声，客户端听到的是服务端广播的实体音
 		if (!entity.getWorld().isClient && entity.age % 140 == 0 && entity.getRandom().nextFloat() < 0.5f) {
 			AddonSoundRange.play(entity.getWorld(), null, entity.getX(), entity.getY(), entity.getZ(),
-					net.minecraft.sound.SoundEvents.ENTITY_SHEEP_AMBIENT,
-					net.minecraft.sound.SoundCategory.NEUTRAL, 0.9f,
+                SoundEvents.ENTITY_SHEEP_AMBIENT,
+                SoundCategory.NEUTRAL, 0.9f,
 					0.9f + entity.getRandom().nextFloat() * 0.2f);
 		}
 		// 1.21 的 onRemoved 不再携带实体，末刻在此恢复形态属性。

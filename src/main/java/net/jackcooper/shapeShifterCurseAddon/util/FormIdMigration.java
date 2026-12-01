@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.util;
 
+import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
@@ -117,7 +118,7 @@ public final class FormIdMigration {
                 : source.getBoolean("no_form_id") ? "" : source.getString("nowFormID");
         if ("ssc_addon:bough_feral".equals(current)) {
             result = source.copy();
-            result.putBoolean(net.jackcooper.shapeShifterCurseAddon.forms.BoughForm.PRONE_TAG, true);
+            result.putBoolean(BoughForm.PRONE_TAG, true);
         }
         for (String key : COMPONENT_FIELDS) {
             if (!source.contains(key, NbtElement.STRING_TYPE)) continue;

@@ -1,11 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.client;
 
 import me.shedaniel.autoconfig.AutoConfig;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
 import net.jackcooper.shapeShifterCurseAddon.client.colorpicker.AdvancedColorScreen;
 import net.jackcooper.shapeShifterCurseAddon.client.colorpicker.ColorPreviewTextures;
 import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.Screen;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -41,7 +42,7 @@ public abstract class MinecraftClientSetScreenMixin {
 
     @Inject(method = "setScreen", at = @At(value = "FIELD",
             target = "Lnet/minecraft/client/MinecraftClient;currentScreen:Lnet/minecraft/client/gui/screen/Screen;",
-            opcode = org.objectweb.asm.Opcodes.PUTFIELD))
+        opcode = Opcodes.PUTFIELD))
     private void ssca$changeColorPreview(Screen next, CallbackInfo ci) {
         ColorPreviewTextures.changeScreen(next);
     }

@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Arrays;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Damage lanes and individual visual spikes follow terrain at the same outward speed. */
@@ -90,7 +91,7 @@ final class SnowFoxWave {
         this.origin = origin;
         random = Random.create(p.getRandom().nextLong());
         scatterSpikes();
-        java.util.Arrays.fill(tips,origin);
+        Arrays.fill(tips, origin);
         var world = p.getServerWorld();
         for (var t : world.getEntitiesByClass(LivingEntity.class,SnowFoxRoll.bounds(origin,2),e -> SnowFoxRoll.enemy(p,e))) {
             if (SnowFoxRoll.nearest(t.getBoundingBox(),origin).squaredDistanceTo(origin) <= 4

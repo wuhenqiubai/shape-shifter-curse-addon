@@ -4,19 +4,29 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.jackcooper.shapeShifterCurseAddon.client.particle.OwnedDecoration;
+import net.jackcooper.shapeShifterCurseAddon.client.renderer.CastingCircleRenderer;
+import net.jackcooper.shapeShifterCurseAddon.client.renderer.DomainRenderer;
+import net.jackcooper.shapeShifterCurseAddon.client.renderer.ExplosionRenderer;
+import net.jackcooper.shapeShifterCurseAddon.client.sound.SpellChargeSoundInstance;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.spell.ExplosionRules;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.particle.EndRodParticle;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.network.PacketByteBuf;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 施法视觉状态客户端镜像（jackcooper）：接收服务端 {@code spell_cast_visual} S2C 包，
@@ -39,38 +49,20 @@ public final class CastingVisualState {
 	/** 施法视觉条目：receivedAt 用客户端世界时间（连续不回退，dimension 无关）。 */
 	private static final Map<UUID, Entry> ACTIVE = new HashMap<>();
 	private static final Map<UUID,Cancellation> CANCELLATIONS=new HashMap<>();
-	public record Cancellation(net.minecraft.util.math.Vec3d position,int color,long started) {}
-	public record Suppression(net.minecraft.util.Identifier dimension,UUID caster,net.minecraft.util.math.Vec3d position,int color,UUID explosionSequence) {}
-	public static java.util.Collection<Cancellation> cancellations(){return CANCELLATIONS.values();}
-	public static Suppression readSuppression(net.minecraft.network.PacketByteBuf buf) {
+
+    public static Collection<Cancellation> cancellations() {
+        return CANCELLATIONS.values();
+    }
+
+    public static Suppression readSuppression(PacketByteBuf buf) {
 		var dimension=buf.readIdentifier();var caster=buf.readUuid();
-		var position=new net.minecraft.util.math.Vec3d(buf.readDouble(),buf.readDouble(),buf.readDouble());
+        var position = new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble());
 		int color=buf.readInt();return new Suppression(dimension,caster,position,color,buf.readBoolean()?buf.readUuid():null);
-	}
-	private static ClientWorld visualWorld;
-
-	private CastingVisualState() {}
-
-	private static final class Entry {
-		final long receivedAt;
-		/** 过期时刻：服务端每 20t 重播只刷新此值，不重置 receivedAt（否则举手进度被重播重置，手臂来回摆）。 */
-		long expiresAt;
-		boolean active = true;
-		boolean armPose;
-		int schoolColor;
-		int rarityColor;
-		boolean explosion;
-		boolean deathFinale;
-
-		Entry(long receivedAt, long expiresAt) {
-			this.receivedAt = receivedAt;
-			this.expiresAt = expiresAt;
-		}
 	}
 
 	public static void register() {
-		net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_ENTITIES.register(
-				net.jackcooper.shapeShifterCurseAddon.client.renderer.CastingCircleRenderer::render);
+        WorldRenderEvents.AFTER_ENTITIES.register(
+            CastingCircleRenderer::render);
 		ClientTickEvents.END_CLIENT_TICK.register(CastingVisualState::tick);
 		ChannelPackets.registerClientReceiver(SpellChannelManager.SUPPRESSION,(client,handler,buf,sender)->{
 			Suppression failure=readSuppression(buf);
@@ -81,8 +73,8 @@ public final class CastingVisualState {
 				if(old!=null&&!old.explosion&&!old.deathFinale)
 					CANCELLATIONS.put(failure.caster(),new Cancellation(failure.position(),failure.color(),now));
 				if(failure.explosionSequence()!=null)
-					net.jackcooper.shapeShifterCurseAddon.client.renderer.ExplosionRenderer.interruptForRange(failure.explosionSequence(),client.world,now);
-				net.jackcooper.shapeShifterCurseAddon.client.sound.SpellChargeSoundInstance.stopFor(failure.caster());
+                    ExplosionRenderer.interruptForRange(failure.explosionSequence(), client.world, now);
+                SpellChargeSoundInstance.stopFor(failure.caster());
 				ExplosionEffects.playSuppressionCues(failure.position());
 			});
 		});
@@ -128,26 +120,19 @@ public final class CastingVisualState {
 		});
 	}
 
-	private static void checkWorld(MinecraftClient client) {
-		if (visualWorld != client.world) {
-			ACTIVE.clear();
-			CANCELLATIONS.clear();
-			visualWorld = client.world;
-		}
-	}
-
 	private static void tick(MinecraftClient client) {
 		checkWorld(client);
 		if (client.world == null) return;
 		long now = client.world.getTime();
 		ACTIVE.values().removeIf(entry -> now > entry.expiresAt);
-		if(!CANCELLATIONS.isEmpty())CANCELLATIONS.values().removeIf(entry->now-entry.started()>net.jackcooper.shapeShifterCurseAddon.spell.ExplosionRules.AFTER_GLOW_TICKS);
+        if (!CANCELLATIONS.isEmpty())
+            CANCELLATIONS.values().removeIf(entry -> now - entry.started() > ExplosionRules.AFTER_GLOW_TICKS);
 		if (now % 2 != 0) return;
 		for (var player : client.world.getPlayers()) {
 			Entry entry = ACTIVE.get(player.getUuid());
 			if (entry == null || !entry.active || !entry.armPose || !player.isAlive()
 					|| player.isSpectator() || player.isInvisible()) continue;
-			if (net.jackcooper.shapeShifterCurseAddon.client.renderer.DomainRenderer.isCharging(player.getUuid())) continue;
+            if (DomainRenderer.isCharging(player.getUuid())) continue;
 			if (client.getCameraEntity() == null || player.squaredDistanceTo(client.getCameraEntity()) > 32 * 32) continue;
 			var random = client.world.random;
 			for (int count = 0; count < 2; count++) {
@@ -156,12 +141,12 @@ public final class CastingVisualState {
 						player.getY() + player.getHeight() + 0.12 + random.nextDouble() * 0.12,
 						player.getZ() + (random.nextDouble() - 0.5) * 0.65, 0, 0.04, 0);
 				if (particle == null) continue;
-				if (particle instanceof net.jackcooper.shapeShifterCurseAddon.client.particle.OwnedDecoration decoration) {
+                if (particle instanceof OwnedDecoration decoration) {
 					decoration.ssca$setDecorationOwner(player.getUuid());
 				}
 				particle.setColor(((entry.schoolColor >> 16) & 255) / 255F,
 						((entry.schoolColor >> 8) & 255) / 255F, (entry.schoolColor & 255) / 255F);
-				if (particle instanceof net.minecraft.client.particle.EndRodParticle endRod) {
+                if (particle instanceof EndRodParticle endRod) {
 					endRod.setTargetColor(entry.schoolColor);
 				}
 				particle.setVelocity(0, 0.035 + random.nextDouble() * 0.02, 0);
@@ -170,6 +155,40 @@ public final class CastingVisualState {
 			}
 		}
 	}
+	private static ClientWorld visualWorld;
+
+	private CastingVisualState() {}
+
+	private static final class Entry {
+		final long receivedAt;
+		/** 过期时刻：服务端每 20t 重播只刷新此值，不重置 receivedAt（否则举手进度被重播重置，手臂来回摆）。 */
+		long expiresAt;
+		boolean active = true;
+		boolean armPose;
+		int schoolColor;
+		int rarityColor;
+		boolean explosion;
+		boolean deathFinale;
+
+		Entry(long receivedAt, long expiresAt) {
+			this.receivedAt = receivedAt;
+			this.expiresAt = expiresAt;
+		}
+	}
+
+    public record Cancellation(Vec3d position, int color, long started) {
+    }
+
+	private static void checkWorld(MinecraftClient client) {
+		if (visualWorld != client.world) {
+			ACTIVE.clear();
+			CANCELLATIONS.clear();
+			visualWorld = client.world;
+		}
+	}
+
+    public record Suppression(Identifier dimension, UUID caster, Vec3d position, int color, UUID explosionSequence) {
+    }
 
 	/** 惰性过期清理后的有效条目（null = 未在施法）。 */
 	private static Entry entryOf(UUID uuid) {

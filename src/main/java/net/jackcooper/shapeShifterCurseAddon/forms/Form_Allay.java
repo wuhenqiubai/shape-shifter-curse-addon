@@ -1,8 +1,10 @@
 package net.jackcooper.shapeShifterCurseAddon.forms;
 
 import net.jackcooper.shapeShifterCurseAddon.compat.FormAnimationCompat;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.Pair;
 import net.onixary.shapeShifterCurseFabric.player_animation.AnimationHolder;
 import net.onixary.shapeShifterCurseFabric.player_animation.v3.AbstractAnimStateController;
 import net.onixary.shapeShifterCurseFabric.player_animation.v3.AnimStateControllerDP.OneAnimController;
@@ -16,8 +18,8 @@ import org.jetbrains.annotations.Nullable;
 
 public class Form_Allay extends NormalForm {
     @Override
-    public net.minecraft.util.Pair<Identifier, Identifier> getFormLayer() {
-        return net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration.originLayer(getFormID());
+    public Pair<Identifier, Identifier> getFormLayer() {
+        return FormIdMigration.originLayer(getFormID());
     }
 
 	private static final String ANIM_NS = "ssc_addon";

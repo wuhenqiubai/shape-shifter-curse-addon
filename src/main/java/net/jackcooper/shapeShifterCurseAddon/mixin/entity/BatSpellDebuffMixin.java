@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.entity;
 
 import net.jackcooper.shapeShifterCurseAddon.spell.BatSpellLink;
+import net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffect;
@@ -18,7 +19,7 @@ public class BatSpellDebuffMixin {
     private void ssca$spellDebuff(StatusEffectInstance effect,Entity source,CallbackInfoReturnable<Boolean> cir){
         if(cir.getReturnValueZ()){
             BatSpellLink.applied(BatSpellLink.current(),(LivingEntity)(Object)this,effect,source);
-            net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink.status(net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink.current(),(LivingEntity)(Object)this,effect);
+            CourtSpellLink.status(CourtSpellLink.current(), (LivingEntity) (Object) this, effect);
         }
     }
     @Inject(method="removeStatusEffectInternal",at=@At("RETURN"))

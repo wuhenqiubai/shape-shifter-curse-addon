@@ -1,16 +1,16 @@
 package net.jackcooper.shapeShifterCurseAddon.effect;
 
+import net.jackcooper.shapeShifterCurseAddon.ability.AllaySPGroupHeal;
+import net.jackcooper.shapeShifterCurseAddon.ability.InfectionSporeManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.VortexChargeManager;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
+import net.jackcooper.shapeShifterCurseAddon.spell.WrathMark;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.AttributeContainer;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectCategory;
 import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.server.world.ServerWorld;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.jackcooper.shapeShifterCurseAddon.ability.InfectionSporeManager;
-import net.jackcooper.shapeShifterCurseAddon.ability.AllaySPGroupHeal;
-import net.jackcooper.shapeShifterCurseAddon.ability.VortexChargeManager;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
+import net.minecraft.server.world.ServerWorld;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +30,7 @@ public class PurifiedEffect extends StatusEffect {
 	@Override
 	public void onApplied(LivingEntity entity, int amplifier) {
 		super.onApplied(entity, amplifier);
-		net.jackcooper.shapeShifterCurseAddon.spell.WrathMark.purify(entity);
+        WrathMark.purify(entity);
 		// Interrupt immediately, before a last-tick release or its cooldown can win the tick order.
 		interruptCasting(entity);
 	}

@@ -1,11 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
 import net.jackcooper.shapeShifterCurseAddon.network.NeoNetwork;
-
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.math.Vec3d;
+
 import java.util.*;
+
 import static net.jackcooper.shapeShifterCurseAddon.spell.NeoModel.*;
 
 /** Book/scroll adapters retain their spells, formations, runes and cooldown ownership.
@@ -92,7 +94,8 @@ public final class NeoLegacyCasting {
     private static int blueprintPaid(NeoRuntime.Active active) {
         return (int)Math.min(Integer.MAX_VALUE,Math.ceil(Math.max(0,active.session.paid)));
     }
-    public static void blueprintHit(ServerPlayerEntity p,NeoRuntime.Active active,net.minecraft.entity.LivingEntity target,boolean conditionBeforeHit) {
+
+    public static void blueprintHit(ServerPlayerEntity p, NeoRuntime.Active active, LivingEntity target, boolean conditionBeforeHit) {
         if(active.legacyBook&&active.refundCastId!=null)
             FormCastingStyle.onSpellHit(p,target,element(active.session.blueprint.output()),active.refundCastId,conditionBeforeHit);
     }

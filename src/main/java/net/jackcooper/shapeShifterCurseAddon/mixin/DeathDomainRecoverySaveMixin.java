@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin;
 
 import net.jackcooper.shapeShifterCurseAddon.ability.DeathDomainRecovery;
+import net.jackcooper.shapeShifterCurseAddon.spell.pocket.PocketSpaceManager;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.ProgressListener;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,7 +17,7 @@ public abstract class DeathDomainRecoverySaveMixin {
         if (flush && !savingDisabled) {
             ServerWorld world = (ServerWorld) (Object) this;
             DeathDomainRecovery.afterFlushedSave(world);
-            net.jackcooper.shapeShifterCurseAddon.spell.pocket.PocketSpaceManager.afterFlushedSave(world);
+            PocketSpaceManager.afterFlushedSave(world);
         }
     }
 }

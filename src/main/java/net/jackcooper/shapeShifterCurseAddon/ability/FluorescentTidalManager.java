@@ -1,19 +1,24 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
+import net.jackcooper.shapeShifterCurseAddon.entity.TidalOrbEntity;
+import net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
+import net.minecraft.entity.attribute.EntityAttributeModifier;
+import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.entity.TidalOrbEntity;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -34,7 +39,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class FluorescentTidalManager {
 
     /** 客户端同步状态：0=空闲，1=蓄力中，2=球飞行中。 */
-    public static final net.minecraft.util.Identifier TIDAL_STATE =
+    public static final Identifier TIDAL_STATE =
             Identifier.of("ssc_addon", "form_axolotl_fluorescent_tidal_state");
 
     private static final int CHARGE_TICKS = 25;       // 1.25 秒蓄力
@@ -79,8 +84,8 @@ public final class FluorescentTidalManager {
     }
 
     private static void startCharge(ServerPlayerEntity player, Session s) {
-        if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.begin(player, SKILL_ID)) return;
-        s.castId = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID);
+        if (!SkillCooldowns.begin(player, SKILL_ID)) return;
+        s.castId = SkillCooldowns.currentCastId(player, SKILL_ID);
         s.pendingCd = false;
         s.state = State.CHARGING;
         s.chargeTicks = 0;
@@ -95,8 +100,8 @@ public final class FluorescentTidalManager {
                 SoundEvents.BLOCK_BEACON_ACTIVATE, SoundCategory.PLAYERS, 0.5f, 1.8f);
         AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.ENTITY_PLAYER_SPLASH, SoundCategory.PLAYERS, 0.7f, 1.4f);
-        net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(sw, player, ParticleTypes.BUBBLE, player.getX(), player.getY() + 1, player.getZ(), 30, 0.5, 0.8, 0.5, 0.15);
-        net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(sw, player, ParticleTypes.SPLASH, player.getX(), player.getY() + 1, player.getZ(), 15, 0.5, 0.5, 0.5, 0.1);
+        DecorationParticles.spawn(sw, player, ParticleTypes.BUBBLE, player.getX(), player.getY() + 1, player.getZ(), 30, 0.5, 0.8, 0.5, 0.15);
+        DecorationParticles.spawn(sw, player, ParticleTypes.SPLASH, player.getX(), player.getY() + 1, player.getZ(), 15, 0.5, 0.5, 0.5, 0.1);
     }
 
     /** 飞行中再次按键：让球开始减速。 */
@@ -140,7 +145,7 @@ public final class FluorescentTidalManager {
                 for (int i = 0; i < 4; i++) {
                     double a = ang + i * (Math.PI / 2);
                     double r = 1.2 - (s.chargeTicks / (double) chargeTicks) * 0.8;
-                    net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(sw, player, ParticleTypes.BUBBLE,
+                    DecorationParticles.spawn(sw, player, ParticleTypes.BUBBLE,
                             player.getX() + Math.cos(a) * r, player.getY() + 1.0, player.getZ() + Math.sin(a) * r,
                             1, 0, 0.05, 0, 0.0);
                 }
@@ -162,14 +167,14 @@ public final class FluorescentTidalManager {
         TidalOrbEntity orb = new TidalOrbEntity(sw, player);
         sw.spawnEntity(orb);
         s.orb = orb;
-        net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.released(player, SKILL_ID, s.castId);
+        SkillCooldowns.released(player, SKILL_ID, s.castId);
         // 发射：清爽的水灵发射音（溺尸投掷 + 潮涌激活，两种不重叠）
         AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.ENTITY_DROWNED_SHOOT, SoundCategory.PLAYERS, 1.0f, 1.0f);
         AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.BLOCK_CONDUIT_ACTIVATE, SoundCategory.PLAYERS, 0.7f, 1.3f);
-        net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(sw, player, ParticleTypes.SPLASH, player.getX(), player.getY() + 1, player.getZ(), 40, 0.6, 0.8, 0.6, 0.3);
-        net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(sw, player, ParticleTypes.BUBBLE, player.getX(), player.getY() + 1, player.getZ(), 30, 0.5, 0.5, 0.5, 0.25);
+        DecorationParticles.spawn(sw, player, ParticleTypes.SPLASH, player.getX(), player.getY() + 1, player.getZ(), 40, 0.6, 0.8, 0.6, 0.3);
+        DecorationParticles.spawn(sw, player, ParticleTypes.BUBBLE, player.getX(), player.getY() + 1, player.getZ(), 30, 0.5, 0.5, 0.5, 0.25);
     }
 
     /** 球实体消失时回调：标记 pendingCd，由 tickPendingCd 在主线程补设 CD（回调拿不到 player 引用）。 */
@@ -193,7 +198,7 @@ public final class FluorescentTidalManager {
         s.state = State.IDLE;
         s.chargeTicks = 0;
         PowerUtils.setResourceValueAndSync(player, TIDAL_STATE, 0);
-        net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.failed(player, SKILL_ID, s.castId);
+        SkillCooldowns.failed(player, SKILL_ID, s.castId);
         AddonSoundRange.play(player.getWorld(), null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.BLOCK_BEACON_DEACTIVATE, SoundCategory.PLAYERS, 0.5f, 1.5f);
     }
@@ -201,7 +206,7 @@ public final class FluorescentTidalManager {
     private static void cleanup(ServerPlayerEntity player, Session s) {
         applyChargeSpeed(player, false);
         // 蓄力中死亡/变形：无惩罚中止；飞行中的球被移除后由 onBallRemoved 正常结算
-        if (s.state == State.CHARGING) net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(player, SKILL_ID, s.castId);
+        if (s.state == State.CHARGING) SkillCooldowns.cancelled(player, SKILL_ID, s.castId);
         if (s.orb != null && s.orb.isAliveOrActive()) {
             s.orb.discard();
         }
@@ -213,13 +218,13 @@ public final class FluorescentTidalManager {
 
     /** 蓄力期间移动速度 -50%。 */
     private static void applyChargeSpeed(ServerPlayerEntity player, boolean apply) {
-        var attr = player.getAttributeInstance(net.minecraft.entity.attribute.EntityAttributes.GENERIC_MOVEMENT_SPEED);
+        var attr = player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
         if (attr == null) return;
         attr.removeModifier(CHARGE_SPEED_UUID);
         if (apply) {
-            attr.addTemporaryModifier(new net.minecraft.entity.attribute.EntityAttributeModifier(
+            attr.addTemporaryModifier(new EntityAttributeModifier(
                     CHARGE_SPEED_UUID, BAL.d("charge_speed_penalty", CHARGE_SPEED_PENALTY),
-                    net.minecraft.entity.attribute.EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+                EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         }
     }
 
@@ -229,7 +234,7 @@ public final class FluorescentTidalManager {
             Session s = SESSIONS.get(p.getUuid());
             if (s == null || !s.pendingCd) continue;
             s.pendingCd = false;
-            net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ended(p, SKILL_ID, s.castId);
+            SkillCooldowns.ended(p, SKILL_ID, s.castId);
             PowerUtils.setResourceValueAndSync(p, TIDAL_STATE, 0);
         }
     }
@@ -239,11 +244,11 @@ public final class FluorescentTidalManager {
         if (session == null) return;
         if (session.owner != null) {
             cleanup(session.owner, session);
-            net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(session.owner, SKILL_ID, session.castId);
+            SkillCooldowns.cancelled(session.owner, SKILL_ID, session.castId);
         } else if (session.orb != null) session.orb.discard();
     }
 
     public static void clearAll() {
-        for (UUID uuid : java.util.List.copyOf(SESSIONS.keySet())) onPlayerDisconnect(uuid);
+        for (UUID uuid : List.copyOf(SESSIONS.keySet())) onPlayerDisconnect(uuid);
     }
 }

@@ -1,26 +1,29 @@
 package net.jackcooper.shapeShifterCurseAddon.loot;
 
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.spell.ArcaneAnalysis;
+import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpellRegistry;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.WorldRuneState;
 import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventory;
+import net.minecraft.item.ItemStack;
 import net.minecraft.loot.LootPool;
 import net.minecraft.loot.condition.RandomChanceLootCondition;
 import net.minecraft.loot.entry.ItemEntry;
+import net.minecraft.loot.entry.LootPoolEntry;
 import net.minecraft.loot.function.SetCustomDataLootFunction;
 import net.minecraft.loot.provider.number.ConstantLootNumberProvider;
+import net.minecraft.nbt.NbtCompound;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.ItemScatterer;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
-import net.jackcooper.shapeShifterCurseAddon.spell.ArcaneAnalysis;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellRegistry;
-import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.item.ItemStack;
+
+import java.util.ArrayList;
 
 /**
  * 魔法卷轴的自然宝箱生成（jackcooper）。各法术卷轴等级固定 1-5 级，<b>不可升级</b>，
@@ -111,7 +114,7 @@ public final class MagicScrollLoot {
 
 	// 1.20.1 中 SetCustomDataLootFunction.builder(NbtCompound) 是唯一可用重载（@Deprecated 但无替代，同 StoryBookLoot）
 	@SuppressWarnings("deprecation")
-	private static net.minecraft.loot.entry.LootPoolEntry.Builder<?> scrollEntry(String spellPath, int level, int weight) {
+    private static LootPoolEntry.Builder<?> scrollEntry(String spellPath, int level, int weight) {
 		NbtCompound nbt = net.jackcooper.shapeShifterCurseAddon.util.ItemNbt.getOrNew(createNaturalScroll(spellPath, level));
 		return ItemEntry.builder(SscAddon.MAGIC_SCROLL)
 				.apply(SetCustomDataLootFunction.builder(nbt))
@@ -159,7 +162,7 @@ public final class MagicScrollLoot {
 		if (world.random.nextFloat() >= chance) return;
 		ItemStack scroll = createNaturalScroll(spell, 1);
 		if (scroll.isEmpty()) return;
-		var empty = new java.util.ArrayList<Integer>();
+        var empty = new ArrayList<Integer>();
 		for (int slot = 0; slot < inventory.size(); slot++) {
 			if (inventory.getStack(slot).isEmpty()) empty.add(slot);
 		}

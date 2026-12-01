@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
+import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityTypeBuilder;
 import net.minecraft.entity.EntityDimensions;
 import net.minecraft.entity.EntityType;
@@ -74,6 +75,6 @@ public final class RegAddonEntities {
 
 	public static void init() {
 		OrcafisSounds.init();
-		net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ORCAFIS, OrcafisEntity.attributes());
+        FabricDefaultAttributeRegistry.register(ORCAFIS, OrcafisEntity.attributes());
 	}
 }

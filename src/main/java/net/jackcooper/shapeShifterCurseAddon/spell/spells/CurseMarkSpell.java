@@ -1,13 +1,15 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.entity.SpellCurseMarkEntity;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.spell.FormAffinity;
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellBacklash;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneCastContext;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneModifiers;
+import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
@@ -32,7 +34,7 @@ public class CurseMarkSpell extends Spell {
 
     private static int markDuration(ServerPlayerEntity caster, boolean solo, int level) {
         int durationTicks = 160 + (level - 1) * 40;
-        if (!solo) durationTicks = net.jackcooper.shapeShifterCurseAddon.spell.FormAffinity.curseDurationTicks(caster, durationTicks);
+        if (!solo) durationTicks = FormAffinity.curseDurationTicks(caster, durationTicks);
         return RuneCastContext.current().duration(durationTicks, RuneModifiers.Stat.MARK, RuneModifiers.Stat.NEGATIVE);
     }
 

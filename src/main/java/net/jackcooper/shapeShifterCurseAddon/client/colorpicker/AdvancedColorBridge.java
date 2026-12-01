@@ -1,8 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.client.colorpicker;
 
 import me.shedaniel.autoconfig.AutoConfig;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.network.PacketByteBuf;
 import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.ShapeShifterCurseFabric;
 import net.onixary.shapeShifterCurseFabric.config.PlayerCustomConfig;
@@ -10,7 +13,6 @@ import net.onixary.shapeShifterCurseFabric.networking.ModPacketsS2C;
 import net.onixary.shapeShifterCurseFabric.player_form.skin.PlayerSkinComponent;
 import net.onixary.shapeShifterCurseFabric.player_form.skin.RegPlayerSkinComponent;
 import net.onixary.shapeShifterCurseFabric.util.FormTextureUtils;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 高级调色桥接层：与原版 SSC cloth-config 调色字段解耦。
@@ -157,8 +159,8 @@ public final class AdvancedColorBridge {
                 Identifier.of(ShapeShifterCurseFabric.MOD_ID, "update_custom_color"), encodeColors(s));
     }
 
-    public static net.minecraft.network.PacketByteBuf encodeColors(WorkingState s) {
-        net.minecraft.network.PacketByteBuf cbuf = net.fabricmc.fabric.api.networking.v1.PacketByteBufs.create();
+    public static PacketByteBuf encodeColors(WorkingState s) {
+        PacketByteBuf cbuf = PacketByteBufs.create();
         cbuf.writeBoolean(false); // SSC extraData header; colors follow in ABGR order.
         cbuf.writeInt(FormTextureUtils.ARGB2ABGR(s.colorsARGB[IDX_PRIMARY]));
         cbuf.writeInt(FormTextureUtils.ARGB2ABGR(s.colorsARGB[IDX_ACCENT1]));

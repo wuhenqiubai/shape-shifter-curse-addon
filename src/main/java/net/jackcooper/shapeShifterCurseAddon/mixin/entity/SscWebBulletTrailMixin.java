@@ -2,6 +2,7 @@ package net.jackcooper.shapeShifterCurseAddon.mixin.entity;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.jackcooper.shapeShifterCurseAddon.entity.BridgeWebBullet;
 import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.server.world.ServerWorld;
@@ -20,7 +21,7 @@ public abstract class SscWebBulletTrailMixin {
             double x, double y, double z, int count, double dx, double dy, double dz, double speed,
             Operation<Integer> original) {
         WebBullet bullet = (WebBullet) (Object) this;
-        if (!(bullet instanceof net.jackcooper.shapeShifterCurseAddon.entity.BridgeWebBullet)) {
+        if (!(bullet instanceof BridgeWebBullet)) {
             return original.call(world, particle, x, y, z, count, dx, dy, dz, speed);
         }
         if (bullet.isRemoved()) return 0;

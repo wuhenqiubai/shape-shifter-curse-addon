@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.block;
 
+import net.jackcooper.shapeShifterCurseAddon.screen.PotionStorageBoxScreenHandler;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -23,7 +24,8 @@ import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.screen.PotionStorageBoxScreenHandler;
+
+import java.util.List;
 
 /**
  * 药品存储箱方块实体（jackcooper）：专存压缩能量药水（feed_potion）。
@@ -66,14 +68,12 @@ public class PotionStorageBoxBlockEntity extends BlockEntity implements SidedInv
 		int tier = displayTier(totalBottles(be.items));
 		if (tier != be.lastTier) {
 			be.lastTier = tier;
-			if (!world.isClient) {
-				world.updateListeners(pos, state, state, Block.NOTIFY_LISTENERS);
-			}
+            world.updateListeners(pos, state, state, Block.NOTIFY_LISTENERS);
 		}
 	}
 
 	/** 柜内总瓶数（所有槽的堆叠数之和）。 */
-	public static int totalBottles(java.util.List<ItemStack> stacks) {
+    public static int totalBottles(List<ItemStack> stacks) {
 		int total = 0;
 		for (ItemStack s : stacks) {
 			if (!s.isEmpty()) {
@@ -96,6 +96,10 @@ public class PotionStorageBoxBlockEntity extends BlockEntity implements SidedInv
 	public ItemStack getClientStack(int slot) {
 		return clientItems.get(slot);
 	}
+
+    public int getClientDisplayTier() {
+        return displayTier(totalBottles(clientItems));
+    }
 
 	/** 抽取所有「出口方向正对本箱」的相邻漏斗里的能量瓶（仅馈送漏斗，不抽取从本箱取货的漏斗）。 */
 	private void pullFromFeederHoppers(World world, BlockPos boxPos) {
@@ -173,11 +177,7 @@ public class PotionStorageBoxBlockEntity extends BlockEntity implements SidedInv
 		Inventories.readNbt(nbt, items, registryLookup);
 		// 客户端 BE 数据包路径：刷新柜内瓶子渲染镜像
 		clientItems.clear();
-		DefaultedList<ItemStack> mirror = DefaultedList.ofSize(SLOT_COUNT, ItemStack.EMPTY);
-		Inventories.readNbt(nbt, mirror, registryLookup);
-		for (int i = 0; i < SLOT_COUNT && i < mirror.size(); i++) {
-			clientItems.set(i, mirror.get(i));
-		}
+        Inventories.readNbt(nbt, clientItems, registryLookup);
 	}
 
 	// ==================== ScreenHandlerFactory ====================

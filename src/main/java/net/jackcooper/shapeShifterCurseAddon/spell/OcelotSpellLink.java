@@ -5,21 +5,28 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
+import net.jackcooper.shapeShifterCurseAddon.network.NeoNetwork;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.jackcooper.shapeShifterCurseAddon.network.NeoNetwork;
-import java.util.*;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.function.ToLongFunction;
 
 /** Wind movement and Nova's temporary post-nine-lives preparation shortcut. */
 public final class OcelotSpellLink {
     private static final BalanceReader BAL=new BalanceReader("systems.form_casting");
     private record Window(ServerPlayerEntity player,ServerWorld world,long until) {}
     private static final Map<UUID,Window> WINDOWS=new HashMap<>();
-    public static java.util.function.ToLongFunction<PlayerEntity> clientQuickUntil=player->0;
-    public static java.util.function.Predicate<PlayerEntity> clientReleaseLocked=player->false;
+    public static ToLongFunction<PlayerEntity> clientQuickUntil = player -> 0;
+    public static Predicate<PlayerEntity> clientReleaseLocked = player -> false;
     private OcelotSpellLink() {}
     public static boolean wind(PlayerEntity player) {
         return player!=null&&FormUtils.isForm(player,FormIdentifiers.OCELOT_SP);
@@ -27,7 +34,7 @@ public final class OcelotSpellLink {
     public static double walkingMultiplier(){return BAL.d("wind_cast_walking_multiplier",.3);}
     /** Match SSC's actual dry, fed sneak-rush condition rather than treating every crouch as running. */
     public static boolean sneakRush(PlayerEntity player) {
-        return wind(player)&&player.isSneaking()&&player.getFluidHeight(net.minecraft.registry.tag.FluidTags.WATER)<=0
+        return wind(player) && player.isSneaking() && player.getFluidHeight(FluidTags.WATER) <= 0
                 &&player.getHungerManager().getFoodLevel()>=6;
     }
     public static boolean rushing(PlayerEntity player){return wind(player)&&(player.isSprinting()||sneakRush(player));}
@@ -57,7 +64,7 @@ public final class OcelotSpellLink {
             Window old=WINDOWS.get(handler.player.getUuid());
             if(old!=null&&old.player!=handler.player)WINDOWS.remove(handler.player.getUuid(),old);
         });
-        net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup.register((handler,server)->clear(handler.player));
+        PlayerSessionCleanup.register((handler, server) -> clear(handler.player));
         ServerLivingEntityEvents.AFTER_DEATH.register((entity,source)->{if(entity instanceof ServerPlayerEntity player)clear(player);});
         ServerPlayerEvents.AFTER_RESPAWN.register((old,player,alive)->{clear(old);clear(player);});
         ServerLifecycleEvents.SERVER_STOPPED.register(server->WINDOWS.clear());

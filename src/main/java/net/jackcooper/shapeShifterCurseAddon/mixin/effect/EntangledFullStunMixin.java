@@ -1,16 +1,19 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.effect;
 
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.NightmareDreamManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.registry.Registries;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.onixary.shapeShifterCurseFabric.status_effects.EntangledEffectUtils;
 import net.onixary.shapeShifterCurseFabric.status_effects.RegOtherStatusEffects;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
 
 /**
  * 蛛丝结茧定身：任何生物被蜘蛛系裹成茧（获得 ENTANGLED_FULL_EFFECT）的瞬间，
@@ -38,10 +41,10 @@ public class EntangledFullStunMixin {
         int duration = full.getDuration();
         // 食梦魔「入梦」：裹茧者已入梦且目标正是把它打入梦的食梦魔 → 茧 STUN 无效（茧本体仍在，仅免定身 debuff）
         if (owner instanceof LivingEntity livingOwner
-                && net.jackcooper.shapeShifterCurseAddon.ability.NightmareDreamManager.isBlocked(livingOwner, target)) {
+            && NightmareDreamManager.isBlocked(livingOwner, target)) {
             return;
         }
         // 带 source 归因：让 SscAddonLivingEntityMixin 的入梦 debuff 拦截也能按来源归因
-        target.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.STUN), duration, 0, false, false, true), owner);
+        target.addStatusEffect(fromAbility(new StatusEffectInstance(SscAddon.entry(SscAddon.STUN), duration, 0, false, false, true)), owner);
     }
 }

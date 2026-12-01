@@ -6,9 +6,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.TooltipComponentCallback;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.client.tooltip.AddonTooltipFormatter;
 import net.jackcooper.shapeShifterCurseAddon.client.tooltip.SpellIconTooltipComponent;
-import net.jackcooper.shapeShifterCurseAddon.item.InfiniteEnergyPotionItem;
-import net.jackcooper.shapeShifterCurseAddon.item.MagicScrollItem;
-import net.jackcooper.shapeShifterCurseAddon.item.RegAddonItems;
+import net.jackcooper.shapeShifterCurseAddon.item.*;
 import net.jackcooper.shapeShifterCurseAddon.spell.FormationData;
 import net.jackcooper.shapeShifterCurseAddon.spell.FormationElement;
 import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
@@ -30,6 +28,16 @@ import java.util.List;
 
 final class AddonItemRendering {
     private AddonItemRendering() {
+    }
+
+    static void registerPotionColors() {
+        ColorProviderRegistry.ITEM.register((stack, tint) -> {
+            if (tint != 0) return -1;
+            return stack.hasNbt() && stack.getNbt().contains("CustomPotionColor")
+                ? PotionUtil.getColor(stack) : MoonDustReliefItem.COLOR;
+        }, MoonDustReliefItem.VIAL, MoonDustReliefItem.BOTTLE, MoonDustReliefItem.SPLASH);
+        ColorProviderRegistry.ITEM.register((stack, tint) -> tint == 0 ? PotionUtil.getColor(stack) : -1,
+            PotionTestTubes.FILLED);
     }
 
     static void registerTooltips() {

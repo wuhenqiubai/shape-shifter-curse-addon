@@ -1,12 +1,20 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyRules;
+import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext;
+import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.entity.LunarSpiritBoltEntity;
 import net.jackcooper.shapeShifterCurseAddon.entity.LunarSpiritEntity;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.spell.NeoLegacyCasting;
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellBacklash;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneCastContext;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneModifiers;
+import net.minecraft.entity.Entity;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -17,8 +25,6 @@ import net.minecraft.util.Identifier;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-
-import net.minecraft.entity.Entity;
 
 /**
  * 召唤月灵（召唤系，蓝色基底，jackcooper）：召唤月灵协战（L1-2=1只、L3-4=2只、L5=3只），
@@ -46,7 +52,7 @@ public class SummonLunarSpiritSpell extends Spell {
     public SpellBacklash.Effects backlashEffects(ServerPlayerEntity caster, float power, boolean solo, int level) {
         float hit = 0;
         for (int variant = 0; variant < 3; variant++) hit = Math.max(hit,
-                net.jackcooper.shapeShifterCurseAddon.entity.LunarSpiritBoltEntity.damageForVariant(variant));
+            LunarSpiritBoltEntity.damageForVariant(variant));
         return SpellBacklash.Effects.hit(hit);
     }
 
@@ -65,8 +71,11 @@ public class SummonLunarSpiritSpell extends Spell {
 			return;
 		}
 		// 召唤数量：每两级 +1（L1-2=1只、L3-4=2只、L5=3只）
-		int count = net.jackcooper.shapeShifterCurseAddon.spell.NeoLegacyCasting.summonCount(1 + (level - 1) / 2);
-        if (count <= 0) {net.jackcooper.shapeShifterCurseAddon.spell.NeoLegacyCasting.miss();return;}
+        int count = NeoLegacyCasting.summonCount(1 + (level - 1) / 2);
+        if (count <= 0) {
+            NeoLegacyCasting.miss();
+            return;
+        }
 		// 契约容量（阶段 B）：超出容量的旧月灵（最早召唤优先）被新召唤顶替——不拦截施法、
 		// 不扣费失败，满编时自动腾位（计划书 §11.2「替换预览」的服务端等价实现）。
 		// 全维度计数（修复：原先只查施法者周围 128 格，远处月灵不计入可超额存活）
@@ -87,14 +96,14 @@ public class SummonLunarSpiritSpell extends Spell {
 		}
 		int lifeTicks = BAL.i("base_life_ticks", BASE_LIFE_TICKS)
 				+ (level - 1) * BAL.i("life_per_level", LIFE_PER_LEVEL);
-        var creatingCast = net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.current();
-        var boltAnomaly = creatingCast == null ? null : new net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext(
+        var creatingCast = SpellAnomalyHits.current();
+        var boltAnomaly = creatingCast == null ? null : new SpellAnomalyContext(
                 Identifier.of("ssc_addon", "summon_lunar_spirit_bolt"), "summon", level,
-                net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyRules.syntheticAmount("summon_lunar_spirit_bolt", level),
+            AnomalyRules.syntheticAmount("summon_lunar_spirit_bolt", level),
                 creatingCast.casterUUID(), creatingCast.castUUID());
 		for (int i = 0; i < count; i++) {
 			LunarSpiritEntity spirit = new LunarSpiritEntity(
-					net.jackcooper.shapeShifterCurseAddon.SscAddon.LUNAR_SPIRIT_ENTITY, serverWorld);
+                SscAddon.LUNAR_SPIRIT_ENTITY, serverWorld);
 			spirit.setOwnerUuid(caster.getUuid());
 			spirit.ssca$summonAnomaly(boltAnomaly);
 			spirit.setLifeTicks(RuneCastContext.current().duration(lifeTicks,RuneModifiers.Stat.SUMMON_DURATION));

@@ -1,9 +1,14 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration;
+import net.jackcooper.shapeShifterCurseAddon.network.JsonSnapshotSync;
+import net.jackcooper.shapeShifterCurseAddon.network.JsonSnapshotWire;
+import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.jackcooper.shapeShifterCurseAddon.spell.config.SpellConfig;
-import net.jackcooper.shapeShifterCurseAddon.spell.spells.FrostSpikeSpell;
+import net.jackcooper.shapeShifterCurseAddon.spell.spells.*;
 import net.minecraft.resource.ResourceManager;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.JsonHelper;
 
@@ -39,11 +44,48 @@ public final class SpellRegistry implements SimpleSynchronousResourceReloadListe
     private Map<String, String> pendingRaw;
     private Map<String, SpellConfig> pendingConfigs;
 
-    public SpellConfig configFor(String path, SpellConfig fallback) {
-        var configs = net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.isClientThread()
-                ? clientConfigs : serverConfigs;
-        return configs.getOrDefault(path, fallback);
-    }
+	/** 注册所有内置魔法行为类（数值等待 JSON 注入）。
+	 *  按系别聚簇注册（与 {@link FormationElement} 枚举序一致：火→冰→月辉→诅咒→召唤→虚无→空间），
+	 *  创造页「法术」页内同系卷轴紧挨展示；LinkedHashMap 保序（见类注释）。 */
+	public static void init() {
+		// —— 火系（对立冰）——
+        register(new FireBoltSpell());       // 火球术
+        register(new FlameNovaSpell());     // 烈焰新星
+        register(new MeteorSpell());        // 陨火术
+        register(new TaotieSovereignSpell());
+        register(new ExplosionSpell());      // 爆裂魔法（红色单级）
+		// —— 冰系（对立火）——
+		register(new FrostSpikeSpell());                                                        // 冰锥
+        register(new IceBarrageSpell());    // 冰锥齐射
+        register(new FrostNovaSpell());     // 冰霜新星
+        register(new FrostArmorSpell());    // 霜甲术
+		// —— 月辉系（对立诅咒）——
+        register(new MoonlightArrowSpell());  // 月光箭
+        register(new LunarMendSpell());       // 月华治愈
+        register(new LunarVeilSpell());       // 月幕
+        register(new LunarPhaseSpell());      // 月相（按住描边锁定，松手百分比换血）
+		// —— 诅咒系（对立月辉）——
+        register(new CurseMarkSpell());       // 诅咒标记
+        register(new DreadWhisperSpell());    // 恐惧低语
+        register(new CorruptMistSpell());     // 腐蚀之雾
+        register(new WrathMarkSpell());
+		// —— 召唤系（对立虚无）——
+        register(new SummonLunarSpiritSpell()); // 召唤月灵
+        register(new CompanionResonanceSpell()); // 伙伴共鸣
+        register(new BeepSheepSpell());        // 羊了个羊（鸡蛋式咩弹，命中变羊）
+        register(new CalamityPactSpell());
+		// —— 虚无系（对立召唤）——
+        register(new VoidDevourSpell());      // 虚空吞噬
+        register(new VoidErosionSpell());     // 虚空侵蚀
+        register(new FalseWitchcraftSpell());
+        register(new DeathFinaleSpell());
+		// —— 空间系（独立，位移探索向）——
+        register(new SpaceBlinkSpell());      // 空间跳跃
+        register(new SpaceStrideSpell());     // 空间漫步
+        register(new SpaceRecallSpell());     // 空间归途
+        register(new PocketSpaceSpell());     // 随身空间
+        register(new DomainSpell());
+	}
     public synchronized void commitPending() {
         if (pendingConfigs == null) return;
         rawJson = pendingRaw;
@@ -53,12 +95,15 @@ public final class SpellRegistry implements SimpleSynchronousResourceReloadListe
     public synchronized void discardPending() { pendingConfigs = null; pendingRaw = null; }
     public synchronized void clearServer() { discardPending(); serverConfigs = Map.of(); rawJson = Map.of(); }
     public void clearClient() { clientConfigs = Map.of(); }
-    public void sendTo(net.minecraft.server.network.ServerPlayerEntity player) {
-        sendTo(player, false);
+
+    public SpellConfig configFor(String path, SpellConfig fallback) {
+        var configs = BalanceIntegration.isClientThread()
+                ? clientConfigs : serverConfigs;
+        return configs.getOrDefault(path, fallback);
     }
-    public void sendTo(net.minecraft.server.network.ServerPlayerEntity player, boolean force) {
-        net.jackcooper.shapeShifterCurseAddon.network.JsonSnapshotSync.send(player,
-                net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_SPELL_CONFIG_SYNC, getRawJson(), force);
+
+    public void sendTo(ServerPlayerEntity player) {
+        sendTo(player, false);
     }
 
 	public static final SpellRegistry INSTANCE = new SpellRegistry();
@@ -90,48 +135,10 @@ public final class SpellRegistry implements SimpleSynchronousResourceReloadListe
 		return SPELLS.values();
 	}
 
-	/** 注册所有内置魔法行为类（数值等待 JSON 注入）。
-	 *  按系别聚簇注册（与 {@link FormationElement} 枚举序一致：火→冰→月辉→诅咒→召唤→虚无→空间），
-	 *  创造页「法术」页内同系卷轴紧挨展示；LinkedHashMap 保序（见类注释）。 */
-	public static void init() {
-		// —— 火系（对立冰）——
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.FireBoltSpell());       // 火球术
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.FlameNovaSpell());     // 烈焰新星
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.MeteorSpell());        // 陨火术
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.TaotieSovereignSpell());
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.ExplosionSpell());      // 爆裂魔法（红色单级）
-		// —— 冰系（对立火）——
-		register(new FrostSpikeSpell());                                                        // 冰锥
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.IceBarrageSpell());    // 冰锥齐射
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.FrostNovaSpell());     // 冰霜新星
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.FrostArmorSpell());    // 霜甲术
-		// —— 月辉系（对立诅咒）——
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.MoonlightArrowSpell());  // 月光箭
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.LunarMendSpell());       // 月华治愈
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.LunarVeilSpell());       // 月幕
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.LunarPhaseSpell());      // 月相（按住描边锁定，松手百分比换血）
-		// —— 诅咒系（对立月辉）——
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.CurseMarkSpell());       // 诅咒标记
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.DreadWhisperSpell());    // 恐惧低语
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.CorruptMistSpell());     // 腐蚀之雾
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.WrathMarkSpell());
-		// —— 召唤系（对立虚无）——
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.SummonLunarSpiritSpell()); // 召唤月灵
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.CompanionResonanceSpell()); // 伙伴共鸣
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.BeepSheepSpell());        // 羊了个羊（鸡蛋式咩弹，命中变羊）
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.CalamityPactSpell());
-		// —— 虚无系（对立召唤）——
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.VoidDevourSpell());      // 虚空吞噬
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.VoidErosionSpell());     // 虚空侵蚀
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.FalseWitchcraftSpell());
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.DeathFinaleSpell());
-		// —— 空间系（独立，位移探索向）——
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.SpaceBlinkSpell());      // 空间跳跃
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.SpaceStrideSpell());     // 空间漫步
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.SpaceRecallSpell());     // 空间归途
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.PocketSpaceSpell());     // 随身空间
-		register(new net.jackcooper.shapeShifterCurseAddon.spell.spells.DomainSpell());
-	}
+    public void sendTo(ServerPlayerEntity player, boolean force) {
+        JsonSnapshotSync.send(player,
+            SscAddonNetworking.PACKET_SPELL_CONFIG_SYNC, getRawJson(), force);
+    }
 
 	// ---- datapack reload（服务端 / 单人；客机走 applyClientSync 镜像）----
 
@@ -163,7 +170,7 @@ public final class SpellRegistry implements SimpleSynchronousResourceReloadListe
             if (!configs.containsKey(spell.getId().getPath()))
                 throw new IllegalArgumentException("Missing spell config: " + spell.getId());
         }
-        net.jackcooper.shapeShifterCurseAddon.network.JsonSnapshotWire.encode(loaded);
+        JsonSnapshotWire.encode(loaded);
         pendingRaw = Map.copyOf(loaded);
         pendingConfigs = Map.copyOf(configs);
     }

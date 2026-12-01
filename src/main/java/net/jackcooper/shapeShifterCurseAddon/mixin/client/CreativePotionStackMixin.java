@@ -1,15 +1,17 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.client;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.apace100.apoli.component.PowerHolderComponent;
+import net.jackcooper.shapeShifterCurseAddon.item.PotionTestTubes;
+import net.jackcooper.shapeShifterCurseAddon.item.UniversalEnergyPotionItem;
+import net.jackcooper.shapeShifterCurseAddon.item.WitherPotionItem;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.PotionItem;
-import net.jackcooper.shapeShifterCurseAddon.item.PotionTestTubes;
 import net.onixary.shapeShifterCurseFabric.additional_power.ModifyPotionStackPower;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -34,12 +36,12 @@ public class CreativePotionStackMixin {
 		if (PotionTestTubes.hasCustomStackLimit(stack)) {
 			return PotionTestTubes.stackLimit(stack, MinecraftClient.getInstance().player);
 		}
-		if (stack.getItem() instanceof net.jackcooper.shapeShifterCurseAddon.item.WitherPotionItem) {
-			return Math.max(net.jackcooper.shapeShifterCurseAddon.item.WitherPotionItem
+        if (stack.getItem() instanceof WitherPotionItem) {
+            return Math.max(WitherPotionItem
 					.getStackLimitFor(MinecraftClient.getInstance().player), original.call(stack));
 		}
 		// 通用能量药水：与生存物品栏同源，按 ModifyPotionStackPower 抬升拿取上限
-		if (stack.getItem() instanceof net.jackcooper.shapeShifterCurseAddon.item.UniversalEnergyPotionItem) {
+        if (stack.getItem() instanceof UniversalEnergyPotionItem) {
 			PlayerEntity player = MinecraftClient.getInstance().player;
 			if (player != null) {
 				int n = PowerHolderComponent.getPowers(player, ModifyPotionStackPower.class)

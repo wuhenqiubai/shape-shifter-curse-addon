@@ -1,18 +1,22 @@
 package net.jackcooper.shapeShifterCurseAddon.block;
 
-import net.jackcooper.shapeShifterCurseAddon.item.FormationInkItem;
-import net.jackcooper.shapeShifterCurseAddon.item.BlankFormationPaperItem;
-import net.jackcooper.shapeShifterCurseAddon.item.MagicScrollItem;
-import net.jackcooper.shapeShifterCurseAddon.item.FormationItem;
-import net.jackcooper.shapeShifterCurseAddon.item.AnalyzedSpellDiagramItem;
-import net.jackcooper.shapeShifterCurseAddon.spell.*;
-import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.item.*;
 import net.jackcooper.shapeShifterCurseAddon.screen.SpellResearchTableScreenHandler;
+import net.jackcooper.shapeShifterCurseAddon.spell.ArcaneAnalysis;
+import net.jackcooper.shapeShifterCurseAddon.spell.FormationData;
+import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
+import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneScheme;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.SlottedSpellRecipes;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.WorldRuneState;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.Inventories;
+import net.minecraft.inventory.Inventory;
 import net.minecraft.inventory.SidedInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
@@ -22,9 +26,8 @@ import net.minecraft.text.Text;
 import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
-import org.jetbrains.annotations.Nullable;
 import net.onixary.shapeShifterCurseFabric.items.RegCustomItem;
-import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * 法术研究台方块实体（jackcooper）。五槽：0=空白法阵纸、1=油墨、2=月尘（学习耗材）、3=产出、4=月尘纯晶。
@@ -66,20 +69,8 @@ public class SpellResearchTableBlockEntity extends BlockEntity implements NamedS
 		return new SpellResearchTableScreenHandler(syncId, playerInventory, this);
 	}
 
-	// ---- NBT ----
-	@Override
-	public void readNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
-		super.readNbt(nbt, registryLookup);
-		items.clear();
-		Inventories.readNbt(nbt, items, registryLookup);
-		// Keep the old slot indices; only move pending research products into the appended output.
-		if (items.get(SLOT_OUTPUT).isOf(net.jackcooper.shapeShifterCurseAddon.SscAddon.SPELL_FORMATION)
-				&& items.get(SLOT_RESEARCH_OUTPUT).isEmpty()) {
-			items.set(SLOT_RESEARCH_OUTPUT, items.get(SLOT_OUTPUT));
-			items.set(SLOT_OUTPUT, ItemStack.EMPTY);
-		}
-		analysisTicks = Math.max(0, Math.min(ANALYSIS_TICKS, nbt.getInt("AnalysisTicks")));
-		analysisInput = ItemStack.fromNbtOrEmpty(registryLookup, nbt.getCompound("AnalysisInput"));
+    public static AnalysisStatus analysisStatus(Inventory inventory) {
+		return analysisStatus(inventory, inventory instanceof SpellResearchTableBlockEntity table ? table.getAnalysisTicks() : 0);
 	}
 
 	@Override
@@ -96,10 +87,8 @@ public class SpellResearchTableBlockEntity extends BlockEntity implements NamedS
 		return stack.getItem() instanceof MagicScrollItem && ScrollData.getSpell(stack) != null
 				|| stack.getItem() instanceof FormationItem && FormationData.getElement(stack) != null && ArcaneAnalysis.isUnanalyzed(stack);
 	}
-	public static AnalysisStatus analysisStatus(net.minecraft.inventory.Inventory inventory) {
-		return analysisStatus(inventory, inventory instanceof SpellResearchTableBlockEntity table ? table.getAnalysisTicks() : 0);
-	}
-	public static AnalysisStatus analysisStatus(net.minecraft.inventory.Inventory inventory, int ticks) {
+
+    public static AnalysisStatus analysisStatus(Inventory inventory, int ticks) {
 		ItemStack input = inventory.getStack(SLOT_ANALYSIS);
 		Spell spell = ScrollData.getSpell(input);
 		if (!acceptsAnalysisInput(input)) return AnalysisStatus.EMPTY;
@@ -110,6 +99,22 @@ public class SpellResearchTableBlockEntity extends BlockEntity implements NamedS
 		if (ticks == ANALYSIS_TICKS) return AnalysisStatus.COMPLETE;
 		if (!(inventory.getStack(SLOT_PAPER).getItem() instanceof BlankFormationPaperItem)) return AnalysisStatus.NO_PAPER;
 		return AnalysisStatus.READY;
+	}
+
+	// ---- NBT ----
+	@Override
+	public void readNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+		super.readNbt(nbt, registryLookup);
+		items.clear();
+		Inventories.readNbt(nbt, items, registryLookup);
+		// Keep the old slot indices; only move pending research products into the appended output.
+        if (items.get(SLOT_OUTPUT).isOf(SscAddon.SPELL_FORMATION)
+				&& items.get(SLOT_RESEARCH_OUTPUT).isEmpty()) {
+			items.set(SLOT_RESEARCH_OUTPUT, items.get(SLOT_OUTPUT));
+			items.set(SLOT_OUTPUT, ItemStack.EMPTY);
+		}
+		analysisTicks = Math.max(0, Math.min(ANALYSIS_TICKS, nbt.getInt("AnalysisTicks")));
+		analysisInput = ItemStack.fromNbtOrEmpty(registryLookup, nbt.getCompound("AnalysisInput"));
 	}
 	public void advanceAnalysis(WorldRuneState language) {
 		ItemStack input = getStack(SLOT_ANALYSIS);

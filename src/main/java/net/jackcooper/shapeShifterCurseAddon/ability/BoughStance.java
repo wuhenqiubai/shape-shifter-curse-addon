@@ -2,6 +2,7 @@ package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import com.google.common.collect.MapMaker;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
@@ -126,7 +127,7 @@ public final class BoughStance {
                 }
             }
         });
-        net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.COPY_FROM.register(BoughWoodFood::copyOnRespawn);
+        ServerPlayerEvents.COPY_FROM.register(BoughWoodFood::copyOnRespawn);
         ChannelPackets.registerGlobalReceiver(TOGGLE, (server, player, handler, buf, sender) ->
                 server.execute(() -> {
                     if (!canAct(player) || !isBough(player)) return;

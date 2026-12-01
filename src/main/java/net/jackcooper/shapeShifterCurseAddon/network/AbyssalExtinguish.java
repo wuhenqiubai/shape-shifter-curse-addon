@@ -1,18 +1,16 @@
 package net.jackcooper.shapeShifterCurseAddon.network;
 
-import io.github.apace100.apoli.component.PowerHolderComponent;
-import io.github.apace100.apoli.power.PowerTypeRegistry;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.jackcooper.shapeShifterCurseAddon.compat.MoistureWaterRecovery;
 import net.jackcooper.shapeShifterCurseAddon.ability.AxolotlTailFlint;
+import net.jackcooper.shapeShifterCurseAddon.compat.MoistureWaterRecovery;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
+
 import java.util.Map;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class AbyssalExtinguish {
     public static final Identifier REQUEST = Identifier.of("ssc_addon", "abyssal_extinguish");
@@ -26,8 +24,7 @@ public final class AbyssalExtinguish {
 
     public static Identifier powerForForm(PlayerEntity player) {
         if (AxolotlTailFlint.STATE.get(player).suppressesExtinguish()) return null;
-        var form = FormUtils.getCurrentForm(player);
-        var id = form == null ? null : form.getFormID();
+        var id = FormUtils.getCurrentFormId(player);
         return id == null ? null : FORM_POWERS.get(FormIdMigration.canonical(id));
     }
 
@@ -39,9 +36,7 @@ public final class AbyssalExtinguish {
     private static void extinguish(ServerPlayerEntity player) {
         if (!player.isAlive() || !player.isOnFire() || player.getAir() < COST) return;
         var powerId = powerForForm(player);
-        if (powerId == null || !PowerTypeRegistry.contains(powerId)) return;
-        var power = PowerHolderComponent.KEY.get(player).getPower(PowerTypeRegistry.get(powerId));
-        if (power == null || !power.isActive()) return;
+        if (powerId == null || !PowerUtils.isActive(player, powerId)) return;
 
         player.extinguish();
         if (!player.isOnFire()) {

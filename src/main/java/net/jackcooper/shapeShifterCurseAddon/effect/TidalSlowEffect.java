@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.effect;
 
+import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.AttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
@@ -58,7 +59,7 @@ public class TidalSlowEffect extends StatusEffect {
     public boolean applyUpdateEffect(LivingEntity entity, int amplifier) {
         // 偶发水滴粒子提示（与脚底青蓝粒子互补）
         if (entity.getWorld() instanceof ServerWorld sw) {
-            net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils.spawnParticles(sw,
+            ParticleUtils.spawnParticles(sw,
                     ParticleTypes.DRIPPING_WATER,
                     entity.getX(), entity.getY() + entity.getHeight() / 2.0, entity.getZ(),
                     1, entity.getWidth() / 2.0, entity.getHeight() / 4.0, entity.getWidth() / 2.0, 0.0);

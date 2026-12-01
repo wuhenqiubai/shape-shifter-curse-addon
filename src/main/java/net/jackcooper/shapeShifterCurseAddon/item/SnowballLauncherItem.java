@@ -1,5 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.NbtComponent;
 import net.minecraft.entity.LivingEntity;
@@ -7,6 +9,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.thrown.SnowballEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
@@ -16,8 +19,6 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.util.UseAction;
 import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
 
 import java.util.List;
 
@@ -81,7 +82,7 @@ public class SnowballLauncherItem extends Item {
 
 		if (!world.isClient) {
 			SnowballEntity snowball = new SnowballEntity(world, entity);
-			snowball.setItem(new ItemStack(net.minecraft.item.Items.SNOWBALL));
+            snowball.setItem(new ItemStack(Items.SNOWBALL));
 			// 2.25F velocity
 			snowball.setVelocity(entity, entity.getPitch(), entity.getYaw(), 0.0F, 2.25F, 1.0F);
 			world.spawnEntity(snowball);

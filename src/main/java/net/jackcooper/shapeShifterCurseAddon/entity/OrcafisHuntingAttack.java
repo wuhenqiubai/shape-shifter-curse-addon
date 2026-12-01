@@ -1,32 +1,27 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
-import java.util.HashSet;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.MovementType;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtIntArray;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.nbt.NbtHelper;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.nbt.*;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.RaycastContext;
-import static net.jackcooper.shapeShifterCurseAddon.entity.OrcafisLandAttacks.groundY;
 
+import java.util.*;
+
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
 import static net.jackcooper.shapeShifterCurseAddon.entity.OrcafisEntity.Motion;
+import static net.jackcooper.shapeShifterCurseAddon.entity.OrcafisLandAttacks.groundY;
 
 /** A committed attack keeps its origin, aim and victims even if the target moves or the chunk reloads. */
 final class OrcafisHuntingAttack {
@@ -375,7 +370,7 @@ final class OrcafisHuntingAttack {
         boss.face(forward,24);
         if (tick >= 4 && tick <= BITE_IMPACT && boss.getPos().subtract(focus).horizontalLengthSquared() > 2) {
             double speed = aquatic ? .18 : .11;
-            boss.move(net.minecraft.entity.MovementType.SELF,forward.multiply(speed));
+            boss.move(MovementType.SELF, forward.multiply(speed));
         }
         if (tick != BITE_IMPACT || strikeStarted) return;
         strikeStarted = true;
@@ -397,7 +392,7 @@ final class OrcafisHuntingAttack {
             Vec3d contact = body.contains(start) ? start : body.raycast(start,end).orElse(null);
             if (contact == null) continue;
             if (world.raycast(new RaycastContext(start,player.getBoundingBox().getCenter(),RaycastContext.ShapeType.COLLIDER,
-                    RaycastContext.FluidHandling.NONE,boss)).getType() != net.minecraft.util.hit.HitResult.Type.MISS) continue;
+                RaycastContext.FluidHandling.NONE, boss)).getType() != HitResult.Type.MISS) continue;
             double distance = contact.squaredDistanceTo(start);
             if (distance < nearest) {
                 victim = player;
@@ -430,7 +425,7 @@ final class OrcafisHuntingAttack {
             if (!OrcafisWallProfile.touches(age,delta.dotProduct(right),delta.dotProduct(forward),radius,origin.y,player.getBoundingBox())) continue;
             wallHits.put(player.getUuid(),tick+20);
             player.damage(world.getDamageSources().mobAttack(boss),13);
-            player.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS,40,0));
+            player.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.SLOWNESS, 40, 0)));
         }
     }
 

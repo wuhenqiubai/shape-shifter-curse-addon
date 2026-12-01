@@ -3,16 +3,14 @@ package net.jackcooper.shapeShifterCurseAddon.anomaly;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
+
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
 
 /** Data-pack configuration parsed once; damage/impact paths only index immutable snapshots. */
 public final class AnomalyRules implements SimpleSynchronousResourceReloadListener {
@@ -45,7 +43,10 @@ public final class AnomalyRules implements SimpleSynchronousResourceReloadListen
     public static double domainPulse() { return amount("domain_pulse", 1); }
     public static int domainPulseTicks() { return server.pulseTicks(); }
     public static String snapshotJson() { return server.json(); }
-    public static void onReload(Runnable listener) { RELOAD_LISTENERS.add(java.util.Objects.requireNonNull(listener)); }
+
+    public static void onReload(Runnable listener) {
+        RELOAD_LISTENERS.add(Objects.requireNonNull(listener));
+    }
 
     /** The network adapter invokes this on its client thread after checking the connection/dimension. */
     public static void acceptClientSnapshot(String json) { client = parse(json); }

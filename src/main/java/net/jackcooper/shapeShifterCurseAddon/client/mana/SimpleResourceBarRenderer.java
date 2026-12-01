@@ -7,16 +7,17 @@ package net.jackcooper.shapeShifterCurseAddon.client.mana;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.jackcooper.shapeShifterCurseAddon.client.hud.HudScaling;
 import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonConfig;
+import net.jackcooper.shapeShifterCurseAddon.util.ClientResourceCache;
+import net.jackcooper.shapeShifterCurseAddon.util.ManaBarPos;
+import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Pair;
-import net.jackcooper.shapeShifterCurseAddon.util.ClientResourceCache;
-import net.jackcooper.shapeShifterCurseAddon.util.ManaBarPos;
-import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 import net.onixary.shapeShifterCurseFabric.util.UIPositionUtils;
 
 /**
@@ -34,7 +35,7 @@ import net.onixary.shapeShifterCurseFabric.util.UIPositionUtils;
  * {@link #requirePower()}（默认 false = 资源为空时隐藏，与旧实现一致）。</p>
  */
 @Environment(EnvType.CLIENT)
-public abstract class SimpleResourceBarRenderer implements net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback {
+public abstract class SimpleResourceBarRenderer implements HudRenderCallback {
 	private static final MinecraftClient MC = MinecraftClient.getInstance();
 
 	/** 资源 power id。 */

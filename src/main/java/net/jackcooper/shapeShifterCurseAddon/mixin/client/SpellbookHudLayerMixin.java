@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.client;
 
+import net.jackcooper.shapeShifterCurseAddon.client.NeoClient;
 import net.jackcooper.shapeShifterCurseAddon.client.hud.SpellbookHudRenderer;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -16,6 +17,6 @@ public abstract class SpellbookHudLayerMixin {
         target = "Lnet/minecraft/client/gui/hud/ChatHud;render(Lnet/minecraft/client/gui/DrawContext;IIIZ)V"))
     private void ssca$spellbookBeforeChat(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
         SpellbookHudRenderer.renderBeforeChat(context, MinecraftClient.getInstance().getRenderTickCounter());
-        net.jackcooper.shapeShifterCurseAddon.client.NeoClient.renderPixelBarBeforeChat(context, tickCounter.getTickDelta(true));
+        NeoClient.renderPixelBarBeforeChat(context, tickCounter.getTickDelta(true));
     }
 }

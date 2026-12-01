@@ -1,6 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.power;
 
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.data.ApoliDataTypes;
 import io.github.apace100.apoli.power.Active;
 import io.github.apace100.apoli.power.ActiveCooldownPower;
@@ -10,11 +10,28 @@ import io.github.apace100.apoli.power.factory.PowerFactory;
 import io.github.apace100.apoli.util.HudRender;
 import io.github.apace100.calio.data.SerializableData;
 import io.github.apace100.calio.data.SerializableDataTypes;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.BatDesmodusBloodThirst;
+import net.jackcooper.shapeShifterCurseAddon.ability.NpcCombatEnhancements;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownHolder;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
+import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals;
+import net.jackcooper.shapeShifterCurseAddon.network.visual.recipes.MistFormRecipes;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.damage.DamageTypes;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -23,24 +40,13 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
-import io.github.apace100.apoli.component.PowerHolderComponent;
-import net.minecraft.entity.player.PlayerEntity;
 import net.onixary.shapeShifterCurseFabric.additional_power.BatBlockAttachPower;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration;
-import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager;
-import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals;
-import net.jackcooper.shapeShifterCurseAddon.network.visual.recipes.MistFormRecipes;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
-
 import virtuoel.pehkui.api.ScaleTypes;
 
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.nio.charset.StandardCharsets;
 
 /**
  * 幽雾化形 - 吸血蝙蝠形态核心主动技能。
@@ -50,12 +56,14 @@ import java.nio.charset.StandardCharsets;
  * 雾化满 1 秒后再次按主动键可凝聚爆破；被 sp悦灵 净化（PURIFIED）会立即中断雾化并进入冷却。
  * 全部状态判定与计时均在服务端执行，保证多人/主客机一致性。
  */
-public class MistFormAbilityPower extends ActiveCooldownPower implements net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownHolder {
+public class MistFormAbilityPower extends ActiveCooldownPower implements SkillCooldownHolder {
+    private static final BalanceReader BALANCE = new BalanceReader("abilities.bat_mist_burst");
+
     private long cooldownCastId = -1;
 
 
 	private final int effectDuration; // 雾化持续 tick
-	private final net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec spec;
+    private final SkillCooldownSpec spec;
 	// 基于服务端世界时间的内部冷却，避免多人环境下计时漂移
 	private long internalCooldownEndTime = 0L;
 	private boolean wasMist = false;
@@ -66,15 +74,35 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 	private static final float AOE_DAMAGE = 12.0f;    // 默认：爆破伤害
 	private static final double AOE_KNOCKBACK = 1.0;  // 默认：击退强度
 
+	public MistFormAbilityPower(PowerType<?> type, LivingEntity entity, int effectDuration, HudRender hudRender, Active.Key key,
+                                SkillCooldownSpec spec) {
+		super(type, entity, Math.max(1, spec.cooldown()), hudRender, (e) -> {
+		});
+		this.effectDuration = effectDuration;
+		this.spec = spec;
+		this.setKey(key);
+		this.setTicking(true);
+	}
+
 	// 阶段 4：服务端权威快照读取（快照未初始化回退默认常量；balance 数据包可覆盖）。
 	// ⚠ 蓄力中重载不换时长：本次爆破的全链路（效果时长/进度计算/判定）都读同一方法，
 	// 已开始的蓄力沿旧值走完（效果实例携带着旧时长），下次蓄力用新值。快照读取无缓存，
 	// 不存在「本次结算用旧半径」的滞留——半径/伤害在结算瞬间读当前快照（文档 §7 引导锁定语义）。
-	private static int mistBurstDelay() { var s = BalanceIntegration.currentSnapshot(); return s != null ? (int) s.getInt("abilities.bat_mist_burst", "min_delay_ticks") : MIST_BURST_DELAY; }
-	private static int chargeDuration() { var s = BalanceIntegration.currentSnapshot(); return s != null ? (int) s.getInt("abilities.bat_mist_burst", "charge_ticks") : CHARGE_DURATION; }
-	private static double aoeRadius() { var s = BalanceIntegration.currentSnapshot(); return s != null ? s.getDouble("abilities.bat_mist_burst", "radius") : AOE_RADIUS; }
-	private static float aoeDamage() { var s = BalanceIntegration.currentSnapshot(); return s != null ? (float) s.getDouble("abilities.bat_mist_burst", "damage") : AOE_DAMAGE; }
-	private static double aoeKnockback() { var s = BalanceIntegration.currentSnapshot(); return s != null ? s.getDouble("abilities.bat_mist_burst", "knockback") : AOE_KNOCKBACK; }
+    private static int mistBurstDelay() {
+        return BALANCE.i("min_delay_ticks", MIST_BURST_DELAY);
+    }
+
+    private static int chargeDuration() {
+        return BALANCE.i("charge_ticks", CHARGE_DURATION);
+    }
+
+    private static double aoeRadius() {
+        return BALANCE.d("radius", AOE_RADIUS);
+    }
+
+    private static float aoeDamage() {
+        return (float) BALANCE.d("damage", AOE_DAMAGE);
+    }
 	private long mistStartTime = 0L;  // 本次化雾起始时间
 	private boolean charging = false;      // 凝聚爆破蓄力中
 	private long chargeStartTime = 0L;     // 蓄力起始时间
@@ -91,34 +119,28 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 	private static final int BLOOD_BURST_COST = 0;     // 凝聚爆破额外消耗（无消耗）
 	private long lastBloodDrainTime = 0L;               // 上次每秒扣血时间
 
-	public MistFormAbilityPower(PowerType<?> type, LivingEntity entity, int effectDuration, HudRender hudRender, Active.Key key,
-	                           net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec spec) {
-		super(type, entity, Math.max(1, spec.cooldown()), hudRender, (e) -> {
-		});
-		this.effectDuration = effectDuration;
-		this.spec = spec;
-		this.setKey(key);
-		this.setTicking(true);
-	}
-
-	@Override
-	public net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec cooldownSpec() {
-		return spec;
-	}
+    private static double aoeKnockback() {
+        return BALANCE.d("knockback", AOE_KNOCKBACK);
+    }
 
 	public static PowerFactory<Power> createFactory() {
 		return new PowerFactory<>(Identifier.of("ssc_addon", "mist_form"),
-				net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec.addFields(new SerializableData()
+            SkillCooldownSpec.addFields(new SerializableData()
 						.add("duration", SerializableDataTypes.INT, 90)
 						.add("hud_render", ApoliDataTypes.HUD_RENDER, HudRender.DONT_RENDER)
 						.add("key", ApoliDataTypes.BACKWARDS_COMPATIBLE_KEY, new Active.Key()),
 						200, SkillCastManager.START_ON_END),
 				data -> {
-					var spec = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec.read(data);
+                    var spec = SkillCooldownSpec.read(data);
 					return (type, player) -> new MistFormAbilityPower(type, player, data.getInt("duration"),
 							data.get("hud_render"), data.get("key"), spec);
 				}
 		).allowCondition();
+	}
+
+	@Override
+    public SkillCooldownSpec cooldownSpec() {
+		return spec;
 	}
 
 	private boolean isMist() {
@@ -179,7 +201,7 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 	/** 冷却是否就绪（服务端以统一冷却服务为准） */
 	public boolean isInternalCooldownReady() {
 		if (entity instanceof ServerPlayerEntity sp) {
-			return net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ready(sp, powerIdentifier());
+            return SkillCooldowns.ready(sp, powerIdentifier());
 		}
 		return entity.getWorld().getTime() >= internalCooldownEndTime;
 	}
@@ -188,7 +210,7 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 	private void applyCooldown() {
 		internalCooldownEndTime = entity.getWorld().getTime() + spec.cooldown();
 		if (entity instanceof ServerPlayerEntity serverPlayer) {
-			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.completed(serverPlayer, powerIdentifier(), cooldownCastId);
+            SkillCooldowns.completed(serverPlayer, powerIdentifier(), cooldownCastId);
 		}
 	}
 
@@ -202,9 +224,9 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 	private void enterMist() {
 		// 统一生命周期建档（on_end：雾化结束才起算 CD，§4.2 begin）
 		if (entity instanceof ServerPlayerEntity sp) {
-			if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.begin(sp, powerIdentifier())) return;
-            cooldownCastId = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(sp, powerIdentifier());
-			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.released(sp, powerIdentifier(), cooldownCastId);
+            if (!SkillCooldowns.begin(sp, powerIdentifier())) return;
+            cooldownCastId = SkillCooldowns.currentCastId(sp, powerIdentifier());
+            SkillCooldowns.released(sp, powerIdentifier(), cooldownCastId);
 		}
 		// 进入雾化前解除蝙蝠的右键贴墙附着，避免附着锁定与化雾飞行相互冲突
 		if (entity instanceof PlayerEntity player) {
@@ -282,20 +304,20 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 		List<LivingEntity> targets = serverWorld.getEntitiesByClass(LivingEntity.class, box,
 				living -> living != entity && living.isAlive() && !living.isRemoved() && !living.isSpectator());
 		// 收集真正命中（非白名单）的目标，供血渴值「凝聚爆破命中 +12/6/3」结算
-		java.util.List<LivingEntity> hitTargets = new java.util.ArrayList<>();
+        List<LivingEntity> hitTargets = new ArrayList<>();
 		for (LivingEntity target : targets) {
 			if (entity.squaredDistanceTo(target) > radiusSq) continue;
 			// 默认白名单：受保护个体（玩家及其宠物/召唤物）不受伤害与击退
 			if (entity instanceof ServerPlayerEntity serverPlayer && WhitelistUtils.isProtected(serverPlayer, target)) {
 				continue;
 			}
-			target.damage(source, net.jackcooper.shapeShifterCurseAddon.ability.NpcCombatEnhancements.scale(entity, target, aoeDamage(), "desmodus_skill_damage", 2.0));
+            target.damage(source, NpcCombatEnhancements.scale(entity, target, aoeDamage(), "desmodus_skill_damage", 2.0));
 			// 从玩家位置向外击退
 			target.takeKnockback(aoeKnockback(), entity.getX() - target.getX(), entity.getZ() - target.getZ());
 			hitTargets.add(target);
 		}
 		if (entity instanceof ServerPlayerEntity serverPlayer && !hitTargets.isEmpty()) {
-			net.jackcooper.shapeShifterCurseAddon.ability.BatDesmodusBloodThirst
+            BatDesmodusBloodThirst
 					.onSkillHit(serverPlayer, hitTargets);
 		}
 		// 爆破粒子与音效
@@ -463,7 +485,7 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 				// 雾血每秒消耗已取消（BLOOD_PER_SECOND_COST=0）；若后续要恢复可以在这里重新加回「扣血 + 耀尽强退」逻辑
 				// 最高血渴档位：血雾光环每秒对周围 2 格内非白名单生物造成 2 点伤害，每命中一次回吸血蝙蝠 2 点生命
 				if (entity instanceof ServerPlayerEntity sp
-						&& net.jackcooper.shapeShifterCurseAddon.ability.BatDesmodusBloodThirst.getStage(sp) == 3) {
+                    && BatDesmodusBloodThirst.getStage(sp) == 3) {
 					Box aura = entity.getBoundingBox().expand(2.0, 2.0, 2.0);
 					double auraSq = 2.0 * 2.0;
 					DamageSource auraSrc = entity.getDamageSources().create(DamageTypes.MAGIC, null, sp);
@@ -472,12 +494,12 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 					for (LivingEntity t : auraTargets) {
 						if (entity.squaredDistanceTo(t) > auraSq) continue;
 						if (WhitelistUtils.isProtected(sp, t)) continue;
-						net.jackcooper.shapeShifterCurseAddon.ability.BatDesmodusBloodThirst.SUPPRESS_OUTGOING_BUFF.set(true);
+                        BatDesmodusBloodThirst.SUPPRESS_OUTGOING_BUFF.set(true);
 						boolean dealt;
 						try {
-							dealt = t.damage(auraSrc, net.jackcooper.shapeShifterCurseAddon.ability.NpcCombatEnhancements.scale(entity, t, 2.0f, "desmodus_skill_damage", 2.0));
+                            dealt = t.damage(auraSrc, NpcCombatEnhancements.scale(entity, t, 2.0f, "desmodus_skill_damage", 2.0));
 						} finally {
-							net.jackcooper.shapeShifterCurseAddon.ability.BatDesmodusBloodThirst.SUPPRESS_OUTGOING_BUFF.set(false);
+                            BatDesmodusBloodThirst.SUPPRESS_OUTGOING_BUFF.set(false);
 						}
 						if (dealt) {
 							sp.heal(2.0f);
@@ -510,8 +532,8 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 
 	@Override
 	public void onUse() {
-        if (entity instanceof net.minecraft.server.network.ServerPlayerEntity syncPlayer
-                && !net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.isPlayerReady(syncPlayer)) return;
+        if (entity instanceof ServerPlayerEntity syncPlayer
+            && !BalanceIntegration.isPlayerReady(syncPlayer)) return;
 		if (entity == null || entity.getWorld().isClient) return;
 		// 净化期间禁止施放
 		if (entity.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) return;

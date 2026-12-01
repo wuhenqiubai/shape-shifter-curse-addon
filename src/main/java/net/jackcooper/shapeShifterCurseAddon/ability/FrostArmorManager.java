@@ -1,25 +1,32 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.damage.DamageTypes;
 import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
-import net.minecraft.particle.ParticleTypes;
 import net.minecraft.util.Identifier;
 
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
+
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
 
 /**
  * 寒棘狐被动「寒棘护体」：棘甲 + 反刺（服务端权威，多人一致）。
@@ -66,8 +73,8 @@ public final class FrostArmorManager {
 	/** 是否为「生物近战命中」：攻击者是活体且伤害源为近战系（玩家普攻 / 生物近战）。 */
 	public static boolean isMeleeHit(DamageSource source) {
 		Entity attacker = source.getAttacker();
-		if (!(attacker instanceof LivingEntity) || !(attacker instanceof net.minecraft.entity.mob.MobEntity)
-				&& !(attacker instanceof net.minecraft.entity.player.PlayerEntity)) {
+        if (!(attacker instanceof LivingEntity) || !(attacker instanceof MobEntity)
+            && !(attacker instanceof PlayerEntity)) {
 			return false;
 		}
 		return source.isOf(DamageTypes.PLAYER_ATTACK)
@@ -118,11 +125,11 @@ public final class FrostArmorManager {
 			final LivingEntity fAttacker = attacker;
 			sw.getServer().execute(() -> {
 				if (!fAttacker.isAlive() || fAttacker.isRemoved() || WhitelistUtils.isProtected(victim, fAttacker)) return;
-				fAttacker.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.FROST_FREEZE), freezeTicks, 0, false, true, true), victim);
+                fAttacker.addStatusEffect(fromAbility(new StatusEffectInstance(SscAddon.entry(SscAddon.FROST_FREEZE), freezeTicks, 0, false, true, true)), victim);
 				// 独立 thorn_burst 源保留寒棘狐归属，供 NPC 伤害加成读取；专属类型阻止反刺递归。
 				fAttacker.damage(fAttacker.getDamageSources().create(
-						net.minecraft.registry.RegistryKey.of(
-							net.minecraft.registry.RegistryKeys.DAMAGE_TYPE,
+                    RegistryKey.of(
+                        RegistryKeys.DAMAGE_TYPE,
 							Identifier.of("ssc_addon", "thorn_burst")),
 						victim), burstDamage);
 			});
@@ -135,8 +142,8 @@ public final class FrostArmorManager {
 					SoundEvents.ENTITY_PLAYER_HURT_FREEZE, SoundCategory.PLAYERS, 0.7f, 1.0f);
 		} else {
 			// 叠层反馈：缓慢 I 2.5s（随层递增显示）+ 少量雪花粒子
-			attacker.addStatusEffect(new StatusEffectInstance(
-					net.minecraft.entity.effect.StatusEffects.SLOWNESS, 50, 0, false, true, true), victim);
+            attacker.addStatusEffect(fromAbility(new StatusEffectInstance(
+                StatusEffects.SLOWNESS, 50, 0, false, true, true)), victim);
 			sw.spawnParticles(ParticleTypes.SNOWFLAKE,
 					attacker.getX(), attacker.getBodyY(0.5), attacker.getZ(), 5, 0.2, 0.3, 0.2, 0.02);
 		}

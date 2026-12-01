@@ -1,22 +1,23 @@
 package net.jackcooper.shapeShifterCurseAddon.action;
 
+import io.github.apace100.apoli.power.factory.action.ActionFactory;
 import io.github.apace100.calio.data.SerializableData;
 import net.jackcooper.shapeShifterCurseAddon.network.DecorationParticleScope;
 import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals;
 import net.minecraft.entity.Entity;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.Pair;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.additional_power.SpawnParticlesInCircleAction;
 
 import java.util.function.Predicate;
 
 /** Parametric circles are opt-in for SSCA data; SSC and third-party actions remain untouched. */
 public final class SpawnCircleVisualAction {
-    public static io.github.apace100.apoli.power.factory.action.ActionFactory<Entity> getFactory() {
-        return new io.github.apace100.apoli.power.factory.action.ActionFactory<>(
+    public static ActionFactory<Entity> getFactory() {
+        return new ActionFactory<>(
                 Identifier.of("ssc_addon", "spawn_particles_in_circle"),
                 SpawnParticlesInCircleAction.getFactory().getSerializableData(), SpawnCircleVisualAction::action);
     }

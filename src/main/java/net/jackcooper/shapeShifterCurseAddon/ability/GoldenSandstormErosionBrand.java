@@ -1,37 +1,36 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.compat.GoldenSandstormPerks;
+import net.jackcooper.shapeShifterCurseAddon.item.ErosionSandPrismItem;
+import net.jackcooper.shapeShifterCurseAddon.item.WitheredSandRingItem;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink;
+import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
+import net.jackcooper.shapeShifterCurseAddon.util.*;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.damage.DamageType;
+import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
-import net.minecraft.entity.damage.DamageType;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
 import net.minecraft.util.math.Vec3d;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.compat.GoldenSandstormPerks;
-import net.jackcooper.shapeShifterCurseAddon.item.ErosionSandPrismItem;
-import net.jackcooper.shapeShifterCurseAddon.item.WitheredSandRingItem;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 金沙岚SP - 侵蚀烙印（被动标记系统）
@@ -135,7 +134,7 @@ public class GoldenSandstormErosionBrand {
 	 * 该方法由 SscAddonActions 的 erosion_brand_hit biEntity action 触发
 	 */
 	public static void onPlayerAttack(ServerPlayerEntity player, LivingEntity target) {
-		if (net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink.suppressLegacy()) return;
+        if (CourtSpellLink.suppressLegacy()) return;
 		applyBrand(player, target, 1);
 	}
 	public static void onSpellHit(ServerPlayerEntity player, LivingEntity target) {
@@ -151,7 +150,7 @@ public class GoldenSandstormErosionBrand {
 	private static void applyBrand(ServerPlayerEntity player, LivingEntity target, int layers) {
 		if (!FormUtils.isGoldenSandstormSP(player) || !target.isAlive()) return;
 		if (!(player.getWorld() instanceof ServerWorld serverWorld)) return;
-		if (net.jackcooper.shapeShifterCurseAddon.spell.DomainManager.blocksTargeting(player, target)) return;
+        if (DomainManager.blocksTargeting(player, target)) return;
 		// 近战攻击不检查白名单（允许对白名单目标叠标记）
 		// 白名单仅限制扩散和引爆的叠标记
 
@@ -307,7 +306,7 @@ public class GoldenSandstormErosionBrand {
 			}
 			// Recheck protection before either the full-stack burst or manual settlement.
 			if (WhitelistUtils.isProtected(player, target)) continue;
-			if (net.jackcooper.shapeShifterCurseAddon.spell.DomainManager.blocksTargeting(player, target)) continue;
+            if (DomainManager.blocksTargeting(player, target)) continue;
 
 			// Reserve the mark before damage can reenter through Apoli's hit action.
 			int stacks = state.stacks;
@@ -383,7 +382,7 @@ public class GoldenSandstormErosionBrand {
 
 	/** Consume this player's valid, loaded, non-green layers without running any damage path. */
 	public static int recallAll(ServerPlayerEntity player) {
-		if (!FormUtils.isGoldenSandstormSP(player) || net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard.blocked(player)) return 0;
+        if (!FormUtils.isGoldenSandstormSP(player) || AbilityUseGuard.blocked(player)) return 0;
 		var brands = ACTIVE_BRANDS.get(player.getUuid());
 		if (brands == null || brands.isEmpty()) return 0;
 		var world = player.getServerWorld();
@@ -403,7 +402,7 @@ public class GoldenSandstormErosionBrand {
 				}
 				continue;
 			}
-			if (net.jackcooper.shapeShifterCurseAddon.spell.DomainManager.blocksTargeting(player, target)) continue;
+            if (DomainManager.blocksTargeting(player, target)) continue;
 			if (brands.remove(entry.getKey(), state)) {
 				layers += state.stacks;
 				refreshOtherMarkers(target, player.getUuid());
@@ -472,7 +471,7 @@ public class GoldenSandstormErosionBrand {
 			if (!living.isAlive()) continue;
 			if (living.getUuid().equals(playerUuid) || living.getUuid().equals(excludeUuid)) continue;
 			if (WhitelistUtils.isProtected(player, living)) continue;
-			if (net.jackcooper.shapeShifterCurseAddon.spell.DomainManager.blocksTargeting(player, living)) continue;
+            if (DomainManager.blocksTargeting(player, living)) continue;
 
 			double distSq = living.squaredDistanceTo(center);
 
@@ -746,7 +745,7 @@ public class GoldenSandstormErosionBrand {
 	 */
 	/** 同步标记到目标（owner 作为效果 source，供食梦魔「入梦」debuff/高光拦截归因）。 */
 	private static void updateTargetMarker(LivingEntity target, BrandState state, long currentTick,
-	                                       net.minecraft.server.network.ServerPlayerEntity owner) {
+                                           ServerPlayerEntity owner) {
 		if (state == null || (state.stacks <= 0 && !state.greenState)) {
 			removeAllBrandMarkers(target);
 			return;
@@ -765,7 +764,7 @@ public class GoldenSandstormErosionBrand {
 		}
 		// 先移除所有旧标记，再施加当前层数对应的标记
 		removeAllBrandMarkers(target);
-		net.minecraft.entity.effect.StatusEffect markerEffect = switch (state.stacks) {
+        StatusEffect markerEffect = switch (state.stacks) {
 			case 1 -> SscAddon.EROSION_BRAND_MARKER_1;
 			case 2 -> SscAddon.EROSION_BRAND_MARKER_2;
 			case 3 -> SscAddon.EROSION_BRAND_MARKER_3;

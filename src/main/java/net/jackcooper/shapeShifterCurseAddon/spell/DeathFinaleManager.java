@@ -1,11 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext;
+import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits;
+import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.decoration.ArmorStandEntity;
@@ -19,7 +21,6 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.*;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Server owns both targeting and danger flags. Only successful channel completion deals damage. */
 public final class DeathFinaleManager {
@@ -28,28 +29,9 @@ public final class DeathFinaleManager {
     private static final Set<UUID> VIEWERS = new HashSet<>();
     private static final Map<UUID, Set<UUID>> DANGER = new HashMap<>();
 
-    private static final class Sequence {
-        final UUID id = UUID.randomUUID();
-        final UUID owner;
-        final ServerWorld world;
-        final DeathFinaleRules.ChargePosition position;
-        final int duration;
-        final double radius = DeathFinaleRules.RADIUS;
-        int elapsed;
-        long releasedAt = -1;
-        net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext anomaly;
-        Sequence(ServerPlayerEntity player, int duration) {
-            owner = player.getUuid(); world = player.getServerWorld();
-            position = new DeathFinaleRules.ChargePosition(player.getPos());
-            this.duration = duration;
-        }
-        Vec3d center() { return position.center(); }
-    }
-
-    private DeathFinaleManager() {}
     public static void init() {
         ServerTickEvents.END_SERVER_TICK.register(DeathFinaleManager::tick);
-        net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup.register((handler, server) -> {
+        PlayerSessionCleanup.register((handler, server) -> {
             ACTIVE.remove(handler.player.getUuid());
             VIEWERS.remove(handler.player.getUuid()); DANGER.remove(handler.player.getUuid());
             sync(server, true);
@@ -57,6 +39,27 @@ public final class DeathFinaleManager {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             ACTIVE.clear(); VIEWERS.clear(); DANGER.clear();
         });
+    }
+
+    private DeathFinaleManager() {}
+
+    public static void release(ServerPlayerEntity caster, float power, UUID refundId, int exp) {
+        Sequence s = ACTIVE.get(caster.getUuid());
+        if (s == null || s.releasedAt >= 0 || s.elapsed < s.duration || caster.getWorld() != s.world
+                || !s.position.follow(caster.getPos(),OcelotSpellLink.wind(caster))) return;
+        s.releasedAt = s.world.getTime();
+        s.anomaly = SpellAnomalyHits.current();
+        // No falloff and no block explosion. Re-evaluate targets at completion, not at the start.
+        for (LivingEntity target : s.world.getEntitiesByClass(LivingEntity.class,
+                Box.of(s.center(), s.radius * 2, s.radius * 2, s.radius * 2), e -> eligible(s, caster, e))) {
+            if (SpellHitHelper.projectileHit(caster, target, power, FormationElement.VOID, refundId, exp,s.anomaly)
+                    == SpellHitHelper.HitResult.HIT) exp = 0;
+        }
+        AddonSoundRange.play(s.world, null, s.center().x, s.center().y, s.center().z, SoundEvents.ENTITY_WARDEN_SONIC_BOOM,
+                SoundCategory.PLAYERS, 2f, 0.65f);
+        AddonSoundRange.play(s.world, null, s.center().x, s.center().y, s.center().z, SoundEvents.BLOCK_RESPAWN_ANCHOR_DEPLETE.value(),
+                SoundCategory.PLAYERS, 1.5f, 0.6f);
+        sync(caster.getServer(), true);
     }
 
     public static void begin(ServerPlayerEntity caster, int duration) {
@@ -101,23 +104,22 @@ public final class DeathFinaleManager {
         return !target.isInvulnerableTo(SpellDamageSource.of(s.world.getDamageSources(), owner));
     }
 
-    public static void release(ServerPlayerEntity caster, float power, UUID refundId, int exp) {
-        Sequence s = ACTIVE.get(caster.getUuid());
-        if (s == null || s.releasedAt >= 0 || s.elapsed < s.duration || caster.getWorld() != s.world
-                || !s.position.follow(caster.getPos(),OcelotSpellLink.wind(caster))) return;
-        s.releasedAt = s.world.getTime();
-        s.anomaly=net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.current();
-        // No falloff and no block explosion. Re-evaluate targets at completion, not at the start.
-        for (LivingEntity target : s.world.getEntitiesByClass(LivingEntity.class,
-                Box.of(s.center(), s.radius * 2, s.radius * 2, s.radius * 2), e -> eligible(s, caster, e))) {
-            if (SpellHitHelper.projectileHit(caster, target, power, FormationElement.VOID, refundId, exp,s.anomaly)
-                    == SpellHitHelper.HitResult.HIT) exp = 0;
+    private static final class Sequence {
+        final UUID id = UUID.randomUUID();
+        final UUID owner;
+        final ServerWorld world;
+        final DeathFinaleRules.ChargePosition position;
+        final int duration;
+        final double radius = DeathFinaleRules.RADIUS;
+        int elapsed;
+        long releasedAt = -1;
+        SpellAnomalyContext anomaly;
+        Sequence(ServerPlayerEntity player, int duration) {
+            owner = player.getUuid(); world = player.getServerWorld();
+            position = new DeathFinaleRules.ChargePosition(player.getPos());
+            this.duration = duration;
         }
-        AddonSoundRange.play(s.world, null, s.center().x, s.center().y, s.center().z, SoundEvents.ENTITY_WARDEN_SONIC_BOOM,
-                SoundCategory.PLAYERS, 2f, 0.65f);
-        AddonSoundRange.play(s.world, null, s.center().x, s.center().y, s.center().z, SoundEvents.BLOCK_RESPAWN_ANCHOR_DEPLETE.value(),
-                SoundCategory.PLAYERS, 1.5f, 0.6f);
-        sync(caster.getServer(), true);
+        Vec3d center() { return position.center(); }
     }
 
     private static void tick(MinecraftServer server) {

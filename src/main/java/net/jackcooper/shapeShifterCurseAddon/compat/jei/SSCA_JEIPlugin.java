@@ -1,29 +1,39 @@
 package net.jackcooper.shapeShifterCurseAddon.compat.jei;
 
-import mezz.jei.api.*;
-import mezz.jei.api.constants.*;
+import mezz.jei.api.IModPlugin;
+import mezz.jei.api.constants.RecipeTypes;
+import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
+import mezz.jei.api.gui.handlers.IGuiProperties;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
-import mezz.jei.api.recipe.*;
+import mezz.jei.api.ingredients.subtypes.IIngredientSubtypeInterpreter;
+import mezz.jei.api.recipe.IFocusGroup;
+import mezz.jei.api.recipe.RecipeIngredientRole;
+import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.registration.*;
-import net.jackcooper.shapeShifterCurseAddon.block.RegAddonBlocks;
-import net.jackcooper.shapeShifterCurseAddon.compat.recipeviewer.SscViewerRecipes;
-import net.jackcooper.shapeShifterCurseAddon.compat.recipeviewer.SscViewerRecipes.*;
-import net.jackcooper.shapeShifterCurseAddon.compat.recipeviewer.SscViewerRecipes.Process;
-import net.jackcooper.shapeShifterCurseAddon.item.PotionTestTubes;
-import net.jackcooper.shapeShifterCurseAddon.item.PortableMoisturizerItem;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.recipe.UpgradeMoisturizerRecipe;
 import mezz.jei.api.runtime.IJeiRuntime;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.block.RegAddonBlocks;
+import net.jackcooper.shapeShifterCurseAddon.client.screen.SlottedFormationScreen;
+import net.jackcooper.shapeShifterCurseAddon.compat.recipeviewer.SscViewerRecipes;
+import net.jackcooper.shapeShifterCurseAddon.compat.recipeviewer.SscViewerRecipes.Crafting;
+import net.jackcooper.shapeShifterCurseAddon.compat.recipeviewer.SscViewerRecipes.Process;
+import net.jackcooper.shapeShifterCurseAddon.item.PortableMoisturizerItem;
+import net.jackcooper.shapeShifterCurseAddon.item.PotionTestTubes;
+import net.jackcooper.shapeShifterCurseAddon.recipe.UpgradeMoisturizerRecipe;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.item.*;
-import net.minecraft.screen.*;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.screen.CraftingScreenHandler;
+import net.minecraft.screen.PlayerScreenHandler;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+
 import java.util.List;
 
 /** The Fabric entrypoint also feeds Connector's JEI bridge; a Forge annotation registers it twice. */
@@ -35,10 +45,10 @@ public class SSCA_JEIPlugin implements IModPlugin {
         // Forge packs commonly use JEI 15.20; the newer ISubtypeInterpreter only
         // exists in later JEI releases. This shared API keeps the same subtype key.
         registration.registerSubtypeInterpreter(PotionTestTubes.FILLED,
-                (mezz.jei.api.ingredients.subtypes.IIngredientSubtypeInterpreter<ItemStack>)
+            (IIngredientSubtypeInterpreter<ItemStack>)
                         (stack, context) -> PotionTestTubes.subtypeData(stack).toString());
         registration.registerSubtypeInterpreter(SscAddon.PORTABLE_MOISTURIZER,
-                (mezz.jei.api.ingredients.subtypes.IIngredientSubtypeInterpreter<ItemStack>)
+            (IIngredientSubtypeInterpreter<ItemStack>)
                         (stack, context) -> Integer.toString(PortableMoisturizerItem.getLevel(stack)));
     }
     @Override public void registerExtraIngredients(IExtraIngredientRegistration registration) {
@@ -66,7 +76,7 @@ public class SSCA_JEIPlugin implements IModPlugin {
         registration.addRecipeCatalyst(RegAddonBlocks.ENERGY_BOTTLER, PROCESSING);
     }
 	@Override
-	public void registerGuiHandlers(mezz.jei.api.registration.IGuiHandlerRegistration registration) {
+    public void registerGuiHandlers(IGuiHandlerRegistration registration) {
 		// 绘制法阵界面（FormationResearchScreen）是全屏画布，JEI 物品侧栏会盖住画布。
 		// JEI 机制（反编译核实）：ScreenHelper.getGuiProperties 按「类距离升序 + isInstance」取第一个
 		// 非 null 的 IScreenHandler；JEI 内部给 HandledScreen 注册了兜底（返回 GUI 框矩形），
@@ -74,10 +84,11 @@ public class SSCA_JEIPlugin implements IModPlugin {
 		// JEI 侧栏被挤到屏幕外、无空间显示，等效隐藏。数值全部合法（>0 且 <1e9），
 		// 不会触发 validateGuiProperties 的 error 日志。返回研究台界面后自动恢复。
 		registration.addGuiScreenHandler(
-				net.jackcooper.shapeShifterCurseAddon.client.screen.SlottedFormationScreen.class,
-				screen -> new mezz.jei.api.gui.handlers.IGuiProperties() {
-					@Override public Class<? extends net.minecraft.client.gui.screen.Screen> screenClass() {
-						return net.jackcooper.shapeShifterCurseAddon.client.screen.SlottedFormationScreen.class;
+            SlottedFormationScreen.class,
+            screen -> new IGuiProperties() {
+                @Override
+                public Class<? extends Screen> screenClass() {
+                    return SlottedFormationScreen.class;
 					}
 					@Override public int guiLeft() { return 0; }
 					@Override public int guiTop() { return 0; }

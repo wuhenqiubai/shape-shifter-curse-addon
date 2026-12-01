@@ -3,24 +3,24 @@ package net.jackcooper.shapeShifterCurseAddon.compat.recipeviewer;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.block.EnergyBottlerBlockEntity;
 import net.jackcooper.shapeShifterCurseAddon.block.RegAddonBlocks;
-import net.jackcooper.shapeShifterCurseAddon.item.PortableFridgeItem;
-import net.jackcooper.shapeShifterCurseAddon.item.PortableMoisturizerItem;
-import net.jackcooper.shapeShifterCurseAddon.item.SnowballLauncherItem;
-import net.jackcooper.shapeShifterCurseAddon.item.MoonDustReliefItem;
-import net.jackcooper.shapeShifterCurseAddon.item.PotionTestTubes;
+import net.jackcooper.shapeShifterCurseAddon.item.*;
 import net.jackcooper.shapeShifterCurseAddon.recipe.*;
-import net.minecraft.item.*;
-import net.minecraft.potion.*;
+import net.jackcooper.shapeShifterCurseAddon.util.PotionStacks;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.Potions;
 import net.minecraft.recipe.Recipe;
-import net.minecraft.registry.Registries;
 import net.minecraft.recipe.RecipeManager;
+import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.items.RegCustomItem;
 import net.onixary.shapeShifterCurseFabric.items.RegCustomPotions;
-import net.jackcooper.shapeShifterCurseAddon.util.PotionStacks;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Viewer-neutral examples. Only recipes present in the current recipe manager are advertised. */
 public final class SscViewerRecipes {
@@ -104,7 +104,7 @@ public final class SscViewerRecipes {
                 SnowballLauncherItem.setAmmo(input, 0);
                 ItemStack output = input.copy();
                 SnowballLauncherItem.setAmmo(output, ammo == Items.SNOW_BLOCK ? 8 : 1);
-                result.add(example(entry, net.minecraft.registry.Registries.ITEM.getId(ammo).getPath(), pair(input, new ItemStack(ammo)), output, true, true, "reload"));
+                result.add(example(entry, Registries.ITEM.getId(ammo).getPath(), pair(input, new ItemStack(ammo)), output, true, true, "reload"));
             }
         } else if (recipe instanceof BlizzardTankRechargeRecipe) {
             ItemStack input = new ItemStack(SscAddon.PORTABLE_FRIDGE);

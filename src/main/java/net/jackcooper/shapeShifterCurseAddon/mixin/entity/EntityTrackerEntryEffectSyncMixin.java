@@ -4,6 +4,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.network.packet.s2c.play.EntityStatusEffectS2CPacket;
+import net.minecraft.registry.Registries;
 import net.minecraft.server.network.EntityTrackerEntry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -37,7 +38,7 @@ public abstract class EntityTrackerEntryEffectSyncMixin {
 			for (StatusEffectInstance effect : living.getStatusEffects()) {
 				// Fabric START_TRACKING runs before the spawn packet; retain this post-spawn hook.
 				// Only SSCA-owned effects need our extra tracking synchronization.
-				var id = net.minecraft.registry.Registries.STATUS_EFFECT.getId(effect.getEffectType().value());
+                var id = Registries.STATUS_EFFECT.getId(effect.getEffectType().value());
 				if (id == null || !id.getNamespace().equals("ssc_addon")) continue;
 				player.networkHandler.sendPacket(new EntityStatusEffectS2CPacket(living.getId(), effect, false));
 			}

@@ -1,5 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
+import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext;
+import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.block.BlockState;
@@ -9,6 +11,9 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.DefaultAttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.data.DataTracker;
+import net.minecraft.entity.data.TrackedData;
+import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.mob.Angerable;
 import net.minecraft.entity.mob.MobEntity;
@@ -16,15 +21,13 @@ import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.entity.data.DataTracker;
-import net.minecraft.entity.data.TrackedData;
-import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
@@ -53,11 +56,19 @@ import java.util.UUID;
  * 1 蓝×0.7 伤+缓速 I 3s / 2 绿正常伤+中毒 I 3s。寿命到期粒子消散。</p>
  */
 public class LunarSpiritEntity extends PathAwareEntity implements GeoEntity,
-        net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.SummonedData {
+    SpellAnomalyHits.SummonedData {
 
-    private net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext summonAnomaly;
-    @Override public net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext ssca$summonAnomaly() { return summonAnomaly; }
-    @Override public void ssca$summonAnomaly(net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext context) { summonAnomaly = context; }
+    private SpellAnomalyContext summonAnomaly;
+
+    @Override
+    public SpellAnomalyContext ssca$summonAnomaly() {
+        return summonAnomaly;
+    }
+
+    @Override
+    public void ssca$summonAnomaly(SpellAnomalyContext context) {
+        summonAnomaly = context;
+    }
 
 	/** GeoEntity 动画缓存（GeckoLib 标准）。 */
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -150,7 +161,7 @@ public class LunarSpiritEntity extends PathAwareEntity implements GeoEntity,
 			return;
 		}
 		LunarSpiritBoltEntity bolt = new LunarSpiritBoltEntity(this.getWorld(), this);
-		((net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.ProjectileData)bolt).ssca$anomaly(summonAnomaly);
+        ((SpellAnomalyHits.ProjectileData) bolt).ssca$anomaly(summonAnomaly);
 		bolt.setVariant(getVariant());
 		bolt.setTargetEntity(target);
 		// 发射方向：朝目标方向随机水平偏 ±45°（曲线起点，光弹飞行中自己收拢）
@@ -684,8 +695,8 @@ public class LunarSpiritEntity extends PathAwareEntity implements GeoEntity,
 	@Override
 	public void readCustomDataFromNbt(NbtCompound nbt) {
 		super.readCustomDataFromNbt(nbt);
-        summonAnomaly = nbt.contains("SscaSummonAnomaly", net.minecraft.nbt.NbtElement.COMPOUND_TYPE)
-                ? net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext.read(nbt.getCompound("SscaSummonAnomaly")) : null;
+        summonAnomaly = nbt.contains("SscaSummonAnomaly", NbtElement.COMPOUND_TYPE)
+            ? SpellAnomalyContext.read(nbt.getCompound("SscaSummonAnomaly")) : null;
 		if (nbt.containsUuid("Owner")) {
 			this.ownerUuid = nbt.getUuid("Owner");
 		}

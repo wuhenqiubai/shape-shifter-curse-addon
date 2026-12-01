@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.block.RegAddonBlocks;
 import net.jackcooper.shapeShifterCurseAddon.block.WebMembraneOwners;
@@ -7,16 +8,24 @@ import net.jackcooper.shapeShifterCurseAddon.resource.BarKeys;
 import net.jackcooper.shapeShifterCurseAddon.resource.ResourceBars;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.UuidStringList;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.block.ConnectingBlock;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.nbt.*;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.PersistentState;
 import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.*;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.PersistentState;
 import net.onixary.shapeShifterCurseFabric.status_effects.EntangledEffectUtils;
 
 import java.util.*;
@@ -35,6 +44,43 @@ public final class SpiderSpellLink {
         public final UUID id=UUID.randomUUID();
         public final Set<UUID> targets=new HashSet<>();
     }
+    public static void register() {
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity, world) -> {
+            var reason=entity.getRemovalReason();
+            if ((reason == Entity.RemovalReason.DISCARDED || reason == Entity.RemovalReason.KILLED)
+                    &&entity instanceof WebProjectile projectile)projectile.ssca$weave().destroyed(world,entity.getUuid());
+        });
+    }
+
+    /** selected可用优先；否则随机一个书内非红色诅咒槽；无可用槽返回-1走白色兜底。 */
+    public static int chooseSlot(ServerPlayerEntity p, ItemStack book) {
+        if(book==null||book.isEmpty())return -1;
+        List<Integer> ready=new ArrayList<>();int selected=SpellbookData.getSelectedSlot(book);
+        for(int slot=0;slot<SpellbookData.getSlotCount(book);slot++) {
+            var scroll=SpellbookData.getScroll(book,slot);var spell=ScrollData.getSpell(scroll);
+            if(spell==null||ArcaneAnalysis.isUnanalyzed(scroll)||spell.getElement()!=FormationElement.CURSE
+                    ||spell.getRarity(ScrollData.getCastLevel(scroll))==SpellRarity.RED
+                    ||SharedSpellCooldowns.getEffectiveCooldownEnd(p,scroll)>p.getWorld().getTime())continue;
+            if(slot==selected)return slot;ready.add(slot);
+        }
+        return ready.isEmpty()?-1:ready.get(p.getRandom().nextInt(ready.size()));
+    }
+
+    public static void onJumpHit(ServerPlayerEntity p,LivingEntity target) {
+        if(!FormUtils.isForm(p,FormIdentifiers.SPIDER_SALTICIDAE)||target.getWorld()!=p.getWorld()
+                ||target==p||target.isRemoved()||target.isSpectator()
+            || WhitelistUtils.isProtected(p, target)
+                ||DomainManager.blocksTargeting(p,target))return;
+        var book=SpellCastManager.getEquippedBook(p);int slot=chooseSlot(p,book);
+        if(slot>=0){SpellCastManager.triggerSpiderCurse(p,slot,null,target);return;}
+        List<Spell> white=SpellRegistry.all().stream().filter(s->s.getElement()==FormationElement.CURSE&&s.getRarity(1)==SpellRarity.WHITE).toList();
+        if(!white.isEmpty())SpellCastManager.triggerSpiderCurse(p,-1,white.get(p.getRandom().nextInt(white.size())),target);
+    }
+    public static void directHit(ProjectileEntity projectile,LivingEntity target) {
+        if(projectile.getOwner() instanceof ServerPlayerEntity caster)
+            ((WebProjectile)projectile).ssca$weave().hit(caster,target);
+    }
+
     /** Only casts with extant saved projectile entities occupy this ledger; unloading is not destruction. */
     private static final class WeaveLedger extends PersistentState {
         private static final String KEY="ssca_spell_weave_hits";
@@ -49,18 +95,20 @@ public final class SpiderSpellLink {
             WeaveLedger result=new WeaveLedger();
             for(String key:nbt.getKeys())try {
                 Entry entry=new Entry();NbtCompound data=nbt.getCompound(key);
-                readSet(data,"Projectiles",entry.projectiles);readSet(data,"Targets",entry.targets);
+                UuidStringList.read(data, "Projectiles", entry.projectiles);
+                UuidStringList.read(data, "Targets", entry.targets);
                 if(!entry.projectiles.isEmpty())result.casts.put(UUID.fromString(key),entry);
             }catch(IllegalArgumentException ignored){}
             return result;
         }
-        static void readSet(NbtCompound data,String key,Set<UUID> into) {
-            NbtList list=data.getList(key,NbtElement.STRING_TYPE);
-            for(int i=0;i<list.size();i++)try{into.add(UUID.fromString(list.getString(i)));}catch(IllegalArgumentException ignored){}
-        }
-        static NbtList writeSet(Set<UUID> values) {NbtList list=new NbtList();values.forEach(id->list.add(NbtString.of(id.toString())));return list;}
         @Override public NbtCompound writeNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
-            casts.forEach((id,entry)->{NbtCompound data=new NbtCompound();data.put("Projectiles",writeSet(entry.projectiles));data.put("Targets",writeSet(entry.targets));nbt.put(id.toString(),data);});return nbt;
+            casts.forEach((id, entry) -> {
+                NbtCompound data = new NbtCompound();
+                UuidStringList.write(data, "Projectiles", entry.projectiles);
+                UuidStringList.write(data, "Targets", entry.targets);
+                nbt.put(id.toString(), data);
+            });
+            return nbt;
         }
         void join(UUID cast,UUID projectile) {
             if(casts.computeIfAbsent(cast,k->new Entry()).projectiles.add(projectile))markDirty();
@@ -75,13 +123,7 @@ public final class SpiderSpellLink {
             markDirty();return true;
         }
     }
-    public static void register() {
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_UNLOAD.register((entity,world)->{
-            var reason=entity.getRemovalReason();
-            if((reason==net.minecraft.entity.Entity.RemovalReason.DISCARDED||reason==net.minecraft.entity.Entity.RemovalReason.KILLED)
-                    &&entity instanceof WebProjectile projectile)projectile.ssca$weave().destroyed(world,entity.getUuid());
-        });
-    }
+
     /** 每颗弹体的服务端快照；穿刺曾直击实体后，后续落地也不铺网。 */
     public static final class Impact {
         private boolean enabled,direct;
@@ -128,7 +170,7 @@ public final class SpiderSpellLink {
             if(!enabled&&!direct)return;
             nbt.putBoolean("SscaWeaveEnabled",enabled);nbt.putBoolean("SscaWeaveDirect",direct);
             if(cast!=null)nbt.putUuid("SscaWeaveCast",cast);
-            if(rolled!=null&&!rolled.isEmpty()){NbtList list=new NbtList();rolled.forEach(id->list.add(NbtString.of(id.toString())));nbt.put("SscaWeaveRolled",list);}
+            if (rolled != null && !rolled.isEmpty()) UuidStringList.write(nbt, "SscaWeaveRolled", rolled);
         }
         public void read(NbtCompound nbt) {
             enabled=nbt.getBoolean("SscaWeaveEnabled");direct=nbt.getBoolean("SscaWeaveDirect");rolled=null;
@@ -138,41 +180,16 @@ public final class SpiderSpellLink {
             for(int i=0;i<Math.min(256,list.size());i++)try{rolled.add(UUID.fromString(list.getString(i)));}catch(IllegalArgumentException ignored){}
         }
     }
-    public static void directHit(ProjectileEntity projectile,LivingEntity target) {
-        if(projectile.getOwner() instanceof ServerPlayerEntity caster)
-            ((WebProjectile)projectile).ssca$weave().hit(caster,target);
-    }
+
     /** 本次被动的冷却和消耗乘区；aim仅在构造效果时临时使用，不移动玩家视角。 */
     public record Trigger(Vec3d aim,boolean free) {
         public double growth() {return free?0:BAL.d("salticidae_curse_collapse_multiplier",.2);}
         public int cooldown(int normal) {return Math.max(1,(int)Math.ceil(normal*BAL.d("salticidae_curse_cooldown_multiplier",.1)));}
         public void effect(ServerPlayerEntity p,Runnable action) {
-            float yaw=p.getYaw(),pitch=p.getPitch();Vec3d delta=net.jackcooper.shapeShifterCurseAddon.spell.NeoLegacyCasting.effectTarget(aim).subtract(p.getEyePos());
+            float yaw = p.getYaw(), pitch = p.getPitch();
+            Vec3d delta = NeoLegacyCasting.effectTarget(aim).subtract(p.getEyePos());
             if(delta.lengthSquared()>1e-8){p.setYaw((float)Math.toDegrees(Math.atan2(-delta.x,delta.z)));p.setPitch((float)-Math.toDegrees(Math.atan2(delta.y,Math.hypot(delta.x,delta.z))));}
             try{action.run();}finally{p.setYaw(yaw);p.setPitch(pitch);}
         }
-    }
-    /** selected可用优先；否则随机一个书内非红色诅咒槽；无可用槽返回-1走白色兜底。 */
-    public static int chooseSlot(ServerPlayerEntity p,net.minecraft.item.ItemStack book) {
-        if(book==null||book.isEmpty())return -1;
-        List<Integer> ready=new ArrayList<>();int selected=SpellbookData.getSelectedSlot(book);
-        for(int slot=0;slot<SpellbookData.getSlotCount(book);slot++) {
-            var scroll=SpellbookData.getScroll(book,slot);var spell=ScrollData.getSpell(scroll);
-            if(spell==null||ArcaneAnalysis.isUnanalyzed(scroll)||spell.getElement()!=FormationElement.CURSE
-                    ||spell.getRarity(ScrollData.getCastLevel(scroll))==SpellRarity.RED
-                    ||SharedSpellCooldowns.getEffectiveCooldownEnd(p,scroll)>p.getWorld().getTime())continue;
-            if(slot==selected)return slot;ready.add(slot);
-        }
-        return ready.isEmpty()?-1:ready.get(p.getRandom().nextInt(ready.size()));
-    }
-    public static void onJumpHit(ServerPlayerEntity p,LivingEntity target) {
-        if(!FormUtils.isForm(p,FormIdentifiers.SPIDER_SALTICIDAE)||target.getWorld()!=p.getWorld()
-                ||target==p||target.isRemoved()||target.isSpectator()
-                ||net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils.isProtected(p,target)
-                ||DomainManager.blocksTargeting(p,target))return;
-        var book=SpellCastManager.getEquippedBook(p);int slot=chooseSlot(p,book);
-        if(slot>=0){SpellCastManager.triggerSpiderCurse(p,slot,null,target);return;}
-        List<Spell> white=SpellRegistry.all().stream().filter(s->s.getElement()==FormationElement.CURSE&&s.getRarity(1)==SpellRarity.WHITE).toList();
-        if(!white.isEmpty())SpellCastManager.triggerSpiderCurse(p,-1,white.get(p.getRandom().nextInt(white.size())),target);
     }
 }

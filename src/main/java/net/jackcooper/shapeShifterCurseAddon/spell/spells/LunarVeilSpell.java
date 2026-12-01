@@ -1,10 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneCastContext;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneModifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.SpellFxUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -63,7 +66,7 @@ public class LunarVeilSpell extends Spell {
 			}
 			// 增益目标筛选（统一白名单判定）：玩家、驯服宠物、以及 /ssc_addon whitelist add
 			// 加入白名单的 NPC 生物均受益（与 SP 悦灵群体治疗同款 WhitelistUtils.isBuffTarget 语义）
-			if (!net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils.isBuffTarget(caster, target)) {
+            if (!WhitelistUtils.isBuffTarget(caster, target)) {
 				continue;
 			}
 			target.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, duration, amplifier));
@@ -75,9 +78,9 @@ public class LunarVeilSpell extends Spell {
 		caster.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, duration, amplifier));
 		caster.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOW_FALLING, duration, amplifier));
 		// 演出：月幕粒子环 + 空灵音效
-		net.jackcooper.shapeShifterCurseAddon.util.SpellFxUtils.ring(serverWorld, caster, ParticleTypes.END_ROD,
+        SpellFxUtils.ring(serverWorld, caster, ParticleTypes.END_ROD,
 				caster.getX(), caster.getY() + 0.2, caster.getZ(), radius, 24);
-		net.jackcooper.shapeShifterCurseAddon.util.SpellFxUtils.ring(serverWorld, caster, ParticleTypes.CLOUD,
+        SpellFxUtils.ring(serverWorld, caster, ParticleTypes.CLOUD,
 				caster.getX(), caster.getY() + 0.5, caster.getZ(), radius * 0.7, 12);
 		AddonSoundRange.play(serverWorld, null, caster.getX(), caster.getY(), caster.getZ(),
 				SoundEvents.BLOCK_ENCHANTMENT_TABLE_USE, SoundCategory.PLAYERS, 1.0f, 1.6f);

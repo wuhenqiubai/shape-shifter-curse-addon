@@ -1,10 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.block.InfusionAltarBlockEntity;
-import net.jackcooper.shapeShifterCurseAddon.screen.InfusionAltarScreenHandler;
 import net.jackcooper.shapeShifterCurseAddon.item.FormationInkItem;
+import net.jackcooper.shapeShifterCurseAddon.screen.InfusionAltarScreenHandler;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneScheme;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.WorldRuneState;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
@@ -168,7 +170,7 @@ public final class ScrollWorkshopManager {
 
     public static void imprint(ServerPlayerEntity player){
         var table=context(player);if(table==null)return;
-        int result=net.jackcooper.shapeShifterCurseAddon.spell.research.RuneScheme.imprint(table,net.jackcooper.shapeShifterCurseAddon.spell.research.WorldRuneState.get(player.getServer()),InfusionAltarScreenHandler.MAINTENANCE_SCHEME,InfusionAltarScreenHandler.MAINTENANCE_SCROLL);
+        int result = RuneScheme.imprint(table, WorldRuneState.get(player.getServer()), InfusionAltarScreenHandler.MAINTENANCE_SCHEME, InfusionAltarScreenHandler.MAINTENANCE_SCROLL);
         player.sendMessage(Text.translatable("research.ssc_addon.runes.imprint."+result),true);
         if(result==0){player.currentScreenHandler.sendContentUpdates();AddonSoundRange.play(player.getWorld(), null,table.getPos(),SoundEvents.BLOCK_ENCHANTMENT_TABLE_USE,SoundCategory.BLOCKS,.8f,1.1f);}
     }

@@ -5,9 +5,13 @@
  */
 package net.jackcooper.shapeShifterCurseAddon.mixin.client;
 
-import net.minecraft.client.network.ClientPlayerEntity;
+import net.jackcooper.shapeShifterCurseAddon.client.WrathMarkClient;
+import net.jackcooper.shapeShifterCurseAddon.item.MagicScrollItem;
+import net.jackcooper.shapeShifterCurseAddon.spell.OcelotSpellLink;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
+import net.minecraft.client.network.ClientPlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -34,8 +38,8 @@ public abstract class NovaSprintLockMixin {
     @Inject(method = "canStartSprinting", at = @At("HEAD"), cancellable = true, require = 0)
     private void ssca$novaBlockSprintStart(CallbackInfoReturnable<Boolean> cir) {
         ClientPlayerEntity player = (ClientPlayerEntity)(Object)this;
-        if (ssca$novaCharging() || net.jackcooper.shapeShifterCurseAddon.spell.OcelotSpellLink.windLocked(player)
-                || net.jackcooper.shapeShifterCurseAddon.client.WrathMarkClient.addonBlindnessStrength(player) > 0) {
+        if (ssca$novaCharging() || OcelotSpellLink.windLocked(player)
+            || WrathMarkClient.addonBlindnessStrength(player) > 0) {
             cir.setReturnValue(false);
         }
     }
@@ -43,7 +47,7 @@ public abstract class NovaSprintLockMixin {
     // 每 tick 强制取消当前疾跑（覆盖蓄力开始前已在疾跑的情况）
     @Inject(method = "tickMovement", at = @At("HEAD"), require = 0)
     private void ssca$novaStopSprint(CallbackInfo ci) {
-        if (ssca$novaCharging()||net.jackcooper.shapeShifterCurseAddon.spell.OcelotSpellLink.windLocked((ClientPlayerEntity)(Object)this)) {
+        if (ssca$novaCharging() || OcelotSpellLink.windLocked((ClientPlayerEntity) (Object) this)) {
             ((ClientPlayerEntity) (Object) this).setSprinting(false);
         }
     }
@@ -53,14 +57,14 @@ public abstract class NovaSprintLockMixin {
     private void ssca$spellCastingInput(CallbackInfo ci) {
         ClientPlayerEntity player = (ClientPlayerEntity) (Object) this;
         if (player.isUsingItem() && !player.hasVehicle()
-                && player.getActiveItem().getItem() instanceof net.jackcooper.shapeShifterCurseAddon.item.MagicScrollItem) {
+            && player.getActiveItem().getItem() instanceof MagicScrollItem) {
             player.input.movementForward *= 5.0F;
             player.input.movementSideways *= 5.0F;
         }
-        if(net.jackcooper.shapeShifterCurseAddon.spell.OcelotSpellLink.windLocked(player)) {
+        if (OcelotSpellLink.windLocked(player)) {
             player.input.sneaking=false;player.setSneaking(false);player.setSprinting(false);
         }
-        if (!net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager.isImmobile(player)) return;
+        if (!SpellChannelManager.isImmobile(player)) return;
         // 特殊档（归途/口袋）：完全禁止移动与跳跃（0% 移速由服务端属性压死，用户 2026-09-18 定稿）；
         // 相机/转身从不受限。保留移动输入不清零——避免 prediction 拉扯，速度属性已为 0 无实际位移。
         player.input.jumping = false;

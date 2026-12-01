@@ -1,15 +1,16 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.damage.DamageTypes;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.onixary.shapeShifterCurseFabric.minion.mobs.AnubisWolfMinionEntity;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 
 import java.util.Map;
 import java.util.UUID;
@@ -80,7 +81,7 @@ public final class GoldenSandstormRegen {
 	public static boolean isInCombat(ServerPlayerEntity player) {
 		// 同步果蝠交战判定（造成/受到伤害 10s 内、或来源仍在 10 格内）；
 		// 同时保留金沙岚自身的 markCombat 标记（覆盖冥狼为主人标记、凋零源等果蝠事件不涵盖的特殊来源）。
-		if (net.jackcooper.shapeShifterCurseAddon.ability.ParasiticCombatTracker.isInCombat(player)) {
+        if (ParasiticCombatTracker.isInCombat(player)) {
 			return true;
 		}
 		Long last = LAST_COMBAT_TICK.get(player.getUuid());
@@ -179,7 +180,7 @@ public final class GoldenSandstormRegen {
 			}
 		}
         // Successful lethal wither is credited by damage RETURN, after AFTER_DEATH has run.
-        if (!source.isOf(net.minecraft.entity.damage.DamageTypes.WITHER)) WITHER_SOURCES.remove(entity.getUuid());
+        if (!source.isOf(DamageTypes.WITHER)) WITHER_SOURCES.remove(entity.getUuid());
 	}
 
 	// ==================== 状态清理 ====================

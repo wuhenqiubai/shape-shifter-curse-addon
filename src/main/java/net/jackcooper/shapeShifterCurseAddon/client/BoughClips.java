@@ -10,10 +10,7 @@ import net.minecraft.util.math.MathHelper;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.Map;
+import java.util.*;
 
 final class BoughClips implements SimpleSynchronousResourceReloadListener {
     private static final Identifier FILE = Identifier.of("ssc_addon", "animations/form_bough.animation.json");
@@ -107,7 +104,7 @@ final class BoughClips implements SimpleSynchronousResourceReloadListener {
             if (constant) read(data, 0);
             else {
                 var entries = data.getAsJsonObject().entrySet().stream()
-                        .sorted(java.util.Comparator.comparingDouble(e -> Double.parseDouble(e.getKey()))).toList();
+                    .sorted(Comparator.comparingDouble(e -> Double.parseDouble(e.getKey()))).toList();
                 for (int i = 0; i < entries.size(); i++) {
                     times[i] = Float.parseFloat(entries.get(i).getKey());
                     read(entries.get(i).getValue(), i);

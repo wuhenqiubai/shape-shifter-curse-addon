@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.util;
 
+import java.lang.ref.Reference;
 import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
 import java.util.HashMap;
@@ -42,7 +43,7 @@ public final class WeakEntityStateMap<K, V> {
     }
 
     private void purge() {
-        java.lang.ref.Reference<? extends K> reference;
+        Reference<? extends K> reference;
         while ((reference = collected.poll()) != null) states.remove(reference);
     }
 

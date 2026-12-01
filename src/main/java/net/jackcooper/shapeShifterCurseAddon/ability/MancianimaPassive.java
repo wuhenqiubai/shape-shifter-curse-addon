@@ -1,26 +1,18 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import net.minecraft.entity.LivingEntity;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
+import net.minecraft.block.BlockState;
+import net.minecraft.entity.*;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.boss.BossBar;
 import net.minecraft.entity.boss.ServerBossBar;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.SpawnReason;
-import net.minecraft.entity.mob.EvokerEntity;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.mob.PathAwareEntity;
-import net.minecraft.entity.mob.PillagerEntity;
-import net.minecraft.entity.mob.RavagerEntity;
-import net.minecraft.entity.mob.VindicatorEntity;
-import net.minecraft.entity.mob.WitchEntity;
-import net.minecraft.village.raid.Raid;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.poi.PointOfInterestStorage;
-import net.minecraft.world.poi.PointOfInterestTypes;
+import net.minecraft.entity.mob.*;
 import net.minecraft.entity.passive.IronGolemEntity;
 import net.minecraft.entity.passive.MerchantEntity;
 import net.minecraft.entity.passive.VillagerEntity;
@@ -29,20 +21,24 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.raid.RaiderEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.village.TradeOffer;
 import net.minecraft.village.TradeOfferList;
 import net.minecraft.village.VillagerProfession;
+import net.minecraft.village.raid.Raid;
+import net.minecraft.world.poi.PointOfInterestStorage;
+import net.minecraft.world.poi.PointOfInterestTypes;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -74,57 +70,13 @@ public final class MancianimaPassive {
 
 	/** 劫掠军队伍：跟踪袭击 spawn 出的 raider，负责 linger → march → 脱适后清理。 */
 	private enum RaiderPhase { ACTIVE, LINGER, MARCH }
-	private static class RaiderGroup {
-		final Set<UUID> raiderUuids = ConcurrentHashMap.newKeySet();
-		final net.minecraft.util.Identifier dimensionId;
-		final BlockPos villageCenter;
-		RaiderPhase phase = RaiderPhase.ACTIVE;
-		long phaseEndTime = Long.MAX_VALUE;
-		RaiderGroup(net.minecraft.util.Identifier dim, BlockPos center) {
-			this.dimensionId = dim;
-			this.villageCenter = center;
-		}
-	}
-	/** key = 玩家 UUID（同一玩家同时只能拥有一组劫掠军）。 */
-	private static final Map<UUID, RaiderGroup> RAIDER_GROUPS = new ConcurrentHashMap<>();
-
-	// “被君临”还在生效的村民/商人 UUID + 上次刷新 tick
-	private static final Map<UUID, Long> FLEE_AFFECTED = new ConcurrentHashMap<>();
-	private static final Identifier MANCIANIMA_FEAR_SLOW_UUID = Identifier.of("ssc_addon", "7f3e2c4a-3b16-4ad2-9d4d-2bf1d8a5d111");
-	private static final double FLEE_RADIUS = 12.0;
-	private static final int FLEE_LINGER_TICKS = 60; // 离开后 3s 才清除 debuff
-
-	private static final Random RNG = new Random();
-
-	public static void tick(ServerPlayerEntity player) {
-		// 快速路径：袭击读条每 tick 推进（bossbar 百分比刷新需要），先用廉价 map 查询拦截活跃会话；
-		// 无活跃袭击时其余逻辑全为周期性（%10/%60），降频到 %10 再做 CCA 形态查询，
-		// 非契灵玩家每 tick 只花一次 isEmpty/取余（原每 tick 都过一次形态查询）
-		if (!ASSAULTS.isEmpty() && ASSAULTS.containsKey(player.getUuid())) {
-			tickAssaultPrepare(player);
-		}
-		if (player.age % 10 != 0) return;
-		if (!FormUtils.isForm(player, FormIdentifiers.FAMILIAR_FOX_MANCIANIMA)) return;
-		// 驱逃逻辑：每 10t 检一次，低开销
-		tickFlee(player);
-		// 袭击读条推进（每 tick，活跃会话已在上方快速路径处理）
-		// 袭击超出范围检查（每 20t）
-		if (player.age % 20 == 0) checkAssaultRange(player);
-		if (player.age % 60 != 0) return;
-		// 1. mana 劫掠 bonus（每 3s）
-		int raiderCount = countNearbyRaiders(player, 10.0);
-		if (raiderCount > 0) {
-			ManaUtils.gainPlayerMana(player, Math.min(raiderCount, 5));
-		}
-	}
-
 	/** 敷鼎袭击触发入口：敷钟后调用。返回是否成功触发。 */
 	public static boolean tryTriggerAssaultByBell(ServerPlayerEntity player) {
 		if (!FormUtils.isForm(player, FormIdentifiers.FAMILIAR_FOX_MANCIANIMA)) return false;
 		UUID pid = player.getUuid();
 		if (ASSAULTS.containsKey(pid)) return false; // 正在进行中
 		long now = player.getWorld().getTime();
-		net.minecraft.server.MinecraftServer server = player.getServer();
+        MinecraftServer server = player.getServer();
 		MancianimaAssaultState state = server == null ? null : MancianimaAssaultState.get(server);
 		Long last = state == null ? null : state.lastRoll.get(pid);
 		if (last != null && now - last < ASSAULT_ROLL_COOLDOWN) {
@@ -165,6 +117,53 @@ public final class MancianimaPassive {
 		}
 		return true;
 	}
+	/** key = 玩家 UUID（同一玩家同时只能拥有一组劫掠军）。 */
+	private static final Map<UUID, RaiderGroup> RAIDER_GROUPS = new ConcurrentHashMap<>();
+
+	// “被君临”还在生效的村民/商人 UUID + 上次刷新 tick
+	private static final Map<UUID, Long> FLEE_AFFECTED = new ConcurrentHashMap<>();
+	private static final Identifier MANCIANIMA_FEAR_SLOW_UUID = Identifier.of("ssc_addon", "7f3e2c4a-3b16-4ad2-9d4d-2bf1d8a5d111");
+	private static final double FLEE_RADIUS = 12.0;
+	private static final int FLEE_LINGER_TICKS = 60; // 离开后 3s 才清除 debuff
+
+	private static final Random RNG = new Random();
+
+	public static void tick(ServerPlayerEntity player) {
+		// 快速路径：袭击读条每 tick 推进（bossbar 百分比刷新需要），先用廉价 map 查询拦截活跃会话；
+		// 无活跃袭击时其余逻辑全为周期性（%10/%60），降频到 %10 再做 CCA 形态查询，
+		// 非契灵玩家每 tick 只花一次 isEmpty/取余（原每 tick 都过一次形态查询）
+		if (!ASSAULTS.isEmpty() && ASSAULTS.containsKey(player.getUuid())) {
+			tickAssaultPrepare(player);
+		}
+		if (player.age % 10 != 0) return;
+		if (!FormUtils.isForm(player, FormIdentifiers.FAMILIAR_FOX_MANCIANIMA)) return;
+		// 驱逃逻辑：每 10t 检一次，低开销
+		tickFlee(player);
+		// 袭击读条推进（每 tick，活跃会话已在上方快速路径处理）
+		// 袭击超出范围检查（每 20t）
+		if (player.age % 20 == 0) checkAssaultRange(player);
+		if (player.age % 60 != 0) return;
+		// 1. mana 劫掠 bonus（每 3s）
+		int raiderCount = countNearbyRaiders(player, 10.0);
+		if (raiderCount > 0) {
+			ManaUtils.gainPlayerMana(player, Math.min(raiderCount, 5));
+		}
+	}
+
+    public static void serverGlobalFleeCleanup(MinecraftServer server) {
+		if (FLEE_AFFECTED.isEmpty()) return;
+		long now = server.getOverworld().getTime();
+		FLEE_AFFECTED.entrySet().removeIf(entry -> {
+			if (now - entry.getValue() <= FLEE_LINGER_TICKS) return false;
+			for (ServerWorld world : server.getWorlds()) {
+				if (world.getEntity(entry.getKey()) instanceof MerchantEntity merchant) {
+					removeFleeSlow(merchant);
+					break;
+				}
+			}
+			return true;
+		});
+	}
 
 	private static void tickFlee(ServerPlayerEntity player) {
 		Box box = player.getBoundingBox().expand(FLEE_RADIUS);
@@ -199,19 +198,13 @@ public final class MancianimaPassive {
 		if (speed != null) speed.removeModifier(MANCIANIMA_FEAR_SLOW_UUID);
 	}
 
-	public static void serverGlobalFleeCleanup(net.minecraft.server.MinecraftServer server) {
-		if (FLEE_AFFECTED.isEmpty()) return;
-		long now = server.getOverworld().getTime();
-		FLEE_AFFECTED.entrySet().removeIf(entry -> {
-			if (now - entry.getValue() <= FLEE_LINGER_TICKS) return false;
-			for (ServerWorld world : server.getWorlds()) {
-				if (world.getEntity(entry.getKey()) instanceof MerchantEntity merchant) {
-					removeFleeSlow(merchant);
-					break;
-				}
-			}
-			return true;
-		});
+	/** 让 raider 在整个村庄范围内活动；PatrolEntity 设 patrolTarget 并激活巡逻 AI，
+	 *  让劫掠者真正朝村庄中心移动而非只在出生点徘徊。 */
+    private static void configureRaiderPatrol(PatrolEntity r, BlockPos center) {
+		// 把活动范围放大到 64 格，覆盖整个村庄；PatrolEntity 内部 home 距离判定也据此
+		r.setPositionTarget(center, 64);
+		r.setPatrolTarget(center);
+		// setPatrolTarget already enables patrolling in vanilla 1.20.1.
 	}
 
 	public static void clearFleeTracking() {
@@ -224,26 +217,25 @@ public final class MancianimaPassive {
 				e -> e.isAlive() && !e.isRemoved()).size();
 	}
 
-	private static class AssaultData {
-		final Set<UUID> targets;
-		final int initialCount;
-		ServerBossBar bossBar; // 读条阶段 = prepareBar；spawn 后切为 mainBar
-		final net.minecraft.util.Identifier dimensionId;
-		final Vec3d origin;
-		int prepareTicks; // > 0 表示读条中；到 0 时 spawn raider 并切换 bossbar
-		boolean raidersSpawned = false;
-		// —— 离开/暂停机制 ——
-		boolean paused = false; // true：玩家离开村庄，bossbar 灰色显示
-		long expireTime;         // 触发后 24000 ticks（一日）后自动失败
-		AssaultData(Set<UUID> targets, ServerBossBar bossBar,
-				net.minecraft.util.Identifier dimensionId, Vec3d origin, long startTime) {
-			this.targets = targets;
-			this.initialCount = targets.size();
-			this.bossBar = bossBar;
-			this.dimensionId = dimensionId;
-			this.origin = origin;
-			this.expireTime = startTime + 24000L;
+	private static BlockPos findGroundAt(ServerWorld world, BlockPos pos) {
+		int x = pos.getX(), z = pos.getZ();
+		int startY = Math.min(world.getTopY() - 2, pos.getY() + 16);
+		for (int y = startY; y > world.getBottomY() + 1; y--) {
+			BlockPos p = new BlockPos(x, y, z);
+			BlockPos below = p.down();
+            BlockState belowState = world.getBlockState(below);
+            BlockState atState = world.getBlockState(p);
+            BlockState upState = world.getBlockState(p.up());
+			// 站立位与上方必须为空气（避免方块内部），且都不能是流体
+			if (!atState.isAir() || !upState.isAir()) continue;
+			if (!atState.getFluidState().isEmpty() || !upState.getFluidState().isEmpty()) continue;
+			// 脚下必须是固体且不是流体（排除水面/岩浆面）
+			if (!belowState.isSolidBlock(world, below)) continue;
+			if (!belowState.getFluidState().isEmpty()) continue;
+			return p;
 		}
+		// 兜底：原始位置上方 + 1 至少不在地下
+		return pos.up();
 	}
 
 	/** 每 tick 推进读条；到 0 则 spawn 劫掠军并切换 为 主 bossbar。 */
@@ -364,13 +356,49 @@ public final class MancianimaPassive {
 		}
 	}
 
-	/** 让 raider 在整个村庄范围内活动；PatrolEntity 设 patrolTarget 并激活巡逻 AI，
-	 *  让劫掠者真正朝村庄中心移动而非只在出生点徘徊。 */
-	private static void configureRaiderPatrol(net.minecraft.entity.mob.PatrolEntity r, BlockPos center) {
-		// 把活动范围放大到 64 格，覆盖整个村庄；PatrolEntity 内部 home 距离判定也据此
-		r.setPositionTarget(center, 64);
-		r.setPatrolTarget(center);
-		// setPatrolTarget already enables patrolling in vanilla 1.20.1.
+	/** mob 死亡时调用：若属于某玩家的袭击目标 → 移除并检查是否完成。 */
+	public static void onAssaultTargetDeath(LivingEntity dead) {
+		if (dead.getWorld().isClient()) return;
+		UUID deadId = dead.getUuid();
+		Iterator<Map.Entry<UUID, AssaultData>> it = ASSAULTS.entrySet().iterator();
+		while (it.hasNext()) {
+			Map.Entry<UUID, AssaultData> e = it.next();
+			AssaultData data = e.getValue();
+			if (!data.targets.remove(deadId)) continue;
+			// 读条阶段不递减 bossbar（但仍从 targets 中移除，避免重复计数）
+			if (!data.raidersSpawned) continue;
+			// 更新 bossbar
+			int remaining = data.targets.size();
+			data.bossBar.setName(Text.translatable("ssc_addon.mancianima.assault.bossbar", remaining));
+			data.bossBar.setPercent(data.initialCount > 0 ? (float) remaining / data.initialCount : 0f);
+			if (remaining == 0) {
+				ServerPlayerEntity p = dead.getWorld().getServer() == null ? null
+						: dead.getWorld().getServer().getPlayerManager().getPlayer(e.getKey());
+				// 跨维度防御：若玩家不在 dead 所在的世界（比如已传送走），不在该世界给奖励/播音，
+				// 但仍要清除袭击状态，避免数据残留
+				if (p != null && p.getWorld() == dead.getWorld()) {
+					// 袭击成功完成：在此记录当天冷却（持久化）
+                    MinecraftServer srv = p.getServer();
+					if (srv != null) {
+						MancianimaAssaultState state = MancianimaAssaultState.get(srv);
+						state.lastRoll.put(p.getUuid(), p.getWorld().getTime());
+						state.markDirty();
+					}
+					// 奖励以实体掉落物形式出现在玩家 2 格半径内（不直接进背包）
+					dropAssaultRewards(p);
+					p.sendMessage(Text.translatable("ssc_addon.mancianima.assault.complete"), false);
+					if (p.getWorld() instanceof ServerWorld sw) {
+						AddonSoundRange.play(sw, null, p.getX(), p.getY(), p.getZ(),
+								SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, p.getSoundCategory(), 1.0f, 1.0f);
+					}
+				}
+				data.bossBar.clearPlayers();
+				data.bossBar.setVisible(false);
+				it.remove();
+				// 袭击成功后劫掠军进入 LINGER。key 为玩家 UUID。
+				if (e.getKey() != null) startLingerForGroupByPlayerId(e.getKey(), dead.getWorld() instanceof ServerWorld sw0 ? sw0 : null);
+			}
+		}
 	}
 
 	/** 非 PatrolEntity 的 raider（Witch / Evoker / Ravager）只需设 home。 */
@@ -403,25 +431,16 @@ public final class MancianimaPassive {
 		return findGroundAt(world, approxTarget);
 	}
 
-	private static BlockPos findGroundAt(ServerWorld world, BlockPos pos) {
-		int x = pos.getX(), z = pos.getZ();
-		int startY = Math.min(world.getTopY() - 2, pos.getY() + 16);
-		for (int y = startY; y > world.getBottomY() + 1; y--) {
-			BlockPos p = new BlockPos(x, y, z);
-			BlockPos below = p.down();
-			net.minecraft.block.BlockState belowState = world.getBlockState(below);
-			net.minecraft.block.BlockState atState = world.getBlockState(p);
-			net.minecraft.block.BlockState upState = world.getBlockState(p.up());
-			// 站立位与上方必须为空气（避免方块内部），且都不能是流体
-			if (!atState.isAir() || !upState.isAir()) continue;
-			if (!atState.getFluidState().isEmpty() || !upState.getFluidState().isEmpty()) continue;
-			// 脚下必须是固体且不是流体（排除水面/岩浆面）
-			if (!belowState.isSolidBlock(world, below)) continue;
-			if (!belowState.getFluidState().isEmpty()) continue;
-			return p;
-		}
-		// 兜底：原始位置上方 + 1 至少不在地下
-		return pos.up();
+	private static void dropAroundPlayer(ServerPlayerEntity p, ItemStack stack) {
+		double ang = RNG.nextDouble() * Math.PI * 2;
+		double r = RNG.nextDouble() * 2.0;
+		double x = p.getX() + Math.cos(ang) * r;
+		double z = p.getZ() + Math.sin(ang) * r;
+		double y = p.getY() + 0.5;
+        ItemEntity ie = new ItemEntity(p.getWorld(), x, y, z, stack);
+		ie.setVelocity((RNG.nextDouble() - 0.5) * 0.1, 0.2, (RNG.nextDouble() - 0.5) * 0.1);
+		ie.setPickupDelay(10);
+		p.getWorld().spawnEntity(ie);
 	}
 
 	/**
@@ -477,86 +496,8 @@ public final class MancianimaPassive {
 		}
 	}
 
-	/** mob 死亡时调用：若属于某玩家的袭击目标 → 移除并检查是否完成。 */
-	public static void onAssaultTargetDeath(LivingEntity dead) {
-		if (dead.getWorld().isClient()) return;
-		UUID deadId = dead.getUuid();
-		Iterator<Map.Entry<UUID, AssaultData>> it = ASSAULTS.entrySet().iterator();
-		while (it.hasNext()) {
-			Map.Entry<UUID, AssaultData> e = it.next();
-			AssaultData data = e.getValue();
-			if (!data.targets.remove(deadId)) continue;
-			// 读条阶段不递减 bossbar（但仍从 targets 中移除，避免重复计数）
-			if (!data.raidersSpawned) continue;
-			// 更新 bossbar
-			int remaining = data.targets.size();
-			data.bossBar.setName(Text.translatable("ssc_addon.mancianima.assault.bossbar", remaining));
-			data.bossBar.setPercent(data.initialCount > 0 ? (float) remaining / data.initialCount : 0f);
-			if (remaining == 0) {
-				ServerPlayerEntity p = dead.getWorld().getServer() == null ? null
-						: dead.getWorld().getServer().getPlayerManager().getPlayer(e.getKey());
-				// 跨维度防御：若玩家不在 dead 所在的世界（比如已传送走），不在该世界给奖励/播音，
-				// 但仍要清除袭击状态，避免数据残留
-				if (p != null && p.getWorld() == dead.getWorld()) {
-					// 袭击成功完成：在此记录当天冷却（持久化）
-					net.minecraft.server.MinecraftServer srv = p.getServer();
-					if (srv != null) {
-						MancianimaAssaultState state = MancianimaAssaultState.get(srv);
-						state.lastRoll.put(p.getUuid(), p.getWorld().getTime());
-						state.markDirty();
-					}
-					// 奖励以实体掉落物形式出现在玩家 2 格半径内（不直接进背包）
-					dropAssaultRewards(p);
-					p.sendMessage(Text.translatable("ssc_addon.mancianima.assault.complete"), false);
-					if (p.getWorld() instanceof ServerWorld sw) {
-						AddonSoundRange.play(sw, null, p.getX(), p.getY(), p.getZ(),
-								SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, p.getSoundCategory(), 1.0f, 1.0f);
-					}
-				}
-				data.bossBar.clearPlayers();
-				data.bossBar.setVisible(false);
-				it.remove();
-				// 袭击成功后劫掠军进入 LINGER。key 为玩家 UUID。
-				if (e.getKey() != null) startLingerForGroupByPlayerId(e.getKey(), dead.getWorld() instanceof ServerWorld sw0 ? sw0 : null);
-			}
-		}
-	}
-
-	/** 在玩家周围 2 格半径内以实体项掉落奖励。 */
-	private static void dropAssaultRewards(ServerPlayerEntity p) {
-		dropAroundPlayer(p, new ItemStack(Items.EMERALD_BLOCK, 2));
-		dropAroundPlayer(p, new ItemStack(Items.TOTEM_OF_UNDYING, 1));
-	}
-
-	private static void dropAroundPlayer(ServerPlayerEntity p, ItemStack stack) {
-		double ang = RNG.nextDouble() * Math.PI * 2;
-		double r = RNG.nextDouble() * 2.0;
-		double x = p.getX() + Math.cos(ang) * r;
-		double z = p.getZ() + Math.sin(ang) * r;
-		double y = p.getY() + 0.5;
-		net.minecraft.entity.ItemEntity ie = new net.minecraft.entity.ItemEntity(p.getWorld(), x, y, z, stack);
-		ie.setVelocity((RNG.nextDouble() - 0.5) * 0.1, 0.2, (RNG.nextDouble() - 0.5) * 0.1);
-		ie.setPickupDelay(10);
-		p.getWorld().spawnEntity(ie);
-	}
-
-	/** 将玩家名下的 RaiderGroup 转为 LINGER 阶段。 */
-	private static void startLingerForGroup(ServerPlayerEntity player) {
-		startLingerForGroupByPlayerId(player.getUuid(),
-				player.getWorld() instanceof ServerWorld sw ? sw : null);
-	}
-
-	private static void startLingerForGroupByPlayerId(UUID playerId, ServerWorld worldHint) {
-		RaiderGroup group = RAIDER_GROUPS.get(playerId);
-		if (group == null || group.phase != RaiderPhase.ACTIVE) return;
-		group.phase = RaiderPhase.LINGER;
-		long now = worldHint != null ? worldHint.getTime() : 0L;
-		group.phaseEndTime = now + RAIDER_LINGER_MIN_TICKS
-				+ RNG.nextInt(RAIDER_LINGER_MAX_TICKS - RAIDER_LINGER_MIN_TICKS);
-	}
-
 	/** 服务器主线程定期驱动（建议每秒一次）。处理 RaiderGroup 的 LINGER → MARCH → 脱适清理。 */
-	public static void tickRaiderGroups(net.minecraft.server.MinecraftServer server) {
+    public static void tickRaiderGroups(MinecraftServer server) {
 		// 兜底：检查所有进行中袭击是否已超时（玩家下线情况下 checkAssaultRange 不会被调用）
 		if (!ASSAULTS.isEmpty()) {
 			ServerWorld ow = server.getOverworld();
@@ -578,15 +519,15 @@ public final class MancianimaPassive {
 		while (it.hasNext()) {
 			Map.Entry<UUID, RaiderGroup> entry = it.next();
 			RaiderGroup group = entry.getValue();
-			ServerWorld world = server.getWorld(net.minecraft.registry.RegistryKey.of(
-					net.minecraft.registry.RegistryKeys.WORLD, group.dimensionId));
+            ServerWorld world = server.getWorld(RegistryKey.of(
+                RegistryKeys.WORLD, group.dimensionId));
 			if (world == null) { it.remove(); continue; }
 			// 收集仍存活的 raider 实体
 			List<MobEntity> alive = new ArrayList<>();
 			Iterator<UUID> uit = group.raiderUuids.iterator();
 			while (uit.hasNext()) {
 				UUID uid = uit.next();
-				net.minecraft.entity.Entity ent = world.getEntity(uid);
+                Entity ent = world.getEntity(uid);
 				if (ent instanceof MobEntity m && m.isAlive() && !m.isRemoved()) {
 					alive.add(m);
 				} else if (ent == null || ent.isRemoved()) {
@@ -610,7 +551,7 @@ public final class MancianimaPassive {
 						for (MobEntity m : alive) {
 							// 解除 home，让他们能离开村庄
 							m.setPositionTarget(BlockPos.ORIGIN, -1);
-							if (m instanceof net.minecraft.entity.mob.PatrolEntity pe) {
+                            if (m instanceof PatrolEntity pe) {
 								pe.setPatrolTarget(target);
 							}
 						}
@@ -637,6 +578,12 @@ public final class MancianimaPassive {
 		}
 	}
 
+	/** 在玩家周围 2 格半径内以实体项掉落奖励。 */
+	private static void dropAssaultRewards(ServerPlayerEntity p) {
+		dropAroundPlayer(p, new ItemStack(Items.EMERALD_BLOCK, 2));
+		dropAroundPlayer(p, new ItemStack(Items.TOTEM_OF_UNDYING, 1));
+	}
+
 	/** 村民/商人死亡时：契灵击杀 → 掉落部分可售卖物品 + 概率绿宝石。 */
 	public static void onMerchantKilledByMancianima(MerchantEntity merchant, ServerPlayerEntity killer) {
 		TradeOfferList offers = merchant.getOffers();
@@ -646,7 +593,7 @@ public final class MancianimaPassive {
 			if (merchant instanceof WanderingTraderEntity || (merchant instanceof VillagerEntity villager
 					&& villager.getVillagerData().getProfession() == VillagerProfession.LIBRARIAN)) {
 				shuffled.removeIf(offer -> offer.isDisabled() && offer.getSellItem().isOf(
-						net.jackcooper.shapeShifterCurseAddon.SscAddon.MAGIC_SCROLL));
+                    SscAddon.MAGIC_SCROLL));
 			}
 			int picks = Math.min(2, shuffled.size());
 			Collections.shuffle(shuffled, RNG);
@@ -667,6 +614,56 @@ public final class MancianimaPassive {
 		// 30% 额外绿宝石（1-3）
 		if (RNG.nextDouble() < 0.30) {
 			merchant.dropStack(new ItemStack(Items.EMERALD, 1 + RNG.nextInt(3)));
+		}
+	}
+
+	/** 将玩家名下的 RaiderGroup 转为 LINGER 阶段。 */
+	private static void startLingerForGroup(ServerPlayerEntity player) {
+		startLingerForGroupByPlayerId(player.getUuid(),
+				player.getWorld() instanceof ServerWorld sw ? sw : null);
+	}
+
+	private static void startLingerForGroupByPlayerId(UUID playerId, ServerWorld worldHint) {
+		RaiderGroup group = RAIDER_GROUPS.get(playerId);
+		if (group == null || group.phase != RaiderPhase.ACTIVE) return;
+		group.phase = RaiderPhase.LINGER;
+		long now = worldHint != null ? worldHint.getTime() : 0L;
+		group.phaseEndTime = now + RAIDER_LINGER_MIN_TICKS
+				+ RNG.nextInt(RAIDER_LINGER_MAX_TICKS - RAIDER_LINGER_MIN_TICKS);
+	}
+
+	private static class RaiderGroup {
+		final Set<UUID> raiderUuids = ConcurrentHashMap.newKeySet();
+        final Identifier dimensionId;
+		final BlockPos villageCenter;
+		RaiderPhase phase = RaiderPhase.ACTIVE;
+		long phaseEndTime = Long.MAX_VALUE;
+
+        RaiderGroup(Identifier dim, BlockPos center) {
+			this.dimensionId = dim;
+			this.villageCenter = center;
+		}
+	}
+
+	private static class AssaultData {
+		final Set<UUID> targets;
+		final int initialCount;
+		ServerBossBar bossBar; // 读条阶段 = prepareBar；spawn 后切为 mainBar
+        final Identifier dimensionId;
+		final Vec3d origin;
+		int prepareTicks; // > 0 表示读条中；到 0 时 spawn raider 并切换 bossbar
+		boolean raidersSpawned = false;
+		// —— 离开/暂停机制 ——
+		boolean paused = false; // true：玩家离开村庄，bossbar 灰色显示
+		long expireTime;         // 触发后 24000 ticks（一日）后自动失败
+		AssaultData(Set<UUID> targets, ServerBossBar bossBar,
+                    Identifier dimensionId, Vec3d origin, long startTime) {
+			this.targets = targets;
+			this.initialCount = targets.size();
+			this.bossBar = bossBar;
+			this.dimensionId = dimensionId;
+			this.origin = origin;
+			this.expireTime = startTime + 24000L;
 		}
 	}
 

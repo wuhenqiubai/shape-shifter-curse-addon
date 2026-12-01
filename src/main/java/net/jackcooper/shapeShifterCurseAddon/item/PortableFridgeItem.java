@@ -1,19 +1,17 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
-import net.minecraft.item.Item.TooltipContext;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.item.Item;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
-import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -26,11 +24,7 @@ public class PortableFridgeItem extends AccessoryItem {
 	}
 
 	public static int getCharge(ItemStack stack) {
-		if (!ItemNbt.has(stack)) return 0;
-		if (ItemNbt.has(stack)) {
-			return ItemNbt.getOrNew(stack).getInt("Charge");
-		}
-		return 0;
+        return stack.hasNbt() ? stack.getNbt().getInt("Charge") : 0;
 	}
 
 	public static void setCharge(ItemStack stack, int amount) {

@@ -1,17 +1,20 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
-import net.minecraft.item.Item.TooltipContext;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.item.Item;
+import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.loot.LootPool;
+import net.minecraft.loot.condition.RandomChanceLootCondition;
+import net.minecraft.loot.entry.ItemEntry;
+import net.minecraft.loot.provider.number.ConstantLootNumberProvider;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
-import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -30,11 +33,11 @@ public class VenomGlandItem extends AccessoryItem {
 	public static final float DURATION_SCALE = 0.7f;
 
 	/** 废弃矿井（矿车箱子）战利品表 id。 */
-	private static final net.minecraft.util.Identifier MINESHAFT_LOOT =
+	private static final Identifier MINESHAFT_LOOT =
 			Identifier.of("minecraft", "chests/abandoned_mineshaft");
 
 	/** 地牢（怪物房间）战利品表 id。 */
-	private static final net.minecraft.util.Identifier DUNGEON_LOOT =
+	private static final Identifier DUNGEON_LOOT =
 			Identifier.of("minecraft", "chests/simple_dungeon");
 
 	public VenomGlandItem(Settings settings) {
@@ -45,7 +48,7 @@ public class VenomGlandItem extends AccessoryItem {
 	 * 注册毒液腺体到废弃矿井 / 地牢战利品表（矿井 15% + 地牢 10%，与蛛类栖息地契合）。
 	 */
 	public static void registerLootTable() {
-		net.fabricmc.fabric.api.loot.v3.LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
+		LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
 			float chance;
 			if (MINESHAFT_LOOT.equals(key.getValue())) {
 				chance = 0.15F;
@@ -54,16 +57,16 @@ public class VenomGlandItem extends AccessoryItem {
 			} else {
 				return;
 			}
-			tableBuilder.pool(net.minecraft.loot.LootPool.builder()
-					.rolls(net.minecraft.loot.provider.number.ConstantLootNumberProvider.create(1.0F))
-					.conditionally(net.minecraft.loot.condition.RandomChanceLootCondition.builder(chance))
-					.with(net.minecraft.loot.entry.ItemEntry.builder(SscAddon.VENOM_GLAND)));
+			tableBuilder.pool(LootPool.builder()
+					.rolls(ConstantLootNumberProvider.create(1.0F))
+					.conditionally(RandomChanceLootCondition.builder(chance))
+					.with(ItemEntry.builder(SscAddon.VENOM_GLAND)));
 		});
 	}
 
 	/** 佩戴者是否正戴着毒液腺体（框架无关检测：SSC 抽象层 + Curios 反射兜底，统一走 TrinketUtils.isWearingAuto）。 */
 	public static boolean isWearingBy(LivingEntity entity) {
-		return net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils.isWearingAuto(entity, SscAddon.VENOM_GLAND);
+		return TrinketUtils.isWearingAuto(entity, SscAddon.VENOM_GLAND);
 	}
 
 	@Override

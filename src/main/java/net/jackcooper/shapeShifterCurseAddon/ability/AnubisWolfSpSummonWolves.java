@@ -1,6 +1,15 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.compat.AnubisWolfSpPerks;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
+import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
@@ -8,24 +17,22 @@ import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
+import net.onixary.shapeShifterCurseFabric.additional_power.WolfMinionPower;
 import net.onixary.shapeShifterCurseFabric.minion.IPlayerEntityMinion;
 import net.onixary.shapeShifterCurseFabric.minion.MinionRegister;
 import net.onixary.shapeShifterCurseFabric.minion.mobs.AnubisWolfMinionEntity;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.compat.AnubisWolfSpPerks;
-import net.onixary.shapeShifterCurseFabric.additional_power.WolfMinionPower;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -139,7 +146,7 @@ public class AnubisWolfSpSummonWolves {
 		int aliveCount = getMinionCount(player);
 		if (aliveCount >= maxWolves) {
 			// 已达上限：按 fail_cooldown 结算 + 失败音效
-			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.penalizeAttempt(player, SKILL_ID);
+            SkillCooldowns.penalizeAttempt(player, SKILL_ID);
 			AddonSoundRange.play(player.getServerWorld(), null, player.getX(), player.getY(), player.getZ(),
 					SoundEvents.BLOCK_NOTE_BLOCK_BASS.value(), SoundCategory.PLAYERS, 0.8f, 0.5f);
 			return false;
@@ -155,9 +162,9 @@ public class AnubisWolfSpSummonWolves {
 		int canSummon = Math.min(targetCount, maxWolves - aliveCount);
 
 		// 创建召唤数据并进入嚎叫阶段
-		if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.begin(player, SKILL_ID)) return false;
+        if (!SkillCooldowns.begin(player, SKILL_ID)) return false;
 		SummonData data = new SummonData(canSummon, domainActive);
-        data.castId = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID);
+        data.castId = SkillCooldowns.currentCastId(player, SKILL_ID);
 		ACTIVE_SUMMONS.put(player.getUuid(), data);
 
 		// 播放狼嚎叫声
@@ -192,12 +199,12 @@ public class AnubisWolfSpSummonWolves {
 		if (!player.isAlive() || !FormUtils.isAnubisWolfSP(player)) {
 			ACTIVE_SUMMONS.remove(uuid);
 			removeHowlSlow(player);
-			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(player, SKILL_ID, data.castId);
+            SkillCooldowns.cancelled(player, SKILL_ID, data.castId);
 			return;
 		}
 		if (data.phase != Phase.ACTIVE && !data.enhancedDomain
-				&& (net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard.fullyControlled(player)
-				|| net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID) != data.castId)) {
+            && (AbilityUseGuard.fullyControlled(player)
+            || SkillCooldowns.currentCastId(player, SKILL_ID) != data.castId)) {
 			interruptControl(player);
 			return;
 		}
@@ -234,10 +241,10 @@ public class AnubisWolfSpSummonWolves {
 		data.wolvesToSummon = data.wolvesSummoned;
 		data.phase = Phase.ACTIVE;
 		data.ticksElapsed = 0;
-		net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(player, SKILL_ID, data.castId);
+        SkillCooldowns.cancelled(player, SKILL_ID, data.castId);
 	}
 
-	public static void clearAll(net.minecraft.server.MinecraftServer server) {
+    public static void clearAll(MinecraftServer server) {
 		if (server.getPlayerManager() != null)
 			for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) removeHowlSlow(player);
 		clearAll();
@@ -248,7 +255,7 @@ public class AnubisWolfSpSummonWolves {
 		SummonData data = ACTIVE_SUMMONS.remove(player.getUuid());
 		removeHowlSlow(player);
 		if (data != null && data.phase != Phase.ACTIVE && data.castId >= 0) {
-			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(player, SKILL_ID, data.castId);
+            SkillCooldowns.cancelled(player, SKILL_ID, data.castId);
 		}
 		player.removeStatusEffect(StatusEffects.WITHER);
 		if (!(player instanceof IPlayerEntityMinion owner)) return;
@@ -333,7 +340,7 @@ public class AnubisWolfSpSummonWolves {
 			data.phase = Phase.ACTIVE;
 			data.ticksElapsed = 0;
 
-			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.completed(player, SKILL_ID, data.castId);
+            SkillCooldowns.completed(player, SKILL_ID, data.castId);
 		}
 	}
 
@@ -440,8 +447,8 @@ public class AnubisWolfSpSummonWolves {
 			if (entity instanceof AnubisWolfMinionEntity wolf && wolf.isAlive()) {
 				// 灵魂沙免疫：在灵魂沙上时给予速度III抵消减速
 				BlockPos below = wolf.getBlockPos().down();
-				if (world.getBlockState(below).isOf(net.minecraft.block.Blocks.SOUL_SAND)
-						|| world.getBlockState(wolf.getBlockPos()).isOf(net.minecraft.block.Blocks.SOUL_SAND)) {
+                if (world.getBlockState(below).isOf(Blocks.SOUL_SAND)
+                    || world.getBlockState(wolf.getBlockPos()).isOf(Blocks.SOUL_SAND)) {
 					wolf.addStatusEffect(new StatusEffectInstance(
 							StatusEffects.SPEED, 25, 2, false, false, false));
 				}
@@ -508,7 +515,7 @@ public class AnubisWolfSpSummonWolves {
 	/** Soul sand lowers the anchor into its block; do not choose air below a thin floor. */
 	public static BlockPos summonPosition(ServerWorld world, ServerPlayerEntity owner, Entity anchor) {
 		BlockPos candidate = MinionRegister.getNearbyEmptySpace(world, owner.getRandom(), anchor.getBlockPos(), 3, 1, 1, 4);
-		if (candidate != null && (world.getFluidState(candidate).isIn(net.minecraft.registry.tag.FluidTags.WATER)
+        if (candidate != null && (world.getFluidState(candidate).isIn(FluidTags.WATER)
 				|| !world.getBlockState(candidate.down()).getCollisionShape(world, candidate.down()).isEmpty())) {
 			return candidate;
 		}

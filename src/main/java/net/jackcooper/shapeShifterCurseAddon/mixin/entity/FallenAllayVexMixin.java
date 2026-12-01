@@ -1,5 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.entity;
 
+import net.jackcooper.shapeShifterCurseAddon.ability.FallenAllayVexSkill;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
@@ -7,11 +9,13 @@ import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.VexEntity;
+import net.minecraft.entity.passive.TameableEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.raid.RaiderEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -20,6 +24,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -72,15 +77,15 @@ public abstract class FallenAllayVexMixin extends MobEntity {
 		if (!this.ssc_addon$isFallenVex || this.ssc_addon$ownerUuid == null) return;
 
 		ServerWorld serverWorld = (ServerWorld) this.getWorld();
-		PlayerEntity owner = serverWorld.getServer().getPlayerManager().getPlayer(this.ssc_addon$ownerUuid);
+        ServerPlayerEntity owner = serverWorld.getServer().getPlayerManager().getPlayer(this.ssc_addon$ownerUuid);
 
 		// On death: clean up all maps, start CD if last vex
 		if (this.isDead() || this.getHealth() <= 0 || !this.isAlive()) {
 			VEX_TARGET.remove(this.getUuid());
 			VEX_WANDER_DEST.remove(this.getUuid());
 			VEX_WANDER_TIMER.remove(this.getUuid());
-			if (owner instanceof ServerPlayerEntity serverOwner) {
-				net.jackcooper.shapeShifterCurseAddon.ability.FallenAllayVexSkill.onVexGone(serverOwner, this);
+            if (owner != null) {
+                FallenAllayVexSkill.onVexGone(owner, this);
 			}
 			return;
 		}
@@ -98,7 +103,7 @@ public abstract class FallenAllayVexMixin extends MobEntity {
 				wanderNearOwner(owner);
 				return;
 			}
-			currentTarget = findBestTarget(owner, this.ssc_addon$ownerUuid.toString(), serverWorld);
+            currentTarget = findBestTarget(owner, serverWorld);
 			if (currentTarget != null) {
 				VEX_TARGET.put(this.getUuid(), currentTarget.getUuid());
 			}
@@ -126,7 +131,7 @@ public abstract class FallenAllayVexMixin extends MobEntity {
 
 		// If outside the sphere, fly back toward owner
 		if (dist2ToOwner > 100.0) {
-			net.minecraft.util.math.Vec3d toOwner = owner.getPos().add(0, 1.0, 0).subtract(this.getPos());
+            Vec3d toOwner = owner.getPos().add(0, 1.0, 0).subtract(this.getPos());
 			this.setVelocity(toOwner.normalize().multiply(Math.min(0.35, 0.1 + dist2ToOwner * 0.003)));
 			VEX_WANDER_DEST.remove(id);
 			VEX_WANDER_TIMER.put(id, 0);
@@ -143,7 +148,7 @@ public abstract class FallenAllayVexMixin extends MobEntity {
 
 		if (needNew) {
 			// Pick a random point inside the 10-block sphere around owner
-			java.util.Random rand = new java.util.Random();
+            Random rand = new Random();
 			double ox, oy, oz;
 			do {
 				ox = (rand.nextDouble() * 2 - 1) * 10.0;
@@ -156,7 +161,7 @@ public abstract class FallenAllayVexMixin extends MobEntity {
 		}
 
 		// Fly toward the chosen wander point at casual speed
-		net.minecraft.util.math.Vec3d delta = new net.minecraft.util.math.Vec3d(
+        Vec3d delta = new Vec3d(
 				dest[0] - this.getX(), dest[1] - this.getY(), dest[2] - this.getZ());
 		double d2 = delta.lengthSquared();
 		if (d2 > 0.25) {
@@ -182,8 +187,7 @@ public abstract class FallenAllayVexMixin extends MobEntity {
 	 * Priority: marked (glowing) > player > hostile > other
 	 */
 	@Unique
-	private LivingEntity findBestTarget(PlayerEntity owner, String ownerUuidStr,
-	                                    ServerWorld serverWorld) {
+    private LivingEntity findBestTarget(ServerPlayerEntity owner, ServerWorld serverWorld) {
 		Box searchBox = this.getBoundingBox().expand(16.0);
 		List<LivingEntity> candidates = serverWorld.getEntitiesByClass(LivingEntity.class, searchBox,
 				e -> e != owner && e != this && e.isAlive()
@@ -195,24 +199,14 @@ public abstract class FallenAllayVexMixin extends MobEntity {
 		LivingEntity hostileTarget = null;
 		LivingEntity otherTarget = null;
 
-		boolean ownerIsServerPlayer = owner instanceof net.minecraft.server.network.ServerPlayerEntity;
-		net.minecraft.server.network.ServerPlayerEntity serverOwner = ownerIsServerPlayer
-				? (net.minecraft.server.network.ServerPlayerEntity) owner : null;
-
 		for (LivingEntity e : candidates) {
 			// 始终跳过自己的驯服动物
-			if (e instanceof net.minecraft.entity.passive.TameableEntity tameable
+            if (e instanceof TameableEntity tameable
 					&& owner.getUuid().equals(tameable.getOwnerUuid())) {
 				continue;
 			}
-			// 始终跳过自己的恕魔（候选列表已过滤 VexEntity，但保留保险）
-			if (e instanceof VexEntity vex
-					&& vex.getCommandTags().contains("owner:" + ownerUuidStr)) {
-				continue;
-			}
 			// 统一白名单判定：受服务端总开关控制
-			if (serverOwner != null
-					&& net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils.isProtected(serverOwner, e)) {
+            if (WhitelistUtils.isProtected(owner, e)) {
 				continue;
 			}
 

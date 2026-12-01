@@ -1,14 +1,29 @@
 package net.jackcooper.shapeShifterCurseAddon.condition;
 
+import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.data.ApoliDataTypes;
+import io.github.apace100.apoli.power.PowerType;
+import io.github.apace100.apoli.power.PowerTypeRegistry;
+import io.github.apace100.apoli.power.VariableIntPower;
 import io.github.apace100.apoli.power.factory.condition.ConditionFactory;
 import io.github.apace100.apoli.registry.ApoliRegistries;
 import io.github.apace100.apoli.util.Comparison;
 import io.github.apace100.calio.data.SerializableData;
 import io.github.apace100.calio.data.SerializableDataTypes;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.*;
+import net.jackcooper.shapeShifterCurseAddon.client.MancianimaCrosshairTracker;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
+import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
+import net.jackcooper.shapeShifterCurseAddon.spell.UniversalFormationManager;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.SkillBlocker;
+import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Item;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -16,17 +31,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.Pair;
 import net.onixary.shapeShifterCurseFabric.ShapeShifterCurseFabric;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.ability.AnubisWolfSpDeathDomain;
-import net.jackcooper.shapeShifterCurseAddon.ability.ErosionBrandClientState;
-import net.jackcooper.shapeShifterCurseAddon.ability.GoldenSandstormErosionBrand;
-import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkClientState;
-import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkManager;
-import net.jackcooper.shapeShifterCurseAddon.util.SkillBlocker;
-import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
-import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
-import net.jackcooper.shapeShifterCurseAddon.spell.UniversalFormationManager;
 
 public class SscAddonConditions {
 
@@ -60,7 +64,7 @@ public class SscAddonConditions {
 						.add("item", SerializableDataTypes.ITEM),
 				(data, entity) -> {
 					if (entity instanceof PlayerEntity player) {
-						return TrinketUtils.isWearing(player, (net.minecraft.item.Item) data.get("item"));
+                        return TrinketUtils.isWearing(player, (Item) data.get("item"));
 					}
 					return false;
 				}));
@@ -121,7 +125,7 @@ public class SscAddonConditions {
 					if (!(actor instanceof LivingEntity livingActor)) return true;
 					if (!(target instanceof LivingEntity livingTarget)) return true;
 					if (actor.getWorld().isClient()) return true;
-					return !net.jackcooper.shapeShifterCurseAddon.ability.NightmareDreamManager
+                    return !NightmareDreamManager
 							.isBlocked(livingActor, livingTarget);
 				}));
 
@@ -175,7 +179,7 @@ public class SscAddonConditions {
 					// 仅在客户端、且 actor 是本地玩家时才查询
 					if (!actor.getWorld().isClient()) return false;
 					try {
-						return net.jackcooper.shapeShifterCurseAddon.client.MancianimaCrosshairTracker.isCurrent(target.getUuid());
+                        return MancianimaCrosshairTracker.isCurrent(target.getUuid());
 					} catch (Throwable t) { return false; }
 				}));
 
@@ -197,11 +201,11 @@ public class SscAddonConditions {
 		register(new ConditionFactory<>(Identifier.of("ssc_addon", "not_empowered"),
 				new SerializableData().add("primary", SerializableDataTypes.BOOLEAN, false),
 				(data, entity) -> {
-					if (entity instanceof net.minecraft.entity.player.PlayerEntity player) {
-						io.github.apace100.apoli.power.PowerType<?> type = io.github.apace100.apoli.power.PowerTypeRegistry.get(net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.EMPOWER_STATE);
-						var power = io.github.apace100.apoli.component.PowerHolderComponent.KEY.get(player).getPower(type);
-						int state = power instanceof io.github.apace100.apoli.power.VariableIntPower resource ? resource.getValue() : 0;
-						return net.jackcooper.shapeShifterCurseAddon.ability.KillEmpowerState.allowsNormalSkill(state, data.getBoolean("primary"));
+                    if (entity instanceof PlayerEntity player) {
+                        PowerType<?> type = PowerTypeRegistry.get(FormIdentifiers.EMPOWER_STATE);
+                        var power = PowerHolderComponent.KEY.get(player).getPower(type);
+                        int state = power instanceof VariableIntPower resource ? resource.getValue() : 0;
+                        return KillEmpowerState.allowsNormalSkill(state, data.getBoolean("primary"));
 					}
 					return true;
 				}));
@@ -232,7 +236,7 @@ public class SscAddonConditions {
 				new SerializableData()
 						.add("power", SerializableDataTypes.IDENTIFIER),
 				(data, entity) -> !(entity instanceof ServerPlayerEntity player)
-						|| net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ready(player, data.<Identifier>get("power").toString())));
+                    || SkillCooldowns.ready(player, data.<Identifier>get("power").toString())));
 	}
 
 	private static void register(ConditionFactory<Entity> factory) {

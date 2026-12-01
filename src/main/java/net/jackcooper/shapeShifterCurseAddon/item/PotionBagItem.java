@@ -1,37 +1,32 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
-import net.minecraft.item.Item.TooltipContext;
+import net.jackcooper.shapeShifterCurseAddon.screen.PotionBagScreenHandler;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
+import net.jackcooper.shapeShifterCurseAddon.util.PotionStacks;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.entity.projectile.thrown.PotionEntity;
-import net.minecraft.item.Item;
+import net.minecraft.item.*;
 import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.item.LingeringPotionItem;
-import net.minecraft.item.PotionItem;
-import net.minecraft.item.SplashPotionItem;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.screen.NamedScreenHandlerFactory;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.stat.Stats;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.util.UseAction;
 import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.screen.PotionBagScreenHandler;
 import net.onixary.shapeShifterCurseFabric.status_effects.RegOtherStatusEffects;
-import net.jackcooper.shapeShifterCurseAddon.util.PotionStacks;
-import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import org.jetbrains.annotations.Nullable;
 
 public class PotionBagItem extends Item {
 
@@ -213,7 +208,7 @@ public class PotionBagItem extends Item {
 			if (!MoonDustReliefItem.SPLASH.spawnThrownPotion(world, user, potion)) return false;
 			if (!user.getAbilities().creativeMode) potion.decrement(1);
 			PotionBagScreenHandler.setStoredStack(bagStack, QUICK_SLOT, potion);
-			user.incrementStat(net.minecraft.stat.Stats.USED.getOrCreateStat(MoonDustReliefItem.SPLASH));
+            user.incrementStat(Stats.USED.getOrCreateStat(MoonDustReliefItem.SPLASH));
 			return true;
 		}
 		// 无限压缩能量药水（喷溅/滞留型）：复用其自身投掷逻辑，标记空瓶充能而非消耗数量

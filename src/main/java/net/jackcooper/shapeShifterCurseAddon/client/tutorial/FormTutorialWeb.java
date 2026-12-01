@@ -1,11 +1,5 @@
 package net.jackcooper.shapeShifterCurseAddon.client.tutorial;
 
-import java.net.URI;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import com.google.gson.JsonObject;
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.power.PowerType;
@@ -17,6 +11,14 @@ import net.minecraft.text.ClickEvent;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 /** The tutorial opens in the system browser; its page mirrors the native book UI. */
 public final class FormTutorialWeb {
@@ -60,7 +62,7 @@ public final class FormTutorialWeb {
             if (Files.isRegularFile(localRoot.resolve(PAGES.get(form)).resolve("index.html"))) {
                 try {
                     page = FormTutorialLocalServer.page(localRoot, PAGES.get(form)).toString();
-                } catch (java.io.IOException | LinkageError | RuntimeException failure) {
+                } catch (IOException | LinkageError | RuntimeException failure) {
                     LoggerFactory.getLogger("SSCA-Tutorial").warn("Cannot serve the synchronized tutorial; using the online page", failure);
                 }
             }

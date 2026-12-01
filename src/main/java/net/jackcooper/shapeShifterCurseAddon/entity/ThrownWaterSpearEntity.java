@@ -1,6 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.NpcCombatEnhancements;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
@@ -15,19 +20,16 @@ import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.EntityTrackerEntry;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.ability.NpcCombatEnhancements;
-import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 
 /**
  * 进化美西螈「投掷水矛」的直线水矛投射物。
@@ -78,8 +80,8 @@ public class ThrownWaterSpearEntity extends ProjectileEntity {
 		this.dataTracker.set(VEL_Y, (float) velocity.y);
 		this.dataTracker.set(VEL_Z, (float) velocity.z);
 		double horiz = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
-		float yaw = (float) (net.minecraft.util.math.MathHelper.atan2(velocity.x, velocity.z) * (180.0 / Math.PI));
-		float pitch = (float) (net.minecraft.util.math.MathHelper.atan2(velocity.y, horiz) * (180.0 / Math.PI));
+        float yaw = (float) (MathHelper.atan2(velocity.x, velocity.z) * (180.0 / Math.PI));
+        float pitch = (float) (MathHelper.atan2(velocity.y, horiz) * (180.0 / Math.PI));
 		this.setYaw(yaw);
 		this.prevYaw = yaw;
 		this.setPitch(pitch);
@@ -122,8 +124,8 @@ public class ThrownWaterSpearEntity extends ProjectileEntity {
 		// 朝向飞行方向（供 3D 渲染器摆正水矛）
 		double horiz = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
 		if (horiz > 1.0e-6 || velocity.y != 0) {
-			this.setYaw((float) (net.minecraft.util.math.MathHelper.atan2(velocity.x, velocity.z) * (180.0 / Math.PI)));
-			this.setPitch((float) (net.minecraft.util.math.MathHelper.atan2(velocity.y, horiz) * (180.0 / Math.PI)));
+            this.setYaw((float) (MathHelper.atan2(velocity.x, velocity.z) * (180.0 / Math.PI)));
+            this.setPitch((float) (MathHelper.atan2(velocity.y, horiz) * (180.0 / Math.PI)));
 		}
 
 		// 超距 / 超时销毁 + 拖尾 仅服务端
@@ -152,7 +154,7 @@ public class ThrownWaterSpearEntity extends ProjectileEntity {
 		Entity target = entityHitResult.getEntity();
 		if (target instanceof LivingEntity living) {
 			// 直击 12 物理（白名单豁免）
-			if (!(this.getOwner() instanceof net.minecraft.server.network.ServerPlayerEntity ownerP)
+            if (!(this.getOwner() instanceof ServerPlayerEntity ownerP)
 					|| !WhitelistUtils.isProtected(ownerP, living)) {
 				living.damage(this.getDamageSources().mobAttack(this.getOwner() instanceof LivingEntity l ? l : null),
 						NpcCombatEnhancements.scale(this.getOwner(), living,
@@ -181,8 +183,8 @@ public class ThrownWaterSpearEntity extends ProjectileEntity {
 		AddonSoundRange.play(sw, null, this.getX(), this.getY(), this.getZ(),
 				SoundEvents.ENTITY_PLAYER_SPLASH_HIGH_SPEED, SoundCategory.PLAYERS, 1.2f, 0.9f);
 		ParticleUtils.spawnWaterBurst(sw, this.getX(), this.getY(), this.getZ(), 1.2);
-		net.minecraft.server.network.ServerPlayerEntity ownerP =
-				this.getOwner() instanceof net.minecraft.server.network.ServerPlayerEntity p ? p : null;
+        ServerPlayerEntity ownerP =
+            this.getOwner() instanceof ServerPlayerEntity p ? p : null;
 		LivingEntity ownerLiving = this.getOwner() instanceof LivingEntity l ? l : null;
 		Box box = this.getBoundingBox().expand(BAL.d("aoe_radius", AOE_RADIUS));
 		for (Entity e : sw.getOtherEntities(this, box)) {

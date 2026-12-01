@@ -3,10 +3,8 @@ package net.jackcooper.shapeShifterCurseAddon.client.screen;
 import me.shedaniel.autoconfig.AutoConfig;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
-import net.jackcooper.shapeShifterCurseAddon.client.hud.HudScaling;
-import net.jackcooper.shapeShifterCurseAddon.client.hud.NeoStabilityBar;
-import net.jackcooper.shapeShifterCurseAddon.client.hud.SkillCooldownBarRenderer;
-import net.jackcooper.shapeShifterCurseAddon.client.hud.SpellbookHudRenderer;
+import net.jackcooper.shapeShifterCurseAddon.client.NeoClient;
+import net.jackcooper.shapeShifterCurseAddon.client.hud.*;
 import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
 import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonConfig;
 import net.minecraft.client.MinecraftClient;
@@ -16,6 +14,7 @@ import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.nbt.NbtCompound;
 import net.minecraft.text.Text;
 import net.minecraft.text.TranslatableTextContent;
 import net.minecraft.util.Identifier;
@@ -25,7 +24,9 @@ import net.onixary.shapeShifterCurseFabric.config.ClientConfig;
 import net.onixary.shapeShifterCurseFabric.util.UIPositionUtils;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.function.IntConsumer;
 
 /**
@@ -832,7 +833,7 @@ public class BarPositionEditorScreen extends Screen {
         int size = horizontal ? (cd ? CD_W : BAR_W) : (cd ? SkillCooldownBarRenderer.PANEL_HEIGHT : BAR_H);
         int screenLen = horizontal ? this.width : this.height;
         // 另外两条已存在 bar 的起始坐标（作为吸附参考）
-        java.util.List<Integer> others = new java.util.ArrayList<>();
+        List<Integer> others = new ArrayList<>();
         if (!mana && !cd) {
             // 拖本能条 → 参考能量条与 CD 条
             others.add(horizontal ? barPos(true).getLeft() : barPos(true).getRight());
@@ -846,7 +847,7 @@ public class BarPositionEditorScreen extends Screen {
         }
         int[] pointOffsets = {0, size / 2, size};
         // 对齐目标：屏幕中线、屏幕两端、其它条的起/中/终
-        java.util.List<Integer> targets = new java.util.ArrayList<>();
+        List<Integer> targets = new ArrayList<>();
         targets.add(screenLen / 2); targets.add(0); targets.add(screenLen);
         for (int oStart : others) { targets.add(oStart); targets.add(oStart + size / 2); targets.add(oStart + size); }
         int bestStart = Integer.MIN_VALUE, bestGuide = Integer.MIN_VALUE, bestDist = SNAP_DIST + 1;
@@ -909,7 +910,7 @@ public class BarPositionEditorScreen extends Screen {
     /** CD 条（主技能左侧）屏幕坐标。 */
     private Pair<Integer, Integer> cdBarPos() {
         var layout = cdLayout();
-        var extent = net.jackcooper.shapeShifterCurseAddon.client.hud.SkillHudLayout.bounds(
+        var extent = SkillHudLayout.bounds(
                 SkillCooldownBarRenderer.currentExtraSkillCount(), cdRight);
         return new Pair<>(layout.primaryX() + extent.x(), layout.primaryY() + extent.y());
     }
@@ -989,9 +990,15 @@ public class BarPositionEditorScreen extends Screen {
 
     private void drawStabilityHandleUnscaled(DrawContext ctx, int mouseX, int mouseY) {
         var p = stabilityPos(); int x = p.getLeft(), y = p.getRight();
-        var n = net.jackcooper.shapeShifterCurseAddon.client.NeoClient.hud;
+        var n = NeoClient.hud;
         if (!n.contains("S")) {
-            n = new net.minecraft.nbt.NbtCompound(); n.putDouble("C",70); n.putDouble("S",80); n.putDouble("Q",25); n.putInt("Age",-1); n.putInt("Recovery",40); n.putBoolean("HasSpell",true);
+            n = new NbtCompound();
+            n.putDouble("C", 70);
+            n.putDouble("S", 80);
+            n.putDouble("Q", 25);
+            n.putInt("Age", -1);
+            n.putInt("Recovery", 40);
+            n.putBoolean("HasSpell", true);
         }
         NeoStabilityBar.draw(ctx, n, x, y);
         int border = dragging == DRAG_STABILITY ? 0xFFFFEE00 : selected == DRAG_STABILITY ? 0xFF00FF88 : hitStability(mouseX,mouseY) ? 0xFFFFFFAA : 0xFF536169;
@@ -1065,7 +1072,7 @@ public class BarPositionEditorScreen extends Screen {
         Pair<Integer, Integer> pos = cdBarPos();
         int x = pos.getLeft();
         int y = pos.getRight();
-        var extent = net.jackcooper.shapeShifterCurseAddon.client.hud.SkillHudLayout.bounds(
+        var extent = SkillHudLayout.bounds(
                 SkillCooldownBarRenderer.currentExtraSkillCount(), cdRight);
         int columnHeight = extent.height(), columnWidth = extent.width();
         if (client == null || client.world == null || client.player == null) {
@@ -1278,7 +1285,7 @@ public class BarPositionEditorScreen extends Screen {
     private int dragSection(){return switch(dragging){case DRAG_INSTINCT->0;case DRAG_MANA->1;case DRAG_CD->2;case DRAG_SPELLBOOK->3;case DRAG_CHARGE->4;case DRAG_MAGIC->5;case DRAG_ITEM_STORE->7;case DRAG_STABILITY->6; default->-1;};}
     private int snapScaled(int value,int extent,int screen,boolean xAxis,int section){
         int best=value,distance=SNAP_DIST+1,guide=Integer.MIN_VALUE;
-        java.util.List<int[]> candidates=new java.util.ArrayList<>();
+        List<int[]> candidates = new ArrayList<>();
         candidates.add(new int[]{0,0});candidates.add(new int[]{screen-extent,screen});candidates.add(new int[]{(screen-extent)/2,screen/2});
         for(int i=0;i<scales.length;i++)if(i!=section){var b=HudScaling.bounds(i);int p=xAxis?b.x():b.y(),n=xAxis?b.width():b.height();candidates.add(new int[]{p,p});candidates.add(new int[]{p+n-extent,p+n});candidates.add(new int[]{p+(n-extent)/2,p+n/2});}
         for(int[] c:candidates)if(Math.abs(value-c[0])<distance){distance=Math.abs(value-c[0]);best=c[0];guide=c[1];}

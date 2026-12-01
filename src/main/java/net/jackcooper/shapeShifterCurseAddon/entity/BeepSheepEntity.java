@@ -1,13 +1,20 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits;
+import net.jackcooper.shapeShifterCurseAddon.effect.SheepFormAiController;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.spell.FormCastingStyle;
+import net.jackcooper.shapeShifterCurseAddon.spell.FormationElement;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpiderSpellLink;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.boss.WitherEntity;
 import net.minecraft.entity.decoration.ArmorStandEntity;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.mob.WardenEntity;
 import net.minecraft.entity.projectile.thrown.ThrownItemEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
@@ -20,6 +27,10 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.world.World;
+
+import java.util.UUID;
+
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
 
 /**
  * 月尘魔法·咩弹（召唤系「羊了个羊 Beep Sheep」，jackcooper，2026-09-29 用户定稿）。
@@ -46,10 +57,16 @@ public class BeepSheepEntity extends ThrownItemEntity {
 	/** 魔法等级（1-5）。 */
 	private int spellLevel = 1;
 	/** 书内施法编号（solo 为 null；流派命中返还用）。 */
-	private java.util.UUID refundCastId;
+    private UUID refundCastId;
 
-	public void setRefundCastId(java.util.UUID castId) {
-		refundCastId = castId;
+	/** Boss / 高血量目标免疫判定（服务端权威，2026-09-29 用户定稿血量门）：凋灵、监守者、
+	 *  最大生命值 > 50 点。体型门已移除（mod NPC 身高普遍 >2.0 被误挡，村民/低血 NPC 现在可变羊）。 */
+	public static boolean isImmuneTarget(LivingEntity target) {
+		if (target instanceof WitherEntity
+            || target instanceof WardenEntity) {
+			return true;
+		}
+		return target.getMaxHealth() > MAX_TARGET_HEALTH;
 	}
 
 	public BeepSheepEntity(EntityType<? extends BeepSheepEntity> entityType, World world) {
@@ -81,6 +98,30 @@ public class BeepSheepEntity extends ThrownItemEntity {
 		}
 	}
 
+    public void setRefundCastId(UUID castId) {
+		refundCastId = castId;
+	}
+
+	@Override
+	protected void onCollision(HitResult hitResult) {
+		super.onCollision(hitResult);
+		if (!this.getWorld().isClient) {
+			// 落地演出：小团羊毛尘（不咩叫——只命中活体才叫）
+			if (this.getWorld() instanceof ServerWorld serverWorld) {
+				serverWorld.spawnParticles(ParticleTypes.POOF,
+						this.getX(), this.getY(), this.getZ(), 5, 0.15, 0.15, 0.15, 0.02);
+			}
+			this.discard();
+		}
+	}
+
+	@Override
+	protected boolean canHit(Entity entity) {
+		// 排除盔甲架与施法者本人（同诅咒标记弹）
+		return super.canHit(entity) && entity != this.getOwner()
+				&& entity instanceof LivingEntity && !(entity instanceof ArmorStandEntity);
+	}
+
 	@Override
 	protected void onEntityHit(EntityHitResult entityHitResult) {
 		super.onEntityHit(entityHitResult);
@@ -105,21 +146,21 @@ public class BeepSheepEntity extends ThrownItemEntity {
 			return;
 		}
 		// 施加变羊：amplifier = 等级-1（L1=0 … L5=4，供 lang/扩展显示）
-		boolean hadHarmfulEffect = net.jackcooper.shapeShifterCurseAddon.spell.FormCastingStyle.hasHarmfulEffect(livingTarget);
-		boolean applied = livingTarget.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-				SscAddon.entry(SscAddon.SHEEP_FORM), sheepDuration, spellLevel - 1, false, true, true), this.getOwner());
-        if (net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.acceptedStatus(
+        boolean hadHarmfulEffect = FormCastingStyle.hasHarmfulEffect(livingTarget);
+        boolean applied = livingTarget.addStatusEffect(fromAbility(new StatusEffectInstance(
+            SscAddon.entry(SscAddon.SHEEP_FORM), sheepDuration, spellLevel - 1, false, true, true)), this.getOwner());
+        if (SpellAnomalyHits.acceptedStatus(
                 livingTarget,SscAddon.entry(SscAddon.SHEEP_FORM),sheepDuration,spellLevel-1,applied))
-            net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.hit(this,livingTarget);
+            SpellAnomalyHits.hit(this, livingTarget);
 		if (applied) {
 			// 登记「受惊逃离源」（2026-09-29 用户定稿：变羊 NPC 的羊 AI 默认受惊远离施法者）
-			net.jackcooper.shapeShifterCurseAddon.effect.SheepFormAiController.setFleeFrom(
+            SheepFormAiController.setFleeFrom(
 					livingTarget.getUuid(), this.getOwner() != null ? this.getOwner().getUuid() : null);
 		}
 		if (applied && this.getOwner() instanceof ServerPlayerEntity caster) {
-			net.jackcooper.shapeShifterCurseAddon.spell.SpiderSpellLink.directHit(this,livingTarget);
-			net.jackcooper.shapeShifterCurseAddon.spell.FormCastingStyle.onSpellHit(caster, livingTarget,
-					net.jackcooper.shapeShifterCurseAddon.spell.FormationElement.SUMMON, refundCastId, hadHarmfulEffect);
+            SpiderSpellLink.directHit(this, livingTarget);
+            FormCastingStyle.onSpellHit(caster, livingTarget,
+                FormationElement.SUMMON, refundCastId, hadHarmfulEffect);
 		}
 		// 变身演出：咩！+ 羊毛爆散
 		AddonSoundRange.play(this.getWorld(), null, target.getX(), target.getY(), target.getZ(),
@@ -128,36 +169,6 @@ public class BeepSheepEntity extends ThrownItemEntity {
 			serverWorld.spawnParticles(ParticleTypes.POOF,
 					target.getX(), target.getBodyY(0.6), target.getZ(), 12, 0.35, 0.5, 0.35, 0.03);
 		}
-	}
-
-	@Override
-	protected void onCollision(HitResult hitResult) {
-		super.onCollision(hitResult);
-		if (!this.getWorld().isClient) {
-			// 落地演出：小团羊毛尘（不咩叫——只命中活体才叫）
-			if (this.getWorld() instanceof ServerWorld serverWorld) {
-				serverWorld.spawnParticles(ParticleTypes.POOF,
-						this.getX(), this.getY(), this.getZ(), 5, 0.15, 0.15, 0.15, 0.02);
-			}
-			this.discard();
-		}
-	}
-
-	@Override
-	protected boolean canHit(Entity entity) {
-		// 排除盔甲架与施法者本人（同诅咒标记弹）
-		return super.canHit(entity) && entity != this.getOwner()
-				&& entity instanceof LivingEntity && !(entity instanceof ArmorStandEntity);
-	}
-
-	/** Boss / 高血量目标免疫判定（服务端权威，2026-09-29 用户定稿血量门）：凋灵、监守者、
-	 *  最大生命值 > 50 点。体型门已移除（mod NPC 身高普遍 >2.0 被误挡，村民/低血 NPC 现在可变羊）。 */
-	public static boolean isImmuneTarget(LivingEntity target) {
-		if (target instanceof WitherEntity
-				|| target instanceof net.minecraft.entity.mob.WardenEntity) {
-			return true;
-		}
-		return target.getMaxHealth() > MAX_TARGET_HEALTH;
 	}
 
 	@Override

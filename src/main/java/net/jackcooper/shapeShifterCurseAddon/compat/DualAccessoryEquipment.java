@@ -1,12 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.compat;
 
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
-import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.jackcooper.shapeShifterCurseAddon.item.AccessoryFormEffects;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
@@ -18,9 +19,9 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.Pair;
 import net.onixary.shapeShifterCurseFabric.event.SSCEvent;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
+import net.onixary.shapeShifterCurseFabric.items.trinkets.CustomTrinket;
 import net.onixary.shapeShifterCurseFabric.util.Accessory.AccessoryUtils;
 import net.onixary.shapeShifterCurseFabric.util.TrinketUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -299,7 +300,7 @@ public final class DualAccessoryEquipment {
         return effectId(first).equals(effectId(second));
     }
     private static String effectId(ItemStack stack) {
-        return stack.getItem() instanceof net.onixary.shapeShifterCurseFabric.items.trinkets.CustomTrinket && ItemNbt.has(stack)
+        return stack.getItem() instanceof CustomTrinket && ItemNbt.has(stack)
                 ? ItemNbt.get(stack).getString("custom_accessory_id") : "";
     }
     public static List<Pair<AccessoryItem.SlotData,ItemStack>> all(PlayerEntity player) {

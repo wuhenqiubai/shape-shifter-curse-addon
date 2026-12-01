@@ -1,22 +1,22 @@
 package net.jackcooper.shapeShifterCurseAddon.tutorial;
 
-import net.jackcooper.shapeShifterCurseAddon.network.ServerPacketExecutor;
-
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.network.ServerPacketExecutor;
+import net.jackcooper.shapeShifterCurseAddon.spell.NeoState;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneRole;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.WorldRuneState;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.spell.NeoState;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /** 新世界按玩家提示一次；浏览器接管后确认，不在登录或显示提示时提前消耗记录。 */
 public final class SpellTutorialManager {
@@ -41,7 +41,7 @@ public final class SpellTutorialManager {
                 JOIN_QUEUE.put(handler.player.getUuid(),new Delivery(handler.player,server.getTicks()+200)));
         ServerTickEvents.END_SERVER_TICK.register(server->{
             if(JOIN_QUEUE.isEmpty())return;
-            for(var entry:java.util.List.copyOf(JOIN_QUEUE.entrySet())){
+            for (var entry : List.copyOf(JOIN_QUEUE.entrySet())) {
                 Delivery delivery=entry.getValue();var player=delivery.player;
                 if(player.getServer()!=server)continue;
                 NeoState state=NeoState.get(server);

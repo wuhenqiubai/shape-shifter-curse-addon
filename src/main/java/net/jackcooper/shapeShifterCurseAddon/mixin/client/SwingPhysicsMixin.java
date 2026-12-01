@@ -1,11 +1,16 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.client;
 
-import net.jackcooper.shapeShifterCurseAddon.client.SpiderMoonWeaverSwingClient;
-import net.jackcooper.shapeShifterCurseAddon.client.SpiderMoonWeaverSwingClient.LocalSwing;
 import net.jackcooper.shapeShifterCurseAddon.ability.SpiderMoonWeaverSwingManager;
 import net.jackcooper.shapeShifterCurseAddon.ability.SwingMotion;
+import net.jackcooper.shapeShifterCurseAddon.client.SpiderMoonWeaverSwingClient;
+import net.jackcooper.shapeShifterCurseAddon.client.SpiderMoonWeaverSwingClient.LocalSwing;
 import net.minecraft.client.input.Input;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.attribute.EntityAttributeInstance;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.spongepowered.asm.mixin.Mixin;
@@ -88,7 +93,7 @@ public abstract class SwingPhysicsMixin {
 		}
 		if (sw.state != SpiderMoonWeaverSwingClient.STATE_SWINGING) return;
 
-		final double MAX = net.jackcooper.shapeShifterCurseAddon.ability.SpiderMoonWeaverSwingManager.MAX_ROPE_REACH;
+        final double MAX = SpiderMoonWeaverSwingManager.MAX_ROPE_REACH;
 
 		Vec3d anchor = new Vec3d(sw.anchorX, sw.anchorY, sw.anchorZ);
 		Vec3d torso = self.getPos().add(0, 1.0, 0);
@@ -177,12 +182,12 @@ public abstract class SwingPhysicsMixin {
 	@Unique
 	private void ssca$tetherPhysics(ClientPlayerEntity self, LocalSwing sw) {
 		if (self.getWorld() == null) return;
-		net.minecraft.entity.Entity target = self.getWorld().getEntityById(sw.tetherEntityId);
+        Entity target = self.getWorld().getEntityById(sw.tetherEntityId);
 		if (target == null) {
 			ssca$prevTetherDist = -1;
 			return;
 		}
-		final double MIN = net.jackcooper.shapeShifterCurseAddon.ability.SpiderMoonWeaverSwingManager.MIN_ROPE_LEN;
+        final double MIN = SpiderMoonWeaverSwingManager.MIN_ROPE_LEN;
 		final double REEL = SpiderMoonWeaverSwingManager.tetherReelSpeed();
 
 		Vec3d pPos = self.getPos().add(0, 1.0, 0);
@@ -214,9 +219,9 @@ public abstract class SwingPhysicsMixin {
 		final double PULL_GAIN = SpiderMoonWeaverSwingManager.tetherPullGain();
 		final double HARD_GAIN = SpiderMoonWeaverSwingManager.tetherHardGain();
 		double resist = 0.0;
-		if (target instanceof net.minecraft.entity.LivingEntity livingR) {
-			net.minecraft.entity.attribute.EntityAttributeInstance instR =
-					livingR.getAttributeInstance(net.minecraft.entity.attribute.EntityAttributes.GENERIC_KNOCKBACK_RESISTANCE);
+        if (target instanceof LivingEntity livingR) {
+            EntityAttributeInstance instR =
+                livingR.getAttributeInstance(EntityAttributes.GENERIC_KNOCKBACK_RESISTANCE);
 			if (instR != null) resist = MathHelper.clamp(instR.getValue(), 0.0, 1.0);
 		}
 		// 牵引玩家向目标：12 起线性加大(over×PULL_GAIN)，超 16 额外大力((dist-16)×HARD_GAIN、线性更陡)靠力防过远。
@@ -228,7 +233,7 @@ public abstract class SwingPhysicsMixin {
 				double h = dir.length();
 				dir = h > 0.01 ? dir.multiply(1.0 / h) : Vec3d.ZERO;
 			}
-			net.minecraft.util.math.Box box = self.getBoundingBox();
+            Box box = self.getBoundingBox();
 			double ddx = dir.x, ddy = dir.y, ddz = dir.z;
 			if (ddx != 0 && !self.getWorld().isSpaceEmpty(self, box.offset(Math.signum(ddx) * 0.25, 0, 0))) ddx = 0;
 			if (ddy != 0 && !self.getWorld().isSpaceEmpty(self, box.offset(0, Math.signum(ddy) * 0.25, 0))) ddy = 0;

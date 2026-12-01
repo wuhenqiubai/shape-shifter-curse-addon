@@ -1,16 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import java.util.Comparator;
-import java.util.Set;
-import java.util.UUID;
-import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.MobEntity;
@@ -23,7 +20,11 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+
+import java.util.Comparator;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 public final class WrathMark {
     public static final Identifier OUTLINES=Identifier.of("ssc_addon","wrath_outlines");
@@ -97,7 +98,7 @@ public final class WrathMark {
     }
     private boolean candidate(ServerPlayerEntity owner,LivingEntity victim,LivingEntity other) {
         return other!=victim && other!=owner && other.isAlive() && !other.isSpectator()
-                && !(other instanceof net.minecraft.entity.decoration.ArmorStandEntity)
+                && !(other instanceof ArmorStandEntity)
                 && (!(other instanceof PlayerEntity player) || !player.isCreative())
                 && other.squaredDistanceTo(victim)<=RADIUS*RADIUS && !WhitelistUtils.isProtected(owner,other)
                 && !DomainManager.blocksTargeting(victim,other);

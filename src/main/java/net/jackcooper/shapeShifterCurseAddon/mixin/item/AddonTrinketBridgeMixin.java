@@ -1,10 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.item;
 
-import dev.emi.trinkets.api.SlotReference;
-import dev.emi.trinkets.api.SlotType;
-import dev.emi.trinkets.api.Trinket;
-import dev.emi.trinkets.api.TrinketsApi;
+import dev.emi.trinkets.api.*;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
@@ -56,7 +54,7 @@ public abstract class AddonTrinketBridgeMixin implements Trinket {
 	// require = 0：与主包 TrinketImpl 互斥由 SscAddonMixinConfigPlugin 保证；主包更新改 accessoryInit
 	// 签名时本桥接静默失效（饰品回调断）而非崩游戏。
 	@Inject(method = "accessoryInit", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
-	private void ssca$registerTrinket(net.minecraft.item.Item.Settings settings, CallbackInfo ci) {
+    private void ssca$registerTrinket(Item.Settings settings, CallbackInfo ci) {
 		AccessoryItem realThis = ((AccessoryItem) (Object) this);
 		if (realThis instanceof Trinket trinket) {
 			TrinketsApi.registerTrinket(realThis, trinket);
@@ -94,13 +92,13 @@ public abstract class AddonTrinketBridgeMixin implements Trinket {
 	}
 
 	@Override
-	public dev.emi.trinkets.api.TrinketEnums.DropRule getDropRule(ItemStack stack, SlotReference slot, LivingEntity entity) {
+    public TrinketEnums.DropRule getDropRule(ItemStack stack, SlotReference slot, LivingEntity entity) {
 		AccessoryItem.DropRule dropRule = ((AccessoryItem) (Object) this).getDropRule(stack, entity, ssca$getSlotData(slot));
 		return switch (dropRule) {
-			case KEEP -> dev.emi.trinkets.api.TrinketEnums.DropRule.KEEP;
-			case DROP -> dev.emi.trinkets.api.TrinketEnums.DropRule.DROP;
-			case DESTROY -> dev.emi.trinkets.api.TrinketEnums.DropRule.DESTROY;
-			default -> dev.emi.trinkets.api.TrinketEnums.DropRule.DEFAULT;
+            case KEEP -> TrinketEnums.DropRule.KEEP;
+            case DROP -> TrinketEnums.DropRule.DROP;
+            case DESTROY -> TrinketEnums.DropRule.DESTROY;
+            default -> TrinketEnums.DropRule.DEFAULT;
 		};
 	}
 }

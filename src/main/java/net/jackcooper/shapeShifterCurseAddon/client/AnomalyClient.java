@@ -1,23 +1,18 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyEffects;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyNetwork;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyRules;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalySnapshot;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.LivingEntity;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+
+import java.util.*;
 
 /** Read-only mirror for world badges and target HUDs. No rendering or combat decisions live here. */
 public final class AnomalyClient {
@@ -131,7 +126,7 @@ public final class AnomalyClient {
         var effects = state.effects().stream().filter(effect -> effect.ticks() > elapsed)
                 .map(effect -> new AnomalyEffects.EffectView(effect.id(), effect.ticks() - elapsed, effect.strength())).toList();
         view.projected = new AnomalySnapshot(state.maximum(), view.values(elapsed), remaining,
-                link == 0 ? "" : state.lastElement(), link, effects, full, full == 0 ? java.util.Set.of() : state.fullElements());
+            link == 0 ? "" : state.lastElement(), link, effects, full, full == 0 ? Set.of() : state.fullElements());
         view.projectedTick = ticks;
         return view.projected;
     }

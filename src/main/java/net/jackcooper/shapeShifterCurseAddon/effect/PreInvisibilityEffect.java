@@ -1,7 +1,10 @@
 package net.jackcooper.shapeShifterCurseAddon.effect;
 
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import io.github.apace100.apoli.component.PowerHolderComponent;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.power.TrueInvisibilityAbilityPower;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
@@ -13,8 +16,6 @@ import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.power.TrueInvisibilityAbilityPower;
 import net.minecraft.util.Identifier;
 
 import java.util.List;
@@ -43,7 +44,7 @@ public class PreInvisibilityEffect extends StatusEffect {
 			ServerWorld serverWorld = (ServerWorld) entity.getWorld();
 
 			// 1. Spawn Black Particles
-			net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils.spawnParticles(serverWorld, ParticleTypes.SQUID_INK,
+            ParticleUtils.spawnParticles(serverWorld, ParticleTypes.SQUID_INK,
 					entity.getX(), entity.getY() + entity.getHeight() / 2.0, entity.getZ(),
 					20, 0.5, 0.5, 0.5, 0.1);
 

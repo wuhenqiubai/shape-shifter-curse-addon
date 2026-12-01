@@ -1,15 +1,19 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.research;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.network.ServerPacketExecutor;
-
-import net.fabricmc.fabric.api.networking.v1.*;
 import net.jackcooper.shapeShifterCurseAddon.spell.FormationKnowledgeComponent;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import java.util.*;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 public final class FormationResearchNetworking {
     public static final Identifier ACTION = Identifier.of("ssc_addon", "formation_research_action"), STATE = Identifier.of("ssc_addon", "formation_research_state");
@@ -33,8 +37,8 @@ public final class FormationResearchNetworking {
                 SlottedResearchManager.handle(player, syncId, request);
             });
         });
-        net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup.register((handler, server) -> LAST.remove(handler.player.getUuid()));
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> LAST.clear());
+        PlayerSessionCleanup.register((handler, server) -> LAST.remove(handler.player.getUuid()));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> LAST.clear());
     }
     private static void send(ServerPlayerEntity p, int syncId, NbtCompound request, Text message) {
         if (!ChannelPackets.canSend(p, STATE)) return;

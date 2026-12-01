@@ -1,15 +1,18 @@
 package net.jackcooper.shapeShifterCurseAddon.anomaly;
 
+import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.effect.StatusEffect;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.server.network.ServerPlayerEntity;
+
 import java.util.Objects;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
-import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.server.network.ServerPlayerEntity;
 
 /** Spell-hit transport, independent of resource refunds and their per-player cooldown. */
 public final class SpellAnomalyHits {
@@ -29,11 +32,11 @@ public final class SpellAnomalyHits {
         void ssca$summonAnomaly(SpellAnomalyContext context);
     }
 
-    public static boolean acceptedStatus(LivingEntity target, net.minecraft.registry.entry.RegistryEntry<net.minecraft.entity.effect.StatusEffect> effect,
+    public static boolean acceptedStatus(LivingEntity target, RegistryEntry<StatusEffect> effect,
                                          int duration, int amplifier, boolean applied) {
         if (applied) return true;
         if (!target.isAlive() || target.isRemoved() || target.isSpectator()
-                || !target.canHaveStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(effect, duration, amplifier))) return false;
+            || !target.canHaveStatusEffect(new StatusEffectInstance(effect, duration, amplifier))) return false;
         // addStatusEffect may return false solely because an equal/stronger active effect already wins.
         var existing = target.getStatusEffect(effect);
         return existing != null && (existing.getAmplifier() > amplifier

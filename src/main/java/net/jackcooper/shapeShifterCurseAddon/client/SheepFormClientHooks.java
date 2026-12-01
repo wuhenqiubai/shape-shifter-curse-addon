@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.OverlayTexture;
@@ -65,7 +66,7 @@ public final class SheepFormClientHooks {
 		json.addProperty("model", geo.toString());
 		json.addProperty("texture", texture.toString());
 		// 隐藏玩家原模型全部部件（geo 形态渲染在玩家模型坐标系内，原皮必须全隐）
-		json.add("hidden", com.google.gson.JsonParser.parseString(
+        json.add("hidden", JsonParser.parseString(
 				"[\"leftArm\",\"rightArm\",\"leftLeg\",\"rightLeg\",\"leftSleeve\",\"rightSleeve\","
 						+ "\"rightPants\",\"leftPants\",\"body\",\"jacket\",\"head\",\"hat\"]").getAsJsonArray());
 		return new FormRenderer(json);

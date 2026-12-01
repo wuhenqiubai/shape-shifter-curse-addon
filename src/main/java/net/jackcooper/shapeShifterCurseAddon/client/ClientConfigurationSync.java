@@ -14,6 +14,7 @@ import net.jackcooper.shapeShifterCurseAddon.client.colorpicker.AdvancedColorBri
 import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionRegistry;
 import net.jackcooper.shapeShifterCurseAddon.network.*;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRegistry;
+import net.jackcooper.shapeShifterCurseAddon.util.ClientResourceCache;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.text.Text;
@@ -37,7 +38,7 @@ public final class ClientConfigurationSync {
             ack.writeLong(completion.session()); ack.writeLong(completion.revision());
             ChannelPackets.sendToServer(BalanceIntegration.PACKET_BALANCE_ACK, ack);
             if (completion.refreshAppearance()) { appearancePending = true; appearanceDelay = 0; }
-            net.jackcooper.shapeShifterCurseAddon.util.ClientResourceCache.invalidate();
+            ClientResourceCache.invalidate();
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             if (client.getNetworkHandler() == null || client.getNetworkHandler() == handler) clear();

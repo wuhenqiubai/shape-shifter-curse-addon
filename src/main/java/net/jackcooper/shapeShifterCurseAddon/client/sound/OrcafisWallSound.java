@@ -1,9 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.client.sound;
 
-import java.util.IdentityHashMap;
-import java.util.Map;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.jackcooper.shapeShifterCurseAddon.entity.OrcafisEntity;
 import net.jackcooper.shapeShifterCurseAddon.entity.OrcafisSounds;
 import net.jackcooper.shapeShifterCurseAddon.entity.OrcafisWallProfile;
@@ -13,6 +12,9 @@ import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
+
+import java.util.IdentityHashMap;
+import java.util.Map;
 
 /** Positional water loops for the travelling crest and the two mouth attacks. */
 public final class OrcafisWallSound extends MovingSoundInstance {
@@ -58,7 +60,7 @@ public final class OrcafisWallSound extends MovingSoundInstance {
 
     public static void register() {
         Map<OrcafisEntity,OrcafisWallSound> tracked = new IdentityHashMap<>();
-        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> tracked.clear());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> tracked.clear());
         ClientEntityEvents.ENTITY_LOAD.register((entity,world) -> {
             if (entity instanceof OrcafisEntity boss) tracked.put(boss,null);
         });

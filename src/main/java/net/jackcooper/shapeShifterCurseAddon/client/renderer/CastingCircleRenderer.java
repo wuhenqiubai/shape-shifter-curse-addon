@@ -2,14 +2,19 @@ package net.jackcooper.shapeShifterCurseAddon.client.renderer;
 
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.jackcooper.shapeShifterCurseAddon.client.CastingVisualState;
+import net.jackcooper.shapeShifterCurseAddon.spell.ExplosionRules;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import org.joml.Matrix4f;
+
+import java.util.List;
 
 public final class CastingCircleRenderer {
 	private CastingCircleRenderer() {}
@@ -44,7 +49,7 @@ public final class CastingCircleRenderer {
 					feet.add(0, -0.35, 0), RaycastContext.ShapeType.COLLIDER,
 					RaycastContext.FluidHandling.NONE, player));
 			double circleY = ground.getType() == HitResult.Type.BLOCK
-					&& ground.getSide() == net.minecraft.util.math.Direction.UP
+                && ground.getSide() == Direction.UP
 					&& Math.abs(ground.getPos().y - feet.y) <= 0.16 ? ground.getPos().y : feet.y;
 			var matrices = context.matrixStack();
 			matrices.push();
@@ -70,10 +75,10 @@ public final class CastingCircleRenderer {
 
 	/** Existing small circles use the same hold, upward acceleration and fade as the explosion finale. */
 	public static void drawCancellation(VertexConsumer vertices,MatrixStack matrices,float age,int color) {
-		float since=Math.max(0,age-net.jackcooper.shapeShifterCurseAddon.spell.ExplosionRules.FINALE_HOLD_TICKS);
-		float progress=since/net.jackcooper.shapeShifterCurseAddon.spell.ExplosionRules.FINALE_RISE_TICKS;
+        float since = Math.max(0, age - ExplosionRules.FINALE_HOLD_TICKS);
+        float progress = since / ExplosionRules.FINALE_RISE_TICKS;
 		if(age<0||progress>=1)return;
-		drawGround(vertices,matrices,.72,net.jackcooper.shapeShifterCurseAddon.spell.ExplosionRules.finaleLift(0,since),age*.02,1-progress,color);
+        drawGround(vertices, matrices, .72, ExplosionRules.finaleLift(0, since), age * .02, 1 - progress, color);
 	}
 
 	public static void ring(VertexConsumer vertices, Matrix4f matrix, double radius, double width,
@@ -102,13 +107,13 @@ public final class CastingCircleRenderer {
 
 	/** Shared cached-geometry path for ordinary casting, domain and explosion circles. */
 	public static void drawPattern(VertexConsumer vertices, MatrixStack matrices, double radius, double height,
-	                               double rotation, float alpha, java.util.List<MagicCircleGeometry.Stroke> strokes,
+                                   double rotation, float alpha, List<MagicCircleGeometry.Stroke> strokes,
 	                               int glowColor) {
 		if (radius <= 0.05 || alpha <= 0) return;
 		matrices.push();
 		matrices.translate(0, height, 0);
 		matrices.scale((float) radius, 1, (float) radius);
-		matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Y.rotation((float) rotation));
+        matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float) rotation));
 		Matrix4f matrix = matrices.peek().getPositionMatrix();
 		MagicCircleGeometry.Mesh mesh = MagicCircleGeometry.mesh(strokes);
 		// 频闪修复（2026-09-23）：getDebugQuads 是 translucent 层（反编译确认 buffer.setSorter 逐帧按相机
@@ -130,7 +135,7 @@ public final class CastingCircleRenderer {
 	}
 
 	private static void drawStrokes(VertexConsumer vertices, Matrix4f matrix,
-	                                java.util.List<MagicCircleGeometry.Stroke> strokes,
+                                    List<MagicCircleGeometry.Stroke> strokes,
 	                                MagicCircleGeometry.Mesh mesh, boolean glow, int glowColor, float alpha) {
 		if (mesh == null) {
 			for (var stroke : strokes) {

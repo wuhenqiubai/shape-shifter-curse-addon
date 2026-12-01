@@ -1,11 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.item.Item;
-import net.minecraft.item.Item.TooltipContext;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.util.EquippedTracker;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.loot.LootPool;
 import net.minecraft.loot.condition.RandomChanceLootCondition;
 import net.minecraft.loot.entry.ItemEntry;
@@ -14,10 +15,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
-import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.UUID;
@@ -31,8 +29,8 @@ import java.util.UUID;
 public class ErosionSandPrismItem extends AccessoryItem {
 
 	/** 服务端装备状态追踪（统一 EquippedTracker） */
-	private static final net.jackcooper.shapeShifterCurseAddon.util.EquippedTracker TRACKER =
-			new net.jackcooper.shapeShifterCurseAddon.util.EquippedTracker();
+    private static final EquippedTracker TRACKER =
+        new EquippedTracker();
 
 	public ErosionSandPrismItem(Settings settings) {
 		super(settings);

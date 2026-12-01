@@ -1,18 +1,19 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughStance;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughTailStrike;
 import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
-import net.minecraft.util.Hand;
-import net.minecraft.util.Identifier;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.resource.ResourceType;
+import net.minecraft.util.Hand;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.HitResult;
 import net.onixary.shapeShifterCurseFabric.render.form_render.FormRenderUtils;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class BoughClient {
     private static boolean primaryDown;
@@ -24,9 +25,9 @@ public final class BoughClient {
     public static void register() {
         BoughBladeParticle.register();
         BoughParryVisual.register();
-        net.fabricmc.fabric.api.resource.ResourceManagerHelper.get(net.minecraft.resource.ResourceType.CLIENT_RESOURCES)
+        ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES)
                 .registerReloadListener(BoughClips.INSTANCE);
-        net.fabricmc.fabric.api.resource.ResourceManagerHelper.get(net.minecraft.resource.ResourceType.CLIENT_RESOURCES)
+        ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES)
                 .registerReloadListener(BoughAttachments.INSTANCE);
         FormRenderUtils.register_MAS(BoughForm.ID, BoughAnimation::new);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

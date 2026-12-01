@@ -5,21 +5,21 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.jackcooper.shapeShifterCurseAddon.ability.SwingReelAuthority;
+import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.util.math.Vec3d;
-import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
 
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 月织蛛「蛛丝荡漾」次技能 - 客户端输入采集 + 状态镜像。
@@ -152,7 +152,7 @@ public final class SpiderMoonWeaverSwingClient {
 				s.ropeLen = ropeLen;
 				s.physicsStarted = false;
 			} else {
-				s.ropeLen = net.jackcooper.shapeShifterCurseAddon.ability.SwingReelAuthority.reconcile(
+                s.ropeLen = SwingReelAuthority.reconcile(
 						s.ropeLen, ropeLen, s.reelIntent, canExtend, state == STATE_TETHER);
 			}
 		} else {

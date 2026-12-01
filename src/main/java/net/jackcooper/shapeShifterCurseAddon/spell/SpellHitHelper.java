@@ -1,7 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
+import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext;
+import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits;
 import net.jackcooper.shapeShifterCurseAddon.spell.spells.TaotieSovereignSpell;
-
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -47,13 +48,13 @@ public final class SpellHitHelper {
 	public static HitResult projectileHit(Entity owner, LivingEntity target, float damage,
 	                                      FormationElement element, UUID refundCastId, int expBounty) {
 		return projectileHit(owner,target,damage,element,refundCastId,expBounty,
-                net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.context(owner));
+            SpellAnomalyHits.context(owner));
     }
 
     /** Explicit snapshot for effects whose damage is resolved after their cast scope exits. */
     public static HitResult projectileHit(Entity owner, LivingEntity target, float damage,
             FormationElement element, UUID refundCastId, int expBounty,
-            net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext anomaly) {
+                                          SpellAnomalyContext anomaly) {
 		if (element == FormationElement.FIRE) damage = TaotieSovereignSpell.outgoingFire(AllaySpellLink.owner(owner), target, damage);
 		HitResult result = hitRaw(owner, target, damage, expBounty,anomaly);
 		if (result != HitResult.HIT) return result;
@@ -75,11 +76,11 @@ public final class SpellHitHelper {
 
 	public static HitResult hitRaw(Entity owner, LivingEntity target, float damage, int expBounty) {
         return hitRaw(owner,target,damage,expBounty,
-                net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.context(owner));
+            SpellAnomalyHits.context(owner));
     }
 
     public static HitResult hitRaw(Entity owner, LivingEntity target, float damage, int expBounty,
-            net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext anomaly) {
+                                   SpellAnomalyContext anomaly) {
         var link=AllaySpellLink.context(owner);
         var court=CourtSpellLink.of(owner);
         owner=AllaySpellLink.owner(owner);
@@ -100,7 +101,7 @@ public final class SpellHitHelper {
 			SpellExpGrant.grant(ownerPlayer, expBounty);
             if(link!=null)link.damage(ownerPlayer,target,Math.max(0,healthBefore-target.getHealth()));
 		}
-		if(damaged)net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.hit(anomaly,target);
+        if (damaged) SpellAnomalyHits.hit(anomaly, target);
 		return damaged ? HitResult.HIT : HitResult.IMMUNE;
 	}
 }

@@ -2,26 +2,15 @@ package net.jackcooper.shapeShifterCurseAddon.effect;
 
 import net.jackcooper.shapeShifterCurseAddon.mixin.entity.MobEntityGoalAccessor;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.ai.goal.EscapeDangerGoal;
-import net.minecraft.entity.ai.goal.EatGrassGoal;
-import net.minecraft.entity.ai.goal.FleeEntityGoal;
-import net.minecraft.entity.ai.goal.Goal;
-import net.minecraft.entity.ai.goal.GoalSelector;
-import net.minecraft.entity.ai.goal.LookAroundGoal;
-import net.minecraft.entity.ai.goal.LookAtEntityGoal;
-import net.minecraft.entity.ai.goal.PrioritizedGoal;
-import net.minecraft.entity.ai.goal.SwimGoal;
-import net.minecraft.entity.ai.goal.WanderAroundFarGoal;
+import net.minecraft.entity.ai.goal.*;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.PathAwareEntity;
+import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
+import org.slf4j.LoggerFactory;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * 变羊 mob 的「羊 AI」控制器（羊了个羊，服务端权威，2026-09-29 用户四轮定稿）。
@@ -118,7 +107,7 @@ public final class SheepFormAiController {
 		GoalBackup backup = new GoalBackup(mob, snapshotGoals(goalSelector), snapshotGoals(targetSelector));
 		BACKUPS.put(mob.getUuid(), backup);
 		// 诊断日志（2026-09-29 实测「AI 消失」定位用；确认修复后可移除）
-		org.slf4j.LoggerFactory.getLogger("SSCA/SheepAI").info(
+        LoggerFactory.getLogger("SSCA/SheepAI").info(
 				"swap: {} goals(goalSel={}) + targets(targetSel={})",
 				mob.getType().toString(), backup.goals().size(), backup.targets().size());
 		// ② 清空并替换为羊 Goal 集（照抄 SheepEntity.initGoals 注册表与优先级：
@@ -131,7 +120,7 @@ public final class SheepFormAiController {
 		if (pathMob != null) {
 			goalSelector.add(1, new EscapeDangerGoal(pathMob, 1.25));
 		}
-		if (mob instanceof net.minecraft.entity.passive.AnimalEntity animal) {
+        if (mob instanceof AnimalEntity animal) {
 			goalSelector.add(2, new EatGrassGoal(animal));
 		}
 		if (pathMob != null) {
@@ -221,7 +210,7 @@ public final class SheepFormAiController {
 		// 实例已换（重载/换维度）：旧备份的 Goal 绑死旧实体，不回放死引用——新实例构造器
 		// 已重建原生集，直接保持即可。
 		if (backup.mobRef() != mob) {
-			org.slf4j.LoggerFactory.getLogger("SSCA/SheepAI").info(
+            LoggerFactory.getLogger("SSCA/SheepAI").info(
 					"restore: {} instance changed, keep rebuilt native goals",
 					mob.getType().toString());
 			return;
@@ -236,7 +225,7 @@ public final class SheepFormAiController {
 			acc.ssca$getTargetSelector().add(entry.priority(), entry.goal());
 		}
 		// 诊断日志（2026-09-29 实测「AI 消失」定位用；确认修复后可移除）
-		org.slf4j.LoggerFactory.getLogger("SSCA/SheepAI").info(
+        LoggerFactory.getLogger("SSCA/SheepAI").info(
 				"restore: {} replayed {} goals + {} targets",
 				mob.getType().toString(), backup.goals().size(), backup.targets().size());
 		// 清残留导航/仇恨，原生 AI 从干净状态启动

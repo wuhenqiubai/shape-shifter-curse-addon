@@ -1,10 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.client.renderer;
 
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.render.VertexConsumer;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
+
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -24,7 +27,7 @@ final class CircleVertexBatch {
             if(buffer==null||buffer.capacity()<bytes) {
                 int capacity=1024;while(capacity<bytes)capacity*=2;
                 // 有上限的直接缓冲区交由 JVM 清理，不留下显式分配的原生内存。
-                buffer=org.lwjgl.BufferUtils.createByteBuffer(capacity);
+                buffer = BufferUtils.createByteBuffer(capacity);
             }
             return MemoryUtil.memAddress(buffer);
         }
@@ -51,7 +54,7 @@ final class CircleVertexBatch {
         static final Object FORMAT;
         static {
             MethodHandle find=null,push=null;Object format=null;
-            if(net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("sodium"))try {
+            if (FabricLoader.getInstance().isModLoaded("sodium")) try {
                 Class<?> writer=Class.forName("net.caffeinemc.mods.sodium.api.vertex.buffer.VertexBufferWriter");
                 Class<?> description=Class.forName("net.caffeinemc.mods.sodium.api.vertex.format.VertexFormatDescription");
                 var lookup=MethodHandles.publicLookup();

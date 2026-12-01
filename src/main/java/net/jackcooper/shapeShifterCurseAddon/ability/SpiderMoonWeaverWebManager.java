@@ -1,12 +1,16 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import net.jackcooper.shapeShifterCurseAddon.entity.BridgeWebBullet;
-import net.jackcooper.shapeShifterCurseAddon.entity.WebMembraneBullet;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.compat.SpiderMoonWeaverPerks;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
+import net.jackcooper.shapeShifterCurseAddon.entity.BridgeWebBullet;
+import net.jackcooper.shapeShifterCurseAddon.entity.WebMembraneBullet;
+import net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.state.RegSpiderMoonWeaverStateComponent;
 import net.jackcooper.shapeShifterCurseAddon.state.SpiderMoonWeaverStateComponent;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -18,10 +22,9 @@ import net.minecraft.util.math.Direction;
 import net.onixary.shapeShifterCurseFabric.blocks.RegCustomBlock;
 import net.onixary.shapeShifterCurseFabric.mana.ManaComponent;
 import net.onixary.shapeShifterCurseFabric.mana.RegManaComponent;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -69,42 +72,14 @@ public final class SpiderMoonWeaverWebManager {
 
 	/** UUID -> {已蓄力 tick 数}。服务端权威，多人一致。 */
 	private static final Map<UUID, ChargeState> CHARGING = new ConcurrentHashMap<>();
-	/** 平铺搭桥蓄力中的玩家（双击长按 / 潜行长按触发），release 时走脚下平铺而非蛛丝弹。 */
-	private static final class ChargeState {
-		int ticks;
-		double paidMana;
-		final long castId;
-		final int cooldownTicks;
-		final int mode, tier1Ticks, tier2Ticks, maxTicks;
-		final double tier1Mana, tier2Mana, totalMana;
+    private static final Set<UUID> FLAT_CHARGING = ConcurrentHashMap.newKeySet();
 
-		ChargeState(ServerPlayerEntity player) {
-			castId = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID);
-			cooldownTicks = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cooldown(player, SKILL_ID);
-			mode = getMode(player);
-			int originalMax = BAL.i("max_ticks", MAX_TICKS);
-			int originalTier1 = Math.min(originalMax, BAL.i("tier1_ticks", TIER1_TICKS));
-			int originalTier2 = Math.max(originalTier1, Math.min(originalMax, BAL.i("tier2_ticks", TIER2_TICKS)));
-			double scale = SpiderMoonWeaverPerks.acceleratesCharge(player, mode)
-					? BAL.d("perk_charge_time_multiplier", PERK_CHARGE_TIME_MULTIPLIER) : 1.0;
-			tier1Ticks = Math.max(1, (int) Math.ceil(originalTier1 * scale));
-			tier2Ticks = Math.max(1, (int) Math.ceil(originalTier2 * scale));
-			maxTicks = Math.max(1, (int) Math.ceil(originalMax * scale));
-			double rate = BAL.d("mana_per_tick", MANA_PER_TICK);
-			tier1Mana = originalTier1 * rate;
-			tier2Mana = originalTier2 * rate;
-			totalMana = originalMax * rate;
-		}
-
-		/** 按本次蓄力进度结算累计费用，缩短时间不降低各档总耗法。 */
-		double manaDue(int progress) {
-			if (progress >= maxTicks) return totalMana;
-			if (progress <= tier1Ticks) return tier1Mana * progress / tier1Ticks;
-			if (progress <= tier2Ticks) return tier1Mana + (tier2Mana - tier1Mana) * (progress - tier1Ticks) / (tier2Ticks - tier1Ticks);
-			return tier2Mana + (totalMana - tier2Mana) * (progress - tier2Ticks) / (maxTicks - tier2Ticks);
-		}
+	/** 登记施放；power JSON cooldown = 满档（3 档）CD，松手时按档位比例折算。 */
+	private static boolean beginCharge(ServerPlayerEntity player) {
+        if (!SkillCooldowns.ready(player, SKILL_ID)) return false;
+		if (mana(player).getMana() < BAL.d("start_mana", START_MANA)) return false;
+        return SkillCooldowns.begin(player, SKILL_ID);
 	}
-	private static final java.util.Set<UUID> FLAT_CHARGING = ConcurrentHashMap.newKeySet();
 
 	private SpiderMoonWeaverWebManager() {}
 
@@ -162,13 +137,6 @@ public final class SpiderMoonWeaverWebManager {
 				SoundEvents.BLOCK_WOOL_HIT, SoundCategory.PLAYERS, 0.7f, 1.0f);
 	}
 
-	/** 登记施放；power JSON cooldown = 满档（3 档）CD，松手时按档位比例折算。 */
-	private static boolean beginCharge(ServerPlayerEntity player) {
-		if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ready(player, SKILL_ID)) return false;
-		if (mana(player).getMana() < BAL.d("start_mana", START_MANA)) return false;
-		return net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.begin(player, SKILL_ID);
-	}
-
 	/** 每服务端 tick 对每个在线玩家调用（挂在 SscAddonServerEvents 世界 tick 循环）。 */
 	public static void tick(ServerPlayerEntity player) {
 		ChargeState s = CHARGING.get(player.getUuid());
@@ -196,22 +164,14 @@ public final class SpiderMoonWeaverWebManager {
 						SoundEvents.BLOCK_NOTE_BLOCK_HAT.value(), SoundCategory.PLAYERS, 0.8f, chime);
 				AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
 						SoundEvents.BLOCK_NOTE_BLOCK_SNARE.value(), SoundCategory.PLAYERS, 0.8f, chime);
-				net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(sw, player, ParticleTypes.CLOUD, player.getX(), player.getY() + 1.0, player.getZ(),
+                DecorationParticles.spawn(sw, player, ParticleTypes.CLOUD, player.getX(), player.getY() + 1.0, player.getZ(),
 						10, 0.5, 0.5, 0.5, 0.0);
 			} else if (s.ticks % 4 == 0) {
-				net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(sw, player, ParticleTypes.CLOUD, player.getX(), player.getY() + 1.0, player.getZ(),
+                DecorationParticles.spawn(sw, player, ParticleTypes.CLOUD, player.getX(), player.getY() + 1.0, player.getZ(),
 						4, 0.4, 0.5, 0.4, 0.0);
 			}
 		}
 		// 达到满档后保持 tier3、不再耗 mana，直到松键释放
-	}
-
-	/** 使用本次施放保存的阈值报音，默认20/40/60t、对应Perk为14/28/42t。 */
-	private static float tierChimePitch(ChargeState state) {
-		if (state.ticks == state.tier1Ticks) return 1.0f;
-		if (state.ticks == state.tier2Ticks) return 1.19f;
-		if (state.ticks == state.maxTicks) return 1.414f;
-		return 0f;
 	}
 
 	/** 松开主键 / 自动释放：按当前档 + 模式 + 平铺标志发动（档位 CD = tier×cd_per_tier，统一服务结算）。 */
@@ -220,9 +180,9 @@ public final class SpiderMoonWeaverWebManager {
 		boolean flat = FLAT_CHARGING.remove(player.getUuid());
 		if (s == null) return;
 		if (!player.isAlive() || !isSpiderMoonWeaver(player)
-				|| net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID) != s.castId
-				|| net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.spec(player, SKILL_ID) == null) {
-			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(player, SKILL_ID, s.castId);
+            || SkillCooldowns.currentCastId(player, SKILL_ID) != s.castId
+            || SkillCooldowns.spec(player, SKILL_ID) == null) {
+            SkillCooldowns.cancelled(player, SKILL_ID, s.castId);
 			return;
 		}
 		int ticks = s.ticks;
@@ -237,17 +197,39 @@ public final class SpiderMoonWeaverWebManager {
 		}
 	}
 
+	/** 使用本次施放保存的阈值报音，默认20/40/60t、对应Perk为14/28/42t。 */
+	private static float tierChimePitch(ChargeState state) {
+		if (state.ticks == state.tier1Ticks) return 1.0f;
+		if (state.ticks == state.tier2Ticks) return 1.19f;
+		if (state.ticks == state.maxTicks) return 1.414f;
+		return 0f;
+	}
+
 	private static void completeCharge(ServerPlayerEntity player, ChargeState state, int tier) {
-		net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.retune(player, SKILL_ID, state.castId,
+        SkillCooldowns.retune(player, SKILL_ID, state.castId,
 				(int) Math.ceil((double) state.cooldownTicks * tier / 3.0));
-		net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.completed(player, SKILL_ID, state.castId);
+        SkillCooldowns.completed(player, SKILL_ID, state.castId);
 	}
 
 	/** 取消蓄力（不结算、不进 CD：统一服务失败档=0 清记录）。 */
 	public static void cancel(ServerPlayerEntity player) {
 		ChargeState s = CHARGING.remove(player.getUuid());
 		FLAT_CHARGING.remove(player.getUuid());
-		net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(player, SKILL_ID, s == null ? -1 : s.castId);
+        SkillCooldowns.cancelled(player, SKILL_ID, s == null ? -1 : s.castId);
+	}
+
+	// 搭路模式-平铺：在玩家前方脚同高水平面铺蛛丝桥（平地也能在前方铺出）；桥块可替代减速网膜
+	private static void fireBridgeFlat(ServerPlayerEntity player, int tier) {
+		int length = tier >= 3 ? 18 : (tier >= 2 ? 14 : 10);
+		BlockPos pos = player.getBlockPos(); // 脚同高水平面（空气层），从前方第一格开始能铺上
+		Direction dir = player.getHorizontalFacing();
+		AddonWebBridgeAction.BuildWebBridge(player.getWorld(), pos, dir,
+				new AddonWebBridgeAction.WebBridgeConfig(length, 0), RegCustomBlock.TEMP_WEB_BRIDGE);
+		ServerWorld sw = (ServerWorld) player.getWorld();
+		AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
+				SoundEvents.BLOCK_GRASS_PLACE, SoundCategory.PLAYERS, 0.6f, 0.8f);
+        DecorationParticles.spawn(sw, player, ParticleTypes.CLOUD, player.getX(), player.getY() + 0.5, player.getZ(),
+				40, 1.0, 0.5, 1.0, 0.0);
 	}
 
 	/** 玩家掉线清理，防僵尸 UUID 残留。 */
@@ -265,18 +247,40 @@ public final class SpiderMoonWeaverWebManager {
 				SoundEvents.ENTITY_SNOWBALL_THROW, SoundCategory.PLAYERS, 0.9f, 0.7f);
 	}
 
-	// 搭路模式-平铺：在玩家前方脚同高水平面铺蛛丝桥（平地也能在前方铺出）；桥块可替代减速网膜
-	private static void fireBridgeFlat(ServerPlayerEntity player, int tier) {
-		int length = tier >= 3 ? 18 : (tier >= 2 ? 14 : 10);
-		BlockPos pos = player.getBlockPos(); // 脚同高水平面（空气层），从前方第一格开始能铺上
-		Direction dir = player.getHorizontalFacing();
-		AddonWebBridgeAction.BuildWebBridge(player.getWorld(), pos, dir,
-				new AddonWebBridgeAction.WebBridgeConfig(length, 0), RegCustomBlock.TEMP_WEB_BRIDGE);
-		ServerWorld sw = (ServerWorld) player.getWorld();
-		AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
-				SoundEvents.BLOCK_GRASS_PLACE, SoundCategory.PLAYERS, 0.6f, 0.8f);
-		net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(sw, player, ParticleTypes.CLOUD, player.getX(), player.getY() + 0.5, player.getZ(),
-				40, 1.0, 0.5, 1.0, 0.0);
+	/** 平铺搭桥蓄力中的玩家（双击长按 / 潜行长按触发），release 时走脚下平铺而非蛛丝弹。 */
+	private static final class ChargeState {
+		int ticks;
+		double paidMana;
+		final long castId;
+		final int cooldownTicks;
+		final int mode, tier1Ticks, tier2Ticks, maxTicks;
+		final double tier1Mana, tier2Mana, totalMana;
+
+		ChargeState(ServerPlayerEntity player) {
+            castId = SkillCooldowns.currentCastId(player, SKILL_ID);
+            cooldownTicks = SkillCooldowns.cooldown(player, SKILL_ID);
+			mode = getMode(player);
+			int originalMax = BAL.i("max_ticks", MAX_TICKS);
+			int originalTier1 = Math.min(originalMax, BAL.i("tier1_ticks", TIER1_TICKS));
+			int originalTier2 = Math.max(originalTier1, Math.min(originalMax, BAL.i("tier2_ticks", TIER2_TICKS)));
+			double scale = SpiderMoonWeaverPerks.acceleratesCharge(player, mode)
+					? BAL.d("perk_charge_time_multiplier", PERK_CHARGE_TIME_MULTIPLIER) : 1.0;
+			tier1Ticks = Math.max(1, (int) Math.ceil(originalTier1 * scale));
+			tier2Ticks = Math.max(1, (int) Math.ceil(originalTier2 * scale));
+			maxTicks = Math.max(1, (int) Math.ceil(originalMax * scale));
+			double rate = BAL.d("mana_per_tick", MANA_PER_TICK);
+			tier1Mana = originalTier1 * rate;
+			tier2Mana = originalTier2 * rate;
+			totalMana = originalMax * rate;
+		}
+
+		/** 按本次蓄力进度结算累计费用，缩短时间不降低各档总耗法。 */
+		double manaDue(int progress) {
+			if (progress >= maxTicks) return totalMana;
+			if (progress <= tier1Ticks) return tier1Mana * progress / tier1Ticks;
+			if (progress <= tier2Ticks) return tier1Mana + (tier2Mana - tier1Mana) * (progress - tier1Ticks) / (tier2Ticks - tier1Ticks);
+			return tier2Mana + (totalMana - tier2Mana) * (progress - tier2Ticks) / (maxTicks - tier2Ticks);
+		}
 	}
 
 	// 搭路模式-发射：发射附属 BridgeWebBullet 蛛丝弹（命中方块走移植版 BuildWebLadder 建蛛丝梯——梯块可替代网膜；命中实体施缠绕）

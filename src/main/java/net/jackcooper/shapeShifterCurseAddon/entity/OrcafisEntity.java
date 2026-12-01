@@ -1,49 +1,50 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
-import java.util.Locale;
-
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.NightmareFearManager;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.FrozenControl;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.MovementType;
 import net.minecraft.block.Blocks;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.MovementType;
 import net.minecraft.entity.ai.pathing.AmphibiousSwimNavigation;
 import net.minecraft.entity.ai.pathing.EntityNavigation;
-import net.minecraft.entity.boss.BossBar;
-import net.minecraft.entity.boss.ServerBossBar;
 import net.minecraft.entity.attribute.DefaultAttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.boss.BossBar;
+import net.minecraft.entity.boss.ServerBossBar;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.damage.DamageTypes;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.PathAwareEntity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.server.world.ServerWorld;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
-import org.jetbrains.annotations.Nullable;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3f;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.animation.AnimationController;
-import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.animation.PlayState;
+import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
+
+import java.util.Locale;
 
 /** A coastal predator with authored locomotion and committed hunting attacks. */
 public final class OrcafisEntity extends PathAwareEntity implements GeoEntity {
@@ -151,8 +152,8 @@ public final class OrcafisEntity extends PathAwareEntity implements GeoEntity {
     private static final TrackedData<Float> JET_PITCH = DataTracker.registerData(OrcafisEntity.class, TrackedDataHandlerRegistry.FLOAT);
     private static final TrackedData<Float> JET_LENGTH = DataTracker.registerData(OrcafisEntity.class, TrackedDataHandlerRegistry.FLOAT);
     private static final TrackedData<Boolean> DRAWING_WATER = DataTracker.registerData(OrcafisEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
-    private static final TrackedData<org.joml.Vector3f> JET_ORIGIN = DataTracker.registerData(OrcafisEntity.class, TrackedDataHandlerRegistry.VECTOR3F);
-    private static final TrackedData<org.joml.Vector3f> JET_DIRECTION = DataTracker.registerData(OrcafisEntity.class, TrackedDataHandlerRegistry.VECTOR3F);
+    private static final TrackedData<Vector3f> JET_ORIGIN = DataTracker.registerData(OrcafisEntity.class, TrackedDataHandlerRegistry.VECTOR3F);
+    private static final TrackedData<Vector3f> JET_DIRECTION = DataTracker.registerData(OrcafisEntity.class, TrackedDataHandlerRegistry.VECTOR3F);
     private static final TrackedData<Boolean> SURFACE_JET = DataTracker.registerData(OrcafisEntity.class,TrackedDataHandlerRegistry.BOOLEAN);
 
     boolean surfaceJet() { return motion() == Motion.WATER_JET && dataTracker.get(SURFACE_JET); }
@@ -286,8 +287,8 @@ public final class OrcafisEntity extends PathAwareEntity implements GeoEntity {
         builder.add(JET_LENGTH, 0f);
         builder.add(SURFACE_JET,false);
         builder.add(DRAWING_WATER,false);
-        builder.add(JET_ORIGIN,new org.joml.Vector3f());
-        builder.add(JET_DIRECTION,new org.joml.Vector3f(0,0,1));
+        builder.add(JET_ORIGIN, new Vector3f());
+        builder.add(JET_DIRECTION, new Vector3f(0, 0, 1));
         builder.add(SPLASH_POINTS, new NbtCompound());
         builder.add(DURATION, Motion.WALK.ticks);
         builder.add(PAUSED_TICK, -1);
@@ -665,7 +666,9 @@ public final class OrcafisEntity extends PathAwareEntity implements GeoEntity {
         return hit;
     }
     @Override public boolean isPushedByFluids() { return false; }
-    @Override public net.minecraft.util.math.Box getVisibilityBoundingBox() {
+
+    @Override
+    public Box getVisibilityBoundingBox() {
         return super.getVisibilityBoundingBox().expand(26, 11, 26);
     }
 

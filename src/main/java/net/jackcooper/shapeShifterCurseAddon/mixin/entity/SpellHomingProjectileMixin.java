@@ -1,43 +1,60 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.entity;
 
-import net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpiderSpellLink;
-import net.jackcooper.shapeShifterCurseAddon.spell.AllaySpellLink;
+import net.jackcooper.shapeShifterCurseAddon.entity.SpellCurseMarkEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.SpellFireBoltEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.SpellFrostSpikeEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.SpellMoonlightArrowEntity;
+import net.jackcooper.shapeShifterCurseAddon.spell.*;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.data.DataTracker;
-import net.minecraft.entity.data.TrackedData;
-import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.world.World;
+import net.minecraft.util.math.Vec3d;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
 import java.util.UUID;
 
 /** 目标ID由原版DataTracker同步；双端转向，不额外每tick发包、不扫描实体。 */
 @Mixin(ProjectileEntity.class)
-public abstract class SpellHomingProjectileMixin implements FormSpellStyle.HomingProjectile, SpiderSpellLink.WebProjectile, AllaySpellLink.ProjectileData, net.jackcooper.shapeShifterCurseAddon.spell.BatSpellLink.ProjectileData, net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink.ProjectileData {
-    @Unique private net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink.Cast ssca$court;
-    @Override public net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink.Cast ssca$court(){return ssca$court;}
-    @Override public void ssca$court(net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink.Cast cast){ssca$court=cast;}
-    @Unique private net.jackcooper.shapeShifterCurseAddon.spell.BatSpellLink.Cast ssca$bat;
-    @Override public net.jackcooper.shapeShifterCurseAddon.spell.BatSpellLink.Cast ssca$bat(){return ssca$bat;}
-    @Override public void ssca$bat(net.jackcooper.shapeShifterCurseAddon.spell.BatSpellLink.Cast cast){ssca$bat=cast;}
-    @Inject(method="setOwner",at=@At("TAIL"))
-    private void ssca$bindCast(net.minecraft.entity.Entity owner,CallbackInfo ci){
-        FormSpellStyle.bindWeaving(owner, ssca$weave);
-        var court=net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink.current();
-        if(owner!=null&&court!=null&&owner.getUuid().equals(court.owner))ssca$court=court;
-        var cast=net.jackcooper.shapeShifterCurseAddon.spell.BatSpellLink.current();
-        if(owner!=null&&cast!=null&&owner.getUuid().equals(cast.owner))ssca$bat=cast;
+public abstract class SpellHomingProjectileMixin implements FormSpellStyle.HomingProjectile, SpiderSpellLink.WebProjectile, AllaySpellLink.ProjectileData, BatSpellLink.ProjectileData, CourtSpellLink.ProjectileData {
+    @Unique
+    private CourtSpellLink.Cast ssca$court;
+    @Unique
+    private BatSpellLink.Cast ssca$bat;
+
+    @Unique private static boolean ssca$linear(ProjectileEntity entity) {
+        return entity instanceof SpellFireBoltEntity
+            || entity instanceof SpellFrostSpikeEntity
+            || entity instanceof SpellMoonlightArrowEntity
+            || entity instanceof SpellCurseMarkEntity;
+    }
+
+    @Override
+    public CourtSpellLink.Cast ssca$court() {
+        return ssca$court;
+    }
+
+    @Override
+    public void ssca$court(CourtSpellLink.Cast cast) {
+        ssca$court = cast;
+    }
+
+    @Override
+    public BatSpellLink.Cast ssca$bat() {
+        return ssca$bat;
+    }
+
+    @Override
+    public void ssca$bat(BatSpellLink.Cast cast) {
+        ssca$bat = cast;
     }
     @Unique private AllaySpellLink.Cast ssca$allay;
     @Override public AllaySpellLink.Cast ssca$allay(){return ssca$allay;}
@@ -137,18 +154,29 @@ public abstract class SpellHomingProjectileMixin implements FormSpellStyle.Homin
             ssca$target=null;ssca$targetId=-1;
         }
     }
+
+    @Inject(method="setOwner",at=@At("TAIL"))
+    private void ssca$bindCast(Entity owner, CallbackInfo ci) {
+        FormSpellStyle.bindWeaving(owner, ssca$weave);
+        var court = CourtSpellLink.current();
+        if(owner!=null&&court!=null&&owner.getUuid().equals(court.owner))ssca$court=court;
+        var cast = BatSpellLink.current();
+        if(owner!=null&&cast!=null&&owner.getUuid().equals(cast.owner))ssca$bat=cast;
+    }
+
     @Inject(method="onBlockHit",at=@At("HEAD"))
-    private void ssca$ground(net.minecraft.util.hit.BlockHitResult hit,CallbackInfo ci) {
+    private void ssca$ground(BlockHitResult hit, CallbackInfo ci) {
         var self=(ProjectileEntity)(Object)this;
         if(self.getOwner() instanceof ServerPlayerEntity caster&&caster.getWorld()==self.getWorld())ssca$weave.ground(caster,hit);
     }
+
     @Inject(method="readCustomDataFromNbt",at=@At("TAIL"))
     private void ssca$read(NbtCompound nbt,CallbackInfo ci) {
         var self=(ProjectileEntity)(Object)this;
         ssca$weave.read(nbt);
         ssca$allay=nbt.contains("SscaAllayLink")?AllaySpellLink.Cast.read(nbt.getCompound("SscaAllayLink"), self.getWorld().getRegistryManager()):null;
-        ssca$bat=nbt.contains("SscaBatLink")?net.jackcooper.shapeShifterCurseAddon.spell.BatSpellLink.Cast.read(nbt.getCompound("SscaBatLink"), self.getWorld().getRegistryManager()):null;
-        ssca$court=nbt.contains("SscaCourtLink")?net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink.Cast.read(nbt.getCompound("SscaCourtLink"), self.getWorld().getRegistryManager()):null;
+        ssca$bat = nbt.contains("SscaBatLink") ? BatSpellLink.Cast.read(nbt.getCompound("SscaBatLink"), self.getWorld().getRegistryManager()) : null;
+        ssca$court = nbt.contains("SscaCourtLink") ? CourtSpellLink.Cast.read(nbt.getCompound("SscaCourtLink"), self.getWorld().getRegistryManager()) : null;
         if(!nbt.contains("SscaHomingRemaining"))return;
         double remaining=nbt.getDouble("SscaHomingRemaining");
         ssca$remaining=Double.isFinite(remaining)?Math.max(0,remaining):0;ssca$previous=self.getPos();
@@ -157,11 +185,5 @@ public abstract class SpellHomingProjectileMixin implements FormSpellStyle.Homin
         float launch=nbt.getFloat("SscaLaunchSpeed");
         ssca$flightSpeed=Float.isFinite(factor)&&factor>=1&&factor<=5?factor:1;
         ssca$launchSpeed=Float.isFinite(launch)&&launch>=0?launch:0;
-    }
-    @Unique private static boolean ssca$linear(ProjectileEntity entity) {
-        return entity instanceof net.jackcooper.shapeShifterCurseAddon.entity.SpellFireBoltEntity
-                ||entity instanceof net.jackcooper.shapeShifterCurseAddon.entity.SpellFrostSpikeEntity
-                ||entity instanceof net.jackcooper.shapeShifterCurseAddon.entity.SpellMoonlightArrowEntity
-                ||entity instanceof net.jackcooper.shapeShifterCurseAddon.entity.SpellCurseMarkEntity;
     }
 }

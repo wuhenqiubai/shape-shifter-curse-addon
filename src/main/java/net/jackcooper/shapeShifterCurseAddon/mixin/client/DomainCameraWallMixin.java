@@ -4,7 +4,9 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.jackcooper.shapeShifterCurseAddon.client.renderer.DomainRenderer;
 import net.minecraft.client.render.Camera;
+import net.minecraft.entity.Entity;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.BlockView;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -43,7 +45,7 @@ public abstract class DomainCameraWallMixin {
 	 * 终点在壳外，就强制把相机压回壳内（径向投影）。这保证第三人称视角出不去。
 	 */
 	@Inject(method = "update", at = @At("TAIL"))
-	private void ssca$domainCameraFinalClamp(net.minecraft.world.BlockView area, net.minecraft.entity.Entity focused,
+    private void ssca$domainCameraFinalClamp(BlockView area, Entity focused,
 	                                         boolean thirdPerson, boolean inverseView, float tickDelta, CallbackInfo ci) {
 		if (!thirdPerson) return;
 		Vec3d eye = focused == null ? null : focused.getLerpedPos(tickDelta).add(0, focused.getStandingEyeHeight(), 0);

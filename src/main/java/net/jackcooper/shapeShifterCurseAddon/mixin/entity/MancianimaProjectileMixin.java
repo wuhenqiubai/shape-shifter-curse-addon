@@ -1,12 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.entity;
 
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.util.math.Vec3d;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -45,7 +44,7 @@ public abstract class MancianimaProjectileMixin {
 	private void ssc_addon$scaleDamage(CallbackInfoReturnable<Double> cir) {
 		PersistentProjectileEntity self = (PersistentProjectileEntity) (Object) this;
 		Entity owner = self.getOwner();
-		if (owner instanceof LivingEntity le && le instanceof PlayerEntity p
+        if (owner instanceof PlayerEntity p
 				&& FormUtils.isForm(p, FormIdentifiers.FAMILIAR_FOX_MANCIANIMA)) {
 			cir.setReturnValue(cir.getReturnValueD() * 0.8);
 		}

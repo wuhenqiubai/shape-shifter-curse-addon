@@ -5,25 +5,23 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaTeleport;
+import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
+import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonConfig;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager;
+import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.particle.DustParticleEffect;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
 import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
-import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
-import net.onixary.shapeShifterCurseFabric.player_form.IForm;
-import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaTeleport;
-import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
-import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonConfig;
-import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import org.joml.Vector3f;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 契灵 - 次要技能瞬移：纯客户端按键监听 + 落点预览。
@@ -61,7 +59,7 @@ public final class MancianimaTeleportClient {
 		}
 
 		// 仅契灵形态生效
-		if (!isMancianima(player)) {
+        if (!FormUtils.isForm(player, FormIdentifiers.FAMILIAR_FOX_MANCIANIMA)) {
 			wasKeyPressed = false;
 			previewing = false;
 			return;
@@ -92,9 +90,9 @@ public final class MancianimaTeleportClient {
 			// PLATFORM 模式：按住期间渲染预览，松开发包
 			if (isPressed) {
 				// 仅在能传送时显示预览（CD 已就绪 + 法力足够）
-				var cd = net.jackcooper.shapeShifterCurseAddon.client.SkillCooldownClient.get(MancianimaTeleport.SKILL_ID);
-				boolean canTeleport = (cd == null || cd.phase() == net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager.PHASE_IDLE
-						&& cd.remainingNow(net.jackcooper.shapeShifterCurseAddon.client.SkillCooldownClient.now()) <= 0)
+                var cd = SkillCooldownClient.get(MancianimaTeleport.SKILL_ID);
+                boolean canTeleport = (cd == null || cd.phase() == SkillCastManager.PHASE_IDLE
+                    && cd.remainingNow(SkillCooldownClient.now()) <= 0)
 						&& ManaUtils.getPlayerMana(player) >= MancianimaTeleport.MANA_COST;
 				if (canTeleport) {
 					Vec3d landing = MancianimaTeleport.computePlatformLanding(world, eye, look, player);
@@ -139,16 +137,5 @@ public final class MancianimaTeleportClient {
 		PacketByteBuf buf = new PacketByteBuf(Unpooled.buffer());
 		buf.writeByte(mode);
 		ClientPlayNetworking.send(new BytePayload(BytePayload.id(SscAddonNetworking.PACKET_MANCIANIMA_TELEPORT), buf));
-	}
-
-	private static boolean isMancianima(ClientPlayerEntity player) {
-		try {
-			IForm form = player.getComponent(RegPlayerFormComponent.PLAYER_FORM).nowForm;
-			if (form == null) return false;
-			Identifier id = form.getFormID();
-			return id != null && FormIdentifiers.FAMILIAR_FOX_MANCIANIMA.equals(id);
-		} catch (Exception e) {
-			return false;
-		}
 	}
 }

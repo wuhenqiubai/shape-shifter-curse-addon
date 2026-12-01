@@ -3,13 +3,10 @@ package net.jackcooper.shapeShifterCurseAddon.ability;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.jackcooper.shapeShifterCurseAddon.util.AtomicNbtFile;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtHelper;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.*;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.world.ServerWorld;
@@ -23,13 +20,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 /** Write-ahead terrain log. Each expansion ring is durable before its first block changes. */
 public final class DeathDomainRecovery {
@@ -224,7 +215,7 @@ public final class DeathDomainRecovery {
         for (Log log : state.logs.values()) {
             if (log.active || !log.dimension.equals(world.getRegistryKey().getValue())) continue;
             var batch = new DeathDomainTerrainRestore(world);
-            var processed = new java.util.ArrayList<BlockPos>();
+            var processed = new ArrayList<BlockPos>();
             for (var entry : log.changes.entrySet()) {
                 BlockPos pos = entry.getKey();
                 if (pos.getX() >> 4 != chunk.x || pos.getZ() >> 4 != chunk.z || log.resolved.contains(pos)) continue;
@@ -261,7 +252,7 @@ public final class DeathDomainRecovery {
     }
 
     static void write(Path directory, Log log) throws IOException {
-        net.jackcooper.shapeShifterCurseAddon.util.AtomicNbtFile.write(directory.resolve(log.id + ".nbt"), encode(log));
+        AtomicNbtFile.write(directory.resolve(log.id + ".nbt"), encode(log));
     }
 
     static NbtCompound encode(Log log) {

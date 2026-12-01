@@ -2,7 +2,9 @@ package net.jackcooper.shapeShifterCurseAddon.client.evolution;
 
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ConfirmScreen;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 import net.onixary.shapeShifterCurseFabric.ShapeShifterCurseFabric;
@@ -52,7 +54,7 @@ public final class SscaStartBookHook {
     }
 
     /** 打开确认对话框：说明 SSCA 进化路线与 SSC 本体的区别。 */
-    private static void openConfirm(net.minecraft.client.MinecraftClient client, net.minecraft.client.gui.screen.Screen startScreen) {
+    private static void openConfirm(MinecraftClient client, Screen startScreen) {
         ConfirmScreen confirm = new ConfirmScreen(
                 accepted -> {
                     if (accepted) {

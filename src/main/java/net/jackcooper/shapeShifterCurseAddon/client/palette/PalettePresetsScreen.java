@@ -1,5 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.client.palette;
 
+import net.fabricmc.loader.api.FabricLoader;
+import net.jackcooper.shapeShifterCurseAddon.client.colorpicker.AdvancedColorBridge;
+import net.jackcooper.shapeShifterCurseAddon.client.colorpicker.AdvancedColorScreen;
+import net.jackcooper.shapeShifterCurseAddon.client.colorpicker.ColorPreviewTextures;
+import net.jackcooper.shapeShifterCurseAddon.client.colorpicker.ColorTutorialOverlay;
+import net.jackcooper.shapeShifterCurseAddon.palette.PaletteCodec;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -7,11 +13,14 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.text.Text;
+import net.minecraft.util.Util;
 import net.onixary.shapeShifterCurseFabric.player_form.skin.PlayerSkinComponent;
 import net.onixary.shapeShifterCurseFabric.player_form.skin.RegPlayerSkinComponent;
 import net.onixary.shapeShifterCurseFabric.util.FormTextureUtils;
-import net.jackcooper.shapeShifterCurseAddon.palette.PaletteCodec;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -88,7 +97,7 @@ public class PalettePresetsScreen extends Screen {
     public PalettePresetsScreen(Screen parent) {
         super(Text.translatable("text.ssc_addon.palette.title"));
         this.parent = parent;
-        net.jackcooper.shapeShifterCurseAddon.client.colorpicker.ColorPreviewTextures.attach(this, parent);
+        ColorPreviewTextures.attach(this, parent);
     }
 
     @Override
@@ -183,11 +192,11 @@ public class PalettePresetsScreen extends Screen {
         // 保留 working 状态不丢。否则 fallback 新建一个。
         addDrawableChild(ButtonWidget.builder(Text.translatable("text.ssc_addon.palette.btn.to_editor"),
             b -> {
-                if (this.parent instanceof net.jackcooper.shapeShifterCurseAddon.client.colorpicker.AdvancedColorScreen) {
+                if (this.parent instanceof AdvancedColorScreen) {
                     MinecraftClient.getInstance().setScreen(this.parent);
                 } else {
                     MinecraftClient.getInstance().setScreen(
-                            new net.jackcooper.shapeShifterCurseAddon.client.colorpicker.AdvancedColorScreen(this.parent));
+                        new AdvancedColorScreen(this.parent));
                 }
             }).size(botBtnW, botBtnH).position(botStartX, closeY).build());
 
@@ -207,33 +216,33 @@ public class PalettePresetsScreen extends Screen {
     /** 由调色屏教程跳转而来时，自动续讲「预设管理」教程。 */
     private void maybeContinuePresetTutorial(int botStartX, int closeY, int botBtnW) {
         if (this.client == null) return;
-        if (!net.jackcooper.shapeShifterCurseAddon.client.colorpicker.AdvancedColorScreen.PENDING_PRESET_TUTORIAL) return;
-        net.jackcooper.shapeShifterCurseAddon.client.colorpicker.AdvancedColorScreen.PENDING_PRESET_TUTORIAL = false;
+        if (!AdvancedColorScreen.PENDING_PRESET_TUTORIAL) return;
+        AdvancedColorScreen.PENDING_PRESET_TUTORIAL = false;
 
-        java.util.List<net.jackcooper.shapeShifterCurseAddon.client.colorpicker.ColorTutorialOverlay.TutorialStep> steps =
-                new java.util.ArrayList<>();
+        List<ColorTutorialOverlay.TutorialStep> steps =
+            new ArrayList<>();
         // 1. 同步范围（按世界 / 全局存储）
-        steps.add(new net.jackcooper.shapeShifterCurseAddon.client.colorpicker.ColorTutorialOverlay.TutorialStep(
+        steps.add(new ColorTutorialOverlay.TutorialStep(
                 () -> new int[]{width - 332, 20, 164, 24},
                 "text.ssc_addon.palette.tutorial.step.sync_scope"));
         // 2. 复制当前配色到剪贴板
-        steps.add(new net.jackcooper.shapeShifterCurseAddon.client.colorpicker.ColorTutorialOverlay.TutorialStep(
+        steps.add(new ColorTutorialOverlay.TutorialStep(
                 () -> new int[]{width - 167, 20, 164, 24},
                 "text.ssc_addon.palette.tutorial.step.export_current"));
         // 3. 槽位：命名 + 粘贴配色码 + 应用/导出（保存颜色流程）
-        steps.add(new net.jackcooper.shapeShifterCurseAddon.client.colorpicker.ColorTutorialOverlay.TutorialStep(
+        steps.add(new ColorTutorialOverlay.TutorialStep(
                 () -> new int[]{viewportLeft - 2, viewportY - 2, (viewportRight - viewportLeft) + 4, ROW_H * 2 + 4},
                 "text.ssc_addon.palette.tutorial.step.slot_save"));
         // 4. 全部导出到文件
-        steps.add(new net.jackcooper.shapeShifterCurseAddon.client.colorpicker.ColorTutorialOverlay.TutorialStep(
+        steps.add(new ColorTutorialOverlay.TutorialStep(
                 () -> new int[]{botStartX + (botBtnW + 10) * 2 - 2, closeY - 2, botBtnW + 4, 24},
                 "text.ssc_addon.palette.tutorial.step.export_all"));
         // 5. 返回颜色编辑器
-        steps.add(new net.jackcooper.shapeShifterCurseAddon.client.colorpicker.ColorTutorialOverlay.TutorialStep(
+        steps.add(new ColorTutorialOverlay.TutorialStep(
                 () -> new int[]{botStartX - 2, closeY - 2, botBtnW + 4, 24},
                 "text.ssc_addon.palette.tutorial.step.back_editor"));
 
-        this.client.setScreen(new net.jackcooper.shapeShifterCurseAddon.client.colorpicker.ColorTutorialOverlay(
+        this.client.setScreen(new ColorTutorialOverlay(
                 this, () -> {}, steps));
     }
 
@@ -317,10 +326,10 @@ public class PalettePresetsScreen extends Screen {
         }
         // 预设屏驻留期间，如果是从 AdvancedColorScreen 跳进来的，持续把 owner.working 推回预览，
         // 避免 SSC 主包 tick 用服务端旧 ColorComponent 覆盖玩家颜色。
-        if (this.parent instanceof net.jackcooper.shapeShifterCurseAddon.client.colorpicker.AdvancedColorScreen owner) {
+        if (this.parent instanceof AdvancedColorScreen owner) {
             var working = owner.getWorkingForPreview();
             if (working != null) {
-                net.jackcooper.shapeShifterCurseAddon.client.colorpicker.AdvancedColorBridge.applyPreview(working);
+                AdvancedColorBridge.applyPreview(working);
             }
         }
     }
@@ -341,7 +350,7 @@ public class PalettePresetsScreen extends Screen {
         catch (PaletteCodec.DecodeException e) { setStatus("text.ssc_addon.palette.status.invalid_code"); return; }
         // 若从颜色编辑器跳进来：仅推预览到编辑器 working，由编辑器「保存」最终提交；
         // 否则用户在编辑器里点「取消」时无法回滚已写盘的配置 + 已广播的服务端状态。
-        if (this.parent instanceof net.jackcooper.shapeShifterCurseAddon.client.colorpicker.AdvancedColorScreen owner) {
+        if (this.parent instanceof AdvancedColorScreen owner) {
             owner.applyPaletteData(data);
             setStatus("text.ssc_addon.palette.status.apply_preview", idx + 1);
             return;
@@ -361,7 +370,7 @@ public class PalettePresetsScreen extends Screen {
 
     /** 一键导出 UI 中所有槽位到 config/ssca/palette_presets_export.json，并复制路径到剪贴板。 */
     private void exportAllToFile() {
-        java.nio.file.Path p = PalettePresetStore.get().exportAllToSharedFile();
+        Path p = PalettePresetStore.get().exportAllToSharedFile();
         if (p == null) { setStatus("text.ssc_addon.palette.status.export_all_failed"); return; }
         MinecraftClient.getInstance().keyboard.setClipboard(p.toString());
         setStatus("text.ssc_addon.palette.status.export_all_ok", p.toString());
@@ -391,9 +400,12 @@ public class PalettePresetsScreen extends Screen {
 
     /** 在系统文件管理器打开 config/ssca/（配色预设存储目录）。 */
     private void openConfigFolder() {
-        java.nio.file.Path dir = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("ssca");
-        try { java.nio.file.Files.createDirectories(dir); } catch (java.io.IOException ignored) {}
-        net.minecraft.util.Util.getOperatingSystem().open(dir.toFile());
+        Path dir = FabricLoader.getInstance().getConfigDir().resolve("ssca");
+        try {
+            Files.createDirectories(dir);
+        } catch (IOException ignored) {
+        }
+        Util.getOperatingSystem().open(dir.toFile());
         setStatus("text.ssc_addon.palette.status.folder_opened");
     }
 

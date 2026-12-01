@@ -3,8 +3,10 @@ package net.jackcooper.shapeShifterCurseAddon.mixin;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.jackcooper.shapeShifterCurseAddon.compat.OriginPowerReloadGuard;
+import net.jackcooper.shapeShifterCurseAddon.event.LoginResourceRestoreHandler;
 import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,7 +20,7 @@ public abstract class OriginFormReloadMixin {
         IForm target = form instanceof BoughForm && FormUtils.getPlayerForm(player) instanceof BoughForm current
                 ? current : form;
         OriginPowerReloadGuard.duringReload(player, target, forced, () -> original.call(player, target, forced));
-        if (player instanceof net.minecraft.server.network.ServerPlayerEntity serverPlayer)
-            net.jackcooper.shapeShifterCurseAddon.event.LoginResourceRestoreHandler.restore(serverPlayer);
+        if (player instanceof ServerPlayerEntity serverPlayer)
+            LoginResourceRestoreHandler.restore(serverPlayer);
     }
 }

@@ -1,11 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
 
-import net.jackcooper.shapeShifterCurseAddon.util.SscIgnitedEntityAccessor;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellBacklash;
-import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
+import net.jackcooper.shapeShifterCurseAddon.spell.*;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneCastContext;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneModifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.SpellFxUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.SscIgnitedEntityAccessor;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -27,6 +28,8 @@ import java.util.List;
  * 白名单：主人在线且目标受保护 → 免伤；施法者本人不受影响。</p>
  */
 public class FlameNovaSpell extends Spell {
+    private static final BalanceReader BALANCE = new BalanceReader("spells.flame_nova");
+
 
 	/** 基础半径（格）默认；实际半径 = 基础 × speed_multiplier(level)。运行时从 balance 快照读取。 */
 	private static final double BASE_RADIUS = 4.0;
@@ -34,10 +37,21 @@ public class FlameNovaSpell extends Spell {
 	private static final int FIRE_TICKS = 40;
 
 	// 阶段 4：服务端权威快照读取（spells.flame_nova；快照未初始化回退默认常量）
-	private static double baseRadius() { var s = net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.currentSnapshot(); return s != null ? s.getDouble("spells.flame_nova", "base_radius") : BASE_RADIUS; }
-	private static int fireTicks() { var s = net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.currentSnapshot(); return s != null ? (int) s.getInt("spells.flame_nova", "fire_ticks") : FIRE_TICKS; }
-	private static double knockback() { var s = net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.currentSnapshot(); return s != null ? s.getDouble("spells.flame_nova", "knockback") : 0.8; }
-	private static double rarityRadiusMultiplier() { var s = net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.currentSnapshot(); return s != null ? s.getDouble("spells.flame_nova", "rarity_radius_multiplier") : 1.25; }
+    private static double baseRadius() {
+        return BALANCE.d("base_radius", BASE_RADIUS);
+    }
+
+    private static int fireTicks() {
+        return BALANCE.i("fire_ticks", FIRE_TICKS);
+    }
+
+    private static double knockback() {
+        return BALANCE.d("knockback", 0.8);
+    }
+
+    private static double rarityRadiusMultiplier() {
+        return BALANCE.d("rarity_radius_multiplier", 1.25);
+    }
 
     @Override
     public SpellBacklash.Effects backlashEffects(ServerPlayerEntity caster, float power, boolean solo, int level) {
@@ -76,9 +90,9 @@ public class FlameNovaSpell extends Spell {
 				continue;
 			}
 			// 公共命中结算（白名单豁免 → 法术伤害 → 经验补发；FIRE 系钩子为聚合语义，循环外调）：见 SpellHitHelper
-			var hit = net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.hitFire(
+            var hit = SpellHitHelper.hitFire(
 					caster, target, power, hitExpTen);
-			if (hit != net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.HitResult.HIT) {
+            if (hit != SpellHitHelper.HitResult.HIT) {
 				continue;
 			}
 			hitExpTen = 0; // Protected or immune targets keep the budget for later targets.
@@ -93,13 +107,13 @@ public class FlameNovaSpell extends Spell {
 			target.velocityModified = true;
 		}
 		if (lastHitTarget != null) {
-			net.jackcooper.shapeShifterCurseAddon.spell.FormCastingStyle.onSpellHit(
+            FormCastingStyle.onSpellHit(
 					caster, killedTarget != null ? killedTarget : lastHitTarget,
-					net.jackcooper.shapeShifterCurseAddon.spell.FormationElement.FIRE,
+                FormationElement.FIRE,
 					solo ? null : ssc_addon$getRefundCastId(), hitBurningTarget);
 		}
 		// 演出：球形火焰粒子（双层球面 + 烟火）+ 音效
-		net.jackcooper.shapeShifterCurseAddon.util.SpellFxUtils.sphere(serverWorld, caster,
+        SpellFxUtils.sphere(serverWorld, caster,
 				caster.getX(), caster.getY() + 1.0, caster.getZ(), radius,
 				ParticleTypes.FLAME, ParticleTypes.LAVA, ParticleTypes.CAMPFIRE_COSY_SMOKE, 6);
 		AddonSoundRange.play(serverWorld, null, caster.getX(), caster.getY(), caster.getZ(),

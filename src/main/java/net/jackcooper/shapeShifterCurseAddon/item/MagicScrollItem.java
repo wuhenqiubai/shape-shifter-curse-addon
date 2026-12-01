@@ -1,30 +1,30 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
-import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
+import net.jackcooper.shapeShifterCurseAddon.spell.*;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneCastContext;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneModifiers;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneScheme;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneTooltips;
+import net.jackcooper.shapeShifterCurseAddon.spell.spells.LockedTargetSpell;
+import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.tooltip.TooltipType;
-import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
-import net.jackcooper.shapeShifterCurseAddon.spell.ArcaneAnalysis;
-import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellCastingRules;
-import net.minecraft.item.Item.TooltipContext;
-import net.minecraft.item.tooltip.TooltipData;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.tooltip.TooltipData;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -39,10 +39,39 @@ public class MagicScrollItem extends Item {
 		super(settings);
 	}
 
+    private static boolean startSolo(ServerPlayerEntity sp,Hand hand,ItemStack stack,Spell spell) {
+		if (SpellChannelManager.isCasting(sp)||!RuneScheme.validScroll(sp,stack,spell)) return false;
+            int level = ScrollData.getLevel(stack);
+            RuneModifiers runeModifiers=RuneScheme.modifiers(sp,stack,level);
+		if (spell.getCastingMode() == SpellCastingRules.Mode.AUTOMATIC && !RuneCastContext.with(runeModifiers,()->spell.canCast(sp))) {
+			SpellChannelManager.playFailureSound(sp);
+			sp.sendMessage(spell.getCastFailureMessage(sp), true);
+			return false;
+		}
+		if (!spell.prepareScroll(sp, stack)) {
+			SpellChannelManager.playFailureSound(sp);
+			return false;
+		}
+        float damage = SpellNumbers.finalPower(spell, null, sp, level, stack, true, runeModifiers);
+		// 阶段 B（§6.2）：统一冷却公式（solo 惩罚倍率并入等级基准；双层下限与书内一致）
+        int cd = runeModifiers.cooldown(SpellNumbers.finalSoloCooldownTicks(spell, level));
+		ItemStack snapshot = stack.copy();
+		return SpellChannelManager.start(sp, spell, snapshot, level, true, hand.ordinal(), 0, cd,
+				() -> sp.getStackInHand(hand) == stack && ItemStack.areEqual(stack, snapshot),
+            target -> SpellCastManager.castSoloEffect(sp, spell, snapshot, level, damage, target),
+				duration -> {
+					long end = sp.getWorld().getTime() + duration;
+					ItemNbt.edit(stack, nbt -> nbt.putInt("RuneCdTotal",duration));
+                    ScrollData.setCooldownEnd(stack, end);
+                    SharedSpellCooldowns.record(sp, spell, end);
+				},
+				() -> { if (ScrollData.consumeSoloUse(stack)) stack.decrement(1); }, runeModifiers, damage);
+    }
+
 	@Override
 	public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
 		ItemStack stack = user.getStackInHand(hand);
-		if (net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard.blocked(user)) return TypedActionResult.fail(stack);
+        if (AbilityUseGuard.blocked(user)) return TypedActionResult.fail(stack);
 		if (ArcaneAnalysis.isUnanalyzed(stack)) {
 			if (!world.isClient) user.sendMessage(Text.translatable("message.ssc_addon.analysis.required").formatted(Formatting.RED), true);
 			return TypedActionResult.fail(stack);
@@ -67,7 +96,7 @@ public class MagicScrollItem extends Item {
 			return TypedActionResult.fail(stack);
 		}
 		// 单独使用冷却中（卷轴 NBT + 玩家共享表双源判定，阶段 B §15.2）
-		if (world.getTime() < net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns.getEffectiveCooldownEnd(user, stack)) {
+        if (world.getTime() < SharedSpellCooldowns.getEffectiveCooldownEnd(user, stack)) {
 			if (user instanceof ServerPlayerEntity player) SpellChannelManager.playFailureSound(player);
 			return TypedActionResult.fail(stack);
 		}
@@ -75,7 +104,7 @@ public class MagicScrollItem extends Item {
 			if (user instanceof ServerPlayerEntity player) SpellChannelManager.playFailureSound(player);
 			return TypedActionResult.fail(stack);
 		}
-        boolean selectOnHold=spell instanceof net.jackcooper.shapeShifterCurseAddon.spell.spells.LockedTargetSpell;
+        boolean selectOnHold = spell instanceof LockedTargetSpell;
         if (user instanceof ServerPlayerEntity sp) {
             if (selectOnHold) {
                 if (SpellChannelManager.isCasting(sp) || !RuneScheme.validScroll(sp,stack,spell)) return TypedActionResult.fail(stack);
@@ -85,49 +114,20 @@ public class MagicScrollItem extends Item {
         return TypedActionResult.consume(stack);
     }
 
-    private static boolean startSolo(ServerPlayerEntity sp,Hand hand,ItemStack stack,Spell spell) {
-		if (SpellChannelManager.isCasting(sp)||!RuneScheme.validScroll(sp,stack,spell)) return false;
-            int level = ScrollData.getLevel(stack);
-            RuneModifiers runeModifiers=RuneScheme.modifiers(sp,stack,level);
-		if (spell.getCastingMode() == SpellCastingRules.Mode.AUTOMATIC && !RuneCastContext.with(runeModifiers,()->spell.canCast(sp))) {
-			SpellChannelManager.playFailureSound(sp);
-			sp.sendMessage(spell.getCastFailureMessage(sp), true);
-			return false;
-		}
-		if (!spell.prepareScroll(sp, stack)) {
-			SpellChannelManager.playFailureSound(sp);
-			return false;
-		}
-		float damage = net.jackcooper.shapeShifterCurseAddon.spell.SpellNumbers.finalPower(spell,null,sp,level,stack,true,runeModifiers);
-		// 阶段 B（§6.2）：统一冷却公式（solo 惩罚倍率并入等级基准；双层下限与书内一致）
-		int cd = runeModifiers.cooldown(net.jackcooper.shapeShifterCurseAddon.spell.SpellNumbers.finalSoloCooldownTicks(spell, level));
-		ItemStack snapshot = stack.copy();
-		return SpellChannelManager.start(sp, spell, snapshot, level, true, hand.ordinal(), 0, cd,
-				() -> sp.getStackInHand(hand) == stack && ItemStack.areEqual(stack, snapshot),
-				target -> net.jackcooper.shapeShifterCurseAddon.spell.SpellCastManager.castSoloEffect(sp, spell, snapshot, level, damage, target),
-				duration -> {
-					long end = sp.getWorld().getTime() + duration;
-					ItemNbt.edit(stack, nbt -> nbt.putInt("RuneCdTotal",duration));
-                    ScrollData.setCooldownEnd(stack, end);
-					net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns.record(sp, spell, end);
-				},
-				() -> { if (ScrollData.consumeSoloUse(stack)) stack.decrement(1); }, runeModifiers, damage);
-    }
-
 	@Override
 	public int getMaxUseTime(ItemStack stack, LivingEntity user) {
 		return 72000;
 	}
 
 	@Override
-	public void onStoppedUsing(ItemStack stack, World world, net.minecraft.entity.LivingEntity user, int remainingUseTicks) {
+    public void onStoppedUsing(ItemStack stack, World world, LivingEntity user, int remainingUseTicks) {
 		if (user instanceof ServerPlayerEntity player) {
             Spell spell=ScrollData.getSpell(stack);
-            if (spell instanceof net.jackcooper.shapeShifterCurseAddon.spell.spells.LockedTargetSpell) {
+            if (spell instanceof LockedTargetSpell) {
                 Hand hand=player.getActiveHand();
                 if (player.isAlive() && player.getStackInHand(hand)==stack && ScrollData.getUses(stack)>0
-                        && !net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard.blocked(player)
-                        && world.getTime()>=net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns.getEffectiveCooldownEnd(player,stack))
+                    && !AbilityUseGuard.blocked(player)
+                    && world.getTime() >= SharedSpellCooldowns.getEffectiveCooldownEnd(player, stack))
                     startSolo(player,hand,stack,spell);
             } else SpellChannelManager.release(player, player.getActiveHand().ordinal(), true);
 		}
@@ -167,7 +167,7 @@ public class MagicScrollItem extends Item {
 		}
 		// 模板第一行：「法术名 卷轴 · 系名系」（无系别的法术回退不带系名的旧格式）
 		var element = spell.getElement();
-		net.minecraft.text.MutableText name = element == null
+        MutableText name = element == null
 				? Text.translatable("item.ssc_addon.magic_scroll.format", Text.translatable(spell.getNameKey()))
 				: Text.translatable("item.ssc_addon.magic_scroll.format_element",
 						Text.translatable(spell.getNameKey()), Text.translatable(element.getNameKey()));
@@ -202,7 +202,7 @@ public class MagicScrollItem extends Item {
 		var tier = spell.getConfig().spellTier;
 		tooltip.add(Text.translatable("item.ssc_addon.magic_scroll.rarity_tier",
 				Text.translatable(r.getTranslationKey()).formatted(r.color),
-				Text.translatable("spell.ssc_addon.tier." + tier.name().toLowerCase(java.util.Locale.ROOT)).formatted(Formatting.GRAY)));
+            Text.translatable("spell.ssc_addon.tier." + tier.name().toLowerCase(Locale.ROOT)).formatted(Formatting.GRAY)));
 		// 模板第三行：主要效果 + 效果限制（lang 内 \n 手动换行，中文每行 ≤20 字）
 		for (String line : Text.translatable(spell.getDescKey()).getString().split("\n")) {
 			tooltip.add(Text.literal(line).formatted(Formatting.GRAY));

@@ -1,18 +1,20 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import net.minecraft.item.tooltip.TooltipType;
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.power.Power;
 import io.github.apace100.apoli.power.PowerType;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
 import io.github.apace100.apoli.power.VariableIntPower;
-import net.minecraft.item.Item.TooltipContext;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -45,8 +47,8 @@ public class AllayHealWandItem extends Item {
 	public static final double MAX_RANGE = 20.0;
 	public static final int MANA_COST = 12;
 
-	private static final Identifier MANA_RESOURCE_ID = net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.ALLAY_MANA_RESOURCE;
-	private static final Identifier MANA_COOLDOWN_ID = net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.ALLAY_MANA_COOLDOWN;
+    private static final Identifier MANA_RESOURCE_ID = FormIdentifiers.ALLAY_MANA_RESOURCE;
+    private static final Identifier MANA_COOLDOWN_ID = FormIdentifiers.ALLAY_MANA_COOLDOWN;
 
 	public AllayHealWandItem(Settings settings) {
 		super(settings);
@@ -166,7 +168,7 @@ public class AllayHealWandItem extends Item {
 				// 统一强化目标判定：受服务端白名单总开关控制
 				// - 开关关闭：仅作用于非怪物/非敌对生物
 				// - 开关开启：白名单空时仅治疗玩家/驯服宠物/owner-tag；非空时仅治疗白名单内对象
-				if (!net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils.isBuffTarget(serverPlayer, target)) {
+                if (!WhitelistUtils.isBuffTarget(serverPlayer, target)) {
 					serverPlayer.sendMessage(Text.translatable("item.ssc_addon.allay_heal_wand.no_target").formatted(Formatting.RED), true);
 					return TypedActionResult.fail(stack);
 				}
@@ -192,7 +194,7 @@ public class AllayHealWandItem extends Item {
 
 					// Spawn heal particles
 					ServerWorld serverWorld = (ServerWorld) world;
-					net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils.spawnParticles(serverWorld, ParticleTypes.HEART,
+                    ParticleUtils.spawnParticles(serverWorld, ParticleTypes.HEART,
 							target.getX(), target.getY() + target.getHeight() + 0.5, target.getZ(),
 							5, 0.3, 0.3, 0.3, 0.01);
 

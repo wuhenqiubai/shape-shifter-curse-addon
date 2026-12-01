@@ -1,20 +1,22 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.input;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import net.jackcooper.shapeShifterCurseAddon.ability.FluorescentLaserAim;
+import net.jackcooper.shapeShifterCurseAddon.anomaly.FrozenControl;
+import net.jackcooper.shapeShifterCurseAddon.client.FrostSpikeClient;
+import net.jackcooper.shapeShifterCurseAddon.entity.LaserBeamEntity;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.Vec2f;
 import net.minecraft.util.math.Vec3d;
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import net.jackcooper.shapeShifterCurseAddon.ability.FluorescentLaserAim;
-import java.lang.ref.WeakReference;
-import net.jackcooper.shapeShifterCurseAddon.client.FrostSpikeClient;
-import net.jackcooper.shapeShifterCurseAddon.entity.LaserBeamEntity;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
+
+import java.lang.ref.WeakReference;
 
 /** 荧光幼灵镜头使用法阵瞄准锥，寒棘狐凝棘仍使用惯性限速。 */
 @Mixin(Entity.class)
@@ -46,7 +48,7 @@ public abstract class ViewRateLimitMixin {
 			return;
 		}
 		ClientPlayerEntity player = mc.player;
-		if (net.jackcooper.shapeShifterCurseAddon.anomaly.FrozenControl.blocked(player)) {
+        if (FrozenControl.blocked(player)) {
 			ssca$resetVelocity();
 			return;
 		}

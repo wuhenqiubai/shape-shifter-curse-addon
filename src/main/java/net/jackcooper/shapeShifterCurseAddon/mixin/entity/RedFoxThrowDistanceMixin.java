@@ -1,13 +1,14 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.entity;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.apace100.apoli.component.PowerHolderComponent;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.thrown.PotionEntity;
 import net.minecraft.item.ThrowablePotionItem;
 import net.minecraft.util.Identifier;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.At;
 public class RedFoxThrowDistanceMixin {
 
 	@Unique
-	private static final Identifier RED_FOX_MANA_POWER = net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.FAMILIAR_FOX_MANA;
+    private static final Identifier RED_FOX_MANA_POWER = FormIdentifiers.FAMILIAR_FOX_MANA;
 
 	@WrapOperation(method = "use", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/projectile/thrown/PotionEntity;setVelocity(Lnet/minecraft/entity/Entity;FFFFF)V"), require = 0)
 	private void modifyThrowVelocity(PotionEntity instance, Entity entity, float pitch, float yaw, float roll, float speed, float divergence, Operation<Void> original) {

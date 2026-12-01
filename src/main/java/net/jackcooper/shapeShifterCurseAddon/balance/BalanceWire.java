@@ -1,12 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.balance;
 
-import java.io.ByteArrayOutputStream;
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
-import java.io.IOException;
+import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * balance 快照同步协议（制作流程 §6.2，阶段 3）。
@@ -43,17 +42,38 @@ public final class BalanceWire {
 
     /** 服务端 → 客户端：会话开始（此时客户端清空旧暂存）。 */
     public record Hello(SnapshotHeader header) implements Message {}
-    /** 服务端 → 客户端：数据分块（按索引归位，重复幂等）。数组按内容比较（record 默认引用相等不适用）。 */
-    public record Chunk(long sessionId, int chunkIndex, byte[] data) implements Message {
-        @Override
-        public boolean equals(Object o) {
-            if (!(o instanceof Chunk c)) return false;
-            return sessionId == c.sessionId && chunkIndex == c.chunkIndex && java.util.Arrays.equals(data, c.data);
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(sessionId, chunkIndex, java.util.Arrays.hashCode(data));
+    public static Message decode(byte[] bytes) {
+        try {
+            var in = new DataInputStream(new ByteArrayInputStream(bytes));
+            if (bytes.length > MAX_CHUNK_BYTES + 1024 || in.readInt() != PROTOCOL_VERSION)
+                throw new IllegalArgumentException("Incompatible balance protocol or oversized packet");
+            byte type = in.readByte();
+            if (type == T_HELLO) {
+                return new Hello(readHeader(in));
+            }
+            if (type == T_COMMIT) {
+                return new Commit(readHeader(in));
+            }
+            if (type == T_CHUNK) {
+                long sessionId = in.readLong();
+                int index = in.readInt();
+                int len = in.readInt();
+                if (len < 0 || len > MAX_CHUNK_BYTES) {
+                    throw new IllegalArgumentException("分块长度非法：" + len);
+                }
+                byte[] data = new byte[len];
+                in.readFully(data);
+                return new Chunk(sessionId, index, data);
+            }
+            if (type == T_ACK) {
+                return new Ack(in.readLong());
+            }
+            if (type == T_RESYNC_REQUEST) {
+                return new ResyncRequest(readString(in));
+            }
+            throw new IllegalArgumentException("未知消息类型：" + type);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("解码失败（损坏的包）", e);
         }
     }
     /** 服务端 → 客户端：整批结束，客户端校验完整性 + hash 后切换并回 ACK。 */
@@ -132,38 +152,17 @@ public final class BalanceWire {
 
     // ==== 解码 ====
 
-    public static Message decode(byte[] bytes) {
-        try {
-            var in = new DataInputStream(new java.io.ByteArrayInputStream(bytes));
-            if (bytes.length > MAX_CHUNK_BYTES + 1024 || in.readInt() != PROTOCOL_VERSION)
-                throw new IllegalArgumentException("Incompatible balance protocol or oversized packet");
-            byte type = in.readByte();
-            if (type == T_HELLO) {
-                return new Hello(readHeader(in));
-            }
-            if (type == T_COMMIT) {
-                return new Commit(readHeader(in));
-            }
-            if (type == T_CHUNK) {
-                long sessionId = in.readLong();
-                int index = in.readInt();
-                int len = in.readInt();
-                if (len < 0 || len > MAX_CHUNK_BYTES) {
-                    throw new IllegalArgumentException("分块长度非法：" + len);
-                }
-                byte[] data = new byte[len];
-                in.readFully(data);
-                return new Chunk(sessionId, index, data);
-            }
-            if (type == T_ACK) {
-                return new Ack(in.readLong());
-            }
-            if (type == T_RESYNC_REQUEST) {
-                return new ResyncRequest(readString(in));
-            }
-            throw new IllegalArgumentException("未知消息类型：" + type);
-        } catch (IOException e) {
-            throw new IllegalArgumentException("解码失败（损坏的包）", e);
+    /** 服务端 → 客户端：数据分块（按索引归位，重复幂等）。数组按内容比较（record 默认引用相等不适用）。 */
+    public record Chunk(long sessionId, int chunkIndex, byte[] data) implements Message {
+        @Override
+        public boolean equals(Object o) {
+            if (!(o instanceof Chunk c)) return false;
+            return sessionId == c.sessionId && chunkIndex == c.chunkIndex && Arrays.equals(data, c.data);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(sessionId, chunkIndex, Arrays.hashCode(data));
         }
     }
 

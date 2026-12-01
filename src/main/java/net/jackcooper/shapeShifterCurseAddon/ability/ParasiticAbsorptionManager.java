@@ -7,6 +7,7 @@ package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.server.world.ServerWorld;
@@ -18,7 +19,7 @@ public final class ParasiticAbsorptionManager {
     private ParasiticAbsorptionManager() { }
 
     public static void init() {
-        net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup.register((handler, server) -> {
+        PlayerSessionCleanup.register((handler, server) -> {
             if (handler.player instanceof ParasiticAbsorptionAccess access) {
                 access.ssca$parasiticAbsorption().remove(handler.player);
                 handler.player.removeStatusEffect(SscAddon.entry(SscAddon.BAT_ABSORPTION));

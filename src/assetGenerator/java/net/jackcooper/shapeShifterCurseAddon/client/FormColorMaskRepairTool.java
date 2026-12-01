@@ -1,10 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import com.google.gson.*;
+
+import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -12,16 +10,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipFile;
-import javax.imageio.ImageIO;
 
 /** Repairs packed RGBA channel data, without altering any source appearance texture. */
 public final class FormColorMaskRepairTool {
@@ -83,7 +75,7 @@ public final class FormColorMaskRepairTool {
         for (JsonElement element : geo.getAsJsonArray("bones")) {
             JsonObject bone = element.getAsJsonObject();
             if (!bone.has("cubes")) continue;
-            boolean eyeBone = bone.get("name").getAsString().toLowerCase(java.util.Locale.ROOT).contains("eye");
+            boolean eyeBone = bone.get("name").getAsString().toLowerCase(Locale.ROOT).contains("eye");
             for (JsonElement c : bone.getAsJsonArray("cubes")) {
                 JsonObject cube = c.getAsJsonObject();
                 if (!cube.has("uv")) continue;

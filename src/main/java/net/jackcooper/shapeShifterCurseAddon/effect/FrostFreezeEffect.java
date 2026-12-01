@@ -1,10 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.effect;
 
+import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.AttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.damage.DamageTypes;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectCategory;
 import net.minecraft.particle.ParticleTypes;
@@ -35,26 +38,26 @@ public class FrostFreezeEffect extends StatusEffect {
 	 * 检查伤害类型是否为物理或魔法伤害
 	 * 用于判断是否应用+20%伤害增幅
 	 */
-	public static boolean isPhysicalOrMagicDamage(net.minecraft.entity.damage.DamageSource source) {
+    public static boolean isPhysicalOrMagicDamage(DamageSource source) {
 		// 物理伤害类型
-		if (source.isOf(net.minecraft.entity.damage.DamageTypes.PLAYER_ATTACK) ||
-				source.isOf(net.minecraft.entity.damage.DamageTypes.MOB_ATTACK) ||
-				source.isOf(net.minecraft.entity.damage.DamageTypes.MOB_ATTACK_NO_AGGRO) ||
-				source.isOf(net.minecraft.entity.damage.DamageTypes.ARROW) ||
-				source.isOf(net.minecraft.entity.damage.DamageTypes.TRIDENT) ||
-				source.isOf(net.minecraft.entity.damage.DamageTypes.THROWN)) {
+        if (source.isOf(DamageTypes.PLAYER_ATTACK) ||
+            source.isOf(DamageTypes.MOB_ATTACK) ||
+            source.isOf(DamageTypes.MOB_ATTACK_NO_AGGRO) ||
+            source.isOf(DamageTypes.ARROW) ||
+            source.isOf(DamageTypes.TRIDENT) ||
+            source.isOf(DamageTypes.THROWN)) {
 			return true;
 		}
 
 		// 魔法伤害类型
-		if (source.isOf(net.minecraft.entity.damage.DamageTypes.MAGIC) ||
-				source.isOf(net.minecraft.entity.damage.DamageTypes.INDIRECT_MAGIC) ||
-				source.isOf(net.minecraft.entity.damage.DamageTypes.SONIC_BOOM)) {
+        if (source.isOf(DamageTypes.MAGIC) ||
+            source.isOf(DamageTypes.INDIRECT_MAGIC) ||
+            source.isOf(DamageTypes.SONIC_BOOM)) {
 			return true;
 		}
 
 		// 通用伤害(通常用于mod自定义伤害)
-		return source.isOf(net.minecraft.entity.damage.DamageTypes.GENERIC);
+        return source.isOf(DamageTypes.GENERIC);
 	}
 
 	@Override
@@ -111,7 +114,7 @@ public class FrostFreezeEffect extends StatusEffect {
 	public boolean applyUpdateEffect(LivingEntity entity, int amplifier) {
 		// Spawn frost particles
 		if (entity.getWorld() instanceof ServerWorld serverWorld) {
-			net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils.spawnParticles(serverWorld,
+            ParticleUtils.spawnParticles(serverWorld,
 					ParticleTypes.SNOWFLAKE,
 					entity.getX(),
 					entity.getY() + entity.getHeight() / 2.0,

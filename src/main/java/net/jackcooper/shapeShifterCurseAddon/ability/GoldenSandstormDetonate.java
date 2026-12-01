@@ -1,12 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.power.FailAwareActiveSelfPower;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
-import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 
 /**
  * 金沙岚SP - 引爆标记（主动②次要技能）
@@ -39,7 +40,7 @@ public class GoldenSandstormDetonate {
 		int totalStacks = result[1];
 
 		if (targets <= 0) {
-			net.jackcooper.shapeShifterCurseAddon.power.FailAwareActiveSelfPower.markFail();
+            FailAwareActiveSelfPower.markFail();
 			return false;
 		}
 

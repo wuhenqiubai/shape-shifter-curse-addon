@@ -1,24 +1,41 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
-import net.fabricmc.fabric.api.event.lifecycle.v1.*;
-import net.jackcooper.shapeShifterCurseAddon.ability.*;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.jackcooper.shapeShifterCurseAddon.ability.AnubisWolfSpDeathDomain;
+import net.jackcooper.shapeShifterCurseAddon.ability.AnubisWolfSpSoulEnergy;
+import net.jackcooper.shapeShifterCurseAddon.ability.AnubisWolfSpSummonWolves;
+import net.jackcooper.shapeShifterCurseAddon.ability.GoldenSandstormErosionBrand;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.resource.*;
-import net.jackcooper.shapeShifterCurseAddon.util.*;
+import net.jackcooper.shapeShifterCurseAddon.resource.BarKeys;
+import net.jackcooper.shapeShifterCurseAddon.resource.ResourceBars;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.UuidStringList;
 import net.minecraft.block.Blocks;
-import net.minecraft.entity.*;
-import net.minecraft.entity.effect.*;
-import net.minecraft.nbt.*;
-import net.minecraft.registry.*;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.effect.StatusEffectCategory;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.projectile.ProjectileEntity;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.math.*;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.PersistentState;
-import net.onixary.shapeShifterCurseFabric.minion.*;
+import net.onixary.shapeShifterCurseFabric.minion.IPlayerEntityMinion;
+import net.onixary.shapeShifterCurseFabric.minion.MinionRegister;
 import net.onixary.shapeShifterCurseFabric.minion.mobs.AnubisWolfMinionEntity;
+
 import java.util.*;
 import java.util.function.BooleanSupplier;
 
@@ -42,18 +59,32 @@ public final class CourtSpellLink {
         if(cast==null||effect.getDuration()<=0||effect.getEffectType().value().getCategory()!=StatusEffectCategory.HARMFUL||!(target.getWorld() instanceof ServerWorld w))return;
         var p=w.getServer().getPlayerManager().getPlayer(cast.owner);if(p!=null)hit(cast,p,target);
     }
-    public static Cast create(ServerPlayerEntity p,net.jackcooper.shapeShifterCurseAddon.spell.NeoState.Experiment record){
+
+    public static Cast create(ServerPlayerEntity p, NeoState.Experiment record) {
         int kind=FormUtils.isForm(p,FormIdentifiers.ANUBIS_WOLF_SP)?1:FormUtils.isGoldenSandstormSP(p)?2:0;
         if(kind==0)return null;var c=new Cast();c.id=UUID.fromString(record.id);c.owner=p.getUuid();c.kind=kind;c.price=BAL.i("court_soul_cost",5);return c;
     }
-    public static final class Cast {
-        public UUID id,owner;public int kind,price;public boolean ordered;long expires;
-        final Set<UUID> hits=new HashSet<>(),members=new HashSet<>();
-        public NbtCompound write(){var n=new NbtCompound();n.putUuid("Id",id);n.putUuid("Owner",owner);n.putInt("Kind",kind);n.putInt("Price",price);n.putBoolean("Ordered",ordered);n.putLong("Expires",expires);putIds(n,"Hits",hits);putIds(n,"Members",members);return n;}
-        public static Cast read(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup){if(!n.containsUuid("Id")||!n.containsUuid("Owner"))return null;var c=new Cast();c.id=n.getUuid("Id");c.owner=n.getUuid("Owner");c.kind=n.getInt("Kind");c.price=n.getInt("Price");if(c.kind<1||c.kind>2||c.price<0||c.price>1000)return null;c.ordered=n.getBoolean("Ordered");c.expires=n.getLong("Expires");readIds(n,"Hits",c.hits);readIds(n,"Members",c.members);return c;}
+
+    public static void register(){
+        ServerTickEvents.END_SERVER_TICK.register(CourtSpellLink::tick);
+        ServerEntityEvents.ENTITY_LOAD.register((e, w) -> {
+            if (e instanceof ProjectileData d) {
+                var proposed = current();
+                if (d.ssca$court() == null && proposed != null && e instanceof ProjectileEntity projectile && projectile.getOwner() != null && projectile.getOwner().getUuid().equals(proposed.owner))
+                    d.ssca$court(proposed);
+                if (d.ssca$court() != null) {
+                    var s = Store.get(w.getServer());
+                    var c = s.join(d.ssca$court(), w.getServer().getOverworld().getTime());
+                    if (c != null) {
+                        c.members.add(e.getUuid());
+                        d.ssca$court(c);
+                        s.markDirty();
+                    }
+                }
+            }
+        });
+        ServerEntityEvents.ENTITY_UNLOAD.register((e,w)->{if(e.getRemovalReason()!=Entity.RemovalReason.DISCARDED&&e.getRemovalReason()!=Entity.RemovalReason.KILLED)return;if(e instanceof ProjectileData d&&d.ssca$court()!=null){var s=Store.get(w.getServer());var c=s.casts.get(d.ssca$court().id);if(c!=null&&c.members.remove(e.getUuid()))s.markDirty();}if(e instanceof AnubisWolfMinionEntity){var s=Store.get(w.getServer());var order=s.orders.get(e.getUuid());if(order!=null){order.gone=true;s.markDirty();}}});
     }
-    private static void putIds(NbtCompound n,String key,Set<UUID> ids){var list=new NbtList();ids.forEach(id->list.add(NbtString.of(id.toString())));n.put(key,list);}
-    private static void readIds(NbtCompound n,String key,Set<UUID> ids){var list=n.getList(key,NbtElement.STRING_TYPE);for(int i=0;i<list.size();i++)try{ids.add(UUID.fromString(list.getString(i)));}catch(IllegalArgumentException ignored){}}
     private static final class Order {
         UUID owner,wolf,target;String dimension;long until,life;int previousAttack;boolean gone;
         NbtCompound write(){var n=new NbtCompound();n.putUuid("Owner",owner);n.putUuid("Wolf",wolf);if(target!=null)n.putUuid("Target",target);n.putString("World",dimension);n.putLong("Until",until);n.putLong("Life",life);n.putInt("Attack",previousAttack);n.putBoolean("Gone",gone);return n;}
@@ -118,9 +149,37 @@ public final class CourtSpellLink {
             }else{wolf.setTarget(target);wolf.getNavigation().startMovingTo(target,BAL.d("court_rush_speed",1.5));}}
         }
     }
-    public static void register(){
-        ServerTickEvents.END_SERVER_TICK.register(CourtSpellLink::tick);
-        ServerEntityEvents.ENTITY_LOAD.register((e,w)->{if(e instanceof ProjectileData d){var proposed=current();if(d.ssca$court()==null&&proposed!=null&&e instanceof net.minecraft.entity.projectile.ProjectileEntity projectile&&projectile.getOwner()!=null&&projectile.getOwner().getUuid().equals(proposed.owner))d.ssca$court(proposed);if(d.ssca$court()!=null){var s=Store.get(w.getServer());var c=s.join(d.ssca$court(),w.getServer().getOverworld().getTime());if(c!=null){c.members.add(e.getUuid());d.ssca$court(c);s.markDirty();}}}});
-        ServerEntityEvents.ENTITY_UNLOAD.register((e,w)->{if(e.getRemovalReason()!=Entity.RemovalReason.DISCARDED&&e.getRemovalReason()!=Entity.RemovalReason.KILLED)return;if(e instanceof ProjectileData d&&d.ssca$court()!=null){var s=Store.get(w.getServer());var c=s.casts.get(d.ssca$court().id);if(c!=null&&c.members.remove(e.getUuid()))s.markDirty();}if(e instanceof AnubisWolfMinionEntity){var s=Store.get(w.getServer());var order=s.orders.get(e.getUuid());if(order!=null){order.gone=true;s.markDirty();}}});
+
+    public static final class Cast {
+        public UUID id,owner;public int kind,price;public boolean ordered;long expires;
+        final Set<UUID> hits=new HashSet<>(),members=new HashSet<>();
+
+        public static Cast read(NbtCompound nbt) {
+            if (!nbt.containsUuid("Id") || !nbt.containsUuid("Owner")) return null;
+            Cast cast = new Cast();
+            cast.id = nbt.getUuid("Id");
+            cast.owner = nbt.getUuid("Owner");
+            cast.kind = nbt.getInt("Kind");
+            cast.price = nbt.getInt("Price");
+            if (cast.kind < 1 || cast.kind > 2 || cast.price < 0 || cast.price > 1000) return null;
+            cast.ordered = nbt.getBoolean("Ordered");
+            cast.expires = nbt.getLong("Expires");
+            UuidStringList.read(nbt, "Hits", cast.hits);
+            UuidStringList.read(nbt, "Members", cast.members);
+            return cast;
+        }
+
+        public NbtCompound write() {
+            NbtCompound nbt = new NbtCompound();
+            nbt.putUuid("Id", id);
+            nbt.putUuid("Owner", owner);
+            nbt.putInt("Kind", kind);
+            nbt.putInt("Price", price);
+            nbt.putBoolean("Ordered", ordered);
+            nbt.putLong("Expires", expires);
+            UuidStringList.write(nbt, "Hits", hits);
+            UuidStringList.write(nbt, "Members", members);
+            return nbt;
+        }
     }
 }

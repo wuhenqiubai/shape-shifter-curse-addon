@@ -1,13 +1,14 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
 import io.github.apace100.apoli.component.PowerHolderComponent;
+import io.github.apace100.apoli.power.PowerType;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
 import io.github.apace100.apoli.power.VariableIntPower;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.network.CountdownSync;
 import net.jackcooper.shapeShifterCurseAddon.network.CountdownValue;
 import net.jackcooper.shapeShifterCurseAddon.util.ClientResourceCache;
@@ -17,7 +18,6 @@ import net.minecraft.nbt.NbtInt;
 
 import java.util.HashMap;
 import java.util.Map;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 @Environment(EnvType.CLIENT)
 public final class CountdownClient {
@@ -105,7 +105,7 @@ public final class CountdownClient {
             var entity = world.getEntityById(state.entityId());
             if (!(entity instanceof LivingEntity living) || !entity.getUuid().equals(state.key().owner())) continue;
             if (!PowerTypeRegistry.contains(state.key().power())) continue;
-            io.github.apace100.apoli.power.PowerType<?> type = PowerTypeRegistry.get(state.key().power());
+            PowerType<?> type = PowerTypeRegistry.get(state.key().power());
             var power = PowerHolderComponent.KEY.get(living).getPower(type);
             if (!(power instanceof VariableIntPower resource)) continue;
             Prediction prediction = new Prediction(living, resource, state.clock());

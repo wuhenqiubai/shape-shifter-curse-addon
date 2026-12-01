@@ -2,10 +2,13 @@ package net.jackcooper.shapeShifterCurseAddon.evolution;
 
 import com.google.gson.JsonObject;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
+import net.jackcooper.shapeShifterCurseAddon.network.JsonSnapshotWire;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
 import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.JsonHelper;
+import net.minecraft.world.World;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -40,6 +43,28 @@ public final class EvolutionRegistry implements SimpleSynchronousResourceReloadL
         return ID;
     }
 
+    public static EvolutionRegistry forWorld(World world) {
+        return world.isClient ? CLIENT : INSTANCE;
+    }
+
+    /** 客户端收到 S2C 同步后重建路线镜像（多人环境下客户端无 datapack 数据）。 */
+    public boolean applyClientSync(Map<String, String> raw) {
+        if (this != CLIENT) throw new IllegalStateException("Client sync cannot write the server registry");
+        Map<String, EvolutionRoute> rebuilt = new LinkedHashMap<>();
+        try {
+            for (Map.Entry<String, String> e : raw.entrySet()) {
+                JsonObject o = JsonHelper.deserialize(e.getValue());
+                rebuilt.put(e.getKey(), EvolutionRoute.fromJson(e.getKey(), o));
+            }
+            snapshot = validatedSnapshot(rebuilt, raw);
+            return true;
+        } catch (Exception ex) {
+            System.err.println("[ssc_addon] Failed to apply synced evolution routes: " + ex);
+            // Preserve the complete previous mirror on malformed snapshots.
+            return false;
+        }
+    }
+
     @Override
     public void reload(ResourceManager manager) {
         if (this != INSTANCE) throw new IllegalStateException("Only the server registry loads datapacks");
@@ -66,30 +91,8 @@ public final class EvolutionRegistry implements SimpleSynchronousResourceReloadL
                         + "; retaining the previous registry", e);
             }
         }
-        net.jackcooper.shapeShifterCurseAddon.network.JsonSnapshotWire.encode(loadedRaw);
+        JsonSnapshotWire.encode(loadedRaw);
         snapshot = validatedSnapshot(loaded, loadedRaw);
-    }
-
-    /** 客户端收到 S2C 同步后重建路线镜像（多人环境下客户端无 datapack 数据）。 */
-    public boolean applyClientSync(Map<String, String> raw) {
-        if (this != CLIENT) throw new IllegalStateException("Client sync cannot write the server registry");
-        Map<String, EvolutionRoute> rebuilt = new LinkedHashMap<>();
-        try {
-            for (Map.Entry<String, String> e : raw.entrySet()) {
-                JsonObject o = JsonHelper.deserialize(e.getValue());
-                rebuilt.put(e.getKey(), EvolutionRoute.fromJson(e.getKey(), o));
-            }
-            snapshot = validatedSnapshot(rebuilt, raw);
-            return true;
-        } catch (Exception ex) {
-            System.err.println("[ssc_addon] Failed to apply synced evolution routes: " + ex);
-            // Preserve the complete previous mirror on malformed snapshots.
-            return false;
-        }
-    }
-
-    public static EvolutionRegistry forWorld(net.minecraft.world.World world) {
-        return world.isClient ? CLIENT : INSTANCE;
     }
 
     public static void clearClient() {
@@ -124,7 +127,7 @@ public final class EvolutionRegistry implements SimpleSynchronousResourceReloadL
         if (formId == null) {
             return null;
         }
-        formId = net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration.canonical(formId);
+        formId = FormIdMigration.canonical(formId);
         for (EvolutionRoute r : snapshot.routes.values()) {
             if (formId.equals(r.startForm)) {
                 return r;

@@ -1,6 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.client;
 
 import io.github.apace100.apoli.power.EntityGlowPower;
+import net.jackcooper.shapeShifterCurseAddon.ability.NightmareDreamManager;
+import net.jackcooper.shapeShifterCurseAddon.client.renderer.DomainRenderer;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -31,12 +33,12 @@ public class EntityGlowPowerMixin {
 		if (entityToCheck == null) return;
 		MinecraftClient client = MinecraftClient.getInstance();
 		if (client == null || client.world == null) return;
-		if (net.jackcooper.shapeShifterCurseAddon.client.renderer.DomainRenderer.blocksTargetingClient(entityToCheck)) {
+        if (DomainRenderer.blocksTargetingClient(entityToCheck)) {
 			cir.setReturnValue(false);
 			return;
 		}
 		// 被观察实体 = 把本地玩家（入梦者）打入梦的食梦魔 → 入梦者的透视对它不描边
-		if (net.jackcooper.shapeShifterCurseAddon.ability.NightmareDreamManager
+        if (NightmareDreamManager
 				.clientIsDreamingMe(entityToCheck.getUuid(), client.world.getTime())) {
 			cir.setReturnValue(false);
 		}

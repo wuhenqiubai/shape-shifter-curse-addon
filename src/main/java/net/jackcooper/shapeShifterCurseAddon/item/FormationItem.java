@@ -1,25 +1,20 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
-import net.jackcooper.shapeShifterCurseAddon.spell.FormationData;
-import net.minecraft.item.tooltip.TooltipType;
-import net.jackcooper.shapeShifterCurseAddon.spell.ArcaneAnalysis;
-import net.jackcooper.shapeShifterCurseAddon.spell.FormationElement;
-import net.jackcooper.shapeShifterCurseAddon.spell.FormationKnowledgeComponent;
-import net.minecraft.item.Item.TooltipContext;
+import net.jackcooper.shapeShifterCurseAddon.spell.*;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.UseAction;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
 import net.minecraft.util.TypedActionResult;
+import net.minecraft.util.UseAction;
 import net.minecraft.world.World;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -128,8 +123,8 @@ public class FormationItem extends Item {
 			String variant = FormationData.getVariant(stack);
 			switch (variant == null ? FormationData.VARIANT_REGEN : variant) {
 				case FormationData.VARIANT_MANA -> {
-                    int manaPct = net.jackcooper.shapeShifterCurseAddon.spell.NeoLegacyCasting.formationSafetyBonus(level);
-					tooltip.add(net.jackcooper.shapeShifterCurseAddon.spell.NeoMagic.text("formation_mana",
+                    int manaPct = NeoLegacyCasting.formationSafetyBonus(level);
+                    tooltip.add(NeoMagic.text("formation_mana",
 							manaPct).formatted(Formatting.GRAY));
 				}
 				case FormationData.VARIANT_EXP -> {
@@ -139,12 +134,12 @@ public class FormationItem extends Item {
 				}
 				case FormationData.VARIANT_RECOVERY -> {
 					int recPct = Math.round(0.20f * level * 100);
-					tooltip.add(net.jackcooper.shapeShifterCurseAddon.spell.NeoMagic.text("formation_recovery",
+                    tooltip.add(NeoMagic.text("formation_recovery",
 							recPct).formatted(Formatting.GRAY));
 				}
 				default -> {
 					int pct = (int) Math.round(FormationData.universalThreshold(level) * 100);
-					tooltip.add(net.jackcooper.shapeShifterCurseAddon.spell.NeoMagic.text("formation_regen",
+                    tooltip.add(NeoMagic.text("formation_regen",
 							pct,
 							(int) FormationData.universalManaDrainPerSec(),
 							(int) FormationData.universalBookManaPerSec()).formatted(Formatting.GRAY));
@@ -155,7 +150,7 @@ public class FormationItem extends Item {
 			return;
 		}
         if(element==FormationElement.SPACE){
-            tooltip.add(net.jackcooper.shapeShifterCurseAddon.spell.NeoMagic.text("formation_space",
+            tooltip.add(NeoMagic.text("formation_space",
                     Math.round(FormationData.spaceRangeBonusPerLevel()*level*100),
                     Math.round(FormationData.cooldownReductionPerLevel()*level*100),
                     Math.round(FormationData.manaCostPerLevel()*level*100)).formatted(Formatting.GRAY));
@@ -166,7 +161,7 @@ public class FormationItem extends Item {
         int pct = Math.round(FormationData.damageBonusPerLevel() * level * 100);
 		int cdPct = Math.round(FormationData.cooldownReductionPerLevel() * level * 100);
 		int manaPct = Math.round(FormationData.manaCostPerLevel() * level * 100);
-		tooltip.add(net.jackcooper.shapeShifterCurseAddon.spell.NeoMagic.text("formation_effect",
+        tooltip.add(NeoMagic.text("formation_effect",
 				Text.translatable(element.getNameKey()), pct,
 				Text.translatable(element.opponent().getNameKey()), pct,
 				cdPct, manaPct).formatted(Formatting.GRAY));

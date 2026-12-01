@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.player;
 
+import net.jackcooper.shapeShifterCurseAddon.ability.PlayDeadAbsorptionManager;
 import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
 import net.minecraft.server.PlayerManager;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -19,7 +20,7 @@ public abstract class PlayerDisconnectCleanupMixin {
     private void ssc_addon$forgetSavedAbsorption(ServerPlayerEntity player, CallbackInfo ci) {
         var online = player.getServer().getPlayerManager().getPlayer(player.getUuid());
         if (online == null || online.networkHandler == player.networkHandler) {
-            net.jackcooper.shapeShifterCurseAddon.ability.PlayDeadAbsorptionManager.forgetPlayer(player.getUuid());
+            PlayDeadAbsorptionManager.forgetPlayer(player.getUuid());
         }
     }
 }

@@ -1,5 +1,10 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
+import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
+import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonConfig;
+import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
@@ -8,11 +13,8 @@ import net.onixary.shapeShifterCurseFabric.magic.MagicUtils;
 import net.onixary.shapeShifterCurseFabric.magic.PressKeyMagic;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
-import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
-import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonConfig;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import org.lwjgl.glfw.GLFW;
+
 import java.lang.reflect.Field;
 
 /**
@@ -135,7 +137,7 @@ public class SscAddonKeybindings {
 			if (!primary) AxolotlSecondaryInput.reset();
 			return false;
 		}
-		if (net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard.blocked(MinecraftClient.getInstance().player)) {
+        if (AbilityUseGuard.blocked(MinecraftClient.getInstance().player)) {
 			if (!primary) AxolotlSecondaryInput.reset();
 			return false;
 		}

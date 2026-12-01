@@ -1,18 +1,21 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.entity.BeepSheepEntity;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle;
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellBacklash;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneCastContext;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneModifiers;
+import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.Vec3d;
 
 /**
  * 羊了个羊（召唤系，白色基底，jackcooper，2026-09-29 用户定稿）：
@@ -29,7 +32,10 @@ import net.minecraft.util.Identifier;
  */
 public class BeepSheepSpell extends Spell {
 
-	@Override public double getProjectileRange(int level) { return net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle.sheepProjectileRange(); }
+    @Override
+    public double getProjectileRange(int level) {
+        return FormSpellStyle.sheepProjectileRange();
+    }
 
 	/** 基础变羊时长（tick，L1=6 秒）默认；运行时从 balance 快照读取。 */
 	public static final int BASE_DURATION_TICKS = 120;
@@ -74,7 +80,7 @@ public class BeepSheepSpell extends Spell {
 		double horiz = Math.sqrt(dir.x * dir.x + dir.z * dir.z);
 		double elev = (horiz == 0 ? Math.signum(dir.y) * (Math.PI / 2) : Math.atan2(dir.y, horiz)) + Math.toRadians(12.0);
 		double cosE = Math.cos(elev);
-		var velocity = new net.minecraft.util.math.Vec3d(
+        var velocity = new Vec3d(
 				horiz == 0 ? 0 : cosE * (dir.x / horiz),
 				Math.sin(elev),
 				horiz == 0 ? 0 : cosE * (dir.z / horiz)).multiply(RuneCastContext.current().scale(0.9,RuneModifiers.Stat.SPEED));

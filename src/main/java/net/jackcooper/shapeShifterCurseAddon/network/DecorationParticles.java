@@ -1,7 +1,5 @@
 package net.jackcooper.shapeShifterCurseAddon.network;
 
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.Entity;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.ParticleS2CPacket;
@@ -9,19 +7,22 @@ import net.minecraft.particle.ParticleEffect;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.UUID;
 
 /** Explicit opt-in for self decoration. Other viewers receive the original vanilla particle packet. */
 public final class DecorationParticles {
     public static final Identifier ID = Identifier.of("ssc_addon", "self_decoration_v1");
-    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("SSCA_DecorationParticles");
+    private static final Logger LOGGER = LoggerFactory.getLogger("SSCA_DecorationParticles");
     private static boolean loggedOnce;
 
     private DecorationParticles() {}
 
     /** Compatibility for clients without the scene protocol, after the caller's original range checks. */
     public static void sendVisualFallback(ServerWorld world, ServerPlayerEntity viewer, ParticleS2CPacket packet,
-                                          java.util.UUID owner, boolean projectile) {
+                                          UUID owner, boolean projectile) {
         if (viewer.getUuid().equals(owner) && ChannelPackets.canSend(viewer, ID))
             sendEnvelope(world, viewer, packet, projectile);
         else viewer.networkHandler.sendPacket(packet);

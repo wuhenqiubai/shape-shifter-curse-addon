@@ -1,7 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.event;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.server.network.ServerPlayerEntity;
 
 import java.util.Iterator;
@@ -76,7 +75,7 @@ public final class LoginHealthRestoreHandler {
 		});
 
 		// 断线清理，避免 UUID 残留
-		net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup.register((netHandler, server) ->
+        PlayerSessionCleanup.register((netHandler, server) ->
 				PENDING.remove(netHandler.player.getUuid()));
 	}
 }

@@ -8,6 +8,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.resource.ResourceType;
 import net.minecraft.util.Identifier;
+import org.slf4j.LoggerFactory;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -77,7 +78,7 @@ public final class FormTutorialLessons {
             if (!next.keySet().equals(FormTutorialCatalog.forms())) throw new IllegalArgumentException("Incomplete form tutorial");
             forms = Map.copyOf(next);
         } catch (Exception error) {
-            org.slf4j.LoggerFactory.getLogger("ssc_addon/form_tutorial")
+            LoggerFactory.getLogger("ssc_addon/form_tutorial")
                     .error("Cannot load illustrated form lessons; retaining previous lessons", error);
         }
     }

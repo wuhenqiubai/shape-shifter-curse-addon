@@ -1,34 +1,43 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
-import java.util.ArrayList;
-import java.util.List;
 import io.github.apace100.apoli.component.PowerHolderComponent;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.effect.RegAddonEffects;
+import net.jackcooper.shapeShifterCurseAddon.spell.NeoRuntime;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
+import net.jackcooper.shapeShifterCurseAddon.util.PotionStacks;
 import net.minecraft.advancement.criterion.Criteria;
-import net.minecraft.item.Item;
-import net.minecraft.item.Item.TooltipContext;
-import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.effect.*;
+import net.minecraft.entity.effect.StatusEffect;
+import net.minecraft.entity.effect.StatusEffectCategory;
+import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.*;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.potion.*;
-import net.minecraft.registry.*;
-import net.minecraft.util.Identifier;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.Potions;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.Registry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.stat.Stats;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.Identifier;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
-import net.jackcooper.shapeShifterCurseAddon.util.PotionStacks;
-import net.jackcooper.shapeShifterCurseAddon.spell.NeoRuntime;
 import net.onixary.shapeShifterCurseFabric.additional_power.ModifyPotionStackPower;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
+import net.onixary.shapeShifterCurseFabric.data.CodexData;
+import net.onixary.shapeShifterCurseFabric.items.RegCustomPotions;
+import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
+import net.onixary.shapeShifterCurseFabric.status_effects.CTPUtils;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** One bottle is divided into three doses. Original potion NBT stays intact; scaling occurs on use. */
 public final class PotionTestTubes {
@@ -86,7 +95,7 @@ public final class PotionTestTubes {
                 && !(stack.getItem() instanceof SplashPotionItem)
                 && !(stack.getItem() instanceof LingeringPotionItem) && !stack.isOf(FILLED)
                 && !PotionStacks.isPotion(stack, MOON_DUST)
-                && !PotionStacks.isPotion(stack, net.jackcooper.shapeShifterCurseAddon.effect.RegAddonEffects.UNIVERSAL_ENERGY_POTION)
+            && !PotionStacks.isPotion(stack, RegAddonEffects.UNIVERSAL_ENERGY_POTION)
                 && PotionTubeDose.isDivisible(stack);
     }
 
@@ -121,7 +130,7 @@ public final class PotionTestTubes {
             if (!effects.isEmpty()) result.put("CustomPotionEffects", effects.copy());
             if (custom.contains("targetForm", 8)) {
                 String form = custom.getString("targetForm");
-                result.putString("targetForm", net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration.canonical(form));
+                result.putString("targetForm", FormIdMigration.canonical(form));
             }
         }
         return result;
@@ -207,8 +216,8 @@ public final class PotionTestTubes {
             if (player instanceof ServerPlayerEntity serverPlayer) Criteria.CONSUME_ITEM.trigger(serverPlayer, stack);
             if (!world.isClient) {
                 if (player != null) {
-                    var form = net.onixary.shapeShifterCurseFabric.status_effects.CTPUtils.getCTPFormIDFromNBT(ItemNbt.get(stack));
-                    if (form != null) net.onixary.shapeShifterCurseFabric.status_effects.CTPUtils.setTransformativePotionForm(player, form);
+                    var form = CTPUtils.getCTPFormIDFromNBT(ItemNbt.get(stack));
+                    if (form != null) CTPUtils.setTransformativePotionForm(player, form);
                 }
                 for (var effect : doseEffects(stack)) {
                     if (effect.getEffectType().value().isInstant()) {
@@ -234,13 +243,13 @@ public final class PotionTestTubes {
                 ItemStack shown = new ItemStack(Items.POTION);
                 PotionStacks.setEffects(shown, doseEffects(stack));
                 PotionStacks.contents(shown).buildTooltip(lines::add, 1f, 20f);
-                if (PotionStacks.isPotion(stack, net.onixary.shapeShifterCurseFabric.items.RegCustomPotions.CUSTOM_STATUE_FORM_POTION)) {
-                    var form = net.onixary.shapeShifterCurseFabric.status_effects.CTPUtils.getCTPFormIDFromNBT(ItemNbt.get(stack));
+                if (PotionStacks.isPotion(stack, RegCustomPotions.CUSTOM_STATUE_FORM_POTION)) {
+                    var form = CTPUtils.getCTPFormIDFromNBT(ItemNbt.get(stack));
                     if (form != null) {
-                        var target = net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms.getPlayerFormOrDefault(form,
-                                net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms.ORIGINAL_BEFORE_ENABLE);
+                        var target = RegPlayerForms.getPlayerFormOrDefault(form,
+                            RegPlayerForms.ORIGINAL_BEFORE_ENABLE);
                         lines.add(Text.translatable("tooltip.shape_shifter_curse.potion_target_form").append(
-                                target.getContentText(net.onixary.shapeShifterCurseFabric.data.CodexData.ContentType.NAME)));
+                            target.getContentText(CodexData.ContentType.NAME)));
                     }
                 }
             }

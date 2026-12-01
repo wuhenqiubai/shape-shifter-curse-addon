@@ -2,6 +2,14 @@ package net.jackcooper.shapeShifterCurseAddon.mixin.player;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaAggroTracker;
+import net.jackcooper.shapeShifterCurseAddon.ability.NpcCombatEnhancements;
+import net.jackcooper.shapeShifterCurseAddon.compat.MoistureTickSnapshot;
+import net.jackcooper.shapeShifterCurseAddon.story.MoonScarStoryManager;
+import net.jackcooper.shapeShifterCurseAddon.story.TideSpiritStoryManager;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.NbtComponent;
 import net.minecraft.entity.Entity;
@@ -15,19 +23,14 @@ import net.minecraft.nbt.NbtList;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.world.GameRules;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaAggroTracker;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
-import net.jackcooper.shapeShifterCurseAddon.compat.MoistureTickSnapshot;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.UUID;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PlayerEntity.class)
 public abstract class SscPlayerMixin implements MoistureTickSnapshot {
@@ -59,8 +62,8 @@ public abstract class SscPlayerMixin implements MoistureTickSnapshot {
 	private void ssc_addon$keepMoonScarStorySleeping(CallbackInfo ci) {
 		if ((Object) this instanceof ServerPlayerEntity sp) {
 			UUID uuid = sp.getUuid();
-			if (net.jackcooper.shapeShifterCurseAddon.story.MoonScarStoryManager.isStorySleeping(uuid)
-					|| net.jackcooper.shapeShifterCurseAddon.story.TideSpiritStoryManager.isStorySleeping(uuid)) {
+            if (MoonScarStoryManager.isStorySleeping(uuid)
+                || TideSpiritStoryManager.isStorySleeping(uuid)) {
 				ci.cancel();
 			}
 		}
@@ -99,7 +102,7 @@ public abstract class SscPlayerMixin implements MoistureTickSnapshot {
 		boolean result;
 		if (bareHand) {
 			DamageSource bypassSrc = self.getDamageSources().indirectMagic(self, self);
-			result = original.call(target, bypassSrc, net.jackcooper.shapeShifterCurseAddon.ability.NpcCombatEnhancements.fixedDamage(self, target, 2.0F));
+            result = original.call(target, bypassSrc, NpcCombatEnhancements.fixedDamage(self, target, 2.0F));
 		} else {
 			result = original.call(target, source, amount * 0.8F);
 		}

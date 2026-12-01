@@ -1,7 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.power;
 
 import io.github.apace100.apoli.component.PowerHolderComponent;
-import net.minecraft.util.Identifier;
 import io.github.apace100.apoli.power.Power;
 import io.github.apace100.apoli.power.PowerType;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
@@ -9,13 +8,12 @@ import io.github.apace100.apoli.power.VariableIntPower;
 import io.github.apace100.apoli.power.factory.PowerFactory;
 import io.github.apace100.calio.data.SerializableData;
 import io.github.apace100.calio.data.SerializableDataTypes;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.util.Identifier;
-
-import java.util.UUID;
 
 public class SnowFoxSpFormSpeedPower extends Power {
 
@@ -69,7 +67,7 @@ public class SnowFoxSpFormSpeedPower extends Power {
 		}
 
 		int currentState = getSwitchState();
-		long balanceRevision = net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.serverRevision();
+        long balanceRevision = BalanceIntegration.serverRevision();
 
 		if (currentState != lastSwitchState || balanceRevision != lastBalanceRevision) {
 			updateSpeedModifier(currentState);
@@ -102,7 +100,7 @@ public class SnowFoxSpFormSpeedPower extends Power {
 
 		// 阶段 7：加成值每次从 balance 快照读取（power JSON 字段仍是构造默认）；
 		// 重载后同姿态重挂即生效——tick 检测到「配置代数变化」时强制刷新（见 tick 内 revision 对比）
-        var balance = net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.serverSnapshot();
+        var balance = BalanceIntegration.serverSnapshot();
         double meleeBonus = balance != null && balance.overridesPower("forms.snow_fox_sp", "melee_speed_bonus")
                 ? balance.getDouble("forms.snow_fox_sp", "melee_speed_bonus") : meleeSpeedBonus;
         double rangedPenalty = balance != null && balance.overridesPower("forms.snow_fox_sp", "ranged_speed_penalty")

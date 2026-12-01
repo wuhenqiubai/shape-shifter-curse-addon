@@ -2,29 +2,34 @@ package net.jackcooper.shapeShifterCurseAddon.spell;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyRules;
+import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext;
+import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits;
+import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.network.SnapshotAudience;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+
+import java.util.*;
+import java.util.function.BiPredicate;
 
 public final class DomainManager {
 	public static final Identifier STATE = Identifier.of("ssc_addon", "domain_state");
@@ -32,9 +37,11 @@ public final class DomainManager {
 	private static final Map<UUID, Field> FIELDS = new LinkedHashMap<>();
 	// The live field (including its moving center) stays in FIELDS. Keep the same owner order per world.
 	private static final Map<ServerWorld, Set<UUID>> OWNERS_BY_WORLD = new IdentityHashMap<>();
-    private static final net.jackcooper.shapeShifterCurseAddon.network.SnapshotAudience AUDIENCE =
-            new net.jackcooper.shapeShifterCurseAddon.network.SnapshotAudience();
-    private record Pressure(net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext pulse, int intervalTicks) {}
+    private static final SnapshotAudience AUDIENCE =
+        new SnapshotAudience();
+	/** 客户端领域边界判定钩子（服务端 common 定义、客户端注册）：供双端共用的几何（如法术瞄准）
+	 * 在客户端镜像壳数据上做同款跨界判定。专用服务器上钩子为 null，判定自动退化为不拦。 */
+    public static volatile BiPredicate<Vec3d, Vec3d> clientBoundaryCheck;
     private static final Map<UUID, Pressure> PRESSURES = new LinkedHashMap<>();
 	private static final ThreadLocal<Entity> EFFECT_SOURCE = new ThreadLocal<>();
 	private static final ThreadLocal<AttachedEffect> ATTACHED_EFFECT = new ThreadLocal<>();
@@ -64,27 +71,27 @@ public final class DomainManager {
 
 	public static void init() {
 		ServerTickEvents.END_SERVER_TICK.register(DomainManager::tick);
-		net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup.register((handler, server) -> {
+        PlayerSessionCleanup.register((handler, server) -> {
             try { remove(handler.player); }
             finally { AUDIENCE.disconnect(handler.player.getUuid(), handler); }
         });
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> { FIELDS.clear(); OWNERS_BY_WORLD.clear(); PRESSURES.clear(); CHARGE_ANCHORS.clear(); AUDIENCE.clear(); });
 		// 方块跨界隔离（2026-09-21 需求）：领域内无法干涉外界方块（破坏/放置/右键/攻击），
 		// 外界同样无法干涉领域内方块。玩家眼睛坐标 ↔ 目标方块中心分属壳内外即拒绝。
-		net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
 			if (player instanceof ServerPlayerEntity serverPlayer
 					&& blocksCrossBoundary(serverPlayer.getServerWorld(), serverPlayer.getEyePos(),
 							Vec3d.ofCenter(hitResult.getBlockPos()))) {
-				return net.minecraft.util.ActionResult.FAIL;
+                return ActionResult.FAIL;
 			}
-			return net.minecraft.util.ActionResult.PASS;
+            return ActionResult.PASS;
 		});
-		net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) -> {
+        AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) -> {
 			if (player instanceof ServerPlayerEntity serverPlayer
 					&& blocksCrossBoundary(serverPlayer.getServerWorld(), serverPlayer.getEyePos(), Vec3d.ofCenter(pos))) {
-				return net.minecraft.util.ActionResult.FAIL;
+                return ActionResult.FAIL;
 			}
-			return net.minecraft.util.ActionResult.PASS;
+            return ActionResult.PASS;
 		});
 	}
 
@@ -102,18 +109,40 @@ public final class DomainManager {
 		return false;
 	}
 
-	/** 客户端领域边界判定钩子（服务端 common 定义、客户端注册）：供双端共用的几何（如法术瞄准）
-	 * 在客户端镜像壳数据上做同款跨界判定。专用服务器上钩子为 null，判定自动退化为不拦。 */
-	public static volatile java.util.function.BiPredicate<net.minecraft.util.math.Vec3d, net.minecraft.util.math.Vec3d> clientBoundaryCheck;
-
 	/** 双端通用：施法者与落点是否被任一领域壳隔开（服务端查权威表；客户端查同步镜像）。 */
-	public static boolean blocksAimBoundary(net.minecraft.world.World world, Vec3d from, Vec3d to) {
+    public static boolean blocksAimBoundary(World world, Vec3d from, Vec3d to) {
 		if (world instanceof ServerWorld serverWorld) {
 			return blocksCrossBoundary(serverWorld, from, to);
 		}
 		// 客户端：镜像判定（钩子未注册时不拦，服务端权威拒兕底）
-		java.util.function.BiPredicate<Vec3d, Vec3d> check = clientBoundaryCheck;
+        BiPredicate<Vec3d, Vec3d> check = clientBoundaryCheck;
 		return check != null && check.test(from, to);
+	}
+
+	public static void activate(ServerPlayerEntity player) {
+		Field field = FIELDS.get(player.getUuid());
+		if (field == null || field.active) return;
+		CHARGE_ANCHORS.remove(player.getUuid()); // 蓄力结束：完全体锁定在跟随后的当前位置
+		// 快照沿用蓄力期捕获值（activate 不重读 balance——完全体几何必须与蓄力扩张终点一致）。
+		FIELDS.put(player.getUuid(), new Field(player, field.world, field.owner.getPos(), field.headHeight,
+				player.getServer().getTicks(), true,
+				field.innerRadius, field.outerRadius, field.chargeTicks, field.durationTicks,
+				field.expandStartTick, field.expandDurationTicks, field.maxCastDisplacement));
+        var origin = SpellAnomalyHits.current();
+        UUID cast = origin == null ? UUID.randomUUID() : origin.castUUID();
+        int level = origin == null ? 1 : origin.level();
+        var initial = new SpellAnomalyContext(
+                Identifier.of("ssc_addon", "domain"), "space", level,
+            AnomalyRules.domainInitial(), player.getUuid(), cast);
+        var pulse = new SpellAnomalyContext(
+                initial.spellId(), initial.element(), initial.level(),
+            AnomalyRules.domainPulse(), initial.casterUUID(), cast);
+        PRESSURES.put(player.getUuid(), new Pressure(pulse,
+            AnomalyRules.domainPulseTicks()));
+        pressure(FIELDS.get(player.getUuid()), initial);
+		// 2026-09-23 用户两轮反馈：完全展开的轰鸣仍偏响，音量倍率 0.7 → 0.5（其余领域音效维持 1.0）
+		broadcast(field, SoundEvents.ENTITY_WITHER_SPAWN, 0.55f, 0.5f);
+		sync(player.getServer());
 	}
 	public static boolean blocksTargeting(Entity source, Entity target) {
 		if (source == null || target == null || source == target || !(source.getWorld() instanceof ServerWorld world)) return false;
@@ -166,54 +195,10 @@ public final class DomainManager {
 		Field field = FIELDS.get(player.getUuid());
 		return field != null && field.elapsed() >= field.expandStartTick;
 	}
-	public static void activate(ServerPlayerEntity player) {
-		Field field = FIELDS.get(player.getUuid());
-		if (field == null || field.active) return;
-		CHARGE_ANCHORS.remove(player.getUuid()); // 蓄力结束：完全体锁定在跟随后的当前位置
-		// 快照沿用蓄力期捕获值（activate 不重读 balance——完全体几何必须与蓄力扩张终点一致）。
-		FIELDS.put(player.getUuid(), new Field(player, field.world, field.owner.getPos(), field.headHeight,
-				player.getServer().getTicks(), true,
-				field.innerRadius, field.outerRadius, field.chargeTicks, field.durationTicks,
-				field.expandStartTick, field.expandDurationTicks, field.maxCastDisplacement));
-        var origin = net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.current();
-        UUID cast = origin == null ? UUID.randomUUID() : origin.castUUID();
-        int level = origin == null ? 1 : origin.level();
-        var initial = new net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext(
-                Identifier.of("ssc_addon", "domain"), "space", level,
-                net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyRules.domainInitial(), player.getUuid(), cast);
-        var pulse = new net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext(
-                initial.spellId(), initial.element(), initial.level(),
-                net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyRules.domainPulse(), initial.casterUUID(), cast);
-        PRESSURES.put(player.getUuid(), new Pressure(pulse,
-                net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyRules.domainPulseTicks()));
-        pressure(FIELDS.get(player.getUuid()), initial);
-		// 2026-09-23 用户两轮反馈：完全展开的轰鸣仍偏响，音量倍率 0.7 → 0.5（其余领域音效维持 1.0）
-		broadcast(field, SoundEvents.ENTITY_WITHER_SPAWN, 0.55f, 0.5f);
-		sync(player.getServer());
-	}
-	public static void remove(ServerPlayerEntity player) {
-		PRESSURES.remove(player.getUuid());
-		CHARGE_ANCHORS.remove(player.getUuid());
-		Field field = FIELDS.remove(player.getUuid());
-		if (field == null) return;
-		unindex(field);
-		if (field.active) broadcast(field, SoundEvents.BLOCK_BEACON_DEACTIVATE, 0.6f, 1.0f);
-		sync(player.getServer());
-	}
-	private static void unindex(Field field) {
-		var owners = OWNERS_BY_WORLD.get(field.world);
-		owners.remove(field.owner.getUuid());
-		if (owners.isEmpty()) OWNERS_BY_WORLD.remove(field.world);
-	}
-
-	private static Set<UUID> ownersIn(World world) {
-		return world instanceof ServerWorld serverWorld
-				? OWNERS_BY_WORLD.getOrDefault(serverWorld, Collections.emptySet()) : Collections.emptySet();
-	}
 
 	/** 仅向同维度 64 格内发送音效事件；客户端按施法者距离更新音量，避免原版二次衰减与音量钳制。
 	 * volumeScale：该音效的整体音量倍率（2026-09-23 新增，随包下发，客户端乘在距离曲线上）。 */
-	private static void broadcast(Field field, net.minecraft.sound.SoundEvent sound, float pitch, float volumeScale) {
+    private static void broadcast(Field field, SoundEvent sound, float pitch, float volumeScale) {
 		Vec3d position = field.owner.getWorld() == field.world ? field.owner.getPos() : field.center;
 		long seed = field.world.getRandom().nextLong();
 		for (ServerPlayerEntity listener : field.world.getPlayers()) {
@@ -236,9 +221,29 @@ public final class DomainManager {
 			ChannelPackets.send(listener, SOUND, buf);
 		}
 	}
+	public static void remove(ServerPlayerEntity player) {
+		PRESSURES.remove(player.getUuid());
+		CHARGE_ANCHORS.remove(player.getUuid());
+		Field field = FIELDS.remove(player.getUuid());
+		if (field == null) return;
+		unindex(field);
+		if (field.active) broadcast(field, SoundEvents.BLOCK_BEACON_DEACTIVATE, 0.6f, 1.0f);
+		sync(player.getServer());
+	}
+	private static void unindex(Field field) {
+		var owners = OWNERS_BY_WORLD.get(field.world);
+		owners.remove(field.owner.getUuid());
+		if (owners.isEmpty()) OWNERS_BY_WORLD.remove(field.world);
+	}
+
+	private static Set<UUID> ownersIn(World world) {
+		return world instanceof ServerWorld serverWorld
+				? OWNERS_BY_WORLD.getOrDefault(serverWorld, Collections.emptySet()) : Collections.emptySet();
+	}
+
 	private static void tick(MinecraftServer server) {
 		if (FIELDS.isEmpty()) return; // 常态（无领域施放）零分配早退
-		for (Field field : java.util.List.copyOf(FIELDS.values())) {
+        for (Field field : List.copyOf(FIELDS.values())) {
 			if (!field.owner.isAlive() || field.owner.isRemoved() || field.owner.isSpectator()
 					|| field.owner.getWorld() != field.world
 					|| field.active && field.elapsed() >= field.durationTicks
@@ -249,7 +254,7 @@ public final class DomainManager {
 		}
 		// 蓄力跟随（2026-09-22）：非激活领域中心每 tick 跟随玩家（掉落/破推开都跟），
 		// 位移越界由 canContinue（统一读条 valid 校验）打断；完全体中心锁定不动。
-		for (var entry : java.util.List.copyOf(FIELDS.entrySet())) {
+        for (var entry : List.copyOf(FIELDS.entrySet())) {
 			Field field = entry.getValue();
 			if (field.active) continue;
 			Vec3d current = field.owner.getPos();
@@ -274,18 +279,30 @@ public final class DomainManager {
 		}
 		if (!FIELDS.isEmpty() && server.getTicks() % 10 == 0) sync(server);
 	}
+
     /** Only activation and one pulse per forty ticks perform a local query; no world entity scan. */
-    private static void pressure(Field field, net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext context) {
+    private static void pressure(Field field, SpellAnomalyContext context) {
         if (context.amount() <= 0) return;
         double squared = field.innerRadius * field.innerRadius;
-        var bounds = new net.minecraft.util.math.Box(field.center, field.center).expand(field.innerRadius);
+        var bounds = new Box(field.center, field.center).expand(field.innerRadius);
         for (LivingEntity target : field.world.getEntitiesByClass(LivingEntity.class, bounds,
                 candidate -> FormSpellStyle.legalTarget(field.owner, candidate)
-                        && (!(candidate instanceof net.minecraft.entity.player.PlayerEntity player) || !player.isCreative()))) {
+                    && (!(candidate instanceof PlayerEntity player) || !player.isCreative()))) {
             if (target.squaredDistanceTo(field.center) <= squared)
-                net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.hit(context, target);
+                SpellAnomalyHits.hit(context, target);
         }
     }
+
+    private static List<DomainRules.Shell> movementShells(World world) {
+		var owners = ownersIn(world);
+        List<DomainRules.Shell> shells = new ArrayList<>(owners.size());
+		for (UUID owner : owners) {
+			Field field = FIELDS.get(owner);
+			double radius = field.active ? field.innerRadius : field.chargingRadius();
+			if (radius > 0) shells.add(new DomainRules.Shell(field.center, radius, field.outerRadius, field.active));
+		}
+		return shells;
+	}
 	private static void sync(MinecraftServer server) {
 		if (server == null) return;
 		for (ServerPlayerEntity viewer : server.getPlayerManager().getPlayerList()) {
@@ -350,16 +367,8 @@ public final class DomainManager {
 		return DomainCollision.finishMovement(entity, movement, movementShells(entity.getWorld()));
 	}
 
-	private static java.util.List<DomainRules.Shell> movementShells(World world) {
-		var owners = ownersIn(world);
-		java.util.List<DomainRules.Shell> shells = new java.util.ArrayList<>(owners.size());
-		for (UUID owner : owners) {
-			Field field = FIELDS.get(owner);
-			double radius = field.active ? field.innerRadius : field.chargingRadius();
-			if (radius > 0) shells.add(new DomainRules.Shell(field.center, radius, field.outerRadius, field.active));
-		}
-		return shells;
-	}
+    private record Pressure(SpellAnomalyContext pulse, int intervalTicks) {
+    }
 
 	public static Vec3d clampToBoundary(Entity entity, Vec3d target) {
 		Vec3d from = entity.getPos();

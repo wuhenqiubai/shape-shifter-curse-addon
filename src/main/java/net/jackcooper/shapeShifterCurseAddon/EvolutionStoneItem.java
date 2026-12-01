@@ -1,28 +1,28 @@
 package net.jackcooper.shapeShifterCurseAddon;
 
+import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionManager;
+import net.jackcooper.shapeShifterCurseAddon.util.AdvancementUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.client.resource.language.I18n;
-import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.*;
 import net.minecraft.world.World;
-import java.util.List;
-import net.minecraft.util.Identifier;
-import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.data.StaticParams;
+import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.TransformManager;
-import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionManager;
-import net.jackcooper.shapeShifterCurseAddon.util.AdvancementUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+
+import java.util.List;
 
 public class EvolutionStoneItem extends Item {
 
@@ -49,7 +49,7 @@ public class EvolutionStoneItem extends Item {
 	@Override
 	public ItemStack finishUsing(ItemStack stack, World world, LivingEntity user) {
 		if (!world.isClient && user instanceof PlayerEntity player) {
-			Identifier playerFormID = getPlayerFormID(player);
+            Identifier playerFormID = FormUtils.getCurrentFormId(player);
 
 			Identifier targetFormId = null;
 			boolean canEvolve = false;
@@ -158,10 +158,5 @@ public class EvolutionStoneItem extends Item {
 		} else {
 			tooltip.add(Text.translatable(key).formatted(Formatting.GRAY));
 		}
-	}
-
-	private Identifier getPlayerFormID(PlayerEntity player) {
-		IForm currentForm = FormUtils.getCurrentForm(player);
-		return currentForm != null ? currentForm.getFormID() : null;
 	}
 }

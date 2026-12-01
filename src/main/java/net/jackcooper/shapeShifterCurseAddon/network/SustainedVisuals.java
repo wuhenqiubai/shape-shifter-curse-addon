@@ -4,8 +4,9 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.jackcooper.shapeShifterCurseAddon.entity.FrostStormEntity;
+import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
+import net.jackcooper.shapeShifterCurseAddon.network.VisualRecipe.Kind;
 import net.minecraft.entity.Entity;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.server.MinecraftServer;
@@ -14,16 +15,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
 
-import net.jackcooper.shapeShifterCurseAddon.network.VisualRecipe.Kind;
-
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import java.util.*;
 
 /** Server-authorized visual leases. Gameplay still runs in the original ability/action. */
 public final class SustainedVisuals {
@@ -61,7 +53,7 @@ public final class SustainedVisuals {
     public static void init() {
         // Registered after Nova's END_SERVER_TICK producer; entity and world ticks have also finished.
         ServerTickEvents.END_SERVER_TICK.register(SustainedVisuals::flush);
-        net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup.register((handler, server) -> AUDIENCES.remove(handler.player.getUuid()));
+        PlayerSessionCleanup.register((handler, server) -> AUDIENCES.remove(handler.player.getUuid()));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> { ACTIVE.clear(); AUDIENCES.clear(); });
     }
 
@@ -73,7 +65,7 @@ public final class SustainedVisuals {
         entry.source = source;
         entry.world = world;
         entry.touched = world.getServer().getTicks();
-        UUID owner = source instanceof net.jackcooper.shapeShifterCurseAddon.entity.FrostStormEntity storm
+        UUID owner = source instanceof FrostStormEntity storm
                 && storm.getDecorationOwner() != null ? storm.getDecorationOwner() : source.getUuid();
         entry.view = new View(key, owner, source.getId(), source.getPos(), world.getTime() - elapsed,
                 duration, source.getWidth(), source.getEyeHeight(source.getPose()), radius, outerRadius);

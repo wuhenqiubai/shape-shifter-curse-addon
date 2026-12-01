@@ -5,15 +5,17 @@
  */
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
-import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals.Kind;
-
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.effect.BatPoisonEffect;
+import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals;
+import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals.Kind;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageTypes;
-import net.jackcooper.shapeShifterCurseAddon.effect.BatPoisonEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.network.packet.s2c.play.ParticleS2CPacket;
@@ -25,8 +27,6 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 
 import java.util.Iterator;
 import java.util.List;
@@ -34,6 +34,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
 
 /**
  * 寄生果蝠次要技能：感染孢子状态管理器。
@@ -81,8 +83,8 @@ public final class InfectionSporeManager {
 
     public static void init() {
         ServerTickEvents.END_WORLD_TICK.register(InfectionSporeManager::onWorldTick);
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTING.register(server -> clearAll());
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> clearAll());
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> clearAll());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> clearAll());
     }
 
     public static void clearAll() {
@@ -121,10 +123,10 @@ public final class InfectionSporeManager {
     }
 
     private static UUID applyPoison(ServerPlayerEntity caster, LivingEntity target, int ticks, UUID owner) {
-        var poison = net.jackcooper.shapeShifterCurseAddon.SscAddon.BAT_POISON;
+        var poison = SscAddon.BAT_POISON;
         var credit = (BatPoisonEffect.OwnerAccess) target;
         if (target.hasStatusEffect(SscAddon.entry(poison)) && credit.ssca$getBatPoisonOwner() != null) owner = credit.ssca$getBatPoisonOwner();
-        target.addStatusEffect(new StatusEffectInstance(SscAddon.entry(poison), Math.max(20, ticks), 0, false, true, true), caster);
+        target.addStatusEffect(fromAbility(new StatusEffectInstance(SscAddon.entry(poison), Math.max(20, ticks), 0, false, true, true)), caster);
         if (target.hasStatusEffect(SscAddon.entry(poison))) credit.ssca$setBatPoisonOwner(owner);
         return owner;
     }
@@ -408,7 +410,7 @@ public final class InfectionSporeManager {
                     } else {
                         // 敌人：掉 1 血 + 减速 I（短时，仅范围内维持）；带施放者 source 供入梦拦截归因
                         target.damage(world.getDamageSources().create(DamageTypes.MAGIC, null, caster), (float) BAL.d("tick_damage", TICK_DAMAGE));
-                        target.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 40, 0, false, true, true), caster);
+                        target.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.SLOWNESS, 40, 0, false, true, true)), caster);
                     }
                 }
             }

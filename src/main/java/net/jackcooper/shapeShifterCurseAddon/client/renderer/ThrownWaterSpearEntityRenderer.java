@@ -2,6 +2,8 @@ package net.jackcooper.shapeShifterCurseAddon.client.renderer;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.entity.ThrownWaterSpearEntity;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.EntityRenderer;
@@ -15,8 +17,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.entity.ThrownWaterSpearEntity;
+import net.minecraft.util.math.Vec3d;
 
 /**
  * 进化美西螈「投掷水矛」直线水矛的 3D 渲染器：渲染水矛投掷态 3D 模型（water_spear_throwing），
@@ -51,7 +52,7 @@ public class ThrownWaterSpearEntityRenderer extends EntityRenderer<ThrownWaterSp
 		float vYaw = entity.getYaw();
 		float vPitch = entity.getPitch();
 		// 若 yaw/pitch 异常（0,0），且 velocity 有效，才用 velocity 兑底
-		net.minecraft.util.math.Vec3d vel = entity.getVelocity();
+        Vec3d vel = entity.getVelocity();
 		double horiz = Math.sqrt(vel.x * vel.x + vel.z * vel.z);
 		if (Math.abs(vYaw) < 1.0e-4 && Math.abs(vPitch) < 1.0e-4 && (horiz > 1.0e-6 || vel.y != 0)) {
 			vYaw = (float) (MathHelper.atan2(vel.x, vel.z) * (180.0 / Math.PI));

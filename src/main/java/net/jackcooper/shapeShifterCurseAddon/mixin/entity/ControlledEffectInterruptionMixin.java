@@ -2,6 +2,7 @@ package net.jackcooper.shapeShifterCurseAddon.mixin.entity;
 
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.ControlledAbilityInterruption;
+import net.jackcooper.shapeShifterCurseAddon.anomaly.FrozenControl;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -18,7 +19,7 @@ public abstract class ControlledEffectInterruptionMixin {
             at = @At("RETURN"))
     private void ssca$interruptOnControl(StatusEffectInstance effect, Entity source, CallbackInfoReturnable<Boolean> cir) {
         if (cir.getReturnValueZ() && effect.getEffectType() == SscAddon.FROZEN) {
-            net.jackcooper.shapeShifterCurseAddon.anomaly.FrozenControl.applied((LivingEntity)(Object)this);
+            FrozenControl.applied((LivingEntity) (Object) this);
         }
         if (cir.getReturnValueZ() && (effect.getEffectType() == SscAddon.STUN
                 || effect.getEffectType() == SscAddon.PLAYING_DEAD

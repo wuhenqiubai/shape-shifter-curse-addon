@@ -1,8 +1,5 @@
 package net.jackcooper.shapeShifterCurseAddon.anomaly;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
@@ -21,6 +18,11 @@ import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
+
 /** A separate control effect: no changes to existing frost-freeze, cocoon or STUN semantics. */
 public final class FrozenControl {
     public static final int DEFAULT_DURATION_TICKS = 100;
@@ -29,14 +31,14 @@ public final class FrozenControl {
     private record Entry(LivingEntity target, ServerWorld world) {}
     private static final Map<UUID, Pose> POSES = new HashMap<>();
     private static final Map<UUID, Entry> ACTIVE = new HashMap<>();
-    private static final java.util.Set<UUID> LOCKED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final Set<UUID> LOCKED = ConcurrentHashMap.newKeySet();
     private static boolean initialized;
     private FrozenControl() {}
     public static void init() {
         if (initialized) return;
         initialized = true;
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            for (Entry entry : java.util.List.copyOf(ACTIVE.values())) {
+            for (Entry entry : List.copyOf(ACTIVE.values())) {
                 LivingEntity target = entry.target();
                 if (target.isRemoved() || target.getWorld() != entry.world() || !blocked(target)) clear(target);
                 else hold(target);
@@ -58,7 +60,7 @@ public final class FrozenControl {
         ServerPlayerEvents.AFTER_RESPAWN.register((old, player, alive) -> { clear(old); clear(player); });
         ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> clear(player));
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-            for (Entry entry : java.util.List.copyOf(ACTIVE.values())) clear(entry.target());
+            for (Entry entry : List.copyOf(ACTIVE.values())) clear(entry.target());
             ACTIVE.clear(); POSES.clear(); LOCKED.clear();
         });
     }
@@ -66,7 +68,7 @@ public final class FrozenControl {
     public static boolean freeze(LivingEntity target, int durationTicks) {
         if (target == null || !(target.getWorld() instanceof ServerWorld) || !target.isAlive()
                 || target.isSpectator() || durationTicks <= 0) return false;
-        target.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.FROZEN), durationTicks, 0, false, false, true));
+        target.addStatusEffect(fromAbility(new StatusEffectInstance(SscAddon.entry(SscAddon.FROZEN), durationTicks, 0, false, false, true)));
         if (!blocked(target)) return false;
         applied(target);
         return true;
@@ -101,7 +103,7 @@ public final class FrozenControl {
     public static void breakFromHit(LivingEntity target) {
         clear(target);
         if (target.isAlive() && !target.isRemoved())
-            target.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.FROZEN_RECOVERY), SHATTER_SLOW_TICKS, 0));
+            target.addStatusEffect(fromAbility(new StatusEffectInstance(SscAddon.entry(SscAddon.FROZEN_RECOVERY), SHATTER_SLOW_TICKS, 0)));
     }
     public static boolean blocked(LivingEntity entity) {
         return entity != null && entity.isAlive() && entity.hasStatusEffect(SscAddon.entry(SscAddon.FROZEN));

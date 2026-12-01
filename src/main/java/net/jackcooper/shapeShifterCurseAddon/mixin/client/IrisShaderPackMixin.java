@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.client;
 
+import net.jackcooper.shapeShifterCurseAddon.client.FearShaderPatch;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -34,7 +35,7 @@ public class IrisShaderPackMixin {
 		Optional<String> src = cir.getReturnValue();
 		if (src == null || src.isEmpty()) return;
 		String original = src.get();
-		String patched = net.jackcooper.shapeShifterCurseAddon.client.FearShaderPatch.patch(original);
+        String patched = FearShaderPatch.patch(original);
 		if (patched != original) {
 			cir.setReturnValue(Optional.of(patched));
 		}

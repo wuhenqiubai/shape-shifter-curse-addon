@@ -2,14 +2,15 @@ package net.jackcooper.shapeShifterCurseAddon.mixin.client;
 
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughStance;
 import net.jackcooper.shapeShifterCurseAddon.client.BoughAnimation;
+import net.jackcooper.shapeShifterCurseAddon.client.BoughAttachments;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.minecraft.client.render.item.HeldItemRenderer;
 import net.minecraft.client.render.model.json.ModelTransformationMode;
-import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.RotationAxis;
 import net.onixary.shapeShifterCurseFabric.features.MouthItemFeature;
@@ -17,7 +18,10 @@ import net.onixary.shapeShifterCurseFabric.render.form_render.FormRenderUtils;
 import net.onixary.shapeShifterCurseFabric.util.FeralRenderUtils;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import org.spongepowered.asm.mixin.*;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -70,7 +74,7 @@ abstract class BoughHeldItemsMixin {
             // Turn the flat blade around its long axis so its edge and hilt remain readable.
             matrices.multiply(new Quaternionf().rotationAxis((float) Math.toRadians(42), 0.7071068f, 0.7071068f, 0));
         }
-        var offsetSetting = net.jackcooper.shapeShifterCurseAddon.client.BoughAttachments.find(player,
+        var offsetSetting = BoughAttachments.find(player,
                 item == player.getMainHandStack() ? "mainhand" : "offhand", item);
         if (offsetSetting != null) offsetSetting.apply(matrices);
         heldItemRenderer.renderItem(player, item, mouth ? ModelTransformationMode.GROUND : ModelTransformationMode.FIXED,

@@ -1,31 +1,31 @@
 package net.jackcooper.shapeShifterCurseAddon.client.renderer;
 
-import net.minecraft.block.Blocks;
-import net.jackcooper.shapeShifterCurseAddon.client.sound.SnowFoxGatherSound;
-import java.util.Collections;
-import java.util.Set;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.particle.BlockStateParticleEffect;
-import net.minecraft.particle.DustParticleEffect;
-import net.minecraft.particle.ParticleTypes;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowFoxMotion;
 import net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowFoxState;
-import net.minecraft.client.render.*;
+import net.jackcooper.shapeShifterCurseAddon.client.sound.SnowFoxGatherSound;
+import net.minecraft.block.Blocks;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.particle.BlockStateParticleEffect;
+import net.minecraft.particle.DustParticleEffect;
+import net.minecraft.particle.ParticleTypes;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.random.Random;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+
+import java.util.*;
 
 public final class SnowFoxEffects {
     public record Tip(Vec3d feet, float angle) {}
@@ -116,7 +116,7 @@ public final class SnowFoxEffects {
             // Derive proportions once from the shared placement so observers see the same tooth.
             long seed = Double.doubleToLongBits(tip.feet().x) ^ Long.rotateLeft(Double.doubleToLongBits(tip.feet().z), 23)
                     ^ Float.floatToIntBits(tip.angle());
-            var variation = net.minecraft.util.math.random.Random.create(seed);
+            var variation = Random.create(seed);
             SPIKES.add(new Spike(tip, world.getTime(), .78f + .46f * variation.nextFloat(),
                     .68f + .66f * variation.nextFloat(), -8f + 19f * variation.nextFloat(), .8f * variation.nextFloat()));
             if (index++ % 3 != 0) continue;

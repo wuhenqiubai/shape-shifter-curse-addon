@@ -2,6 +2,7 @@ package net.jackcooper.shapeShifterCurseAddon.client.keybind;
 
 import me.shedaniel.autoconfig.AutoConfig;
 import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -46,7 +47,7 @@ public class SscAddonKeybindConfigScreen extends Screen {
 	public SscAddonKeybindConfigScreen(Screen parent, String formPath) {
 		super(SscAddonSkillForms.displayName(formPath));
 		this.parent = parent;
-		this.formPath = net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration.canonicalPath(formPath);
+        this.formPath = FormIdMigration.canonicalPath(formPath);
 	}
 
 	@Override

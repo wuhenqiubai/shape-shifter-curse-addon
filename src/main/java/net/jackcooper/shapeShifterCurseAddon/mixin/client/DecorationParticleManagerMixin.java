@@ -12,6 +12,7 @@ import net.minecraft.client.particle.ParticleManager;
 import net.minecraft.client.particle.ParticleTextureSheet;
 import net.minecraft.client.render.*;
 import net.minecraft.client.texture.TextureManager;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.Vec3d;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -56,7 +57,7 @@ public abstract class DecorationParticleManagerMixin {
     private static MinecraftClient client() { return MinecraftClient.getInstance(); }
 
     @Inject(method = "setWorld", at = @At("HEAD"))
-    private void ssca$clearWorldRouting(net.minecraft.client.world.ClientWorld world, CallbackInfo ci) {
+    private void ssca$clearWorldRouting(ClientWorld world, CallbackInfo ci) {
         ssca$frameParticles = null;
         ssca$clearRouting();
     }
@@ -77,13 +78,13 @@ public abstract class DecorationParticleManagerMixin {
     @WrapOperation(method = "tickParticle", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/particle/Particle;tick()V"))
     private void ssca$inheritDecoration(Particle particle, Operation<Void> original) {
-        var owner = particle instanceof net.jackcooper.shapeShifterCurseAddon.client.particle.ParticleOwnership owned
+        var owner = particle instanceof ParticleOwnership owned
                 ? owned.ssca$getDecorationOwner() : null;
         if (owner == null) original.call(particle);
-        else if (particle instanceof net.jackcooper.shapeShifterCurseAddon.client.particle.ParticleOwnership own
+        else if (particle instanceof ParticleOwnership own
                 && own.ssca$isProjectileDecoration())
             // 子粒子继承弹道标记（火球拖尾的扩散子粒子同样豁免锥压制）
-            net.jackcooper.shapeShifterCurseAddon.client.particle.FirstPersonParticles.emitProjectile(owner, () -> original.call(particle));
+            FirstPersonParticles.emitProjectile(owner, () -> original.call(particle));
         else FirstPersonParticles.emit(owner, () -> original.call(particle));
     }
 

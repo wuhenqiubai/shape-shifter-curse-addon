@@ -1,11 +1,25 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.compat.AxolotlSpPerks;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
+import net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.attribute.EntityAttributeInstance;
+import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.particle.DustParticleEffect;
+import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.tag.TagKey;
@@ -16,16 +30,13 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.compat.AxolotlSpPerks;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
+import org.joml.Vector3f;
 
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
 
 /**
  * SP 美西螈 - 漩涡蓄力技能（服务端状态机）。
@@ -69,21 +80,22 @@ public final class VortexChargeManager {
 	/** 统一冷却服务的稳定技能 ID（网络包触发型）。 */
 	private static final String SKILL_ID = "ssc_addon:form_axolotl_sp_vortex_charge";
 
-	/** HUD 门槛同源：每次命中湿润度消耗（balance 可调；HUD 展示用）。 */
-	public static int airPerHitForHud(net.minecraft.entity.player.PlayerEntity player) {
-		return AxolotlSpPerks.vortexAirCost(BAL.i("air_per_hit", AIR_PER_HIT), AxolotlSpPerks.hasWaterMagicEfficiency(player));
-	}
+	/** 青蓝色尘埃（漂浮，吸附与扩散着色用） */
+    private static final DustParticleEffect CYAN_DUST =
+        new DustParticleEffect(new Vector3f(0.20f, 0.62f, 0.92f), 1.6f);
 
 	/** HUD 辅助栏同源：蓄力总时长上限（balance 可调；HUD 涨条分母，从小到大）。 */
 	public static int maxTicksForHud() { return BAL.i("max_ticks", MAX_TICKS); }
 
 	// ===== 动态粒子（青蓝/白：蓄力吸附 + 释放抛物线，全部服务端生成并广播给所有客户端） =====
-	/** 青蓝色尘埃（漂浮，吸附与扩散着色用） */
-	private static final net.minecraft.particle.DustParticleEffect CYAN_DUST =
-			new net.minecraft.particle.DustParticleEffect(new org.joml.Vector3f(0.20f, 0.62f, 0.92f), 1.6f);
 	/** 白色尘埃（漂浮，吸附用） */
-	private static final net.minecraft.particle.DustParticleEffect WHITE_DUST =
-			new net.minecraft.particle.DustParticleEffect(new org.joml.Vector3f(0.92f, 0.96f, 1.0f), 1.3f);
+    private static final DustParticleEffect WHITE_DUST =
+        new DustParticleEffect(new Vector3f(0.92f, 0.96f, 1.0f), 1.3f);
+
+	/** HUD 门槛同源：每次命中湿润度消耗（balance 可调；HUD 展示用）。 */
+    public static int airPerHitForHud(PlayerEntity player) {
+		return AxolotlSpPerks.vortexAirCost(BAL.i("air_per_hit", AIR_PER_HIT), AxolotlSpPerks.hasWaterMagicEfficiency(player));
+	}
 
 	private static final Map<UUID, ChargeState> CHARGING = new ConcurrentHashMap<>();
 
@@ -133,12 +145,12 @@ public final class VortexChargeManager {
 		if (CHARGING.containsKey(player.getUuid())) return;
 		if (player.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) return;
 		if (!FormUtils.isAxolotlSP(player)) return;
-		if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ready(player, SKILL_ID)) return;
+        if (!SkillCooldowns.ready(player, SKILL_ID)) return;
 		if (player.getAir() < airPerHitForHud(player)) return; // 与HUD使用同一实际起手费用
-		if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.begin(player, SKILL_ID)) return;
+        if (!SkillCooldowns.begin(player, SKILL_ID)) return;
 		ChargeState s = new ChargeState();
 		s.discounted = AxolotlSpPerks.hasWaterMagicEfficiency(player);
-        s.castId = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID);
+        s.castId = SkillCooldowns.currentCastId(player, SKILL_ID);
         CHARGING.put(player.getUuid(), s);
 		PowerUtils.setResourceValueAndSync(player, VORTEX_STATE, 1); // 标记蓄力中（客户端读 >0）
 		ServerWorld sw = (ServerWorld) player.getWorld();
@@ -146,8 +158,8 @@ public final class VortexChargeManager {
 				SoundEvents.ENTITY_PLAYER_SPLASH_HIGH_SPEED, SoundCategory.PLAYERS, 1.5f, 0.5f);
 		AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.ENTITY_ELDER_GUARDIAN_CURSE, SoundCategory.PLAYERS, 0.6f, 1.5f);
-		net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(sw, player, ParticleTypes.BUBBLE, player.getX(), player.getY() + 1, player.getZ(), 40, 0.6, 0.6, 0.6, 0.6);
-		net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(sw, player, ParticleTypes.BUBBLE_POP, player.getX(), player.getY() + 1, player.getZ(), 5, 0.3, 0.3, 0.3, 0.1);
+        DecorationParticles.spawn(sw, player, ParticleTypes.BUBBLE, player.getX(), player.getY() + 1, player.getZ(), 40, 0.6, 0.6, 0.6, 0.6);
+        DecorationParticles.spawn(sw, player, ParticleTypes.BUBBLE_POP, player.getX(), player.getY() + 1, player.getZ(), 5, 0.3, 0.3, 0.3, 0.1);
 		// 青/白粒子向中心吸附（漩涡起手）
 		spawnAbsorbRing(sw, player, player.getX(), player.getY() + 1, player.getZ(), 16, 0.0);
 	}
@@ -189,7 +201,7 @@ public final class VortexChargeManager {
 				// 蓄力进度同步（值=已蓄力 tick 数；HUD 主技能辅助栏据此从小到大涨条）
 				PowerUtils.setResourceValueAndSync(player, VORTEX_STATE, s.ticks);
 				ServerWorld sw = (ServerWorld) player.getWorld();
-				net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(sw, player, ParticleTypes.BUBBLE,
+                DecorationParticles.spawn(sw, player, ParticleTypes.BUBBLE,
 						player.getX(), player.getY() + 1, player.getZ(), 40, 0.6, 0.6, 0.6, 0.6);
 				AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
 						SoundEvents.ENTITY_FISHING_BOBBER_SPLASH, SoundCategory.PLAYERS, 0.8f, 0.6f);
@@ -216,10 +228,10 @@ public final class VortexChargeManager {
 		if (s == null) return;
 		// 0 蓄力松手按取消处理：不进 CD
 		if (s.hits <= 0) {
-			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(player, SKILL_ID, s == null ? -1 : s.castId);
+            SkillCooldowns.cancelled(player, SKILL_ID, s == null ? -1 : s.castId);
 			return;
 		}
-		net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.completed(player, SKILL_ID, s.castId);
+        SkillCooldowns.completed(player, SKILL_ID, s.castId);
 		double radius = BAL.d("radius", RADIUS);
 		int damage = s.hits * BAL.i("damage_per_hit", DAMAGE_PER_HIT);
 		ServerWorld sw = (ServerWorld) player.getWorld();
@@ -227,19 +239,19 @@ public final class VortexChargeManager {
 				SoundEvents.ENTITY_GENERIC_EXPLODE, SoundCategory.PLAYERS, 1.0f, 1.2f);
 		AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.ENTITY_AXOLOTL_SPLASH, SoundCategory.PLAYERS, 1.5f, 0.5f);
-		net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(sw, player, ParticleTypes.SPLASH, player.getX(), player.getY() + 1, player.getZ(),
+        DecorationParticles.spawn(sw, player, ParticleTypes.SPLASH, player.getX(), player.getY() + 1, player.getZ(),
 				150, radius, 1.0, radius, 1.0);
 		// owner 打标：仅本人第一人称避让，他人视角原样
-		net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(sw, player, ParticleTypes.EXPLOSION, player.getX(), player.getY() + 1, player.getZ(),
+        DecorationParticles.spawn(sw, player, ParticleTypes.EXPLOSION, player.getX(), player.getY() + 1, player.getZ(),
 				8, radius * 0.5, 0.5, radius * 0.5, 0.1);
 		// 仿 RC-4 药水破碎的水花爆开（与水矛落地同款）
-		net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils.spawnWaterBurst(sw, player, player.getX(), player.getY() + 1, player.getZ(), 1.3);
+        ParticleUtils.spawnWaterBurst(sw, player, player.getX(), player.getY() + 1, player.getZ(), 1.3);
 		if (damage <= 0) return; // 一次都没蓄到，仅取消
 		Box box = player.getBoundingBox().expand(radius);
 		for (Entity e : sw.getOtherEntities(player, box)) {
 			if (!(e instanceof LivingEntity living)) continue;
 			// 默认白名单：豁免玩家/宠物/白名单个体，不受涡流冲击伤害与控制
-			if (net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils.isProtected(player, living)) continue;
+            if (WhitelistUtils.isProtected(player, living)) continue;
 
 			// 伤害：所有受影响生物一律满额（用户定稿「伤害正常」，boss 也照常受伤）
 			living.damage(player.getDamageSources().mobAttack(player), (float) damage);
@@ -247,7 +259,7 @@ public final class VortexChargeManager {
 			// 击退力度 = f(击退抗性等级, 是否为boss)：boss → 0（不击退不缓慢），普通怪按抗性分档
 			double scale = getMovementForceScale(living);
 			if (scale <= 0.0) continue;              // boss / 极高抗性：只受伤，不被移动
-			living.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 80, 2), player);
+            living.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.SLOWNESS, 80, 2)), player);
 			Vec3d push = living.getPos().subtract(player.getPos());
 			if (push.lengthSquared() < 1.0e-4) push = new Vec3d(0, 1, 0);
 			push = push.normalize().multiply(0.8 * scale);
@@ -261,7 +273,7 @@ public final class VortexChargeManager {
 		ChargeState s = CHARGING.remove(player.getUuid());
 		if (s == null) return;
 		PowerUtils.setResourceValueAndSync(player, VORTEX_STATE, 0);
-		net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.interruptedFull(player, SKILL_ID, s.castId);
+        SkillCooldowns.interruptedFull(player, SKILL_ID, s.castId);
 		AddonSoundRange.play(player.getWorld(), null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.BLOCK_BEACON_DEACTIVATE, SoundCategory.PLAYERS, 0.5f, 1.5f);
 	}
@@ -272,7 +284,7 @@ public final class VortexChargeManager {
         if (s != null) {
 			PowerUtils.setResourceValueAndSync(player, VORTEX_STATE, 0);
 		}
-		net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(player, SKILL_ID, s == null ? -1 : s.castId);
+        SkillCooldowns.cancelled(player, SKILL_ID, s == null ? -1 : s.castId);
 	}
 
 	// ==================== Boss 判定 + 移动力度系数 ====================
@@ -359,9 +371,9 @@ public final class VortexChargeManager {
 	 * 实体未注册该属性时返回 0.0（可正常被击退/吸附）。
 	 */
 	private static double getKnockbackResistance(LivingEntity living) {
-		if (living.getAttributes().hasAttribute(net.minecraft.entity.attribute.EntityAttributes.GENERIC_KNOCKBACK_RESISTANCE)) {
-			net.minecraft.entity.attribute.EntityAttributeInstance krInst =
-					living.getAttributeInstance(net.minecraft.entity.attribute.EntityAttributes.GENERIC_KNOCKBACK_RESISTANCE);
+        if (living.getAttributes().hasAttribute(EntityAttributes.GENERIC_KNOCKBACK_RESISTANCE)) {
+            EntityAttributeInstance krInst =
+                living.getAttributeInstance(EntityAttributes.GENERIC_KNOCKBACK_RESISTANCE);
 			if (krInst != null) return krInst.getValue();
 		}
 		return 0.0;
@@ -370,9 +382,9 @@ public final class VortexChargeManager {
 	// ==================== 粒子辅助 ====================
 
 	/** 生成一个带速度的有向粒子（count=0 时 delta 即为速度向量，speed=1）。 */
-	private static void spawnDirected(ServerWorld sw, ServerPlayerEntity owner, net.minecraft.particle.ParticleEffect particle,
+    private static void spawnDirected(ServerWorld sw, ServerPlayerEntity owner, ParticleEffect particle,
 			double x, double y, double z, double vx, double vy, double vz) {
-		net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(sw, owner, particle, x, y, z, 0, vx, vy, vz, 1.0);
+        DecorationParticles.spawn(sw, owner, particle, x, y, z, 0, vx, vy, vz, 1.0);
 	}
 
 	/** 蓄力期：在外圈生成青/白粒子，速度指向中心并带切向分量 → 向内吸附 + 旋转漩涡。 */

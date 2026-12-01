@@ -8,10 +8,8 @@ import net.minecraft.resource.ResourceType;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.profiler.Profiler;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
@@ -69,7 +67,7 @@ public final class BalanceLoader implements IdentifiableResourceReloadListener {
                 String source = resource.getPackId() + ":" + fileId;
                 try (var input = resource.getInputStream()) {
                     var tree = BalanceDocuments.normalize(relative, source,
-                            new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+                            new String(input.readAllBytes(), StandardCharsets.UTF_8));
                     ranked.add(new Ranked(packOrder.getOrDefault(resource.getPackId(), -1),
                             fileId.toString(), new BalanceMerge.Layer(source, tree)));
                 } catch (Exception e) {
@@ -78,7 +76,7 @@ public final class BalanceLoader implements IdentifiableResourceReloadListener {
             }
         }
         // Pack priority is stronger than file ordering, including different aggregate filenames.
-        ranked.sort(java.util.Comparator.comparingInt(Ranked::rank).thenComparing(Ranked::id));
+        ranked.sort(Comparator.comparingInt(Ranked::rank).thenComparing(Ranked::id));
         List<BalanceMerge.Layer> layers = new ArrayList<>();
         layers.add(new BalanceMerge.Layer("builtin", Map.of("schema_version", 1L)));
         ranked.forEach(value -> layers.add(value.layer()));

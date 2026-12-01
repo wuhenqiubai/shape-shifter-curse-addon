@@ -3,21 +3,21 @@ package net.jackcooper.shapeShifterCurseAddon.mixin.client;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.client.CastingVisualState;
 import net.jackcooper.shapeShifterCurseAddon.ability.AxolotlTailFlint;
-import net.minecraft.item.Items;
+import net.jackcooper.shapeShifterCurseAddon.client.CastingVisualState;
 import net.jackcooper.shapeShifterCurseAddon.client.UpgradeAxolotlSpearRenderState;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.item.HeldItemRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.util.Arm;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.RotationAxis;
 import net.onixary.shapeShifterCurseFabric.player_form.PlayerFormBodyType;
-import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
-import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
@@ -63,13 +63,8 @@ public abstract class SpellCastFirstPersonMixin {
     @Unique
     private static float ssca$castingProgress(AbstractClientPlayerEntity player) {
         if (player == null || !CastingVisualState.localPlayerCasting()) return 0.0F;
-        try {
-            var component = RegPlayerFormComponent.PLAYER_FORM.get(player);
-            if (component == null || component.nowForm == null
-                    || component.nowForm.getBodyType() != PlayerFormBodyType.NORMAL) return 0.0F;
-            return CastingVisualState.raiseProgress(player.getUuid());
-        } catch (Exception ignored) {
-            return 0.0F;
-        }
+        var form = FormUtils.getCurrentForm(player);
+        if (form == null || form.getBodyType() != PlayerFormBodyType.NORMAL) return 0.0F;
+        return CastingVisualState.raiseProgress(player.getUuid());
     }
 }

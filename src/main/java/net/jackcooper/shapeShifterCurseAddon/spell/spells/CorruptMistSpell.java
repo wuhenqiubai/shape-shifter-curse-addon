@@ -1,11 +1,19 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 
+import net.jackcooper.shapeShifterCurseAddon.ability.CorruptMistManager;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.spell.FormAffinity;
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellBacklash;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneCastContext;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneModifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.SpellFxUtils;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -41,24 +49,24 @@ public class CorruptMistSpell extends Spell {
 		return BAL.i("poison_ticks", POISON_TICKS);
 	}
 
-    @Override
-    public SpellBacklash.Effects backlashEffects(ServerPlayerEntity caster, float power, boolean solo, int level) {
-        // One poison damage tick, never the sum of the cloud's repeated applications.
-        return SpellBacklash.Effects.debuffs(1,
-                new net.minecraft.entity.effect.StatusEffectInstance(net.minecraft.entity.effect.StatusEffects.POISON, poisonDuration(caster, solo), level >= 4 ? 1 : 0),
-                new net.minecraft.entity.effect.StatusEffectInstance(net.minecraft.entity.effect.StatusEffects.SLOWNESS, slownessDuration(caster, solo), level >= 5 ? 1 : 0));
-    }
-
     public static int poisonDuration(ServerPlayerEntity caster, boolean solo) {
-        int ticks = solo ? poisonTicks() : net.jackcooper.shapeShifterCurseAddon.spell.FormAffinity.curseDurationTicks(caster, poisonTicks());
-        if (!solo && net.jackcooper.shapeShifterCurseAddon.util.FormUtils.isForm(caster,
-                net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.SPIDER_SALTICIDAE)) ticks += 60;
+        int ticks = solo ? poisonTicks() : FormAffinity.curseDurationTicks(caster, poisonTicks());
+        if (!solo && FormUtils.isForm(caster,
+            FormIdentifiers.SPIDER_SALTICIDAE)) ticks += 60;
         return RuneCastContext.current().duration(ticks, RuneModifiers.Stat.NEGATIVE);
     }
 
     public static int slownessDuration(ServerPlayerEntity caster, boolean solo) {
         return RuneCastContext.current().duration(solo ? 40
-                : net.jackcooper.shapeShifterCurseAddon.spell.FormAffinity.curseDurationTicks(caster, 40), RuneModifiers.Stat.NEGATIVE);
+            : FormAffinity.curseDurationTicks(caster, 40), RuneModifiers.Stat.NEGATIVE);
+    }
+
+    @Override
+    public SpellBacklash.Effects backlashEffects(ServerPlayerEntity caster, float power, boolean solo, int level) {
+        // One poison damage tick, never the sum of the cloud's repeated applications.
+        return SpellBacklash.Effects.debuffs(1,
+            new StatusEffectInstance(StatusEffects.POISON, poisonDuration(caster, solo), level >= 4 ? 1 : 0),
+            new StatusEffectInstance(StatusEffects.SLOWNESS, slownessDuration(caster, solo), level >= 5 ? 1 : 0));
     }
 
 	public CorruptMistSpell() {
@@ -78,14 +86,14 @@ public class CorruptMistSpell extends Spell {
 		double radius = RuneCastContext.current().scale(BAL.d("base_radius", BASE_RADIUS) * getSpeedMultiplier(level),RuneModifiers.Stat.AREA);
 		// 雾持续时间：每级 +1.25s（L1=6s … L5=11s）
 		int duration = BAL.i("duration_ticks", DURATION_TICKS) + Math.round((level - 1) * 1.25f * 20);
-		if (!solo) duration = net.jackcooper.shapeShifterCurseAddon.spell.FormAffinity.curseDurationTicks(caster, duration);
+        if (!solo) duration = FormAffinity.curseDurationTicks(caster, duration);
 		// 注册持续雾气区域（服务端 tick 结算，见 CorruptMistManager；L4+ 中毒 II）
-		net.jackcooper.shapeShifterCurseAddon.ability.CorruptMistManager.start(
+        CorruptMistManager.start(
 				caster, radius, duration, BAL.i("interval_ticks", INTERVAL_TICKS), level, solo ? null : ssc_addon$getRefundCastId());
 		// 起手演出：紫色雾气扩散 + 酸蚀音效
 		for (int layer = 1; layer <= 3; layer++) {
 			double r = radius * layer / 3.0;
-			net.jackcooper.shapeShifterCurseAddon.util.SpellFxUtils.ring(serverWorld, caster, ParticleTypes.DRAGON_BREATH,
+            SpellFxUtils.ring(serverWorld, caster, ParticleTypes.DRAGON_BREATH,
 					caster.getX(), caster.getY() + 0.15, caster.getZ(), r, 16);
 		}
 		AddonSoundRange.play(serverWorld, null, caster.getX(), caster.getY(), caster.getZ(),

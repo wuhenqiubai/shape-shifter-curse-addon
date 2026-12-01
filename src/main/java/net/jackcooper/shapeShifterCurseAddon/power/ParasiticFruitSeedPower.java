@@ -5,7 +5,7 @@
  */
 package net.jackcooper.shapeShifterCurseAddon.power;
 
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.data.ApoliDataTypes;
 import io.github.apace100.apoli.power.Active;
 import io.github.apace100.apoli.power.ActiveCooldownPower;
@@ -15,41 +15,52 @@ import io.github.apace100.apoli.power.factory.PowerFactory;
 import io.github.apace100.apoli.util.HudRender;
 import io.github.apace100.calio.data.SerializableData;
 import io.github.apace100.calio.data.SerializableDataTypes;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.InfectionSporeManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.ParasiticAbsorptionManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.ParasiticCombatTracker;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.FruitSelection;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.FruitStatusOverlay;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.ParasiticFruitAbility;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.ParasiticFruitLayers;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownHolder;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
+import net.jackcooper.shapeShifterCurseAddon.entity.ParasiticSeedProjectile;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
+import net.jackcooper.shapeShifterCurseAddon.state.RegParasiticFruitStateComponent;
+import net.jackcooper.shapeShifterCurseAddon.util.*;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.item.Items;
 import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.particle.ParticleEffect;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import org.joml.Vector3f;
 
 import java.util.UUID;
 
-import net.jackcooper.shapeShifterCurseAddon.ability.fruit.*;
-import net.jackcooper.shapeShifterCurseAddon.state.RegParasiticFruitStateComponent;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
-import net.minecraft.registry.tag.EntityTypeTags;
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
 
 /** Fruit effects and throw settlement; shared layers and input live in ability.fruit. */
-public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownHolder {
+public class ParasiticFruitSeedPower extends ActiveCooldownPower implements SkillCooldownHolder {
     private static final int MAX_SEEDS = 3;
     private static final int ROOTING_TICKS = 20;
     private static final int FRUIT_INTERVAL_TICKS = 25;
@@ -63,7 +74,7 @@ public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.
     private static final DustParticleEffect ENEMY_DUST = new DustParticleEffect(new Vector3f(0.55f, 0.10f, 0.75f), 1.1f);
     private static final DustParticleEffect SEED_DUST = new DustParticleEffect(new Vector3f(0.95f, 0.72f, 0.24f), 1.0f);
 
-    private final net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec spec;
+    private final SkillCooldownSpec spec;
     private final int cooldownTicks;
     private long internalCooldownEndTime = 0L;
     private transient float currentHumusFactor = 1;
@@ -71,7 +82,7 @@ public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.
         return ParasiticFruitLayers.isEnemyParasitized(hostUuid, worldTime);
     }
     public ParasiticFruitSeedPower(PowerType<?> type, LivingEntity entity,
-                                   net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec spec, int lifeTicks,
+                                   SkillCooldownSpec spec, int lifeTicks,
                                    HudRender hudRender, Active.Key key) {
         super(type, entity, Math.max(1, spec.cooldown()), hudRender, (e) -> {
         });
@@ -81,24 +92,24 @@ public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.
         this.setTicking(true);
     }
 
-    @Override
-    public net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec cooldownSpec() {
-        return spec;
-    }
-
     public static PowerFactory<Power> createFactory() {
         return new PowerFactory<>(Identifier.of("ssc_addon", "parasitic_fruit_seed"),
-                net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec.addFields(new SerializableData()
+            SkillCooldownSpec.addFields(new SerializableData()
                         .add("duration", SerializableDataTypes.INT, DEFAULT_LIFE_TICKS)
                         .add("hud_render", ApoliDataTypes.HUD_RENDER, HudRender.DONT_RENDER)
                         .add("key", ApoliDataTypes.BACKWARDS_COMPATIBLE_KEY, new Active.Key()),
                         200, SkillCastManager.START_ON_RELEASE),
                 data -> {
-                    var spec = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec.read(data);
+                    var spec = SkillCooldownSpec.read(data);
                     return (type, player) -> new ParasiticFruitSeedPower(type, player, spec,
                             data.getInt("duration"), data.get("hud_render"), data.get("key"));
                 }
         ).allowCondition();
+    }
+
+    public static ParasiticFruitSeedPower get(ServerPlayerEntity caster) {
+        return PowerHolderComponent.getPowers(caster, ParasiticFruitSeedPower.class)
+                .stream().findFirst().orElse(null);
     }
 
     @Override
@@ -108,6 +119,50 @@ public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.
 
     // The custom server-owned gesture handles presses. Apoli must never throw on key-down.
     @Override public void onUse() { }
+
+    private static LivingEntity findNearbyOther(ServerPlayerEntity caster, LivingEntity primary) {
+        Box box = primary.getBoundingBox().expand(4.0D);
+        LivingEntity best = null;
+        double bestDistSq = Double.MAX_VALUE;
+        for (LivingEntity e : caster.getWorld().getEntitiesByClass(LivingEntity.class, box,
+                living -> living != caster && living != primary && isValidSeedHost(caster, living))) {
+            double d = e.squaredDistanceTo(primary);
+            if (d <= 16.0 && d < bestDistSq) {
+                bestDistSq = d;
+                best = e;
+            }
+        }
+        return best;
+    }
+    @Override public void onLost() {
+        super.onLost();
+        if (entity instanceof ServerPlayerEntity caster) {
+            ParasiticFruitAbility.cancel(caster); ParasiticFruitLayers.removeOwner(caster);
+        }
+    }
+
+    /** Visual marker stands, spectators and targets in another world/domain cannot consume a seed. */
+    public static boolean isValidSeedHost(ServerPlayerEntity caster, LivingEntity host) {
+        return caster != null && host != null && host.isAlive() && !host.isSpectator()
+            && !(host instanceof ArmorStandEntity)
+                && caster.getWorld() == host.getWorld()
+            && !DomainManager.blocksTargeting(caster, host);
+    }
+
+    @Override
+    public SkillCooldownSpec cooldownSpec() {
+        return spec;
+    }
+
+    /** 本 power 的稳定技能 ID（= power 注册路径）。 */
+    public String powerIdentifier() {
+        return type != null && type.getIdentifier() != null
+                ? type.getIdentifier().toString() : "ssc_addon:parasitic_fruit_seed";
+    }
+
+    public int fruitInterval() { return Math.max(1, BAL.i("fruit_interval_ticks", FRUIT_INTERVAL_TICKS)); }
+    public void plantSeed(ServerPlayerEntity caster, LivingEntity host) { plantSeed(caster, host, selection(caster)); }
+
     public boolean throwChargedSeed(ServerPlayerEntity caster, int ticks, FruitSelection selection) {
         if (!FruitSelection.canRelease(ticks) || !isActive() || !isInternalCooldownReady()
                 || AbilityUseGuard.blocked(caster) || caster.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))
@@ -117,8 +172,8 @@ public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.
         if (!PowerUtils.hasResource(caster, FormIdentifiers.BAT_PARASITIC_FRUIT_SEED_ENERGY, cost)) {
             playFailFeedback(caster); return false;
         }
-        var seed = new net.jackcooper.shapeShifterCurseAddon.entity.ParasiticSeedProjectile(caster.getWorld(), caster);
-        seed.setItem(net.minecraft.item.Items.WHEAT_SEEDS.getDefaultStack());
+        var seed = new ParasiticSeedProjectile(caster.getWorld(), caster);
+        seed.setItem(Items.WHEAT_SEEDS.getDefaultStack());
         seed.setTwinPod(twinPod); seed.setSelection(selection);
         seed.setPos(caster.getX(), caster.getEyeY() - 0.1, caster.getZ());
         // Vanilla already adds caster velocity once.
@@ -135,17 +190,19 @@ public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.
                 SoundEvents.ENTITY_SNOWBALL_THROW, SoundCategory.PLAYERS, 0.6f, 1.5f);
         return true;
     }
-    @Override public void onLost() {
-        super.onLost();
-        if (entity instanceof ServerPlayerEntity caster) {
-            ParasiticFruitAbility.cancel(caster); ParasiticFruitLayers.removeOwner(caster);
-        }
+    public void plantSeed(ServerPlayerEntity caster, LivingEntity host, int life) {
+        plantSeed(caster, host, life, selection(caster));
     }
+
     private boolean isInternalCooldownReady() {
         if (entity instanceof ServerPlayerEntity sp) {
-            return net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ready(sp, powerIdentifier());
+            return SkillCooldowns.ready(sp, powerIdentifier());
         }
         return entity.getWorld().getTime() >= internalCooldownEndTime;
+    }
+    public static FruitSelection selection(ServerPlayerEntity caster) {
+        return RegParasiticFruitStateComponent.STATE.maybeGet(caster)
+                .map(c -> c.selection()).orElse(FruitSelection.AUTO);
     }
 
     private void applyCooldown(int ticks) {
@@ -153,45 +210,8 @@ public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.
         // 同步给父类冷却体系，避免与 Apoli 自身的 isActive() 状态脱节
         this.use();
         if (entity instanceof ServerPlayerEntity caster) {
-            net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.force(caster, powerIdentifier(), ticks);
+            SkillCooldowns.force(caster, powerIdentifier(), ticks);
         }
-    }
-
-    /** 本 power 的稳定技能 ID（= power 注册路径）。 */
-    public String powerIdentifier() {
-        return type != null && type.getIdentifier() != null
-                ? type.getIdentifier().toString() : "ssc_addon:parasitic_fruit_seed";
-    }
-
-    public int fruitInterval() { return Math.max(1, BAL.i("fruit_interval_ticks", FRUIT_INTERVAL_TICKS)); }
-    public void plantSeed(ServerPlayerEntity caster, LivingEntity host) { plantSeed(caster, host, selection(caster)); }
-    public void plantSeed(ServerPlayerEntity caster, LivingEntity host, FruitSelection selected) {
-        plantSeed(caster, host, net.jackcooper.shapeShifterCurseAddon.ability.ParasiticCombatTracker.isInCombat(host)
-                ? BAL.i("life_combat", 100) : BAL.i("life_peace", 300), selected);
-    }
-    public void plantSeed(ServerPlayerEntity caster, LivingEntity host, int life) {
-        plantSeed(caster, host, life, selection(caster));
-    }
-    private void plantSeed(ServerPlayerEntity caster, LivingEntity host, int life, FruitSelection selected) {
-        if (!isValidSeedHost(caster, host)) return;
-        FruitSelection fruit = selected == FruitSelection.AUTO
-                ? FruitSelection.valueOf(selectEnemyFruit(host).name()) : selected;
-        int total = ParasiticFruitLayers.plant(caster, host, fruit, life,
-                BAL.i("rooting_ticks", ROOTING_TICKS), BAL.i("max_seeds", MAX_SEEDS));
-        if (host.getWorld() instanceof ServerWorld world) {
-            ParticleUtils.spawnParticles(world, SEED_DUST, host.getX(), host.getY() + host.getHeight() * 0.65,
-                    host.getZ(), 18 + total * 6, 0.25, 0.35, 0.25, 0.02);
-            net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkManager.playSoundToPlayer(
-                    caster, SoundEvents.BLOCK_GRASS_PLACE, 0.9f, 1.5f);
-        }
-    }
-    public static FruitSelection selection(ServerPlayerEntity caster) {
-        return RegParasiticFruitStateComponent.STATE.maybeGet(caster)
-                .map(c -> c.selection()).orElse(FruitSelection.AUTO);
-    }
-    public static ParasiticFruitSeedPower get(ServerPlayerEntity caster) {
-        return io.github.apace100.apoli.component.PowerHolderComponent.getPowers(caster, ParasiticFruitSeedPower.class)
-                .stream().findFirst().orElse(null);
     }
     public static void plantSeedFrom(ServerPlayerEntity caster, LivingEntity host) { plantSeedFrom(caster, host, selection(caster)); }
     public static void plantSeedFrom(ServerPlayerEntity caster, LivingEntity host, int life) {
@@ -211,27 +231,24 @@ public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.
             plantSeedFrom(caster, extra == null ? host : extra, selected);
         }
     }
-    private static LivingEntity findNearbyOther(ServerPlayerEntity caster, LivingEntity primary) {
-        net.minecraft.util.math.Box box = primary.getBoundingBox().expand(4.0D);
-        LivingEntity best = null;
-        double bestDistSq = Double.MAX_VALUE;
-        for (LivingEntity e : caster.getWorld().getEntitiesByClass(LivingEntity.class, box,
-                living -> living != caster && living != primary && isValidSeedHost(caster, living))) {
-            double d = e.squaredDistanceTo(primary);
-            if (d <= 16.0 && d < bestDistSq) {
-                bestDistSq = d;
-                best = e;
-            }
-        }
-        return best;
+
+    public void plantSeed(ServerPlayerEntity caster, LivingEntity host, FruitSelection selected) {
+        plantSeed(caster, host, ParasiticCombatTracker.isInCombat(host)
+                ? BAL.i("life_combat", 100) : BAL.i("life_peace", 300), selected);
     }
 
-    /** Visual marker stands, spectators and targets in another world/domain cannot consume a seed. */
-    public static boolean isValidSeedHost(ServerPlayerEntity caster, LivingEntity host) {
-        return caster != null && host != null && host.isAlive() && !host.isSpectator()
-                && !(host instanceof net.minecraft.entity.decoration.ArmorStandEntity)
-                && caster.getWorld() == host.getWorld()
-                && !net.jackcooper.shapeShifterCurseAddon.spell.DomainManager.blocksTargeting(caster, host);
+    private void plantSeed(ServerPlayerEntity caster, LivingEntity host, int life, FruitSelection selected) {
+        if (!isValidSeedHost(caster, host)) return;
+        FruitSelection fruit = selected == FruitSelection.AUTO
+                ? FruitSelection.valueOf(selectEnemyFruit(host).name()) : selected;
+        int total = ParasiticFruitLayers.plant(caster, host, fruit, life,
+                BAL.i("rooting_ticks", ROOTING_TICKS), BAL.i("max_seeds", MAX_SEEDS));
+        if (host.getWorld() instanceof ServerWorld world) {
+            ParticleUtils.spawnParticles(world, SEED_DUST, host.getX(), host.getY() + host.getHeight() * 0.65,
+                    host.getZ(), 18 + total * 6, 0.25, 0.35, 0.25, 0.02);
+            MancianimaMarkManager.playSoundToPlayer(
+                    caster, SoundEvents.BLOCK_GRASS_PLACE, 0.9f, 1.5f);
+        }
     }
 
     public void harvest(ServerPlayerEntity caster, LivingEntity host, FruitSelection kind, int stack, boolean friend) {
@@ -262,7 +279,7 @@ public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.
 
     /** 友方果实效果重写：交战/未交战 × 血量分级（替代旧 selectFriendFruit/applyFriendFruit）。 */
     private void applyFriendBuff(LivingEntity target, ServerPlayerEntity caster, int stack) {
-        boolean inCombat = net.jackcooper.shapeShifterCurseAddon.ability.ParasiticCombatTracker.isInCombat(target);
+        boolean inCombat = ParasiticCombatTracker.isInCombat(target);
         float hpRatio = target.getHealth() / Math.max(1.0f, target.getMaxHealth());
         // buff 时长 = 叮声间隔 + 0.2s = 44t（默认），再乘腐殖之戒系数（装备时友军增益 ×0.7）
         int buffDur = Math.max(10, Math.round((BAL.i("fruit_interval_ticks", FRUIT_INTERVAL_TICKS) + 4) * currentHumusFactor));
@@ -280,11 +297,11 @@ public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.
                 addEffect(target, StatusEffects.SPEED, buffDur, 1, caster);
             } else if (hpRatio >= 0.5f) {
                 // 交战 + 中血：伤害吸收 I（自定义累加黄心，持续受腐殖之戒系数）+ 生命恢复（1 心）
-                net.jackcooper.shapeShifterCurseAddon.ability.ParasiticAbsorptionManager.addAbsorption(target, 0, currentHumusFactor);
+                ParasiticAbsorptionManager.addAbsorption(target, 0, currentHumusFactor);
                 healWithFx(target, caster, 1);
             } else {
                 // 交战 + 低血：伤害吸收 II（自定义累加黄心，持续受腐殖之戒系数）+ 生命恢复（2 心）
-                net.jackcooper.shapeShifterCurseAddon.ability.ParasiticAbsorptionManager.addAbsorption(target, 1, currentHumusFactor);
+                ParasiticAbsorptionManager.addAbsorption(target, 1, currentHumusFactor);
                 healWithFx(target, caster, 2);
             }
         }
@@ -330,7 +347,7 @@ public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.
     private void addEffect(LivingEntity target, RegistryEntry<StatusEffect> effect, int duration, int amplifier, ServerPlayerEntity caster) {
         if (duration <= 0) return;
         // 带 caster source：供食梦魔「入梦」debuff/高光拦截归因（友方目标 caster 也是合法 source，不影响判定）
-        target.addStatusEffect(new StatusEffectInstance(effect, duration, amplifier, false, true, true), caster);
+        target.addStatusEffect(fromAbility(new StatusEffectInstance(effect, duration, amplifier, false, true, true)), caster);
     }
 
     private int scaleDuration(int duration, int divisor, float multiplier) {
@@ -343,12 +360,12 @@ public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.
     public void drawAttached(ServerPlayerEntity caster, LivingEntity host, int total) {
         if (!(host.getWorld() instanceof ServerWorld world)) return;
         boolean friend = WhitelistUtils.isBuffTarget(caster, host);
-        if (total >= 3 && !net.jackcooper.shapeShifterCurseAddon.ability.InfectionSporeManager.isInfected(host.getUuid())) {
+        if (total >= 3 && !InfectionSporeManager.isInfected(host.getUuid())) {
             FruitStatusOverlay.pulse(host, "outline", 3, () -> {
-                if (friend) net.jackcooper.shapeShifterCurseAddon.util.GlowMarker.markFriend(host, caster);
-                else net.jackcooper.shapeShifterCurseAddon.util.GlowMarker.markEnemy(host, caster);
+                if (friend) GlowMarker.markFriend(host, caster);
+                else GlowMarker.markEnemy(host, caster);
             });
-        } else net.jackcooper.shapeShifterCurseAddon.util.GlowMarker.unmark(host);
+        } else GlowMarker.unmark(host);
         if (world.getTime() % 10 != 0) return;
         ParticleUtils.spawnParticles(world, friend ? FRIEND_DUST : ENEMY_DUST,
                 host.getX(), host.getY() + host.getHeight() * 0.75, host.getZ(),

@@ -1,10 +1,9 @@
 package net.jackcooper.shapeShifterCurseAddon.block;
 
 import com.mojang.serialization.MapCodec;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockRenderType;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.BlockWithEntity;
+import net.jackcooper.shapeShifterCurseAddon.energy.EnergyNetwork;
+import net.jackcooper.shapeShifterCurseAddon.energy.EnergyNetworkMember;
+import net.minecraft.block.*;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityTicker;
 import net.minecraft.block.entity.BlockEntityType;
@@ -13,20 +12,17 @@ import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.DirectionProperty;
 import net.minecraft.state.property.Properties;
+import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.BlockMirror;
 import net.minecraft.util.BlockRotation;
-import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.text.Text;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.energy.EnergyNetwork;
-import net.jackcooper.shapeShifterCurseAddon.energy.EnergyNetworkMember;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumMap;
@@ -79,12 +75,12 @@ public class EnergyExtractorBlock extends BlockWithEntity {
 	}
 
 	@Override
-	public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, net.minecraft.block.ShapeContext context) {
+    public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
 		return SHAPES.getOrDefault(state.get(FACING), SHAPE_NORTH);
 	}
 
 	@Override
-	public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, net.minecraft.block.ShapeContext context) {
+    public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
 		return SHAPES.getOrDefault(state.get(FACING), SHAPE_NORTH);
 	}
 

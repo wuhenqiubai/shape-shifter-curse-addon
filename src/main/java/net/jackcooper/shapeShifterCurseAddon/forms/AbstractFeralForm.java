@@ -1,5 +1,9 @@
 package net.jackcooper.shapeShifterCurseAddon.forms;
 
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.Pair;
 import net.onixary.shapeShifterCurseFabric.player_animation.AnimationHolder;
 import net.onixary.shapeShifterCurseFabric.player_animation.v3.AbstractAnimStateController;
 import net.onixary.shapeShifterCurseFabric.player_animation.v3.AnimStateEnum;
@@ -10,9 +14,6 @@ import org.jetbrains.annotations.Nullable;
 
 import static net.onixary.shapeShifterCurseFabric.ShapeShifterCurseFabric.MOD_ID;
 
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.Identifier;
-
 /**
  * 四足野性形态的抽象基类
  * 仅限雪狐等共用四足形态动画的形态使用
@@ -20,8 +21,8 @@ import net.minecraft.util.Identifier;
  */
 public abstract class AbstractFeralForm extends Form_FeralBase {
     @Override
-    public net.minecraft.util.Pair<Identifier, Identifier> getFormLayer() {
-        return net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration.originLayer(getFormID());
+    public Pair<Identifier, Identifier> getFormLayer() {
+        return FormIdMigration.originLayer(getFormID());
     }
 
 	protected AnimationHolder anim_idle = AnimationHolder.EMPTY;

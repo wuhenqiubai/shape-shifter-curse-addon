@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.effect;
 
+import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.AttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
@@ -63,7 +64,7 @@ public class FrostFallEffect extends StatusEffect {
 	public boolean applyUpdateEffect(LivingEntity entity, int amplifier) {
 		// Spawn snowflake particles
 		if (entity.getWorld() instanceof ServerWorld serverWorld) {
-			net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils.spawnParticles(serverWorld,
+            ParticleUtils.spawnParticles(serverWorld,
 					ParticleTypes.SNOWFLAKE,
 					entity.getX(),
 					entity.getY() + entity.getHeight() / 2.0,

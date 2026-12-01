@@ -1,16 +1,18 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
 
 /**
  * SP阿努比斯之狼「凋零阶梯」追踪。
@@ -162,10 +164,9 @@ public final class WitherFrenzyManager {
 		if (newSrcDuration <= 0) {
 			source.removeStatusEffect(StatusEffects.WITHER);
 		} else {
-			source.setStatusEffect(
-					new StatusEffectInstance(StatusEffects.WITHER, newSrcDuration, srcAmplifier,
-							srcWither.isAmbient(), srcWither.shouldShowParticles(), srcWither.shouldShowIcon()),
-					source);
+            var remaining = new StatusEffectInstance(StatusEffects.WITHER, newSrcDuration, srcAmplifier,
+                srcWither.isAmbient(), srcWither.shouldShowParticles(), srcWither.shouldShowIcon());
+            source.setStatusEffect(BoughEffectLayers.isAbility(srcWither) ? fromAbility(remaining) : remaining, source);
 		}
 
 		// 给目标附加凋零：累加 duration，上限 300t；等级取较高（带传染源 source 供入梦拦截归因）
@@ -173,7 +174,7 @@ public final class WitherFrenzyManager {
 		int tgtBase = tgtWither != null ? tgtWither.getDuration() : 0;
 		int tgtAmp = tgtWither != null ? Math.max(tgtWither.getAmplifier(), srcAmplifier) : srcAmplifier;
 		int tgtNew = Math.min(tgtBase + cost, INFECT_TARGET_CAP);
-		target.addStatusEffect(new StatusEffectInstance(StatusEffects.WITHER, tgtNew, tgtAmp), source);
+        target.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.WITHER, tgtNew, tgtAmp)), source);
 		return cost;
 	}
 }

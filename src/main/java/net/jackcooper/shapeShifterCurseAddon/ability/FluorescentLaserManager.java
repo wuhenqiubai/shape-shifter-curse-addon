@@ -1,6 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.compat.FluorescentAxolotlPerks;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
+import net.jackcooper.shapeShifterCurseAddon.entity.LaserBeamEntity;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
+import net.jackcooper.shapeShifterCurseAddon.util.*;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
@@ -10,24 +17,14 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.compat.FluorescentAxolotlPerks;
-import net.jackcooper.shapeShifterCurseAddon.entity.LaserBeamEntity;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
+import net.minecraft.world.RaycastContext;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -48,7 +45,7 @@ public final class FluorescentLaserManager {
 	private static final int ARRAY_COUNT = 3;              // 三法阵
 	private static final int WINDOW_TICKS = 100;           // 5 秒发射窗口
 	private static final int SHOT_TICKS = 8;               // 每道激光 8t
-	private static final net.minecraft.util.Identifier SHOT_HUD =
+    private static final Identifier SHOT_HUD =
 			Identifier.of("ssc_addon", "form_axolotl_fluorescent_shot_cd");
 	private static final int SHOT_DAMAGE_INTERVAL = 2;     // 每 2t 判定一次（共 4 次）
 	private static final float SHOT_DAMAGE = 15.0f;        // 佩坠三连发的每发基础物理伤害
@@ -120,13 +117,13 @@ public final class FluorescentLaserManager {
 			return;
 		}
 		// 普通单发：CD 中 / 已有活跃激光 → 忽略
-		if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ready(player, SKILL_ID)) return;
+        if (!SkillCooldowns.ready(player, SKILL_ID)) return;
 		LaserBeamEntity existing = ACTIVE.get(player.getUuid());
 		if (existing != null && existing.isAlive()) return;
 		if (!(player.getWorld() instanceof ServerWorld sw)) return;
-		if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.begin(player, SKILL_ID)) return;
+        if (!SkillCooldowns.begin(player, SKILL_ID)) return;
         LaserBeamEntity laser = new LaserBeamEntity(sw, player);
-        laser.bindCast(net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID));
+        laser.bindCast(SkillCooldowns.currentCastId(player, SKILL_ID));
 		sw.spawnEntity(laser);
 		ACTIVE.put(player.getUuid(), laser);
 	}
@@ -137,13 +134,13 @@ public final class FluorescentLaserManager {
 		if (!(player.getWorld() instanceof ServerWorld sw)) return;
 		if (!s.active) {
 			// 首次：CD 中不可用
-            var spec = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.spec(player, SKILL_ID);
-            if (spec == null || !net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.begin(player, SKILL_ID)) return;
+            var spec = SkillCooldowns.spec(player, SKILL_ID);
+            if (spec == null || !SkillCooldowns.begin(player, SKILL_ID)) return;
             s.owner = player;
-            s.castId = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID);
+            s.castId = SkillCooldowns.currentCastId(player, SKILL_ID);
             s.perShotCooldown = spec.extra("per_shot");
-            net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.retune(player, SKILL_ID, s.castId, 0);
-            net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.released(player, SKILL_ID, s.castId);
+            SkillCooldowns.retune(player, SKILL_ID, s.castId, 0);
+            SkillCooldowns.released(player, SKILL_ID, s.castId);
 			s.active = true;
 			s.isAling = FormUtils.isForm(player, FormIdentifiers.AXOLOTL_ALING);
 			// Once this is a three-shot session, the Perk bonus has no equipment requirement.
@@ -181,7 +178,7 @@ public final class FluorescentLaserManager {
 		s.damagedThisShot.clear();
 		s.arraysLeft--;
         s.accumulatedCd += s.perShotCooldown;
-        net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.retune(player, SKILL_ID, s.castId, s.accumulatedCd);
+        SkillCooldowns.retune(player, SKILL_ID, s.castId, s.accumulatedCd);
 		s.windowTicks = BAL.i("window_ticks", WINDOW_TICKS);               // 重置窗口
 		// 持久待机法阵实体进入发射态（存固定锁定点），并同步剩余法阵数
 		if (s.laser != null && s.laser.isAlive()) {
@@ -215,10 +212,10 @@ public final class FluorescentLaserManager {
 		Vec3d eye = player.getEyePos();
 		Vec3d aim = player.getRotationVec(1.0f).normalize();
 		Vec3d end = eye.add(aim.multiply(maxDist));
-		net.minecraft.util.hit.BlockHitResult bh = sw.raycast(new net.minecraft.world.RaycastContext(
-				eye, end, net.minecraft.world.RaycastContext.ShapeType.COLLIDER,
-				net.minecraft.world.RaycastContext.FluidHandling.NONE, player));
-		Vec3d blockPoint = (bh.getType() != net.minecraft.util.hit.HitResult.Type.MISS) ? bh.getPos() : end;
+        BlockHitResult bh = sw.raycast(new RaycastContext(
+            eye, end, RaycastContext.ShapeType.COLLIDER,
+            RaycastContext.FluidHandling.NONE, player));
+        Vec3d blockPoint = (bh.getType() != HitResult.Type.MISS) ? bh.getPos() : end;
 		double reach = eye.distanceTo(blockPoint);
 		LivingEntity target = findAimTarget(player, sw, eye, aim, reach);
 		if (target != null) {
@@ -240,7 +237,7 @@ public final class FluorescentLaserManager {
 		for (Entity e : sw.getOtherEntities(player, search, EntityPredicates.EXCEPT_SPECTATOR)) {
 			if (!(e instanceof LivingEntity le) || !le.isAlive()) continue;
 			if (WhitelistUtils.isProtected(player, le)) continue;
-			if (net.jackcooper.shapeShifterCurseAddon.spell.DomainManager.blocksTargeting(player, le)) continue;
+            if (DomainManager.blocksTargeting(player, le)) continue;
 			Vec3d center = le.getPos().add(0, le.getHeight() * 0.5, 0);
 			Vec3d toE = center.subtract(eye);
 			double dist = toE.length();
@@ -352,7 +349,7 @@ public final class FluorescentLaserManager {
         COMBOS.remove(player.getUuid(), s);
 		PowerUtils.setResourceValueAndSync(player, SHOT_HUD, 0);
 		applyLaserSpeed(player, false);
-        net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ended(player, SKILL_ID, s.castId);
+        SkillCooldowns.ended(player, SKILL_ID, s.castId);
 		// 结束音效：三发射尽 / 窗口超时失效 / 被 SP 悦灵净化打断 等所有结束路径统一播放
 		// （信标失活，与开场 BLOCK_BEACON_ACTIVATE 呼应；全员可闻）
 		if (player.getWorld() instanceof ServerWorld sw) {
@@ -360,10 +357,8 @@ public final class FluorescentLaserManager {
 					SoundEvents.BLOCK_BEACON_DEACTIVATE, SoundCategory.PLAYERS, 1.0f, 1.6f);
 		}
 		if (s.laser != null) { s.laser.discard(); s.laser = null; }
-		s.active = false;
 		s.shotTicks = 0;
 		s.arraysLeft = 0;
-		COMBOS.remove(player.getUuid());
 	}
 
 	/** 整段技能期移动速度 -50%（固定 UUID，apply/remove 幂等）。 */

@@ -1,6 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle;
+import net.jackcooper.shapeShifterCurseAddon.spell.FormationElement;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpiderSpellLink;
+import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.FlyingItemEntity;
@@ -8,11 +15,14 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
+import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.entity.projectile.ProjectileUtil;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.NbtString;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
@@ -26,9 +36,10 @@ import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 /**
  * 月尘魔法·冰锥投射物（jackcooper）。
@@ -61,7 +72,7 @@ public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingIte
 	/** 剩余可命中敌人数（含当前；0 = 命中即碎，单发冰锥默认；齐射按等级注入 2+等级-1）。 */
 	private int pierceRemaining = 0;
 	/** 已命中过的实体 UUID（穿刺期防同一目标被多 tick 重复判定）。 */
-	private final java.util.List<java.util.UUID> piercedTargets = new java.util.ArrayList<>();
+    private final List<UUID> piercedTargets = new ArrayList<>();
 	/** 本 tick 命中为「穿刺穿过」的信号旗（onEntityHit 置位 → onCollision 跳过销毁）。 */
 	private boolean passThroughHit = false;
 
@@ -79,9 +90,9 @@ public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingIte
 	}
 
 	/** 本次施法实际耗蓝（命中返还类流派用；与经验赏金同模式跨 tick 存 NBT）。 */
-	private java.util.UUID refundCastId;
+    private UUID refundCastId;
 
-	public void setRefundCastId(java.util.UUID castId) {
+    public void setRefundCastId(UUID castId) {
 		this.refundCastId = castId;
 	}
 
@@ -142,7 +153,7 @@ public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingIte
 
 		// 无重力匀速移动
 		Vec3d velocity = this.getVelocity();
-		boolean limited=((net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle.HomingProjectile)this).ssca$hasRangeLimit();
+        boolean limited = ((FormSpellStyle.HomingProjectile) this).ssca$hasRangeLimit();
         if(!limited)this.setPosition(this.getPos().add(velocity));
 
 		// 碰撞检测
@@ -206,15 +217,15 @@ public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingIte
 		Entity target = entityHitResult.getEntity();
 		if (target instanceof LivingEntity livingTarget && !this.getWorld().isClient) {
 			// 公共命中结算（白名单豁免 → 法术伤害 → 经验补发 → 流派钩子）：见 SpellHitHelper
-			net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.HitResult hit =
-					net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.projectileHit(
+            SpellHitHelper.HitResult hit =
+                SpellHitHelper.projectileHit(
 							this, livingTarget, damage,
-							net.jackcooper.shapeShifterCurseAddon.spell.FormationElement.ICE, refundCastId, expBountyTen);
-			if (hit == net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.HitResult.HIT) {
-				net.jackcooper.shapeShifterCurseAddon.spell.SpiderSpellLink.directHit(this,livingTarget);
+                    FormationElement.ICE, refundCastId, expBountyTen);
+            if (hit == SpellHitHelper.HitResult.HIT) {
+                SpiderSpellLink.directHit(this, livingTarget);
 				expBountyTen = 0; // 经验已发放，清零防重复
 			}
-			if (hit == net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.HitResult.PROTECTED) {
+            if (hit == SpellHitHelper.HitResult.PROTECTED) {
 				return; // 白名单豁免：不结算穿刺
 			}
 			AddonSoundRange.play(this.getWorld(), null, target.getX(), target.getY(), target.getZ(),
@@ -234,7 +245,7 @@ public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingIte
 	protected boolean canHit(Entity entity) {
 		// 排除盔甲架（与月灵光弹同口径）：假人不产返还/经验
 		return super.canHit(entity) && entity != this.getOwner() && entity instanceof LivingEntity
-				&& !(entity instanceof net.minecraft.entity.decoration.ArmorStandEntity)
+            && !(entity instanceof ArmorStandEntity)
 				&& !this.piercedTargets.contains(entity.getUuid());
 	}
 
@@ -259,10 +270,10 @@ public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingIte
 		}
 		this.piercedTargets.clear();
 		if (nbt.contains("PiercedTargets")) {
-			net.minecraft.nbt.NbtList pierced = nbt.getList("PiercedTargets", 8);
+            NbtList pierced = nbt.getList("PiercedTargets", 8);
 			for (int i = 0; i < pierced.size(); i++) {
 				try {
-					this.piercedTargets.add(java.util.UUID.fromString(pierced.getString(i)));
+                    this.piercedTargets.add(UUID.fromString(pierced.getString(i)));
 				} catch (IllegalArgumentException ignored) {
 				}
 			}
@@ -282,9 +293,9 @@ public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingIte
 		nbt.putInt("ExpBountyTen", this.expBountyTen);
 		if (refundCastId != null) nbt.putUuid("RefundCastId", refundCastId);
 		nbt.putInt("PierceRemaining", this.pierceRemaining);
-		net.minecraft.nbt.NbtList pierced = new net.minecraft.nbt.NbtList();
-		for (java.util.UUID uuid : this.piercedTargets) {
-			pierced.add(net.minecraft.nbt.NbtString.of(uuid.toString()));
+        NbtList pierced = new NbtList();
+        for (UUID uuid : this.piercedTargets) {
+            pierced.add(NbtString.of(uuid.toString()));
 		}
 		nbt.put("PiercedTargets", pierced);
 	}

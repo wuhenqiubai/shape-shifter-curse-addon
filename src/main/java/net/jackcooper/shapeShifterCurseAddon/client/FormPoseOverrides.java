@@ -1,7 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
-import net.jackcooper.shapeShifterCurseAddon.client.CastingVisualState;
-import net.jackcooper.shapeShifterCurseAddon.client.UpgradeAxolotlSpearRenderState;
+import net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowFoxMotion;
 import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Arm;
@@ -19,7 +18,7 @@ public final class FormPoseOverrides {
 
     public static void snowFox(FormModel model, PlayerEntity player, float delta) {
         if (player == null) return;
-        var state = net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowFoxMotion.STATE.get(player);
+        var state = SnowFoxMotion.STATE.get(player);
         float age = state.age(delta);
         float tuck;
         float pitch;

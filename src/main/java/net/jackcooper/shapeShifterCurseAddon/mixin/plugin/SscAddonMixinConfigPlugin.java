@@ -1,13 +1,15 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.plugin;
 
 import net.fabricmc.loader.api.FabricLoader;
+import net.jackcooper.shapeShifterCurseAddon.compat.MixinSelection;
+import net.onixary.shapeShifterCurseFabric.util.Accessory.AccessoryPriorityUtils;
 import org.objectweb.asm.tree.ClassNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.spongepowered.asm.mixin.transformer.meta.MixinMerged;
-import org.spongepowered.asm.util.Annotations;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
+import org.spongepowered.asm.mixin.transformer.meta.MixinMerged;
+import org.spongepowered.asm.util.Annotations;
 
 import java.util.List;
 import java.util.Set;
@@ -61,8 +63,8 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
                     && !loader.isModLoaded("sodium")
                     && getClass().getClassLoader().getResource(SODIUM_WRITER + ".class") == null;
         }
-        return net.jackcooper.shapeShifterCurseAddon.compat.MixinSelection.select(mixinClassName, mod -> FabricLoader.getInstance().isModLoaded(mod),
-                () -> net.onixary.shapeShifterCurseFabric.util.Accessory.AccessoryPriorityUtils.getHighestPriorityPlugin());
+        return MixinSelection.select(mixinClassName, mod -> FabricLoader.getInstance().isModLoaded(mod),
+            () -> AccessoryPriorityUtils.getHighestPriorityPlugin());
     }
 
     @Override

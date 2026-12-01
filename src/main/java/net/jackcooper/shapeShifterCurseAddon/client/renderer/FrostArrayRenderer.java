@@ -2,8 +2,10 @@ package net.jackcooper.shapeShifterCurseAddon.client.renderer;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.entity.FrostArrayEntity;
 import net.jackcooper.shapeShifterCurseAddon.entity.FrostThornEntity;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
@@ -20,10 +22,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
 
 /**
  * 寒棘狐「凝棘」蓄力法阵渲染器：在施法者面部前方 0.2 格画青蓝雪花法阵（自发光、随时间自转），
@@ -106,63 +104,19 @@ public class FrostArrayRenderer extends EntityRenderer<FrostArrayEntity> {
 		float r = 0.5f;          // 圈小一点
 		float spin = age * 0.02f;
 		float w = 0.02f;
-		ringBand(buf, entry, r, w * 1.3f, 48, spin, ICE_CYAN);
-		ringBand(buf, entry, r * 0.55f, w, 36, -spin * 1.4f, ICE_BLUE);
+        SpellArrayMesh.ring(buf, entry, r, w * 1.3f, 48, spin, ICE_CYAN);
+        SpellArrayMesh.ring(buf, entry, r * 0.55f, w, 36, -spin * 1.4f, ICE_BLUE);
 		for (int i = 0; i < 6; i++) {
 			double a = spin + Math.PI * 2 * i / 6;
 			float tx = (float) Math.cos(a) * r * 0.92f, ty = (float) Math.sin(a) * r * 0.92f;
-			thickSeg(buf, entry, 0f, 0f, tx, ty, w * 0.8f, ICE_WHITE); // 主枝
+            SpellArrayMesh.line(buf, entry, 0f, 0f, tx, ty, w * 0.8f, ICE_WHITE); // 主枝
 			// 分叉点在主枝 55% 处，向两侧各出 45° 小枝（雪花形）
 			float bx = (float) Math.cos(a) * r * 0.55f, by = (float) Math.sin(a) * r * 0.55f;
 			float br = r * 0.26f;
 			double a1 = a + Math.PI / 4, a2 = a - Math.PI / 4;
-			thickSeg(buf, entry, bx, by, bx + (float) Math.cos(a1) * br, by + (float) Math.sin(a1) * br, w * 0.55f, ICE_WHITE);
-			thickSeg(buf, entry, bx, by, bx + (float) Math.cos(a2) * br, by + (float) Math.sin(a2) * br, w * 0.55f, ICE_WHITE);
-		}
-	}
-
-	/** XY 平面圆环带。 */
-	private void ringBand(VertexConsumer buf, MatrixStack.Entry entry, float r, float halfW, int seg, float spin, float[] c) {
-		float ri = r - halfW, ro = r + halfW;
-		for (int i = 0; i < seg; i++) {
-			double a1 = spin + Math.PI * 2 * i / seg;
-			double a2 = spin + Math.PI * 2 * (i + 1) / seg;
-			float c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
-			float c2 = (float) Math.cos(a2), s2 = (float) Math.sin(a2);
-			quad(buf, entry,
-					ri * c1, ri * s1, 0f, ro * c1, ro * s1, 0f,
-					ro * c2, ro * s2, 0f, ri * c2, ri * s2, 0f, c);
-		}
-	}
-
-	/** XY 平面上从 (x1,y1) 到 (x2,y2) 的粗线。 */
-	private void thickSeg(VertexConsumer buf, MatrixStack.Entry entry, float x1, float y1, float x2, float y2, float halfW, float[] c) {
-		float dx = x2 - x1, dy = y2 - y1;
-		float len = (float) Math.sqrt(dx * dx + dy * dy);
-		if (len < 1.0e-4f) len = 1f;
-		float px = -dy / len * halfW, py = dx / len * halfW;
-		quad(buf, entry,
-				x1 - px, y1 - py, 0f, x2 - px, y2 - py, 0f,
-				x2 + px, y2 + py, 0f, x1 + px, y1 + py, 0f, c);
-	}
-
-	/** 双面四边形。 */
-	private void quad(VertexConsumer buf, MatrixStack.Entry entry,
-			float ax, float ay, float az, float bx, float by, float bz,
-			float cx, float cy, float cz, float dx, float dy, float dz, float[] col) {
-		v(buf, entry, ax, ay, az, col);
-		v(buf, entry, bx, by, bz, col);
-		v(buf, entry, cx, cy, cz, col);
-		v(buf, entry, dx, dy, dz, col);
-		v(buf, entry, dx, dy, dz, col);
-		v(buf, entry, cx, cy, cz, col);
-		v(buf, entry, bx, by, bz, col);
-		v(buf, entry, ax, ay, az, col);
-	}
-
-	private void v(VertexConsumer buf, MatrixStack.Entry entry, float x, float y, float z, float[] c) {
-		buf.vertex(entry, x, y, z).color(c[0], c[1], c[2], c[3]).texture(0.5f, 0.5f)
-				.overlay(OverlayTexture.DEFAULT_UV).light(0xF000F0).normal(entry, 0f, 0f, 1f);
+            SpellArrayMesh.line(buf, entry, bx, by, bx + (float) Math.cos(a1) * br, by + (float) Math.sin(a1) * br, w * 0.55f, ICE_WHITE);
+            SpellArrayMesh.line(buf, entry, bx, by, bx + (float) Math.cos(a2) * br, by + (float) Math.sin(a2) * br, w * 0.55f, ICE_WHITE);
+        }
 	}
 
 	@Override

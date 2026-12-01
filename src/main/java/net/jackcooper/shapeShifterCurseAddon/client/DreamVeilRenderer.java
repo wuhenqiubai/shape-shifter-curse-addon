@@ -7,6 +7,7 @@ import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.jackcooper.shapeShifterCurseAddon.ability.NightmareDreamManager;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -15,6 +16,8 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
+
+import java.util.UUID;
 
 /**
  * 食梦魔「入梦」目标屏幕粉色晕影 —— 客户端 HUD 渲染器。
@@ -59,16 +62,16 @@ public final class DreamVeilRenderer implements HudRenderCallback {
 		ClientPlayNetworking.registerGlobalReceiver(BytePayload.id(SscAddonNetworking.PACKET_DREAM_VEIL),
 				(bp, ctx) -> {
 					int duration = bp.data().readVarInt();
-					java.util.UUID nightmareUuid = bp.data().readUuid();
+					UUID nightmareUuid = bp.data().readUuid();
 					ctx.client().execute(() -> {
 						if (ctx.client().world == null) return;
 						long now = ctx.client().world.getTime();
 						if (duration <= 0) {
 							// 该食梦魔的入梦关系结束：移除镜像（另一食梦魔关系不受影响）
-							net.jackcooper.shapeShifterCurseAddon.ability.NightmareDreamManager
+							NightmareDreamManager
 									.clientUpdateDreamedBy(nightmareUuid, -1L);
 							// 晕影是否熄灭取决于是否还有其它入梦关系 → 简化：无任何关系时熄灭
-							if (!net.jackcooper.shapeShifterCurseAddon.ability.NightmareDreamManager
+							if (!NightmareDreamManager
 									.clientHasAnyDream(now)) {
 								startWorldTime = -1L;
 								endWorldTime = -1L;
@@ -76,7 +79,7 @@ public final class DreamVeilRenderer implements HudRenderCallback {
 							return;
 						}
 						// 维护「被谁入梦」镜像（供 entity_glow 透视拦截）
-						net.jackcooper.shapeShifterCurseAddon.ability.NightmareDreamManager
+						NightmareDreamManager
 								.clientUpdateDreamedBy(nightmareUuid, now + duration);
 						// 已入梦再被刷新：只延长到期，不重置开始（避免淡入动画重播）
 						if (startWorldTime < 0L || endWorldTime <= now) {
@@ -89,7 +92,7 @@ public final class DreamVeilRenderer implements HudRenderCallback {
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			startWorldTime = -1L;
 			endWorldTime = -1L;
-			net.jackcooper.shapeShifterCurseAddon.ability.NightmareDreamManager.clientClear();
+			NightmareDreamManager.clientClear();
 		});
 		HudRenderCallback.EVENT.register(new DreamVeilRenderer());
 	}

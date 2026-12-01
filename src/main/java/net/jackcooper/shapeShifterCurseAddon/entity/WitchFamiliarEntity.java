@@ -1,30 +1,21 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.animation.AnimatableManager;
-import software.bernie.geckolib.animation.Animation;
-import software.bernie.geckolib.animation.AnimationController;
-import software.bernie.geckolib.animation.RawAnimation;
-import software.bernie.geckolib.animation.PlayState;
-import software.bernie.geckolib.util.GeckoLibUtil;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.ProtectionMath;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.SweetBerryBushBlock;
+import net.minecraft.entity.*;
 import net.minecraft.entity.ai.goal.*;
 import net.minecraft.entity.attribute.DefaultAttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.damage.DamageType;
-import net.jackcooper.shapeShifterCurseAddon.util.ProtectionMath;
-import net.minecraft.entity.TntEntity;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.SweetBerryBushBlock;
-import net.minecraft.entity.MovementType;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
-
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.mob.VexEntity;
 import net.minecraft.entity.mob.WitchEntity;
@@ -41,14 +32,16 @@ import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.explosion.Explosion;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.*;
+import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.EnumSet;
 import java.util.List;
@@ -256,12 +249,12 @@ private static final float FIRE_RING_DAMAGE = 6.0f;     // 瞬间伤害（受护
 		int u = MathHelper.floor(explosionPos.getZ() + q + 1.0);
 
 		// 获取范围内所有实体（排除自身）
-		List<net.minecraft.entity.Entity> entityList = serverWorld.getOtherEntities(
-				this, new net.minecraft.util.math.Box(k, r, t, l, s, u));
+        List<Entity> entityList = serverWorld.getOtherEntities(
+            this, new Box(k, r, t, l, s, u));
 
 		RegistryKey<DamageType> fireRingKey = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, FIRE_RING_DAMAGE_TYPE);
 
-		for (net.minecraft.entity.Entity targetEntity : entityList) {
+        for (Entity targetEntity : entityList) {
 			// 跳过爆炸免疫实体
 			if (targetEntity.isImmuneToExplosion(null)) continue;
 			// 跳过非生物实体或不应受火环影响的实体

@@ -1,14 +1,18 @@
 package net.jackcooper.shapeShifterCurseAddon.ability.fruit;
 
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.jackcooper.shapeShifterCurseAddon.ability.InfectionSporeManager;
 import net.jackcooper.shapeShifterCurseAddon.power.ParasiticFruitSeedPower;
 import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
-import net.jackcooper.shapeShifterCurseAddon.util.*;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.GlowMarker;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+
 import java.util.*;
 
 /** World-scoped shared host layers. Each fruit kind pulses once, support never multiplies healing. */
@@ -57,7 +61,8 @@ public final class ParasiticFruitLayers {
         }
         return false;
     }
-    public static java.util.List<FruitLayerLedger.Layer> layers(ServerWorld world, UUID host) {
+
+    public static List<FruitLayerLedger.Layer> layers(ServerWorld world, UUID host) {
         var state = WORLDS.get(world); return state == null ? List.of() : state.ledger.layers(host);
     }
     private static boolean validOwner(ServerWorld world, FruitLayerLedger.Layer layer) {

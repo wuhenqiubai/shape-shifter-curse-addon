@@ -2,6 +2,7 @@ package net.jackcooper.shapeShifterCurseAddon.mixin;
 
 import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
 import net.minecraft.entity.Entity;
+import net.minecraft.network.packet.s2c.play.PositionFlag;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.Vec3d;
@@ -10,6 +11,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.util.Set;
 
 @Mixin(ServerPlayerEntity.class)
 public abstract class DomainPlayerBoundaryMixin {
@@ -21,7 +24,7 @@ public abstract class DomainPlayerBoundaryMixin {
 
 	@Inject(method = "teleport(Lnet/minecraft/server/world/ServerWorld;DDDLjava/util/Set;FF)Z", at = @At("HEAD"), cancellable = true)
 	private void ssca$domainTeleportFlags(ServerWorld world, double x, double y, double z,
-	                                      java.util.Set<net.minecraft.network.packet.s2c.play.PositionFlag> flags,
+                                          Set<PositionFlag> flags,
 	                                      float yaw, float pitch, CallbackInfoReturnable<Boolean> cir) {
 		if (DomainManager.blocksTeleport((Entity) (Object) this, world, new Vec3d(x, y, z))) cir.setReturnValue(false);
 	}

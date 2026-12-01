@@ -1,13 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.client.particle;
 
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.network.DecorationParticleScope;
 import net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.particle.Particle;
-import net.minecraft.network.packet.s2c.play.ParticleS2CPacket;
+import org.slf4j.LoggerFactory;
 
 import java.util.UUID;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class FirstPersonParticles {
     // All scopes execute on the client thread, including decoded network packets.
@@ -44,7 +44,7 @@ public final class FirstPersonParticles {
                 }
                 if (!receivedOnce) {
                     receivedOnce = true;
-                    org.slf4j.LoggerFactory.getLogger("SSCA_DecorationParticles")
+                    LoggerFactory.getLogger("SSCA_DecorationParticles")
                             .info("[SSCA_DecorationParticles] first self-decoration envelope received and decoded");
                 }
                 // Only the effect's owner receives this envelope. Use vanilla decoding/spread/settings.
@@ -72,13 +72,13 @@ public final class FirstPersonParticles {
     }
 
     public static void tag(Particle particle) {
-        if (net.jackcooper.shapeShifterCurseAddon.network.DecorationParticleScope.isProtected()) return;
+        if (DecorationParticleScope.isProtected()) return;
         UUID owner = source.get();
         boolean projectile = Boolean.TRUE.equals(projectileScope.get());
-        var scopedOwner = net.jackcooper.shapeShifterCurseAddon.network.DecorationParticleScope.owner();
+        var scopedOwner = DecorationParticleScope.owner();
         if (owner == null && scopedOwner != null) {
             owner = scopedOwner.getUuid();
-            projectile = net.jackcooper.shapeShifterCurseAddon.network.DecorationParticleScope.isProjectileScope();
+            projectile = DecorationParticleScope.isProjectileScope();
         }
         if (owner == null || particle == null) return;
         var client = MinecraftClient.getInstance();

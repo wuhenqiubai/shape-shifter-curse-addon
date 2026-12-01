@@ -2,10 +2,9 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.Perspective;
-import net.minecraft.entity.LivingEntity;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 
 /**
  * 变羊期间第三人称锁定（羊了个羊，客户端，2026-09-29 用户定稿）。
@@ -50,8 +49,4 @@ public final class SheepFormCameraController {
 			originalPerspective = null;
 		}
 	}
-
-	/** 兼容占位（防未来误删警告）：LivingEntity 参数供服务端对称调用签名使用。 */
-	@SuppressWarnings("unused")
-	private static void unusedRef(LivingEntity e) {}
 }

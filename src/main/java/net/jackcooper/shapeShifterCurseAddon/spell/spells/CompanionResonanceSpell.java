@@ -1,12 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 
 import net.jackcooper.shapeShifterCurseAddon.ability.CompanionResonanceManager;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.entity.LunarSpiritEntity;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneCastContext;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneModifiers;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -16,6 +17,8 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 
 import java.util.List;
@@ -98,11 +101,11 @@ public class CompanionResonanceSpell extends Spell {
 		}
 		// 施法者反馈（无目标时也提示，避免「无反应」困惑）
 		if (buffed == 0) {
-			caster.sendMessage(net.minecraft.text.Text.translatable("message.ssc_addon.spell.companion_none")
-					.formatted(net.minecraft.util.Formatting.YELLOW), true);
+            caster.sendMessage(Text.translatable("message.ssc_addon.spell.companion_none")
+                .formatted(Formatting.YELLOW), true);
 		} else {
-			caster.sendMessage(net.minecraft.text.Text.translatable("message.ssc_addon.spell.companion_buffed", buffed)
-					.formatted(net.minecraft.util.Formatting.GREEN), true);
+            caster.sendMessage(Text.translatable("message.ssc_addon.spell.companion_buffed", buffed)
+                .formatted(Formatting.GREEN), true);
 		}
 		AddonSoundRange.play(serverWorld, null, caster.getX(), caster.getY(), caster.getZ(),
 				SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 0.5f, 1.8f);

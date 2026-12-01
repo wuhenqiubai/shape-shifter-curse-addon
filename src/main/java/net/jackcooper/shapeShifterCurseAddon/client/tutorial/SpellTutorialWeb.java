@@ -1,14 +1,16 @@
 package net.jackcooper.shapeShifterCurseAddon.client.tutorial;
 
-import java.net.URI;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import net.jackcooper.shapeShifterCurseAddon.client.SpellcastKeybindings;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.text.Text;
 import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
 /** The research table uses the same synchronized video player as form tutorials. */
 public final class SpellTutorialWeb {
@@ -22,8 +24,8 @@ public final class SpellTutorialWeb {
             page=ONLINE;
             var root=client.runDirectory.toPath().resolve("ssca-tutorials");
             if(Files.isRegularFile(root.resolve(PAGE).resolve("index.html"))){
-                try{page=FormTutorialLocalServer.page(root,PAGE).toString();}
-                catch(java.io.IOException|LinkageError|RuntimeException failure){
+                try{page=FormTutorialLocalServer.page(root,PAGE).toString();} catch (IOException | LinkageError |
+                                                                                     RuntimeException failure) {
                     LoggerFactory.getLogger("SSCA-Tutorial").warn("Cannot serve synchronized spell tutorial; using online page",failure);
                 }
             }

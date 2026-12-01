@@ -1,6 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.spell.FrostSpellLink;
+import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.FlyingItemEntity;
@@ -16,6 +22,7 @@ import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
@@ -24,13 +31,11 @@ import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 
 import java.util.Comparator;
 import java.util.List;
+
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
 
 /**
  * SP雪狐远程主要技能 - 法术冰球
@@ -131,7 +136,7 @@ public class FrostBallEntity extends ProjectileEntity implements FlyingItemEntit
 
 		// 生成粒子效果
 		if (this.getWorld() instanceof ServerWorld serverWorld) {
-			net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils.spawnParticles(serverWorld, ParticleTypes.SNOWFLAKE,
+            ParticleUtils.spawnParticles(serverWorld, ParticleTypes.SNOWFLAKE,
 					this.getX(), this.getY(), this.getZ(),
 					2, 0.1, 0.1, 0.1, 0.02);
 		}
@@ -148,7 +153,7 @@ public class FrostBallEntity extends ProjectileEntity implements FlyingItemEntit
 
 			// 生成爆炸粒子
 			if (this.getWorld() instanceof ServerWorld serverWorld) {
-				net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils.spawnParticles(serverWorld, ParticleTypes.SNOWFLAKE,
+                ParticleUtils.spawnParticles(serverWorld, ParticleTypes.SNOWFLAKE,
 						this.getX(), this.getY(), this.getZ(),
 						15, 0.3, 0.3, 0.3, 0.1);
 			}
@@ -164,20 +169,20 @@ public class FrostBallEntity extends ProjectileEntity implements FlyingItemEntit
 		Entity target = entityHitResult.getEntity();
 		if (target instanceof LivingEntity livingTarget && !this.getWorld().isClient) {
 			// 白名单检查：如果主人在线且目标受保护，则跳过效果与追踪碎片
-			if (this.getOwner() instanceof net.minecraft.server.network.ServerPlayerEntity ownerPlayer
+            if (this.getOwner() instanceof ServerPlayerEntity ownerPlayer
 					&& WhitelistUtils.isProtected(ownerPlayer, livingTarget)) {
 				return;
 			}
 			// 施加霜降效果（带主人 source 供入梦拦截归因）
-			boolean applied=livingTarget.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.FROST_FALL),
+            boolean applied = livingTarget.addStatusEffect(fromAbility(new StatusEffectInstance(SscAddon.entry(SscAddon.FROST_FALL),
 					BAL.i("frost_fall_duration", FROST_FALL_DURATION),
 					0,
 					false,
 					true,
 					true
-			), this.getOwner());
-			if(applied&&getOwner() instanceof net.minecraft.server.network.ServerPlayerEntity caster)
-				net.jackcooper.shapeShifterCurseAddon.spell.FrostSpellLink.onNativeHit(caster,livingTarget);
+            )), this.getOwner());
+            if (applied && getOwner() instanceof ServerPlayerEntity caster)
+                FrostSpellLink.onNativeHit(caster, livingTarget);
 
 			// 播放击中音效
 			AddonSoundRange.play(this.getWorld(), null, target.getX(), target.getY(), target.getZ(),
@@ -200,7 +205,7 @@ public class FrostBallEntity extends ProjectileEntity implements FlyingItemEntit
 		Box box = hitTarget.getBoundingBox().expand(radius);
 		List<LivingEntity> nearby = this.getWorld().getEntitiesByClass(LivingEntity.class, box,
 				e -> e != owner && e != hitTarget && e.isAlive() && !e.isSpectator()
-						&& !(owner instanceof net.minecraft.server.network.ServerPlayerEntity sp && WhitelistUtils.isProtected(sp, e)));
+                    && !(owner instanceof ServerPlayerEntity sp && WhitelistUtils.isProtected(sp, e)));
 
 		if (nearby.isEmpty()) return;
 

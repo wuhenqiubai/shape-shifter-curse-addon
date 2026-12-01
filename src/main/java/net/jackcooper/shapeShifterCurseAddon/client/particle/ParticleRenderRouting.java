@@ -1,12 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.client.particle;
 
-import java.util.ArrayDeque;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.Map;
-import java.util.Queue;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Predicate;
 
 /** A view for one render only. Simulation queues and original texture sheets are never mutated. */
@@ -52,15 +46,15 @@ public final class ParticleRenderRouting {
                                          S opaque, S lit, S translucent, Predicate<P> shouldFade) {
         if (sheet.equals(opaque) || sheet.equals(lit)) {
             if (!containsMatch(original, shouldFade)) return original;
-            Set<P> kept = new java.util.LinkedHashSet<>(original);
+            Set<P> kept = new LinkedHashSet<>(original);
             kept.removeIf(shouldFade);
             return kept;
         }
         if (!sheet.equals(translucent)) return original;
         Set<P> blended = null;
-        for (S source : java.util.List.of(opaque, lit)) {
+        for (S source : List.of(opaque, lit)) {
             for (P particle : queues.getOrDefault(source, Set.of())) if (shouldFade.test(particle)) {
-                if (blended == null) blended = new java.util.LinkedHashSet<>(original);
+                if (blended == null) blended = new LinkedHashSet<>(original);
                 blended.add(particle);
             }
         }

@@ -1,11 +1,14 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import io.github.apace100.apoli.component.PowerHolderComponent;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import io.github.apace100.apoli.power.Active;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.ParasiticFruitAbility;
 import net.jackcooper.shapeShifterCurseAddon.action.SscAddonActions;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager;
+import net.jackcooper.shapeShifterCurseAddon.power.MistFormAbilityPower;
+import net.jackcooper.shapeShifterCurseAddon.power.TrueInvisibilityAbilityPower;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
 import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
@@ -35,7 +38,7 @@ public final class ControlledAbilityInterruption {
                 && !SscAddonActions.PLAY_DEAD_SKILL_ID.equals(c.skillId)).toList();
         SpellChannelManager.onFullyControlled(player);
         VortexChargeManager.cancel(player);
-        net.jackcooper.shapeShifterCurseAddon.ability.fruit.ParasiticFruitAbility.cancel(player);
+        ParasiticFruitAbility.cancel(player);
         SpiderMoonWeaverWebManager.cancel(player);
         SpiderMoonWeaverSwingManager.interruptControl(player);
         WaterSpearLeapManager.cancel(player);
@@ -55,9 +58,11 @@ public final class ControlledAbilityInterruption {
         FrostSpikeManager.interruptControl(player);
         AllaySPGroupHeal.interruptControl(player);
         for (var power : PowerHolderComponent.getPowers(player,
-                net.jackcooper.shapeShifterCurseAddon.power.MistFormAbilityPower.class)) power.interruptControl();
+            MistFormAbilityPower.class))
+            power.interruptControl();
         for (var power : PowerHolderComponent.getPowers(player,
-                net.jackcooper.shapeShifterCurseAddon.power.TrueInvisibilityAbilityPower.class)) power.interruptControl();
+            TrueInvisibilityAbilityPower.class))
+            power.interruptControl();
         for (var cast : casts) {
             clearCastResources(player, cast.skillId);
             manager.interrupt(cast.castId, SkillCastManager.now(player));
@@ -76,7 +81,7 @@ public final class ControlledAbilityInterruption {
         }
         if (root.startsWith("ssc_addon:form_familiar_fox_")
                 && (root.endsWith("_blue_fire_ring") || root.endsWith("_blue_fire_ring_amulet"))) {
-            player.removeStatusEffect(SscAddon.entry(net.jackcooper.shapeShifterCurseAddon.SscAddon.BLUE_FIRE_RING));
+            player.removeStatusEffect(SscAddon.entry(SscAddon.BLUE_FIRE_RING));
         }
     }
 }

@@ -1,20 +1,20 @@
 package net.jackcooper.shapeShifterCurseAddon.block;
 
+import net.jackcooper.shapeShifterCurseAddon.energy.EnergyNetwork;
+import net.jackcooper.shapeShifterCurseAddon.energy.EnergyNetworkMember;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.math.Box;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.energy.EnergyNetwork;
-import net.jackcooper.shapeShifterCurseAddon.energy.EnergyNetworkMember;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
 import net.onixary.shapeShifterCurseFabric.mana.RegManaComponent;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 
 import java.util.List;
 
@@ -40,7 +40,6 @@ public class EnergyExtractorBlockEntity extends BlockEntity implements EnergyNet
 
 	/** 所在网络成员缓存（事件驱动失效，避免每 tick 洪泛扫描）。 */
 	private EnergyNetwork.Cache networkCache;
-	private boolean networkDirty = true;
 
 	public EnergyExtractorBlockEntity(BlockPos pos, BlockState state) {
 		super(RegAddonBlockEntities.ENERGY_EXTRACTOR_BE, pos, state);
@@ -102,16 +101,15 @@ public class EnergyExtractorBlockEntity extends BlockEntity implements EnergyNet
 
 	@Override
 	public void markNetworkDirty() {
-		networkDirty = true;
+        networkCache = null;
 	}
 
 	/** 获取所在网络成员（缓存，脏时重建）。 */
 	public List<EnergyNetworkMember> getNetwork() {
         List<EnergyNetworkMember> members = networkCache == null ? null : networkCache.resolve(world);
-        if (networkDirty || members == null) {
+        if (members == null) {
             members = EnergyNetwork.collect(this.world, this.pos);
             networkCache = new EnergyNetwork.Cache(world, members);
-            networkDirty = false;
         }
         return members;
     }

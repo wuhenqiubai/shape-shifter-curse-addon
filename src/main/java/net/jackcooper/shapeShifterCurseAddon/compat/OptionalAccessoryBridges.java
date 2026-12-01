@@ -1,7 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.compat;
 
-import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -12,9 +13,11 @@ import net.minecraft.util.Pair;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.LoggerFactory;
-import net.fabricmc.fabric.api.event.Event;
+
 import java.lang.ref.WeakReference;
-import java.lang.reflect.*;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.*;
 
 /** Optional public APIs are linked only when installed; no Forge or Accessories dependency is required. */
@@ -155,8 +158,6 @@ public final class OptionalAccessoryBridges {
                         case "canUnequip"->{return accessory.canUnequip(stack,entity,data);}
                         case "curioBreak","onBreak"->{accessory.onBreak(stack,entity,data);return null;}
                         case "getDropRule"->{
-                            // Curios carries the stack last, after damage/looting arguments.
-                            if(curios)stack=(ItemStack)args[args.length-1];
                             String rule=accessory.getDropRule(stack,entity,data).name();
                             if(curios)rule=switch(rule){case "KEEP"->"ALWAYS_KEEP";case "DROP"->"ALWAYS_DROP";default->rule;};
                             @SuppressWarnings({"rawtypes","unchecked"}) Object result=Enum.valueOf((Class)method.getReturnType(),rule);return result;

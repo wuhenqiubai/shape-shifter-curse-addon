@@ -3,14 +3,14 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.render.*;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
@@ -23,7 +23,6 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 跳蛛「安全丝」客户端渲染器。
@@ -49,7 +48,7 @@ public final class JumpKillSilkClient {
 
 	public static void register() {
 		ChannelPackets.registerClientReceiver(
-				net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_JUMP_KILL_SILK_STATE,
+            SscAddonNetworking.PACKET_JUMP_KILL_SILK_STATE,
 				(client, handler, buf, responseSender) -> {
 					UUID uuid = buf.readUuid();
 					boolean active = buf.readBoolean();
@@ -79,7 +78,7 @@ public final class JumpKillSilkClient {
 	/** HUD 辅助栏：本地玩家安全丝拉回窗口剩余占比（自满格倒数 1→0；无丝返回 -1）。
 	 *  服务端权威到期 tick 随锚点包同步，客户端按 world.getTime() 本地倒数。 */
 	public static double recallWindowFraction() {
-		net.minecraft.client.network.ClientPlayerEntity self = MinecraftClient.getInstance().player;
+        ClientPlayerEntity self = MinecraftClient.getInstance().player;
 		if (self == null) return -1.0;
 		Long deadline = ANCHOR_DEADLINES.get(self.getUuid());
 		Integer window = ANCHOR_WINDOWS.get(self.getUuid());
@@ -90,7 +89,7 @@ public final class JumpKillSilkClient {
 		return Math.min(1.0, remain / window);
 	}
 
-	public static void render(net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext ctx) {
+    public static void render(WorldRenderContext ctx) {
 		VertexConsumerProvider vcp = ctx.consumers();
 		if (vcp == null) return;
 		World world = MinecraftClient.getInstance().world;
@@ -106,7 +105,7 @@ public final class JumpKillSilkClient {
 		Iterator<Map.Entry<UUID, Vec3d>> it = ANCHORS.entrySet().iterator();
 		while (it.hasNext()) {
 			Map.Entry<UUID, Vec3d> me = it.next();
-			net.minecraft.entity.player.PlayerEntity e = world.getPlayerByUuid(me.getKey());
+            PlayerEntity e = world.getPlayerByUuid(me.getKey());
 			if (e == null || e.isRemoved()) continue; // 玩家不在渲染范围：不画（锚点保留等回视野）
 			Vec3d anchor = me.getValue();
 			Vec3d hand = e.getLerpedPos(tickDelta).add(0, e.getHeight() * 0.5, 0);

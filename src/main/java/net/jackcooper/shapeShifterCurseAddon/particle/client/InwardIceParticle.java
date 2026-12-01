@@ -4,6 +4,8 @@ import net.minecraft.client.particle.ParticleFactory;
 import net.minecraft.client.particle.ParticleTextureSheet;
 import net.minecraft.client.particle.SpriteBillboardParticle;
 import net.minecraft.client.particle.SpriteProvider;
+import net.minecraft.client.render.Camera;
+import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.particle.SimpleParticleType;
 
@@ -66,7 +68,7 @@ public class InwardIceParticle extends SpriteBillboardParticle {
 	}
 
 	@Override
-	public void buildGeometry(net.minecraft.client.render.VertexConsumer vertexConsumer, net.minecraft.client.render.Camera camera, float tickDelta) {
+    public void buildGeometry(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
 		// 末段淡出：按剩余寿命压 alpha（alpha 为实例字段，安全）
 		int remain = this.maxAge - this.age;
 		if (remain <= FADE_TICKS) {

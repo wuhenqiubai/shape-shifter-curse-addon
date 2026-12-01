@@ -1,8 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.research;
 
-import net.jackcooper.shapeShifterCurseAddon.spell.*;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.item.MagicScrollItem;
+import net.jackcooper.shapeShifterCurseAddon.spell.ArcaneAnalysis;
+import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
+import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
 import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
@@ -78,13 +83,15 @@ public final class RuneScheme {
         int extra = n.contains("Stability", NbtElement.NUMBER_TYPE) ? RuneBuildEvaluator.stabilityCollapseCost(n.getInt("Stability")) : 0;
         return RuneModifiers.read(n.getCompound("Modifiers"), extra);
     }
-    public static int imprint(net.minecraft.inventory.Inventory table, WorldRuneState world) {
+
+    public static int imprint(Inventory table, WorldRuneState world) {
         return imprint(table, world, 0, 3);
     }
-    public static int imprint(net.minecraft.inventory.Inventory table, WorldRuneState world, int schemeSlot, int scrollSlot) {
+
+    public static int imprint(Inventory table, WorldRuneState world, int schemeSlot, int scrollSlot) {
         ItemStack scheme = table.getStack(schemeSlot), scroll = table.getStack(scrollSlot);
-        if (!scheme.isOf(net.jackcooper.shapeShifterCurseAddon.SscAddon.SPELL_FORMATION)
-                || ItemNbt.get(scheme) == null || !(scroll.getItem() instanceof net.jackcooper.shapeShifterCurseAddon.item.MagicScrollItem)
+        if (!scheme.isOf(SscAddon.SPELL_FORMATION)
+            || ItemNbt.get(scheme) == null || !(scroll.getItem() instanceof MagicScrollItem)
                 || ArcaneAnalysis.isUnanalyzed(scroll)) return 1;
         NbtCompound mirror = ItemNbt.get(scheme).getCompound(KEY), saved = authoritative(world, mirror);
         Spell spell = ScrollData.getSpell(scroll);

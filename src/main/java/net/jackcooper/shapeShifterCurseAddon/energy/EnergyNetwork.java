@@ -1,18 +1,17 @@
 package net.jackcooper.shapeShifterCurseAddon.energy;
 
-import net.minecraft.block.entity.BlockEntity;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.jackcooper.shapeShifterCurseAddon.block.EnergyExtractorBlockEntity;
 import net.jackcooper.shapeShifterCurseAddon.block.EnergyStorageTankBlockEntity;
+import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.lang.ref.WeakReference;
+import java.util.*;
 
 /**
  * 能量网络工具（jackcooper）：负责连通分量收集、共享池的注入/抽取、以及事件驱动的缓存失效广播。
@@ -25,12 +24,12 @@ public final class EnergyNetwork {
 
 	/** 单个网络最多遍历的成员数上限，防止超大网络造成卡顿。 */
 	public static final int MAX_NETWORK = 256;
-	private static final java.util.Map<World, Long> TOPOLOGY = new java.util.WeakHashMap<>();
+    private static final Map<World, Long> TOPOLOGY = new WeakHashMap<>();
 
 	public static void init() {
-		net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> invalidateWorld(world));
-		net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents.CHUNK_UNLOAD.register((world, chunk) -> invalidateWorld(world));
-		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> TOPOLOGY.clear());
+        ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> invalidateWorld(world));
+        ServerChunkEvents.CHUNK_UNLOAD.register((world, chunk) -> invalidateWorld(world));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> TOPOLOGY.clear());
 	}
 
 	private static void invalidateWorld(World world) {
@@ -39,12 +38,12 @@ public final class EnergyNetwork {
 
 	/** Cache coordinates, never unloaded block-entity objects. */
 	public static final class Cache {
-		private final java.lang.ref.WeakReference<World> owner;
+        private final WeakReference<World> owner;
 		private final long version;
 		private final List<BlockPos> positions;
 
 		public Cache(World world, List<EnergyNetworkMember> members) {
-			owner = new java.lang.ref.WeakReference<>(world);
+            owner = new WeakReference<>(world);
 			version = TOPOLOGY.getOrDefault(world, 0L);
 			positions = members.stream().map(member -> ((BlockEntity) member).getPos().toImmutable()).toList();
 		}
@@ -66,6 +65,22 @@ public final class EnergyNetwork {
 		return world != null && world.getChunkManager().isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)
 				? world.getBlockEntity(pos) : null;
 	}
+
+    /**
+     * 消费者取第一个相邻成员所在的网络。装瓶器的底面不连接能量。
+     */
+    public static List<EnergyNetworkMember> collectAdjacent(World world, BlockPos consumer, @Nullable Direction excludedSide) {
+        if (world != null) {
+            for (Direction direction : Direction.values()) {
+                if (direction == excludedSide) continue;
+                BlockPos neighbor = consumer.offset(direction);
+                if (getLoadedBlockEntity(world, neighbor) instanceof EnergyNetworkMember) {
+                    return collect(world, neighbor);
+                }
+            }
+        }
+        return List.of();
+    }
 
 	/**
 	 * 从 {@code start} 起经 6 邻接方向洪泛收集同一连通网络内的全部能量成员。

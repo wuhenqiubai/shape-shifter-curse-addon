@@ -2,12 +2,15 @@ package net.jackcooper.shapeShifterCurseAddon.mixin.entity;
 
 import net.jackcooper.shapeShifterCurseAddon.spell.WrathMark;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.nbt.NbtCompound;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
 abstract class WrathMarkMixin implements WrathMark.Access {
@@ -15,9 +18,9 @@ abstract class WrathMarkMixin implements WrathMark.Access {
     @Override public WrathMark ssca$getWrathMark() { return ssca$wrathMark; }
     @Override public void ssca$setWrathMark(WrathMark mark) { ssca$wrathMark=mark; }
     @Inject(method="damage",at=@At("HEAD"),cancellable=true)
-    private void ssca$wrathTarget(net.minecraft.entity.damage.DamageSource source,float amount,
-            org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
-        if(source.getAttacker() instanceof net.minecraft.entity.mob.MobEntity mob
+    private void ssca$wrathTarget(DamageSource source, float amount,
+                                  CallbackInfoReturnable<Boolean> cir) {
+        if (source.getAttacker() instanceof MobEntity mob
                 && WrathMark.blocksMobHit(mob,(LivingEntity)(Object)this)) {
             cir.setReturnValue(false);
             return;

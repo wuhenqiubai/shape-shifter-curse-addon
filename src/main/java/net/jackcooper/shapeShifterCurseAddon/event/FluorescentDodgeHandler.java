@@ -1,7 +1,9 @@
 package net.jackcooper.shapeShifterCurseAddon.event;
 
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.particle.ParticleTypes;
@@ -9,7 +11,6 @@ import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 
 import java.util.Random;
 
@@ -43,8 +44,8 @@ public final class FluorescentDodgeHandler {
 			if (DODGE_RNG.nextFloat() < DODGE_CHANCE) {
 				// 闪避成功：取消伤害 + 水花反馈（owner 打标：仅本人第一人称避让）
 				if (self.getWorld() instanceof ServerWorld sw) {
-					net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(sw, self, ParticleTypes.SPLASH, self.getX(), self.getY() + 1.0, self.getZ(), 16, 0.4, 0.6, 0.4, 0.3);
-					net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(sw, self, ParticleTypes.BUBBLE, self.getX(), self.getY() + 1.0, self.getZ(), 8, 0.4, 0.6, 0.4, 0.1);
+                    DecorationParticles.spawn(sw, self, ParticleTypes.SPLASH, self.getX(), self.getY() + 1.0, self.getZ(), 16, 0.4, 0.6, 0.4, 0.3);
+                    DecorationParticles.spawn(sw, self, ParticleTypes.BUBBLE, self.getX(), self.getY() + 1.0, self.getZ(), 8, 0.4, 0.6, 0.4, 0.1);
 					AddonSoundRange.play(sw, null, self.getX(), self.getY() + 1.0, self.getZ(),
 							SoundEvents.ENTITY_PLAYER_SPLASH_HIGH_SPEED, SoundCategory.PLAYERS, 0.6f, 1.5f);
 				}

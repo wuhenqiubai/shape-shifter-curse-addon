@@ -4,6 +4,7 @@ import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.spell.*;
 import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.SscIgnitedEntityAccessor;
 import net.minecraft.entity.Entity;
@@ -14,6 +15,7 @@ import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.projectile.ProjectileEntity;
+import net.minecraft.entity.projectile.ProjectileUtil;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
@@ -22,10 +24,14 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * 月尘魔法·陨火实体（jackcooper）。两阶段：
@@ -73,9 +79,9 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 	}
 
 	/** 本次施法实际耗蓝（命中返还类流派用；与经验赏金同模式跨 tick 存 NBT）。 */
-	private java.util.UUID refundCastId;
+    private UUID refundCastId;
 
-	public void setRefundCastId(java.util.UUID castId) {
+    public void setRefundCastId(UUID castId) {
 		this.refundCastId = castId;
 	}
 
@@ -125,11 +131,11 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 	 */
 	public Vec3d nextFlightStep() {
 		if (!falling || legacyFallingResume) return Vec3d.ZERO;
-		var homing = (net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle.HomingProjectile) this;
+        var homing = (FormSpellStyle.HomingProjectile) this;
 		return fallStep(ticksAlive + 1, homing, homing.ssca$isHoming(), homing.ssca$flightSpeedMultiplier());
 	}
 
-	private Vec3d fallStep(int tick, net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle.HomingProjectile homing,
+    private Vec3d fallStep(int tick, FormSpellStyle.HomingProjectile homing,
 						   boolean guided, double factor) {
 		double speed = BAL.d("fall_speed", FALL_SPEED) * factor;
 		if (!guided && factor != 1) {
@@ -181,22 +187,22 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 		}
 
 		// 下落阶段：双端同步下坠（客户端按速度插值即可看到火球砸下）
-        var homing=(net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle.HomingProjectile)this;
+        var homing = (FormSpellStyle.HomingProjectile) this;
         boolean guided=homing.ssca$isHoming();
         double speedFactor=homing.ssca$flightSpeedMultiplier();
 		Vec3d velocity = fallStep(ticksAlive, homing, guided, speedFactor);
-        boolean weaving=((net.jackcooper.shapeShifterCurseAddon.spell.SpiderSpellLink.WebProjectile)this).ssca$weave().enabled();
+        boolean weaving = ((SpiderSpellLink.WebProjectile) this).ssca$weave().enabled();
         if((guided||weaving)&&!this.getWorld().isClient&&this.getWorld() instanceof ServerWorld impactWorld) {
             Vec3d end=this.getPos().add(velocity);
-            var wall=this.getWorld().raycast(new net.minecraft.world.RaycastContext(this.getPos(),end,
-                    net.minecraft.world.RaycastContext.ShapeType.COLLIDER,net.minecraft.world.RaycastContext.FluidHandling.NONE,this));
-            Vec3d clipped=wall.getType()==net.minecraft.util.hit.HitResult.Type.BLOCK?wall.getPos():end;
-            var hit=net.minecraft.entity.projectile.ProjectileUtil.getEntityCollision(this.getWorld(),this,this.getPos(),end,
+            var wall = this.getWorld().raycast(new RaycastContext(this.getPos(), end,
+                RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, this));
+            Vec3d clipped = wall.getType() == HitResult.Type.BLOCK ? wall.getPos() : end;
+            var hit = ProjectileUtil.getEntityCollision(this.getWorld(), this, this.getPos(), end,
                     this.getBoundingBox().stretch(velocity).expand(1),e->e!=this.getOwner()&&e instanceof LivingEntity&&e.isAlive());
             if(hit!=null&&hit.getPos().squaredDistanceTo(this.getPos())<=clipped.squaredDistanceTo(this.getPos())){
                 this.setPosition(hit.getPos());explode(impactWorld,(LivingEntity)hit.getEntity(),null);return;
             }
-            if(wall.getType()==net.minecraft.util.hit.HitResult.Type.BLOCK){
+            if (wall.getType() == HitResult.Type.BLOCK) {
                 this.setPosition(wall.getPos());explode(impactWorld,null,wall);return;
             }
         }
@@ -215,10 +221,10 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 			int delayTicks2 = BAL.i("delay_ticks", DELAY_TICKS);
 			if (!guided&&ticksAlive >= delayTicks2 + Math.ceil(fallHeight2 / fallSpeed2)) {
                 // 20/2.5等整除落点恰好落在方块上表面，射线终点可能不进入方块；只探测脚下薄层。
-                var floor=weaving?impactWorld.raycast(new net.minecraft.world.RaycastContext(
+                var floor = weaving ? impactWorld.raycast(new RaycastContext(
                         this.getPos().add(0,.01,0),this.getPos().add(0,-.05,0),
-                        net.minecraft.world.RaycastContext.ShapeType.COLLIDER,net.minecraft.world.RaycastContext.FluidHandling.NONE,this)):null;
-                explode(impactWorld,null,floor!=null&&floor.getType()==net.minecraft.util.hit.HitResult.Type.BLOCK?floor:null);
+                    RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, this)) : null;
+                explode(impactWorld, null, floor != null && floor.getType() == HitResult.Type.BLOCK ? floor : null);
 			}
             if(guided&&ticksAlive>160)this.discard();
 		}
@@ -228,8 +234,9 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 	private void explode(ServerWorld serverWorld) {
         explode(serverWorld,null,null);
     }
-    private void explode(ServerWorld serverWorld,LivingEntity direct,net.minecraft.util.hit.BlockHitResult ground) {
-        var weave=((net.jackcooper.shapeShifterCurseAddon.spell.SpiderSpellLink.WebProjectile)this).ssca$weave();
+
+    private void explode(ServerWorld serverWorld, LivingEntity direct, BlockHitResult ground) {
+        var weave = ((SpiderSpellLink.WebProjectile) this).ssca$weave();
         if(direct!=null)weave.direct();
 		double ix = this.getX();
 		double iy = this.getY();
@@ -251,13 +258,13 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 				continue;
 			}
 			// 公共命中结算（白名单豁免 → 法术伤害 → 经验补发；流派钩子为聚合语义，循环外调）：见 SpellHitHelper
-			var hit = net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.hitFire(
+            var hit = SpellHitHelper.hitFire(
 					this, target, dmg, hitAnyTarget ? 0 : expBountyTen);
-			if (hit != net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.HitResult.HIT) {
+            if (hit != SpellHitHelper.HitResult.HIT) {
 				continue;
 			}
 			hitBurningTarget |= target.getFireTicks() > 0;
-            if(target==direct)net.jackcooper.shapeShifterCurseAddon.spell.SpiderSpellLink.directHit(this,target);
+            if (target == direct) SpiderSpellLink.directHit(this, target);
 			hitAnyTarget = true;
 			lastHitTarget = target;
 			// 击杀判定快照（damage 后立即查——修复：原先传给钩子的目标先 filter(isAlive) 导致击杀分支永不可达）
@@ -274,9 +281,9 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 		// 钩子目标优先取被击杀者（击杀返 50% 分支），无击杀取最后受伤目标（燃烧 20% 分支）
 		if (hitAnyTarget && this.getOwner() instanceof ServerPlayerEntity styleOwner) {
 			LivingEntity hookTarget = killedTarget != null ? killedTarget : lastHitTarget;
-			net.jackcooper.shapeShifterCurseAddon.spell.FormCastingStyle.onSpellHit(
+            FormCastingStyle.onSpellHit(
 					styleOwner, hookTarget,
-					net.jackcooper.shapeShifterCurseAddon.spell.FormationElement.FIRE, refundCastId, hitBurningTarget);
+                FormationElement.FIRE, refundCastId, hitBurningTarget);
 		}
 		// 演出：爆炸粒子 + 火光 + 双层音效
 		serverWorld.spawnParticles(ParticleTypes.EXPLOSION_EMITTER, ix, iy + 0.5, iz, 1, 0, 0, 0, 0);

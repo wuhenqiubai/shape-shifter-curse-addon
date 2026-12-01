@@ -3,9 +3,10 @@ package net.jackcooper.shapeShifterCurseAddon.client.renderer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.jackcooper.shapeShifterCurseAddon.client.DomainSound;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
 import net.jackcooper.shapeShifterCurseAddon.spell.DomainRules;
 import net.jackcooper.shapeShifterCurseAddon.util.IrisShadowPassDetector;
@@ -14,6 +15,7 @@ import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.Entity;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
@@ -21,7 +23,6 @@ import org.joml.Matrix4f;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 @Environment(EnvType.CLIENT)
 public final class DomainRenderer {
@@ -46,7 +47,7 @@ public final class DomainRenderer {
 	private DomainRenderer() {}
 
 	public static void register() {
-		net.jackcooper.shapeShifterCurseAddon.client.DomainSound.register();
+        DomainSound.register();
 		ChannelPackets.registerClientReceiver(DomainManager.STATE, (client, handler, buf, sender) -> {
 			var dimension = buf.readIdentifier();
 			int count = buf.readVarInt();
@@ -209,7 +210,7 @@ public final class DomainRenderer {
 		return false;
 	}
 
-	public static boolean blocksTargetingClient(net.minecraft.entity.Entity target) {
+    public static boolean blocksTargetingClient(Entity target) {
 		var player = MinecraftClient.getInstance().player;
 		return player != null && target != null && target != player
 				&& blocksCrossBoundaryClient(player.getPos(), target.getPos());

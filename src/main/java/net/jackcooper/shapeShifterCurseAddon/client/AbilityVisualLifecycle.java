@@ -11,6 +11,7 @@ import net.jackcooper.shapeShifterCurseAddon.client.renderer.SnowFoxEffects;
 import net.jackcooper.shapeShifterCurseAddon.util.ClientResourceCache;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
+import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.Identifier;
 
@@ -18,7 +19,7 @@ import net.minecraft.util.Identifier;
 @Environment(EnvType.CLIENT)
 public final class AbilityVisualLifecycle {
     private static ClientWorld world;
-    private static net.minecraft.client.network.ClientPlayerEntity player;
+    private static ClientPlayerEntity player;
     private AbilityVisualLifecycle() {}
 
     public static void ensureWorld(ClientWorld next) {

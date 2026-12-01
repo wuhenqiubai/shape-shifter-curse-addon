@@ -1,16 +1,5 @@
 package net.jackcooper.shapeShifterCurseAddon.anomaly;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
-import java.util.function.Consumer;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
@@ -44,6 +33,11 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
+
+import java.util.*;
+import java.util.function.Consumer;
+
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
 
 /** Registered elemental effects, local reactions and bounded summon-hit budgets. */
 public final class AnomalyEffects {
@@ -392,7 +386,8 @@ public final class AnomalyEffects {
     }
 
     private static void apply(LivingEntity target, StatusEffect type, int ticks, int amplifier) {
-        if (live(target)) target.addStatusEffect(new StatusEffectInstance(SscAddon.entry(type), ticks, amplifier, false, false, true));
+        if (live(target))
+            target.addStatusEffect(fromAbility(new StatusEffectInstance(SscAddon.entry(type), ticks, amplifier, false, false, true)));
     }
 
     private static void extend(LivingEntity target, StatusEffect type, int ticks, int minimumAmplifier) {
