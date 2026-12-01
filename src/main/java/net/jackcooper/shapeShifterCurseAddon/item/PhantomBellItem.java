@@ -2,13 +2,13 @@ package net.jackcooper.shapeShifterCurseAddon.item;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.client.item.TooltipContext;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.minecraft.world.World;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -18,11 +18,6 @@ public class PhantomBellItem extends AccessoryItem {
 
 	public PhantomBellItem(Settings settings) {
 		super(settings);
-	}
-
-	@Override
-	public boolean canEquip(ItemStack stack, LivingEntity entity, AccessoryItem.SlotData slotData) {
-		return net.jackcooper.shapeShifterCurseAddon.item.AddonAccessoryGuard.canEquip(entity, FormUtils::isFamiliarFoxForm);
 	}
 
 	/**
@@ -96,7 +91,7 @@ public class PhantomBellItem extends AccessoryItem {
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, TooltipContext context, List<Text> tooltip, TooltipType type) {
+	public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
 		// 移除了"装备在项链栏生效"的提示
 		tooltip.add(Text.translatable("item.ssc_addon.phantom_bell.desc.1").formatted(Formatting.BLUE));
 		tooltip.add(Text.translatable("item.ssc_addon.phantom_bell.desc.2").formatted(Formatting.BLUE));
@@ -113,6 +108,6 @@ public class PhantomBellItem extends AccessoryItem {
 		}
 
 		tooltip.add(Text.translatable("item.ssc_addon.phantom_bell.tooltip.exclusive").formatted(Formatting.LIGHT_PURPLE));
-		super.appendTooltip(stack, context, tooltip, type);
+		super.appendTooltip(stack, world, tooltip, context);
 	}
 }

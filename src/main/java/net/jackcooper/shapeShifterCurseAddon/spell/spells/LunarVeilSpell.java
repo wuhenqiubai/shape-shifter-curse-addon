@@ -1,5 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
 import net.minecraft.entity.LivingEntity;
@@ -26,10 +29,13 @@ import java.util.List;
  */
 public class LunarVeilSpell extends Spell {
 
-	/** 基础半径（格），实际半径 = 基础 × speed_multiplier(level)：L1=4 → L5=7（每级 +0.75）。 */
+	/** 基础半径（格）默认，实际半径 = 基础 × speed_multiplier(level)：L1=4 → L5=7（每级 +0.75）；运行时从 balance 快照读取。 */
 	private static final double BASE_RADIUS = 4.0;
-	/** 增益时长（tick）：8s。 */
+	/** 增益时长（tick）默认：8s；运行时从 balance 快照读取。 */
 	private static final int DURATION_TICKS = 160;
+
+	// 阶段 5：服务端权威快照读取（spells.lunar_veil；快照未初始化回退默认常量）
+	private static final BalanceReader BAL = new BalanceReader("spells.lunar_veil");
 
 	public LunarVeilSpell() {
 		super(new Identifier("ssc_addon", "lunar_veil"), SpellRarity.GREEN);
@@ -45,9 +51,9 @@ public class LunarVeilSpell extends Spell {
 		if (!(caster.getWorld() instanceof ServerWorld serverWorld)) {
 			return;
 		}
-		double radius = BASE_RADIUS * getSpeedMultiplier(level);
+		double radius = RuneCastContext.current().scale(BAL.d("base_radius", BASE_RADIUS) * getSpeedMultiplier(level),RuneModifiers.Stat.AREA);
 		// 增益时长：每级 +1s（L1=9s … L5=13s）；L4+ 增益升 II 级（抗性 II + 缓降 II）
-		int duration = DURATION_TICKS + (level - 1) * 20;
+		int duration = RuneCastContext.current().duration(BAL.i("duration_ticks", DURATION_TICKS) + (level - 1) * 20,RuneModifiers.Stat.ALLY_DURATION);
 		int amplifier = level >= 4 ? 1 : 0;
 		List<LivingEntity> targets = serverWorld.getEntitiesByClass(LivingEntity.class,
 				caster.getBoundingBox().expand(radius), e -> e != caster && e.isAlive());
@@ -69,11 +75,11 @@ public class LunarVeilSpell extends Spell {
 		caster.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, duration, amplifier));
 		caster.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOW_FALLING, duration, amplifier));
 		// 演出：月幕粒子环 + 空灵音效
-		net.jackcooper.shapeShifterCurseAddon.util.SpellFxUtils.ring(serverWorld, ParticleTypes.END_ROD,
+		net.jackcooper.shapeShifterCurseAddon.util.SpellFxUtils.ring(serverWorld, caster, ParticleTypes.END_ROD,
 				caster.getX(), caster.getY() + 0.2, caster.getZ(), radius, 24);
-		net.jackcooper.shapeShifterCurseAddon.util.SpellFxUtils.ring(serverWorld, ParticleTypes.CLOUD,
+		net.jackcooper.shapeShifterCurseAddon.util.SpellFxUtils.ring(serverWorld, caster, ParticleTypes.CLOUD,
 				caster.getX(), caster.getY() + 0.5, caster.getZ(), radius * 0.7, 12);
-		serverWorld.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+		AddonSoundRange.play(serverWorld, null, caster.getX(), caster.getY(), caster.getZ(),
 				SoundEvents.BLOCK_ENCHANTMENT_TABLE_USE, SoundCategory.PLAYERS, 1.0f, 1.6f);
 	}
 }

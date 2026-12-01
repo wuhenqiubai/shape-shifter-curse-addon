@@ -13,8 +13,6 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.Box;
 import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -38,6 +36,13 @@ public abstract class FallenAllayVexMixin extends MobEntity {
 	// Ticks until a new wander point is picked
 	@Unique
 	private static final ConcurrentHashMap<UUID, Integer> VEX_WANDER_TIMER = new ConcurrentHashMap<>();
+	// 标记/owner 解析结果缓存（每 20t 重解析一次；首拍 age/20 变化即初始化）
+	@Unique
+	private int ssc_addon$vexTagCheckedTick = -1;
+	@Unique
+	private boolean ssc_addon$isFallenVex;
+	@Unique
+	private UUID ssc_addon$ownerUuid;
 
 	protected FallenAllayVexMixin(EntityType<? extends MobEntity> entityType, World world) {
 		super(entityType, world);
@@ -47,44 +52,53 @@ public abstract class FallenAllayVexMixin extends MobEntity {
 	private void ssc_addon$onVexTick(CallbackInfo ci) {
 		if (this.getWorld().isClient()) return;
 
-		Set<String> tags = this.getCommandTags();
-		String ownerUuidStr = null;
-		boolean isFallenVex = false;
-
-		for (String tag : tags) {
-			if (tag.equals("ssc_fallen_allay_vex")) {
-				isFallenVex = true;
-			} else if (tag.startsWith("owner:")) {
-				ownerUuidStr = tag.substring("owner:".length());
+		// 标记/owner 解析降频到每 20t（tag 遍历 + UUID.fromString 每 tick 重解析同一字符串）：
+		// 结果存 @Unique 字段，非采样 tick 直接用缓存；召唤后首拍（字段未初始化）立即解析。
+		if (this.ssc_addon$vexTagCheckedTick != this.age / 20) {
+			this.ssc_addon$vexTagCheckedTick = this.age / 20;
+			Set<String> tags = this.getCommandTags();
+			String ownerUuidStr = null;
+			boolean isFallenVex = false;
+			for (String tag : tags) {
+				if (tag.equals("ssc_fallen_allay_vex")) {
+					isFallenVex = true;
+				} else if (tag.startsWith("owner:")) {
+					ownerUuidStr = tag.substring("owner:".length());
+				}
 			}
+			this.ssc_addon$isFallenVex = isFallenVex;
+			this.ssc_addon$ownerUuid = (ownerUuidStr == null || !isFallenVex) ? null : UUID.fromString(ownerUuidStr);
 		}
-
-		if (!isFallenVex || ownerUuidStr == null) return;
+		if (!this.ssc_addon$isFallenVex || this.ssc_addon$ownerUuid == null) return;
 
 		ServerWorld serverWorld = (ServerWorld) this.getWorld();
-		PlayerEntity owner = serverWorld.getServer().getPlayerManager().getPlayer(UUID.fromString(ownerUuidStr));
+		PlayerEntity owner = serverWorld.getServer().getPlayerManager().getPlayer(this.ssc_addon$ownerUuid);
 
 		// On death: clean up all maps, start CD if last vex
 		if (this.isDead() || this.getHealth() <= 0 || !this.isAlive()) {
 			VEX_TARGET.remove(this.getUuid());
 			VEX_WANDER_DEST.remove(this.getUuid());
 			VEX_WANDER_TIMER.remove(this.getUuid());
-			if (owner != null) {
-				applyCooldownIfLast(owner, ownerUuidStr, serverWorld);
+			if (owner instanceof ServerPlayerEntity serverOwner) {
+				net.jackcooper.shapeShifterCurseAddon.ability.FallenAllayVexSkill.onVexGone(serverOwner, this);
 			}
 			return;
 		}
 
         if (owner == null) return;
 
-        pinVexCd(owner);
-
         // Validate stored target; clear if dead/gone
         LivingEntity currentTarget = resolveTarget(serverWorld);
 
 		// After a kill (or on first spawn), search around the VEX ITSELF for a new target
+		// 无目标搜索降频到每 10t（待机常态下免每 tick 16 格全实体扫描；有目标后每 tick 照常校验目标存活）
 		if (currentTarget == null) {
-			currentTarget = findBestTarget(owner, ownerUuidStr, serverWorld);
+			if (this.age % 10 != 0) {
+				this.setTarget(null);
+				wanderNearOwner(owner);
+				return;
+			}
+			currentTarget = findBestTarget(owner, this.ssc_addon$ownerUuid.toString(), serverWorld);
 			if (currentTarget != null) {
 				VEX_TARGET.put(this.getUuid(), currentTarget.getUuid());
 			}
@@ -218,32 +232,5 @@ public abstract class FallenAllayVexMixin extends MobEntity {
 						hostileTarget != null ? hostileTarget :
 								otherTarget;
 	}
-
-	/**
-	 * While at least one vex is alive, keep vex_cd pinned at 400 so the skill can't be recast.
-	 */
-    @Unique
-    private void pinVexCd(PlayerEntity owner) {
-        if (!(owner instanceof ServerPlayerEntity serverOwner)) return;
-        int currentCd = PowerUtils.getResourceValue(serverOwner, FormIdentifiers.FALLEN_ALLAY_VEX_CD);
-        if (currentCd < 400) {
-            PowerUtils.setResourceValueAndSync(serverOwner, FormIdentifiers.FALLEN_ALLAY_VEX_CD, 400);
-        }
-    }
-
-    @Unique
-    private void applyCooldownIfLast(PlayerEntity owner, String ownerUuidStr, ServerWorld serverWorld) {
-        boolean hasOtherVex = false;
-        for (Entity v : serverWorld.getEntitiesByClass(VexEntity.class, owner.getBoundingBox().expand(128.0),
-                e -> e != (Object) this && e.isAlive())) {
-            if (v.getCommandTags().contains("owner:" + ownerUuidStr) && v.getCommandTags().contains("ssc_fallen_allay_vex")) {
-                hasOtherVex = true;
-                break;
-            }
-        }
-        if (!hasOtherVex && owner instanceof ServerPlayerEntity serverOwner) {
-            PowerUtils.setResourceValueAndSync(serverOwner, FormIdentifiers.FALLEN_ALLAY_VEX_CD, 400);
-        }
-    }
 }
 

@@ -1,9 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.CreeperEntity;
+import net.minecraft.entity.mob.MobEntity;
 import net.jackcooper.shapeShifterCurseAddon.entity.GhostCatEntity;
 import net.minecraft.network.packet.s2c.play.ParticleS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket;
@@ -20,9 +22,8 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
-import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 
 import java.util.Iterator;
 import java.util.List;
@@ -50,21 +51,26 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class NightmareSpookManager {
 
-	/** 技能 CD（tick，8 秒）。 */
+	// ==== 以下常量为默认值；运行时从 balance 快照读取（scope: abilities.nightmare_spook，数据包可覆盖）====
+	/** 技能 CD（tick，8 秒）。默认；运行时从 balance 快照读取。 */
 	public static final int SPOOK_COOLDOWN_TICKS = 160;
-	/** 幽灵野猫攻击伤害（魔法）。 */
+	/** 幽灵野猫攻击伤害（魔法）。默认；运行时从 balance 快照读取。 */
 	public static final float CLONE_DAMAGE = 12.0f;
-	/** 幽灵苦力怕存活（tick，3 秒）。 */
+	/** 幽灵苦力怕存活（tick，3 秒）。默认；运行时从 balance 快照读取。 */
 	public static final int CREEPER_LIFE_TICKS = 60;
-	/** 幽灵野猫存活上限（tick，兜底；正常 ~1.5-2.5 秒完成扑咬）。 */
+	/** 幽灵野猫存活上限（tick，兜底；正常 ~1.5-2.5 秒完成扑咬）。默认；运行时从 balance 快照读取。 */
 	public static final int CAT_LIFE_TICKS = 90;
-	/** 野猫奔跑步速（格/tick）。 */
+	/** 野猫奔跑步速（格/tick）。默认；运行时从 balance 快照读取。 */
 	public static final double CAT_RUN_SPEED = 0.32;
-	/** 野猫距目标多远起跳（格）。 */
+	/** 野猫距目标多远起跳（格）。默认；运行时从 balance 快照读取。 */
 	public static final double CAT_LEAP_DISTANCE = 4.0;
 
+	/** 服务端权威 balance 快照读取（快照未初始化时回退上方默认常量）。 */
+	private static final BalanceReader BAL = new BalanceReader("abilities.nightmare_spook");
+
 	/** 活跃幽灵苦力怕：实体 UUID -> 目标玩家 UUID。 */
-	private static final Map<UUID, UUID> CREEPERS = new ConcurrentHashMap<>();
+	private record CreeperState(UUID target, UUID caster) {}
+	private static final Map<UUID, CreeperState> CREEPERS = new ConcurrentHashMap<>();
 	/** 活跃幽灵野猫：实体 UUID -> CatState。 */
 	private static final Map<UUID, CatState> CATS = new ConcurrentHashMap<>();
 
@@ -93,12 +99,14 @@ public final class NightmareSpookManager {
 	/** 次技能入口（power action 调用，仅服务端）。无入梦目标返回 false（不进 CD）。 */
 	public static boolean execute(ServerPlayerEntity player) {
 		if (!(player.getWorld() instanceof ServerWorld world)) return false;
-		int cd = PowerUtils.getResourceValue(player, FormIdentifiers.SP_SECONDARY_CD);
-		if (cd > 0) return false;
+		// CD 门禁已由 power 层 begin 统一拦截（修 P1-1）
 
 		long now = world.getTime();
 		List<LivingEntity> targets = NightmareDreamManager.collectDreamTargets(player, now);
-		if (targets.isEmpty()) return false;
+		if (targets.isEmpty()) {
+			net.jackcooper.shapeShifterCurseAddon.power.FailAwareActiveSelfPower.markFail();
+			return false;
+		}
 
 		boolean any = false;
 		for (LivingEntity target : targets) {
@@ -111,8 +119,10 @@ public final class NightmareSpookManager {
 				if (directMobBite(world, player, target, now)) any = true;
 			}
 		}
-		if (!any) return false;
-		PowerUtils.setResourceValueAndSync(player, FormIdentifiers.SP_SECONDARY_CD, SPOOK_COOLDOWN_TICKS);
+		if (!any) {
+			net.jackcooper.shapeShifterCurseAddon.power.FailAwareActiveSelfPower.markFail();
+			return false;
+		}
 		return true;
 	}
 
@@ -122,11 +132,11 @@ public final class NightmareSpookManager {
 		// 白名单保护：白名单内生物不受惊吓伤害
 		if (net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils.isProtected(caster, target)) return false;
 		// 幽灵野猫贴身一击：12 点魔法伤害（同 completeCatAttack 的伤害源，可归因食梦魔）
-		target.damage(caster.getDamageSources().indirectMagic(caster, caster), CLONE_DAMAGE);
+		target.damage(caster.getDamageSources().indirectMagic(caster, caster), (float) BAL.d("clone_damage", CLONE_DAMAGE));
 		// 入梦时间重置为 20 秒满额（不强制退出；与恐惧的重置同额）
 		NightmareDreamManager.resetDream(caster.getUuid(), target.getUuid(), now);
 		// 声效与粒子（生物无客户端屏幕：全员可闻的低沉猫啦 + 目标位置烟雾）
-		world.playSound(null, target.getX(), target.getY(), target.getZ(),
+		AddonSoundRange.play(world, null, target.getX(), target.getY(), target.getZ(),
 				SoundEvents.ENTITY_CAT_HISS, net.minecraft.sound.SoundCategory.HOSTILE, 1.0f, 0.85f);
 		world.spawnParticles(ParticleTypes.CLOUD,
 				target.getX(), target.getBodyY(0.5), target.getZ(), 6, 0.3, 0.3, 0.3, 0.02);
@@ -139,7 +149,7 @@ public final class NightmareSpookManager {
 	private static void playSoundAt(ServerPlayerEntity target, SoundEvent sound, double x, double y, double z,
 	                                float volume, float pitch) {
 		RegistryEntry<SoundEvent> entry = Registries.SOUND_EVENT.getEntry(sound);
-		target.networkHandler.sendPacket(new PlaySoundS2CPacket(
+		target.networkHandler.sendPacket(AddonSoundRange.positionedPacket(
 				entry, SoundCategory.HOSTILE, x, y, z, volume, pitch, target.getRandom().nextLong()));
 	}
 
@@ -159,7 +169,8 @@ public final class NightmareSpookManager {
 		if (pos == null) return false;
 
 		CreeperEntity creeper = EntityType.CREEPER.create(world);
-		creeper.refreshPositionAndAngles(pos.x, pos.y, pos.z, target.getHeadYaw() + 180.0f, 0.0f);
+		creeper.refreshPositionAndAngles(pos.x, pos.y, pos.z, 0.0f, 0.0f);
+		faceTarget(creeper, target, true);
 		// 幽灵化数据：禁 AI（站桩）、无敌、对他人隐身、无重力、持久化
 		creeper.setAiDisabled(true);
 		creeper.setInvulnerable(true);
@@ -167,10 +178,10 @@ public final class NightmareSpookManager {
 		creeper.setNoGravity(true);
 		creeper.setPersistent();
 		creeper.addCommandTag("ssca_ghost_creeper");
-		if (!world.spawnEntity(creeper)) return false;
-		CREEPERS.put(creeper.getUuid(), sp.getUuid());
+        CREEPERS.put(creeper.getUuid(), new CreeperState(sp.getUuid(),caster.getUuid()));
+        if (!world.spawnEntity(creeper)) { CREEPERS.remove(creeper.getUuid()); return false; }
 		// 幽灵标记包（仅目标）：客户端对该实体局部取消 invisible
-		SscAddonNetworking.sendSpookGhost(sp, creeper.getUuid(), CREEPER_LIFE_TICKS);
+		SscAddonNetworking.sendSpookGhost(sp, creeper.getUuid(), BAL.i("creeper_life_ticks", CREEPER_LIFE_TICKS));
 		// 引信嘶嘶声（定向，仅目标听到，从幽灵方向传来）
 		playSoundAt(sp, SoundEvents.ENTITY_CREEPER_PRIMED, pos.x, pos.y, pos.z, 1.0f, 1.0f);
 		return true;
@@ -178,9 +189,9 @@ public final class NightmareSpookManager {
 
 	/** 目标攻击幽灵苦力怕（服务端 AttackEntityCallback）：击杀苦力怕 + 召出幽灵野猫。 */
 	public static void onGhostCreeperAttacked(ServerPlayerEntity attacker, CreeperEntity creeper) {
-		UUID targetUuid = CREEPERS.get(creeper.getUuid());
-		if (targetUuid == null) return;
-		if (!attacker.getUuid().equals(targetUuid)) return; // 只有目标本人的攻击有效
+		CreeperState ghostState = CREEPERS.get(creeper.getUuid());
+		if (ghostState == null) return;
+		if (!attacker.getUuid().equals(ghostState.target())) return; // 只有目标本人的攻击有效
 		CREEPERS.remove(creeper.getUuid());
 		ServerWorld world = (ServerWorld) attacker.getWorld();
 		// 击杀音效/烟雾（定向，仅目标）
@@ -188,13 +199,13 @@ public final class NightmareSpookManager {
 		spawnParticlesAt(attacker, ParticleTypes.CLOUD, creeper.getX(), creeper.getBodyY(0.5), creeper.getZ(), 8, 0.3, 0.3, 0.3);
 		Vec3d creeperPos = creeper.getPos();
 		creeper.discard();
-		spawnGhostCat(world, attacker, creeperPos);
+		spawnGhostCat(world, attacker, creeperPos,ghostState.caster());
 	}
 
 	// ==================== 幽灵野猫 ====================
 
 	/** 从苦力怕消散处生成幽灵野猫（野猫形态模型真实体，仅目标可见）→ 奔跑 → 跳脸攻击。 */
-	private static void spawnGhostCat(ServerWorld world, ServerPlayerEntity target, Vec3d nearPos) {
+	private static void spawnGhostCat(ServerWorld world, ServerPlayerEntity target, Vec3d nearPos,UUID casterId) {
 		// 生成点：优先苦力怕原位置附近（野猫「从苦力怕消散处扑出」），失败退目标身后
 		Vec3d pos = findAirPosNear(world, nearPos, 1.5, 8, 0.9, 1.0);
 		if (pos == null) pos = findAirPosBehind(world, target, 2.0, 3.0, 12, 0.9, 1.0);
@@ -202,17 +213,18 @@ public final class NightmareSpookManager {
 
 		GhostCatEntity cat = net.jackcooper.shapeShifterCurseAddon.SscAddon.GHOST_CAT_ENTITY.create(world);
 		cat.refreshPositionAndAngles(pos.x, pos.y, pos.z, 0.0f, 0.0f);
+		faceTarget(cat, target, true);
 		// 幽灵化：NoAI + 无敌 + 隐身（仅目标客户端显形）；保留重力（要贴地跑/跳）
 		cat.setAiDisabled(true);
 		cat.setInvulnerable(true);
 		cat.setInvisible(true);
 		cat.setPersistent();
 		cat.addCommandTag("ssca_ghost_cat");
-		if (!world.spawnEntity(cat)) return;
-		long now = world.getTime();
-		CATS.put(cat.getUuid(), new CatState(target, target.getUuid(), now));
+        long now = world.getTime();
+        CATS.put(cat.getUuid(), new CatState(target, casterId, now));
+        if (!world.spawnEntity(cat)) { CATS.remove(cat.getUuid()); return; }
 		// 显形标记包（仅目标）
-		SscAddonNetworking.sendSpookGhost(target, cat.getUuid(), CAT_LIFE_TICKS);
+		SscAddonNetworking.sendSpookGhost(target, cat.getUuid(), BAL.i("cat_life_ticks", CAT_LIFE_TICKS));
 		// 猫哈气音效（定向，仅目标听到）
 		playSoundAt(target, SoundEvents.ENTITY_CAT_HISS, pos.x, pos.y, pos.z, 1.0f, 1.0f);
 		// 出场小烟雾（定向粒子，仅目标）
@@ -225,7 +237,7 @@ public final class NightmareSpookManager {
 		long now = world.getTime();
 		long age = now - st.bornTick;
 		// 兜底：超时没咬到 / 目标已死 → 烟雾消散
-		if (age >= CAT_LIFE_TICKS || !target.isAlive() || target.getWorld() != world) {
+		if (age >= BAL.i("cat_life_ticks", CAT_LIFE_TICKS) || !target.isAlive() || target.getWorld() != world) {
 			spawnParticlesAt(target, ParticleTypes.CLOUD, cat.getX(), cat.getBodyY(0.5), cat.getZ(), 8, 0.3, 0.3, 0.3);
 			cat.discard();
 			CATS.remove(cat.getUuid());
@@ -235,19 +247,14 @@ public final class NightmareSpookManager {
 		Vec3d eyePos = new Vec3d(target.getX(), target.getBodyY(0.5), target.getZ());
 		Vec3d toEye = eyePos.subtract(catPos);
 		double dist = toEye.length();
-		// 面向目标
-		float yaw = (float) Math.toDegrees(Math.atan2(toEye.x, toEye.z)) - 90.0f;
-		cat.setYaw(yaw);
-		cat.headYaw = yaw;
-		cat.bodyYaw = yaw;
-
 		if (st.phase == 0) {
 			// 追跑：朝目标移动（NoAI 下手动驱动；limbAnimator 由位置差驱动腿部动画）
 			Vec3d dir = toEye.normalize();
-			Vec3d next = catPos.add(dir.multiply(CAT_RUN_SPEED));
+			Vec3d next = catPos.add(dir.multiply(BAL.d("cat_run_speed", CAT_RUN_SPEED)));
 			cat.setPosition(next.x, next.y, next.z);
+			faceTarget(cat, target, false);
 			// 距离 4 格 → 起跳扑脸
-			if (dist <= CAT_LEAP_DISTANCE) {
+			if (dist <= BAL.d("cat_leap_distance", CAT_LEAP_DISTANCE)) {
 				st.phase = 1;
 				st.jumpFromX = catPos.x;
 				st.jumpFromY = catPos.y;
@@ -271,9 +278,29 @@ public final class NightmareSpookManager {
 				return;
 			}
 			cat.setPosition(nx, ny, nz);
+			faceTarget(cat, target, false);
 			if (t >= 1.0f) {
 				completeCatAttack(world, st, cat, target);
 			}
+		}
+	}
+
+	/** No-AI illusions face their actual victim, independently of the victim's viewing direction. */
+	private static void faceTarget(MobEntity ghost, LivingEntity target, boolean spawning) {
+		Vec3d direction = target.getEyePos().subtract(ghost.getEyePos());
+		double horizontal = Math.hypot(direction.x, direction.z);
+		float yaw = horizontal < 1.0e-7 ? ghost.getYaw()
+				: (float) Math.toDegrees(Math.atan2(-direction.x, direction.z));
+		float pitch = (float) -Math.toDegrees(Math.atan2(direction.y, horizontal));
+		ghost.setYaw(yaw);
+		ghost.setBodyYaw(yaw);
+		ghost.setHeadYaw(yaw);
+		ghost.setPitch(pitch);
+		if (spawning) {
+			ghost.prevYaw = yaw;
+			ghost.prevBodyYaw = yaw;
+			ghost.prevHeadYaw = yaw;
+			ghost.prevPitch = pitch;
 		}
 	}
 
@@ -282,8 +309,9 @@ public final class NightmareSpookManager {
 		if (st.phase == 2) return;
 		st.phase = 2;
 		ServerPlayerEntity caster = world.getServer().getPlayerManager().getPlayer(st.casterUuid);
-		if (caster != null && target.isAlive() && target.getWorld() == world) {
-			target.damage(caster.getDamageSources().indirectMagic(caster, caster), CLONE_DAMAGE);
+		if (caster != null && target.isAlive() && target.getWorld() == world
+                &&!net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils.isProtected(caster,target)) {
+			target.damage(caster.getDamageSources().indirectMagic(caster, caster), (float) BAL.d("clone_damage", CLONE_DAMAGE));
 			// 命中音效：哈气 + 挥击（定向，仅目标）
 			playSoundAt(target, SoundEvents.ENTITY_CAT_HISS, target.getX(), target.getY(), target.getZ(), 1.2f, 0.9f);
 			playSoundAt(target, SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, target.getX(), target.getY(), target.getZ(), 0.7f, 1.2f);
@@ -354,16 +382,18 @@ public final class NightmareSpookManager {
 		if (!(player.getWorld() instanceof ServerWorld world)) return;
 
 		// 幽灵苦力怕：只由目标本人的 tick 推进（去重）
-		Iterator<Map.Entry<UUID, UUID>> cit = CREEPERS.entrySet().iterator();
+		int creeperLife = BAL.i("creeper_life_ticks", CREEPER_LIFE_TICKS);
+		Iterator<Map.Entry<UUID, CreeperState>> cit = CREEPERS.entrySet().iterator();
 		while (cit.hasNext()) {
-			Map.Entry<UUID, UUID> e = cit.next();
-			if (!e.getValue().equals(player.getUuid())) continue;
+			Map.Entry<UUID, CreeperState> e = cit.next();
+			if (!e.getValue().target().equals(player.getUuid())) continue;
 			Entity creeper = world.getEntity(e.getKey());
 			if (!(creeper instanceof CreeperEntity gc)) {
 				cit.remove();
 				continue;
 			}
-			if (gc.age >= CREEPER_LIFE_TICKS) {
+			faceTarget(gc, player, false);
+			if (gc.age >= creeperLife) {
 				// 到期：无实伤爆除（声/粒直发目标，不广播）
 				cit.remove();
 				playSoundAt(player, SoundEvents.ENTITY_GENERIC_EXPLODE.value(), gc.getX(), gc.getY(), gc.getZ(), 1.0f, 1.0f);
@@ -372,7 +402,7 @@ public final class NightmareSpookManager {
 				continue;
 			}
 			// 最后 1.2 秒：点燃引信（视觉闪白）
-			if (gc.age >= CREEPER_LIFE_TICKS - 24) {
+			if (gc.age >= creeperLife - 24) {
 				gc.setFuseSpeed(1);
 			}
 		}
@@ -393,14 +423,27 @@ public final class NightmareSpookManager {
 	}
 
 	/** 目标断线/出梦清理：清其名下幽灵登记。 */
-	public static void clearFor(UUID targetUuid) {
-		CREEPERS.values().removeIf(targetUuid::equals);
-		CATS.values().removeIf(cs -> cs.target.getUuid().equals(targetUuid));
-	}
+    public static void clearFor(UUID targetUuid, MinecraftServer server) {
+        java.util.Set<UUID> ghosts = new java.util.HashSet<>();
+        CREEPERS.forEach((id, state) -> { if (targetUuid.equals(state.target())) ghosts.add(id); });
+        CATS.forEach((id, state) -> { if (targetUuid.equals(state.target.getUuid())) ghosts.add(id); });
+        for (UUID id : ghosts) {
+            for (ServerWorld world : server.getWorlds()) {
+                Entity ghost = world.getEntity(id);
+                if (ghost != null) ghost.discard();
+            }
+            CREEPERS.remove(id);
+            CATS.remove(id);
+        }
+    }
+
+    public static boolean ownsGhost(UUID id) {
+        return CREEPERS.containsKey(id) || CATS.containsKey(id);
+    }
 
 	/** 玩家掉线：清状态（实体由 tick 查不到时自然移除；clearAll 兜底扫 tag）。 */
-	public static void onDisconnect(UUID playerUuid) {
-		clearFor(playerUuid);
+	public static void onDisconnect(ServerPlayerEntity player) {
+        clearFor(player.getUuid(), player.getServer());
 	}
 
 	/** 服务器启动/数据包重载：清空全部状态并击杀残留的幽灵实体。 */

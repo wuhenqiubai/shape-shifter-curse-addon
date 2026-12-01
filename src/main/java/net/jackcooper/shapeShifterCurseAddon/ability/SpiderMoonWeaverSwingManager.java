@@ -1,6 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
-import net.minecraft.util.math.MathHelper;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.entity.SpiderSwingBullet;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -12,13 +12,14 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.onixary.shapeShifterCurseFabric.mana.ManaComponent;
 import net.onixary.shapeShifterCurseFabric.mana.RegManaComponent;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 
 import java.util.Map;
@@ -34,21 +35,46 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class SpiderMoonWeaverSwingManager {
 
-	// ==== 发射 / 飞行 ====
-	private static final float BULLET_SPEED = 1.7f;
-	public static final double MANA_PER_BLOCK = 2.0;
-	public static final double TETHER_HIT_MANA_COST = 8.0; // 勾中生物瞬间额外扣的 mana（不足扣到 0）
+	// ==== 发射 / 飞行（已登记：bullet_speed / mana_per_block / tether_hit_mana_cost；运行时从 balance 快照读取 abilities.moon_weaver_swing） ====
+	private static final float BULLET_SPEED = 1.7f; // 默认；运行时从 balance 快照读取
+	public static final double MANA_PER_BLOCK = 2.0; // 默认；运行时从 balance 快照读取
+	public static final double TETHER_HIT_MANA_COST = 8.0; // 默认；运行时从 balance 快照读取（勾中生物瞬间额外扣的 mana，不足扣到 0）
 
-	// ==== 绳长 / 断丝 ====
+	// ==== 绳长 / 断丝（以下 6 参被 client 包 SwingPhysicsMixin / SpiderSwingBullet 引用做预测镜像，常量保留不迁移） ====
 	public static final double MAX_ROPE_REACH = 32.0;
-	public static final double TETHER_MAX_LEN = 16.0; // tether 拴生物硬上限（绝不超，吸收远离 + 大力牵引）
+	public static final double TETHER_MAX_LEN = 16.0; // 默认；运行时从 balance 快照读取。tether 拴生物硬上限（绝不超，吸收远离 + 大力牵引）
 	public static final double TETHER_SOFT_BUFFER = 4.0; // 软拉缓冲：距硬上限 4 格（=12 格）起线性牵引，到 16 大力硬限
 	public static final double TETHER_PULL_GAIN = 0.2; // 12~16 线性牵引系数（每格 over 增加的牵引速度）
 	public static final double TETHER_HARD_GAIN = 0.8; // 超 16 每格额外大力牵引系数（强拉回、防冲出）
 	public static final double MIN_ROPE_LEN = 1.5;
 	public static final double REEL_SPEED = 0.16;
-	private static final double BREAK_OVERSTRETCH = MAX_ROPE_REACH + 3.0;
 	private static final double OBSCURE_BREAK_BLOCKS = 1.0;
+
+	// 阶段 5：服务端权威快照读取（快照未初始化回退默认常量）
+	private static final BalanceReader BAL = new BalanceReader("abilities.moon_weaver_swing");
+	/** 统一冷却服务的稳定技能 ID（网络包触发型）。 */
+	private static final String SKILL_ID = "ssc_addon:form_spider_moon_weaver_swing";
+
+	/** 服务端断丝阈值：max_rope_reach 快照值 + 3 格余量（与常量版 BREAK_OVERSTRETCH = MAX_ROPE_REACH + 3.0 等价）。 */
+	private static double breakOverstretch() {
+		return BAL.d("max_rope_reach", MAX_ROPE_REACH) + 3.0;
+	}
+
+	public static double tetherReelSpeed() {
+		return BAL.d("reel_speed", REEL_SPEED);
+	}
+
+	public static double tetherSoftBuffer() {
+		return BAL.d("tether_soft_buffer", TETHER_SOFT_BUFFER);
+	}
+
+	public static double tetherPullGain() {
+		return BAL.d("tether_pull_gain", TETHER_PULL_GAIN);
+	}
+
+	public static double tetherHardGain() {
+		return BAL.d("tether_hard_gain", TETHER_HARD_GAIN);
+	}
 
 	// ==== 状态 ====
 	public static final int STATE_IDLE = 0;
@@ -56,12 +82,14 @@ public final class SpiderMoonWeaverSwingManager {
 	public static final int STATE_TETHER = 3; // 连接生物拖拽
 
 	private static final class SwingState {
+        long castId = -1;
 		int state = STATE_IDLE;
 		Vec3d anchor = Vec3d.ZERO;    // SWINGING 销点
 		int tetherEntityId = -1;      // TETHER 目标实体 id
 		double ropeLen = 0.0;
 		boolean canExtend = true;
 		int broadcastTick = 0;
+		int lastReelTick;
 		double lastPX = Double.NaN, lastPY = 0, lastPZ = 0; // 卡死检测：上 tick 玩家位置
 		int stuckTicks = 0;          // 被拉但连续不动的 tick 数
 	}
@@ -141,26 +169,34 @@ public final class SpiderMoonWeaverSwingManager {
 
 	/** 发射蛛丝飞弹（抛物线投射物，碰撞后回调进入摆荡 / tether）。 */
 	private static void shootBullet(ServerPlayerEntity player) {
-		if (PowerUtils.getResourceValue(player, FormIdentifiers.SP_SECONDARY_CD) > 0) return;
+		if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ready(player, SKILL_ID)) return;
 		if (BULLET_IN_FLIGHT.containsKey(player.getUuid())) return;
 		if (mana(player).getMana() < 1.0) {
-			player.sendMessageToClient(Text.translatable("message.my_addon.spider_moon_weaver.swing.no_mana"), true);
+			player.sendMessage(Text.translatable("message.ssc_addon.spider_moon_weaver.swing.no_mana"), true);
 			return;
 		}
-		SpiderSwingBullet bullet = new SpiderSwingBullet(player);
-		bullet.setVelocity(player, player.getPitch(), player.getYaw(), 0.0f, BULLET_SPEED, 0.0f);
+		// 发射即登记；CD 在断丝/miss 时才起算（cooldown_start = on_end）
+		if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.begin(player, SKILL_ID)) return;
+		state(player).castId = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID);
+        SpiderSwingBullet bullet = new SpiderSwingBullet(player);
+		bullet.setVelocity(player, player.getPitch(), player.getYaw(), 0.0f,
+				(float) BAL.d("bullet_speed", BULLET_SPEED), 0.0f);
 		player.getWorld().spawnEntity(bullet);
 		BULLET_IN_FLIGHT.put(player.getUuid(), bullet);
 		ServerWorld sw = (ServerWorld) player.getWorld();
-		sw.playSound(null, player.getX(), player.getY(), player.getZ(),
+		AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.ENTITY_SPIDER_AMBIENT, SoundCategory.PLAYERS, 0.6f, 1.3f);
 	}
 
 	// ==== 飞弹碰撞回调（由 SpiderSwingBullet 调用） ====
 
 	/** 飞弹命中方块 → 钩住进入摆荡。 */
-	public static void onBulletHitBlock(ServerPlayerEntity player, Vec3d anchor) {
-		BULLET_IN_FLIGHT.remove(player.getUuid());
+	public static void onBulletHitBlock(ServerPlayerEntity player, Vec3d anchor, SpiderSwingBullet bullet) {
+        if (!BULLET_IN_FLIGHT.remove(player.getUuid(), bullet)) return;
+		if (net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard.fullyControlled(player)) {
+			settleBreak(player);
+			return;
+		}
 		if (!isSpiderMoonWeaver(player)) return;
 		SwingState s = state(player);
 		s.state = STATE_SWINGING;
@@ -168,6 +204,7 @@ public final class SpiderMoonWeaverSwingManager {
 		s.tetherEntityId = -1;
 		s.ropeLen = MathHelper.clamp(torso(player).distanceTo(anchor), MIN_ROPE_LEN, MAX_ROPE_REACH);
 		s.canExtend = true;
+		s.lastReelTick = player.getServer().getTicks();
 		broadcastState(player, s);
 	}
 
@@ -177,24 +214,30 @@ public final class SpiderMoonWeaverSwingManager {
 	}
 
 	/** 飞弹命中生物 → 连接进入 tether 拖拽。 */
-	public static void onBulletHitEntity(ServerPlayerEntity player, LivingEntity target) {
-		BULLET_IN_FLIGHT.remove(player.getUuid());
+	public static void onBulletHitEntity(ServerPlayerEntity player, LivingEntity target, SpiderSwingBullet bullet) {
+        if (!BULLET_IN_FLIGHT.remove(player.getUuid(), bullet)) return;
+		if (target.getType().isIn(net.jackcooper.shapeShifterCurseAddon.entity.RegAddonEntities.PULL_IMMUNE)
+				|| net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard.fullyControlled(player)) {
+			settleBreak(player);
+			return;
+		}
 		if (!isSpiderMoonWeaver(player)) return;
 		SwingState s = state(player);
 		s.state = STATE_TETHER;
 		s.tetherEntityId = target.getId();
 		s.anchor = Vec3d.ZERO;
-		s.ropeLen = TETHER_MAX_LEN; // 固定 16 格上限（不用拴住瞬间距离）：允许 0~16 自由，超 16 硬约束拉回、不可延长
+		s.ropeLen = BAL.d("tether_max_len", TETHER_MAX_LEN); // 固定 16 格上限（不用拴住瞬间距离）：允许 0~16 自由，超 16 硬约束拉回、不可延长
 		s.canExtend = true;
-		mana(player).consumeMana(TETHER_HIT_MANA_COST); // 勾中生物瞬间额外扣 8 点 mana（自动 clamp 到 0 不会负、自动同步客户端 mana 条）
+		s.lastReelTick = player.getServer().getTicks();
+		mana(player).consumeMana(BAL.d("tether_hit_mana_cost", TETHER_HIT_MANA_COST)); // 勾中生物瞬间额外扣 8 点 mana（自动 clamp 到 0 不会负、自动同步客户端 mana 条）
 		SscAddonNetworking.sendWebHighlight(player, target.getId(), 40, tetherHighlightColor(player, target)); // 仅施法者可见高光（友军绿/敌人蓝）
 		broadcastState(player, s);
 	}
 
-	/** 飞弹 miss 落地消失 / 被移除 → 5 秒 CD（幂等：仅仍在飞未命中时生效）。 */
-	public static void onBulletMiss(ServerPlayerEntity player) {
-		if (BULLET_IN_FLIGHT.remove(player.getUuid()) != null) {
-			PowerUtils.setResourceValueAndSync(player, FormIdentifiers.SP_SECONDARY_CD, 100);
+	/** 飞弹 miss 落地消失 / 被移除 → 5 秒 CD（幂等：仅仍在飞未命中时生效；balance break_cooldown_ticks 可覆盖）。 */
+	public static void onBulletMiss(ServerPlayerEntity player, SpiderSwingBullet bullet) {
+        if (BULLET_IN_FLIGHT.remove(player.getUuid(), bullet)) {
+			settleBreak(player);
 		}
 	}
 
@@ -210,13 +253,20 @@ public final class SpiderMoonWeaverSwingManager {
 		s.lastPX = Double.NaN;
 		if (wasActive) {
 			ServerWorld sw = (ServerWorld) player.getWorld();
-			sw.playSound(null, player.getX(), player.getY(), player.getZ(),
+			AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
 					SoundEvents.BLOCK_WOOL_BREAK, SoundCategory.PLAYERS, 0.7f, 1.1f);
 			if (giveCd) {
-				PowerUtils.setResourceValueAndSync(player, FormIdentifiers.SP_SECONDARY_CD, 100);
+				settleBreak(player);
+			} else {
+				net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(player, SKILL_ID, s.castId);
 			}
 		}
 		broadcastState(player, s);
+	}
+
+	/** 断丝/miss：本次荡丝结束，按 power JSON cooldown 起算。 */
+	private static void settleBreak(ServerPlayerEntity player) {
+		net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.completed(player, SKILL_ID, state(player).castId);
 	}
 
 	// ==== 每服务端 tick ====
@@ -239,7 +289,7 @@ public final class SpiderMoonWeaverSwingManager {
 		player.fallDistance = 0.0f; // 服务端清摔落距离防摆荡落地摔伤（不影响客户端 fallDistance 驱动的 FALL 动画）
 		Vec3d torso = torso(player);
 		double dist = torso.distanceTo(s.anchor);
-		if (dist > BREAK_OVERSTRETCH) {
+		if (dist > breakOverstretch()) {
 			breakWeb(player, s, true);
 			return;
 		}
@@ -250,7 +300,8 @@ public final class SpiderMoonWeaverSwingManager {
 		if (++s.broadcastTick >= 3) {
 			s.broadcastTick = 0;
 			broadcastState(player, s);
-			((ServerWorld) player.getWorld()).spawnParticles(net.minecraft.particle.ParticleTypes.CLOUD,
+			// 锚点丝云（owner 打标：仅本人避让）
+			net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn((ServerWorld) player.getWorld(), player, net.minecraft.particle.ParticleTypes.CLOUD,
 					s.anchor.x, s.anchor.y, s.anchor.z, 2, 0.12, 0.12, 0.12, 0.0);
 		}
 	}
@@ -260,14 +311,15 @@ public final class SpiderMoonWeaverSwingManager {
 		player.fallDistance = 0.0f; // 服务端清摔落距离防 tether 拖拽落地摔伤
 		ServerWorld world = (ServerWorld) player.getWorld();
 		Entity target = world.getEntityById(s.tetherEntityId);
-		if (!(target instanceof LivingEntity living) || !living.isAlive()) {
+		if (!(target instanceof LivingEntity living) || !living.isAlive()
+				|| living.getType().isIn(net.jackcooper.shapeShifterCurseAddon.entity.RegAddonEntities.PULL_IMMUNE)) {
 			breakWeb(player, s, true);
 			return;
 		}
 		Vec3d pPos = torso(player);
 		Vec3d tPos = entityCenter(living);
 		double dist = pPos.distanceTo(tPos);
-		if (dist > BREAK_OVERSTRETCH) {
+		if (dist > breakOverstretch()) {
 			breakWeb(player, s, true);
 			return;
 		}
@@ -276,17 +328,17 @@ public final class SpiderMoonWeaverSwingManager {
 			return;
 		}
 		double ropeLen = Math.max(s.ropeLen, MIN_ROPE_LEN); // 硬上限（初始 16）
-		double softLen = Math.max(MIN_ROPE_LEN, ropeLen - TETHER_SOFT_BUFFER); // 软拉阈值（初始 12）
+		double softLen = Math.max(MIN_ROPE_LEN, ropeLen - tetherSoftBuffer()); // 软拉阈值（初始 12）
 		// 牵引：12~16 线性加大（over×PULL_GAIN），超 16 吸收远离 + 额外大力牵引（强拉回、防冲出 16）；纯速度不改位置。
 		if (dist > softLen) {
 			double resist = knockbackResist(living);
 			Vec3d dir = pPos.subtract(tPos).normalize(); // 目标 → 玩家
 			Vec3d tv = living.getVelocity();
 			double over = dist - softLen; // 12 格=0，16 格=4
-			double pull = over * TETHER_PULL_GAIN; // 12 起线性加大牵引
+			double pull = over * tetherPullGain(); // 12 起线性加大牵引
 			double cap = 0.55;
 			if (dist > ropeLen) {
-				pull += (dist - ropeLen) * TETHER_HARD_GAIN; // 超 16 额外大力（线性更陡，靠牵引力防过远、不硬吸收速度、不卡）
+				pull += (dist - ropeLen) * tetherHardGain(); // 超 16 额外大力（线性更陡，靠牵引力防过远、不硬吸收速度、不卡）
 				cap = 0.9; // 放宽速度上限给大力
 			}
 			pull *= (1.0 - resist); // 按抗性：轻目标主要拉目标，重目标靠客户端把玩家拉过去
@@ -336,35 +388,25 @@ public final class SpiderMoonWeaverSwingManager {
 		return inst != null ? MathHelper.clamp(inst.getValue(), 0.0, 1.0) : 0.0;
 	}
 
-	/**
-	 * 客户端每 2 tick 上报一次绳长 + 收放意图（+1 收 / -1 放 / 0）。服务端信任客户端 ropeLen（转发 + 断丝参考），
-	 * 放绳权威扣 mana（每包扣 2 tick 的量），mana 不足则 canExtend=false 广播阻止继续放绳。SWINGING / TETHER 均适用。
-	 */
+	/** 客户端预测长度仅是请求；服务端按经过的 tick、实际增长量和法力认可变化。 */
 	public static void onReelSync(ServerPlayerEntity player, double clientRopeLen, int reel) {
 		SwingState s = STATES.get(player.getUuid());
 		if (s == null || (s.state != STATE_SWINGING && s.state != STATE_TETHER)) return;
-		// tether 拴生物：最大间距 16 且禁止放绳延长；swinging 荡漾仍可到 32 并放绳
-		double maxLen = (s.state == STATE_TETHER) ? TETHER_MAX_LEN : MAX_ROPE_REACH;
-		s.ropeLen = MathHelper.clamp(clientRopeLen, MIN_ROPE_LEN, maxLen);
-		if (s.state == STATE_TETHER) reel = 0; // tether 不能延长蛛丝，忽略放绳意图
-		boolean prev = s.canExtend;
-		if (reel < 0) {
-			// 客户端每 2 tick 上报一次，每包扣 2 tick 的放绳量（REEL_SPEED 为每 tick 放绳长度），
-			// 保持与原每 tick 上报时相同的 mana 消耗速率
-			double cost = REEL_SPEED * 2.0 / MANA_PER_BLOCK;
-			ManaComponent m = mana(player);
-			if (m.getMana() >= cost) {
-				m.consumeMana(cost);
-				s.canExtend = true;
-			} else {
-				s.canExtend = false;
-			}
-		} else {
-			s.canExtend = true;
-		}
-		if (s.canExtend != prev) {
-			broadcastState(player, s);
-		}
+		if (player.isDead() || !isSpiderMoonWeaver(player)
+				|| net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard.fullyControlled(player)) return;
+		int now = player.getServer().getTicks(), elapsed = now - s.lastReelTick;
+		s.lastReelTick = now; // Multiple packets in one tick cannot buy more movement time.
+		boolean tether = s.state == STATE_TETHER;
+		double maxLen = tether ? BAL.d("tether_max_len", TETHER_MAX_LEN) : MAX_ROPE_REACH;
+		ManaComponent m = mana(player);
+		var result = SwingReelAuthority.apply(s.ropeLen, clientRopeLen, reel, elapsed,
+				MIN_ROPE_LEN, maxLen, tether, m.getMana(), BAL.d("mana_per_block", MANA_PER_BLOCK),
+				!tether && player.isOnGround() ? torso(player).distanceTo(s.anchor) : Double.NaN);
+		boolean changedPermission = s.canExtend != result.canExtend();
+		s.ropeLen = result.length();
+		s.canExtend = result.canExtend();
+		if (result.cost() > 0) m.consumeMana(result.cost());
+		if (changedPermission) broadcastState(player, s);
 	}
 
 	private static double computeObscuration(ServerPlayerEntity player, Vec3d from, Vec3d to) {
@@ -386,8 +428,14 @@ public final class SpiderMoonWeaverSwingManager {
 		return obscured;
 	}
 
-	public static void onDisconnect(UUID uuid) {
-		STATES.remove(uuid);
-		BULLET_IN_FLIGHT.remove(uuid);
+	public static void onDisconnect(ServerPlayerEntity player) {
+        interruptControl(player);
+        STATES.remove(player.getUuid());
+        BULLET_IN_FLIGHT.remove(player.getUuid());
+	}
+
+	public static void interruptControl(ServerPlayerEntity player) {
+		SwingState s = STATES.get(player.getUuid());
+		if (s != null && s.state != STATE_IDLE) breakWeb(player, s, false);
 	}
 }

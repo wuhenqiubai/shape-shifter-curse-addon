@@ -1,9 +1,9 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
-import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.fabricmc.fabric.api.loot.v2.LootTableEvents;
+import net.minecraft.client.item.TooltipContext;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.loot.LootPool;
 import net.minecraft.loot.condition.RandomChanceLootCondition;
 import net.minecraft.loot.entry.ItemEntry;
@@ -12,9 +12,10 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
+import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.UUID;
@@ -39,8 +40,8 @@ public class ErosionSandPrismItem extends AccessoryItem {
 	 * 注册到沙漠神殿战利品表（15%概率，1个）
 	 */
 	public static void registerLootTable() {
-		LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
-			if (key.getValue().equals(Identifier.of("minecraft", "chests/desert_pyramid"))) {
+		LootTableEvents.MODIFY.register((resourceManager, lootManager, id, tableBuilder, source) -> {
+			if (id.equals(new Identifier("minecraft", "chests/desert_pyramid"))) {
 				LootPool.Builder poolBuilder = LootPool.builder()
 						.rolls(ConstantLootNumberProvider.create(1.0F))
 						.conditionally(RandomChanceLootCondition.builder(0.15F))
@@ -48,11 +49,6 @@ public class ErosionSandPrismItem extends AccessoryItem {
 				tableBuilder.pool(poolBuilder);
 			}
 		});
-	}
-
-	@Override
-	public boolean canEquip(ItemStack stack, LivingEntity entity, AccessoryItem.SlotData slotData) {
-		return net.jackcooper.shapeShifterCurseAddon.item.AddonAccessoryGuard.canEquip(entity, FormUtils::isGoldenSandstormSP);
 	}
 
 	@Override
@@ -85,10 +81,10 @@ public class ErosionSandPrismItem extends AccessoryItem {
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, TooltipContext context, List<Text> tooltip, TooltipType type) {
+	public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
 		tooltip.add(Text.translatable("item.ssc_addon.erosion_sand_prism.tooltip_1").formatted(Formatting.GOLD));
 		tooltip.add(Text.translatable("item.ssc_addon.erosion_sand_prism.tooltip_2").formatted(Formatting.GRAY));
 		tooltip.add(Text.translatable("item.ssc_addon.erosion_sand_prism.tooltip_3").formatted(Formatting.RED));
-		super.appendTooltip(stack, context, tooltip, type);
+		super.appendTooltip(stack, world, tooltip, context);
 	}
 }

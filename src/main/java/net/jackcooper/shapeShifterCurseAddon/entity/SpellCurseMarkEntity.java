@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
@@ -25,6 +26,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 
@@ -37,6 +39,11 @@ public class SpellCurseMarkEntity extends ProjectileEntity implements FlyingItem
 
 	private static final double SPEED = 0.7;         // 14 格/秒（咒印缓慢感）
 	private static final double MAX_DISTANCE = 30.0; // 最大飞行距离
+
+	public static double maxDistance() { return BAL.d("max_distance", MAX_DISTANCE); }
+
+	// 阶段 5：服务端权威快照读取（快照未初始化回退默认常量）
+	private static final BalanceReader BAL = new BalanceReader("spells.curse_mark_entity");
 
 	/** 魔法等级（1-5），DataTracker 同步。 */
 	private static final TrackedData<Integer> LEVEL =
@@ -94,7 +101,7 @@ public class SpellCurseMarkEntity extends ProjectileEntity implements FlyingItem
 
 	/** 设置飞行方向（朝准星），速度按等级倍率缩放。 */
 	public void setDirection(Vec3d direction, float speedMultiplier) {
-		Vec3d velocity = direction.normalize().multiply(SPEED * speedMultiplier);
+		Vec3d velocity = direction.normalize().multiply(BAL.d("speed", SPEED) * speedMultiplier);
 		this.setVelocity(velocity.x, velocity.y, velocity.z);
 		updateRotationFromVelocity(velocity);
 	}
@@ -111,14 +118,17 @@ public class SpellCurseMarkEntity extends ProjectileEntity implements FlyingItem
 	@Override
 	public void tick() {
 		super.tick();
+        if(this.isRemoved())return;
 		ticksAlive++;
 
 		// 无重力匀速移动
 		Vec3d velocity = this.getVelocity();
-		this.setPosition(this.getX() + velocity.x, this.getY() + velocity.y, this.getZ() + velocity.z);
+		boolean limited=((net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle.HomingProjectile)this).ssca$hasRangeLimit();
+        if(!limited)this.setPosition(this.getPos().add(velocity));
 
 		// 碰撞检测
 		HitResult hitResult = ProjectileUtil.getCollision(this, this::canHit);
+		if(limited)this.setPosition(this.getPos().add(velocity));
 		if (hitResult.getType() != HitResult.Type.MISS) {
 			this.onCollision(hitResult);
 		}
@@ -128,7 +138,8 @@ public class SpellCurseMarkEntity extends ProjectileEntity implements FlyingItem
 
 		// 超距 / 超时自毁（仅服务端权威，理由同冰锥：客户端实体 startPos 恒原点，双端判会误删）
 		if (!this.getWorld().isClient) {
-			if (startPos != null && this.squaredDistanceTo(startPos) > MAX_DISTANCE * MAX_DISTANCE) {
+			double maxDistance = maxDistance();
+			if (!limited && startPos != null && this.squaredDistanceTo(startPos) > maxDistance * maxDistance) {
 				this.discard();
 				return;
 			}
@@ -157,13 +168,27 @@ public class SpellCurseMarkEntity extends ProjectileEntity implements FlyingItem
 			}
 			// amplifier = 等级-1（L1=0 … L5=4）：mixin 按其计算受伤加深 1.2+0.1×amp
 			boolean hadHarmfulEffect = net.jackcooper.shapeShifterCurseAddon.spell.FormCastingStyle.hasHarmfulEffect(livingTarget);
-			boolean applied = livingTarget.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-					SscAddon.CURSE_MARK, getDuration(), getSpellLevel() - 1));
+            boolean applied=net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink.with(net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink.of(this),()->net.jackcooper.shapeShifterCurseAddon.spell.NightmareSpellLink.with(this.getOwner(),()->net.jackcooper.shapeShifterCurseAddon.spell.BatSpellLink.with(net.jackcooper.shapeShifterCurseAddon.spell.BatSpellLink.of(this),()->livingTarget.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(SscAddon.CURSE_MARK,getDuration(),getSpellLevel()-1),this.getOwner()))));
+			if (net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.acceptedStatus(
+                    livingTarget, SscAddon.CURSE_MARK, getDuration(), getSpellLevel()-1, applied))
+                net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.hit(this,livingTarget);
+			net.jackcooper.shapeShifterCurseAddon.spell.SpiderSpellLink.directHit(this,livingTarget);
 			if (applied && this.getOwner() instanceof ServerPlayerEntity caster) {
 				net.jackcooper.shapeShifterCurseAddon.spell.FormCastingStyle.onSpellHit(caster, livingTarget,
 						net.jackcooper.shapeShifterCurseAddon.spell.FormationElement.CURSE, refundCastId, hadHarmfulEffect);
 			}
-			this.getWorld().playSound(null, target.getX(), target.getY(), target.getZ(),
+            var link=net.jackcooper.shapeShifterCurseAddon.spell.AllaySpellLink.context(this);
+            if(link!=null&&this.getOwner() instanceof ServerPlayerEntity caster)link.chain(caster,livingTarget,java.util.Set.of(livingTarget.getUuid()),other->{
+                boolean before=net.jackcooper.shapeShifterCurseAddon.spell.FormCastingStyle.hasHarmfulEffect(other);
+                boolean changed=other.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(SscAddon.CURSE_MARK,getDuration(),getSpellLevel()-1),caster);
+                if(net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.acceptedStatus(
+                        other,SscAddon.CURSE_MARK,getDuration(),getSpellLevel()-1,changed))
+                    net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.hit(this,other);
+                if(changed)net.jackcooper.shapeShifterCurseAddon.spell.FormCastingStyle.onSpellHit(caster,other,
+                        net.jackcooper.shapeShifterCurseAddon.spell.FormationElement.CURSE,refundCastId,before);
+                return changed;
+            });
+			AddonSoundRange.play(this.getWorld(), null, target.getX(), target.getY(), target.getZ(),
 					SoundEvents.ENTITY_EVOKER_PREPARE_SUMMON, SoundCategory.PLAYERS, 1.0f, 1.2f);
 		}
 	}

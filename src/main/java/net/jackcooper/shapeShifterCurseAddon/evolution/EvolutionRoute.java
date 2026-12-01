@@ -16,6 +16,7 @@ import net.minecraft.util.Identifier;
  * 全部数据化，加 / 改一个形态的进化树只需写一个 route JSON。</p>
  */
 public class EvolutionRoute {
+    private static final int[] DEFAULT_MILESTONES = {5, 10, 15, 20, 30, 40, 45};
     /** 路线 id（= 文件名）。 */
     public final String routeId;
     /** 是否开放（false 则开书 / 入口不显示）。 */
@@ -25,9 +26,11 @@ public class EvolutionRoute {
     /** 进入该路线对应的形态 id（如「进化使魔」）；可空。 */
     public final Identifier startForm;
     /** 发放升级点的经验等级里程碑（升序）。 */
-    public final int[] levelMilestones;
+    private final int[] levelMilestones;
     /** 自动解锁分支节点的经验等级（<=0 = 关闭）。 */
     public final int autoBranchLevel;
+    /** Positive for routes that award one final point for a mutually exclusive form choice. */
+    public final int branchChoiceLevel;
     /** 全部节点（保持 JSON 声明顺序）。 */
     public final List<EvolutionNode> nodes;
     /** 分支表（branch id -> 分支定义）。 */
@@ -47,21 +50,22 @@ public class EvolutionRoute {
             this.id = id;
             this.displayNameKey = displayNameKey;
             this.spForm = spForm;
-            this.requiresNodes = requiresNodes == null ? List.of() : requiresNodes;
+            this.requiresNodes = requiresNodes == null ? List.of() : List.copyOf(requiresNodes);
         }
     }
 
     private EvolutionRoute(String routeId, boolean enabled, String displayNameKey, Identifier startForm,
-                           int[] levelMilestones, int autoBranchLevel, List<EvolutionNode> nodes,
+                           int[] levelMilestones, int autoBranchLevel, int branchChoiceLevel, List<EvolutionNode> nodes,
                            Map<String, Branch> branches, String baseNodeId) {
         this.routeId = routeId;
         this.enabled = enabled;
         this.displayNameKey = displayNameKey;
         this.startForm = startForm;
-        this.levelMilestones = levelMilestones;
+        this.levelMilestones = levelMilestones.clone();
         this.autoBranchLevel = autoBranchLevel;
-        this.nodes = nodes;
-        this.branches = branches;
+        this.branchChoiceLevel = branchChoiceLevel;
+        this.nodes = List.copyOf(nodes);
+        this.branches = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(branches));
         this.baseNodeId = baseNodeId;
         this.byId = new LinkedHashMap<>();
         for (EvolutionNode n : nodes) {
@@ -82,6 +86,39 @@ public class EvolutionRoute {
         return baseNodeId;
     }
 
+    public int[] getLevelMilestones() {
+        int[] ordinary = getOrdinaryMilestones();
+        if (branchChoiceLevel <= 0) return ordinary;
+        int[] all = java.util.Arrays.copyOf(ordinary, ordinary.length + 1);
+        all[ordinary.length] = branchChoiceLevel;
+        return all;
+    }
+
+    int[] getOrdinaryMilestones() {
+        return levelMilestones.length == 0 ? DEFAULT_MILESTONES.clone() : levelMilestones.clone();
+    }
+
+    public boolean isBranchChoice(EvolutionNode node) {
+        return branchChoiceLevel > 0 && !node.branch.isEmpty();
+    }
+
+    public boolean isUnlocked(EvolutionComponent comp, EvolutionNode node) {
+        if (isBranchChoice(node)) return comp.hasGrantedLevel(branchChoiceLevel) && node.branch.equals(comp.getBranch());
+        return comp.isUnlocked(node.id);
+    }
+
+    public boolean canChoose(EvolutionComponent comp, EvolutionNode node) {
+        return !isBranchChoice(node) || comp.getBranch().isEmpty() && comp.hasGrantedLevel(branchChoiceLevel)
+                && comp.getEvoLevel() >= branchChoiceLevel;
+    }
+
+    public int nextMilestone(int level) {
+        for (int milestone : getLevelMilestones()) {
+            if (milestone > level) return milestone;
+        }
+        return -1;
+    }
+
     /** 所有分支节点 id（{@code branch} 非空的节点）。 */
     public List<String> getBranchNodeIds() {
         List<String> ids = new ArrayList<>();
@@ -94,11 +131,16 @@ public class EvolutionRoute {
     }
 
     public static EvolutionRoute fromJson(String routeId, JsonObject o) {
+        if (routeId == null || routeId.isBlank() || routeId.length() > 256
+                || routeId.contains("/") || Identifier.tryParse("ssc_addon:" + routeId) == null)
+            throw new IllegalArgumentException("Invalid route id: " + routeId);
         boolean enabled = !o.has("enabled") || o.get("enabled").getAsBoolean();
         String displayNameKey = o.has("display_name") ? o.get("display_name").getAsString()
-                : "evolution.my_addon." + routeId + ".name";
-        Identifier startForm = o.has("start_form") ? Identifier.tryParse(o.get("start_form").getAsString()) : null;
-        int autoBranchLevel = o.has("auto_branch_level") ? o.get("auto_branch_level").getAsInt() : -1;
+                : "evolution.ssc_addon." + routeId + ".name";
+        Identifier startForm = o.has("start_form") ? net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration
+                .canonical(Identifier.tryParse(o.get("start_form").getAsString())) : null;
+        int autoBranchLevel = o.has("auto_branch_level") ? EvolutionNode.readInt(o.get("auto_branch_level")) : -1;
+        int branchChoiceLevel = o.has("branch_choice_level") ? EvolutionNode.readInt(o.get("branch_choice_level")) : -1;
         int[] milestones = parseIntArray(o, "level_milestones");
 
         List<EvolutionNode> nodes = new ArrayList<>();
@@ -120,15 +162,18 @@ public class EvolutionRoute {
         }
 
         Map<String, Branch> branches = new LinkedHashMap<>();
+        if (o.has("branches") && !o.get("branches").isJsonObject()) throw new IllegalArgumentException("branches must be an object");
         if (o.has("branches") && o.get("branches").isJsonObject()) {
             JsonObject bo = o.getAsJsonObject("branches");
             for (Map.Entry<String, JsonElement> en : bo.entrySet()) {
                 String bid = en.getKey();
                 JsonObject b = en.getValue().getAsJsonObject();
                 String bName = b.has("display_name") ? b.get("display_name").getAsString()
-                        : "evolution.my_addon." + routeId + ".branch." + bid;
-                Identifier spForm = b.has("sp_form") ? Identifier.tryParse(b.get("sp_form").getAsString()) : null;
+                        : "evolution.ssc_addon." + routeId + ".branch." + bid;
+                Identifier spForm = b.has("sp_form") ? net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration
+                        .canonical(Identifier.tryParse(b.get("sp_form").getAsString())) : null;
                 List<String> req = new ArrayList<>();
+                if (b.has("requires_nodes") && !b.get("requires_nodes").isJsonArray()) throw new IllegalArgumentException("requires_nodes must be an array");
                 if (b.has("requires_nodes") && b.get("requires_nodes").isJsonArray()) {
                     for (JsonElement e : b.getAsJsonArray("requires_nodes")) {
                         req.add(e.getAsString());
@@ -138,16 +183,85 @@ public class EvolutionRoute {
             }
         }
 
-        return new EvolutionRoute(routeId, enabled, displayNameKey, startForm, milestones, autoBranchLevel,
+        EvolutionRoute route = new EvolutionRoute(routeId, enabled, displayNameKey, startForm, milestones, autoBranchLevel, branchChoiceLevel,
                 nodes, branches, baseNodeId);
+        if ((enabled || o.has("start_form")) && startForm == null) {
+            throw new IllegalArgumentException("Invalid start_form in " + routeId);
+        }
+        route.validate();
+        return route;
+    }
+
+    private void validate() {
+        if (nodes.isEmpty() || nodes.size() > 256) throw new IllegalArgumentException("Route must have 1..256 nodes: " + routeId);
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        for (EvolutionNode node : nodes) {
+            if (node.id.isBlank() || node.id.length() > 256 || !ids.add(node.id) || node.cost < 0
+                    || (node.autoUnlock && node.cost != 0)) {
+                throw new IllegalArgumentException("Invalid or duplicate node: " + node.id);
+            }
+            if (!node.branch.isEmpty() && !branches.containsKey(node.branch)) {
+                throw new IllegalArgumentException("Unknown branch: " + node.branch);
+            }
+            if (node.col < -1024 || node.col > 1024 || node.row < -1024 || node.row > 1024)
+                throw new IllegalArgumentException("Node layout coordinates out of range: " + node.id);
+        }
+        if (baseNodeId != null && !ids.contains(baseNodeId)) {
+            throw new IllegalArgumentException("Unknown base_node: " + baseNodeId);
+        }
+        EvolutionNode base = getNode(baseNodeId);
+        if (base != null && (!base.autoUnlock || base.cost != 0 || !base.prereqs.isEmpty() || !base.branch.isEmpty()))
+            throw new IllegalArgumentException("base_node must be free, automatic and without prerequisites or branch");
+        if (autoBranchLevel > EvolutionComponent.EVO_LEVEL_CAP)
+            throw new IllegalArgumentException("auto_branch_level exceeds evolution level cap");
+        if (branchChoiceLevel != -1) {
+            int[] ordinary = getOrdinaryMilestones();
+            if (branchChoiceLevel <= ordinary[ordinary.length - 1] || branchChoiceLevel > EvolutionComponent.EVO_LEVEL_CAP)
+                throw new IllegalArgumentException("branch_choice_level must follow ordinary milestones and be within the level cap");
+            var choices = new java.util.HashSet<String>();
+            for (EvolutionNode node : nodes) {
+                if (isBranchChoice(node) && (node.autoUnlock || node.cost != 1 || !choices.add(node.branch)))
+                    throw new IllegalArgumentException("Each final branch must have one manual one-point node: " + node.id);
+            }
+            if (!choices.equals(branches.keySet()) || choices.size() < 2)
+                throw new IllegalArgumentException("Missing final branch choices in " + routeId);
+        }
+        for (EvolutionNode node : nodes) {
+            for (String prerequisite : node.prereqs) {
+                if (!ids.contains(prerequisite)) throw new IllegalArgumentException("Unknown prerequisite: " + prerequisite);
+            }
+        }
+        for (Branch branch : branches.values()) {
+            if (branch.spForm == null) throw new IllegalArgumentException("Invalid sp_form in branch: " + branch.id);
+            for (String required : branch.requiresNodes) {
+                if (!ids.contains(required)) throw new IllegalArgumentException("Unknown branch prerequisite: " + required);
+            }
+        }
+        java.util.Set<String> complete = new java.util.HashSet<>();
+        for (EvolutionNode node : nodes) validateAcyclic(node.id, new java.util.HashSet<>(), complete);
+        int previous = 0;
+        for (int milestone : levelMilestones) {
+            if (milestone <= previous || milestone > EvolutionComponent.EVO_LEVEL_CAP)
+                throw new IllegalArgumentException("Milestones must increase within 1.." + EvolutionComponent.EVO_LEVEL_CAP);
+            previous = milestone;
+        }
+    }
+
+    private void validateAcyclic(String id, java.util.Set<String> visiting, java.util.Set<String> complete) {
+        if (complete.contains(id)) return;
+        if (!visiting.add(id)) throw new IllegalArgumentException("Cyclic prerequisite: " + id);
+        for (String prerequisite : getNode(id).prereqs) validateAcyclic(prerequisite, visiting, complete);
+        visiting.remove(id);
+        complete.add(id);
     }
 
     private static int[] parseIntArray(JsonObject o, String key) {
+        if (o.has(key) && !o.get(key).isJsonArray()) throw new IllegalArgumentException(key + " must be an array");
         if (o.has(key) && o.get(key).isJsonArray()) {
             JsonArray arr = o.getAsJsonArray(key);
             int[] out = new int[arr.size()];
             for (int i = 0; i < arr.size(); i++) {
-                out[i] = arr.get(i).getAsInt();
+                out[i] = EvolutionNode.readInt(arr.get(i));
             }
             return out;
         }

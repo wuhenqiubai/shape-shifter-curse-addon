@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
@@ -11,7 +12,6 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Box;
@@ -20,10 +20,12 @@ import net.minecraft.world.RaycastContext;
 import net.onixary.shapeShifterCurseFabric.mana.ManaComponent;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
+import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
 
 /**
  * 契灵 - 主要技能：三段标记。
@@ -44,12 +46,14 @@ public final class MancianimaPrimary {
 
 	private MancianimaPrimary() {}
 
+	private static float channelDamage(ServerPlayerEntity caster, LivingEntity target, float remainingHealth) {
+		float cap = NpcCombatEnhancements.primaryCap(caster, target, (float) BAL.d("damage_cap", DAMAGE_CAP));
+		return (float) Math.max(BAL.d("damage_min", DAMAGE_MIN), Math.min(cap, remainingHealth * BAL.d("damage_percent", DAMAGE_PERCENT)));
+	}
+
 	public static final int MARK_MANA_COST = 15;
 	public static final int FIZZLE_MANA_COST = 5;
-	public static final int FIRST_PRESS_CD = 100;            // 5s
-	public static final net.minecraft.util.Identifier HUD_LOCK_TYPE =
-			new net.minecraft.util.Identifier("my_addon", "form_mancianima_hud_lock_type");
-	public static final int SUCCESS_DAMAGE_CD_ADD = 300;     // +15s
+	public static final String SKILL_ID = "ssc_addon:form_familiar_fox_mancianima_contract_mark";
 	public static final int RED_TRIGGER_INTERVAL = 20;       // 1s 触发间隔（防连点升红）
 	public static final double MARK_RANGE = 32.0;
 	public static final double RED_LOCK_RANGE = 24.0;
@@ -59,8 +63,9 @@ public final class MancianimaPrimary {
 	public static final float DAMAGE_CAP = 37.0f;
 	public static final int MANA_REGEN_PAUSE_TICKS = 100;    // 5s
 	private static final net.minecraft.util.Identifier MANA_REGEN_PAUSE_RES =
-			Identifier.of("my_addon", "form_familiar_fox_sp_mana_regen_regen_pause_timer");
-
+			new net.minecraft.util.Identifier("ssc_addon", "form_familiar_fox_sp_mana_regen_regen_pause_timer");
+	// 阶段 5：运行时快照读取（abilities.mancianima_primary；快照未初始化回退默认常量）
+	private static final BalanceReader BAL = new BalanceReader("abilities.mancianima_primary");
 	/** 客户端按键调用的入口。 */
 	public static void execute(ServerPlayerEntity player) {
 		if (!isMancianima(player)) return;
@@ -75,17 +80,18 @@ public final class MancianimaPrimary {
 		// 段 3：已有红标 → 引导 2s 真伤
 		if (mark != null && mark.color == MancianimaMarkManager.MarkColor.RED) {
 			LivingEntity tgt = findLivingByUuid(world, mark.targetUuid);
-			if (tgt == null || !tgt.isAlive()) return;
-			// 阶段冷却：红标刚升级后需等 3s 才能引爆
-			if (now - mark.colorSetTick < MancianimaMarkManager.STAGE_GATE_TICKS) {
-				int secLeft = (int) Math.max(1L, (long) Math.ceil((MancianimaMarkManager.STAGE_GATE_TICKS - (now - mark.colorSetTick)) / 20.0));
+			if (tgt == null || !tgt.isAlive() || DomainManager.blocksTargeting(player, tgt)) return;
+			// 阶段冷却：红标刚升级后需等 3s 才能引爆（读 MarkManager 侧同 scope 参数以保持同一值）
+			int stageGate = MancianimaMarkManager.stageGateTicks();
+			if (now - mark.colorSetTick < stageGate) {
+				int secLeft = (int) Math.max(1L, (long) Math.ceil((stageGate - (now - mark.colorSetTick)) / 20.0));
 				player.sendMessage(Text.translatable("message.ssc_addon.mancianima.primary.stage_locked_seconds", secLeft), true);
 				playMarkFailSound(player);
 				return;
 			}
 			// 不消耗 mana 立即开始引导；CD 在引导成功后加 15s
 			MancianimaMarkManager.CHANNELING.put(player.getUuid(),
-					new MancianimaMarkManager.ChannelState(mark.targetUuid, now + CHANNEL_DAMAGE_TICKS, 1));
+					new MancianimaMarkManager.ChannelState(mark.targetUuid, now + BAL.i("channel_damage_ticks", CHANNEL_DAMAGE_TICKS), 1));
 			player.sendMessage(Text.translatable("message.ssc_addon.mancianima.primary.channeling"), true);
 			// 全场低响蓄力嗡鸣（让第三方有所感知）
 			MancianimaMarkManager.broadcastSoundAtEntity(world, player, SoundEvents.BLOCK_BEACON_POWER_SELECT, 0.6f, 1.5f);
@@ -96,14 +102,15 @@ public final class MancianimaPrimary {
 		}
 
 		// 段 1/2：raycast 找目标
-		LivingEntity target = raycastLiving(player, MARK_RANGE);
+		LivingEntity target = raycastLiving(player, BAL.d("mark_range", MARK_RANGE));
 
 		// 段 2：橙标的同一目标
 		if (mark != null && mark.color == MancianimaMarkManager.MarkColor.ORANGE
 				&& target != null && target.getUuid().equals(mark.targetUuid)) {
-			// 阶段冷却：首次标记后需等 3s 才能升红
-			if (now - mark.colorSetTick < MancianimaMarkManager.STAGE_GATE_TICKS) {
-				int secLeft = (int) Math.max(1L, (long) Math.ceil((MancianimaMarkManager.STAGE_GATE_TICKS - (now - mark.colorSetTick)) / 20.0));
+			// 阶段冷却：首次标记后需等 3s 才能升红（读 MarkManager 侧同 scope 参数以保持同一值）
+			int stageGate = MancianimaMarkManager.stageGateTicks();
+			if (now - mark.colorSetTick < stageGate) {
+				int secLeft = (int) Math.max(1L, (long) Math.ceil((stageGate - (now - mark.colorSetTick)) / 20.0));
 				player.sendMessage(Text.translatable("message.ssc_addon.mancianima.primary.stage_locked_seconds", secLeft), true);
 				playMarkFailSound(player);
 				return;
@@ -135,25 +142,24 @@ public final class MancianimaPrimary {
 
 		// 段 1：标记新目标（或当前没有任何标记）
 		// 检查 CD（如果当前在 CD 中，第一段直接拒绝）
-		int cd = PowerUtils.getResourceValue(player, FormIdentifiers.SP_PRIMARY_CD);
-		if (cd > 0) {
+		if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ready(player, SKILL_ID)) {
 			playMarkFailSound(player);
 			return;
 		}
 
 		if (target == null) {
 			// 无目标 fizzle
+			int fizzleCost = BAL.i("fizzle_mana_cost", FIZZLE_MANA_COST);
 			ManaComponent mana = ManaUtils.getManaComponent(player);
-			if (mana == null || mana.getMana() < FIZZLE_MANA_COST) {
+			if (mana == null || mana.getMana() < fizzleCost) {
 				player.sendMessage(Text.translatable("message.ssc_addon.mancianima.no_mana"), true);
 				playMarkFailSound(player);
 				return;
 			}
-			mana.setMana(mana.getMana() - FIZZLE_MANA_COST);
+			mana.setMana(mana.getMana() - fizzleCost);
 			pauseManaRegen(player);
 			playMarkFailSound(player);
-			PowerUtils.setResourceValueAndSync(player, FormIdentifiers.SP_PRIMARY_CD, FIRST_PRESS_CD);
-			PowerUtils.setResourceValueAndSync(player, HUD_LOCK_TYPE, 1);
+			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.instant(player, SKILL_ID);
 			return;
 		}
 
@@ -166,17 +172,17 @@ public final class MancianimaPrimary {
 		}
 
 		ManaComponent mana = ManaUtils.getManaComponent(player);
-		if (mana == null || mana.getMana() < MARK_MANA_COST) {
+		int markCost = BAL.i("mark_mana_cost", MARK_MANA_COST);
+		if (mana == null || mana.getMana() < markCost) {
 			player.sendMessage(Text.translatable("message.ssc_addon.mancianima.no_mana"), true);
 			playMarkFailSound(player);
 			return;
 		}
-		mana.setMana(mana.getMana() - MARK_MANA_COST);
+		mana.setMana(mana.getMana() - markCost);
 		pauseManaRegen(player);
 
 		MancianimaMarkManager.setMark(player, target, MancianimaMarkManager.MarkColor.YELLOW);
-		PowerUtils.setResourceValueAndSync(player, FormIdentifiers.SP_PRIMARY_CD, FIRST_PRESS_CD);
-		PowerUtils.setResourceValueAndSync(player, HUD_LOCK_TYPE, 1);
+		net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.instant(player, SKILL_ID);
 
 		// 标记成功 - 仅 marker 自己能听到的反馈音（多层叠加，增强可辨识度）
 		MancianimaMarkManager.playSoundToPlayer(player, SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 1.6f);
@@ -192,26 +198,27 @@ public final class MancianimaPrimary {
 
 	/** 由 MancianimaMarkManager 引导 tick 末尾调用：执行真伤与爆炸特效。 */
 	public static void executeChannelComplete(ServerPlayerEntity marker, LivingEntity target) {
-		if (target == null || !target.isAlive()) return;
+		if (target == null || !target.isAlive() || WhitelistUtils.isProtected(marker, target) || DomainManager.blocksTargeting(marker, target)) return;
 		ServerWorld world = (ServerWorld) marker.getWorld();
 		// 真伤计算
-		float dmg = (float) Math.max(DAMAGE_MIN, Math.min(DAMAGE_CAP, target.getHealth() * DAMAGE_PERCENT));
+		float remainingHealth = target.getHealth();
+		float dmg = channelDamage(marker, target, remainingHealth);
 		// 伤害归属：使用 indirectMagic 以 marker 为攻击者（生物会什7并带 tag bypasses_armor不被护甲减免）
 		DamageSource src = world.getDamageSources().indirectMagic(marker, marker);
 		target.damage(src, dmg);
 
 		// AOE：以 target 为中心 3 格半径内的其他生物受到 50% 伤害（跳过 marker 自己 + 主目标 + 白名单）
-		float aoeDmg = dmg * 0.5f;
 		double aoeRadius = 3.0;
 		Box aoeBox = new Box(
 				target.getX() - aoeRadius, target.getY() - aoeRadius, target.getZ() - aoeRadius,
 				target.getX() + aoeRadius, target.getY() + aoeRadius, target.getZ() + aoeRadius);
-		for (Entity e : world.getOtherEntities((Entity) null, aoeBox, EntityPredicates.EXCEPT_SPECTATOR)) {
+		for (Entity e : world.getOtherEntities(null, aoeBox, EntityPredicates.EXCEPT_SPECTATOR)) {
 			if (!(e instanceof LivingEntity le) || !le.isAlive()) continue;
 			if (le == target || le == marker) continue;
 			if (e.squaredDistanceTo(target) > aoeRadius * aoeRadius) continue;
 			if (WhitelistUtils.isProtected(marker, le)) continue;
-			le.damage(src, aoeDmg);
+			// Per-recipient cap: an NPC primary target never increases the player splash.
+			le.damage(src, channelDamage(marker, le, remainingHealth) * 0.5f);
 		}
 
 		// 爆炸视觉（不造成实际伤害）
@@ -231,17 +238,17 @@ public final class MancianimaPrimary {
 			world.spawnParticles(ParticleTypes.LARGE_SMOKE, px, cy - 0.5, pz, 1, 0, 0.1, 0, 0);
 			world.spawnParticles(ParticleTypes.FLAME, px, cy, pz, 1, 0, 0.05, 0, 0);
 		}
-		world.playSound(null, target.getX(), target.getY(), target.getZ(),
+		AddonSoundRange.play(world, null, target.getX(), target.getY(), target.getZ(),
 				SoundEvents.ENTITY_GENERIC_EXPLODE, SoundCategory.PLAYERS, 1.0f, 1.0f);
-		world.playSound(null, target.getX(), target.getY(), target.getZ(),
+		AddonSoundRange.play(world, null, target.getX(), target.getY(), target.getZ(),
 				SoundEvents.ENTITY_WITHER_BREAK_BLOCK, SoundCategory.PLAYERS, 0.8f, 0.8f);
 		// 龙振翅音效：以 marker 为中心广播，渲染“斩杀”气氛
-		world.playSound(null, marker.getX(), marker.getY(), marker.getZ(),
+		AddonSoundRange.play(world, null, marker.getX(), marker.getY(), marker.getZ(),
 				SoundEvents.ENTITY_ENDER_DRAGON_FLAP, SoundCategory.PLAYERS, 1.2f, 0.8f);
 		// 成功 CD +15s
-		int cur = PowerUtils.getResourceValue(marker, FormIdentifiers.SP_PRIMARY_CD);
-		PowerUtils.setResourceValueAndSync(marker, FormIdentifiers.SP_PRIMARY_CD, cur + SUCCESS_DAMAGE_CD_ADD);
-		PowerUtils.setResourceValueAndSync(marker, HUD_LOCK_TYPE, 0);
+		net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.force(marker, SKILL_ID,
+				net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.remaining(marker, SKILL_ID)
+						+ net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.extra(marker, SKILL_ID, "channel_success"));
 		// 斩杀完成：补满 mana 能量
 		ManaUtils.setPlayerMana(marker, ManaUtils.getPlayerMaxMana(marker));
 		// 红标使命达成 → 清除（已造成伤害，进入下一轮）
@@ -256,7 +263,7 @@ public final class MancianimaPrimary {
 	}
 
 	private static void pauseManaRegen(ServerPlayerEntity player) {
-		PowerUtils.setResourceValueAndSync(player, MANA_REGEN_PAUSE_RES, MANA_REGEN_PAUSE_TICKS);
+		PowerUtils.setResourceValueAndSync(player, MANA_REGEN_PAUSE_RES, BAL.i("mana_regen_pause_ticks", MANA_REGEN_PAUSE_TICKS));
 	}
 
 	/** 标记失败提示音（仅 marker 自己听到，统一格式） */
@@ -284,6 +291,7 @@ public final class MancianimaPrimary {
 
 		for (Entity e : world.getOtherEntities(player, searchBox, EntityPredicates.EXCEPT_SPECTATOR)) {
 			if (!(e instanceof LivingEntity le) || !le.isAlive()) continue;
+			if (DomainManager.blocksTargeting(player, le)) continue;
 
 			// 取实体中点
 			Vec3d entityCenter = le.getPos().add(0, le.getHeight() / 2.0, 0);

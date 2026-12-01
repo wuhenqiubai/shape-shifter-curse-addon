@@ -19,6 +19,13 @@ public final class PocketSpaceSpell extends Spell {
 	}
 
 	@Override
+	public net.minecraft.text.Text getCastFailureMessage(ServerPlayerEntity caster) {
+		if (net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyEffects.teleportBlocked(caster))
+            return net.minecraft.text.Text.translatable("message.ssc_addon.anomaly.teleport_blocked");
+		return net.minecraft.text.Text.translatable("message.ssc_addon.pocket_space.unavailable");
+	}
+
+	@Override
 	public boolean prepareScroll(ServerPlayerEntity caster, ItemStack scroll) {
 		if (!canCast(caster) || PocketSpaceStorage.bind(caster.getServer(), scroll) == null) {
 			PocketSpaceManager.message(caster, "unavailable");
@@ -47,9 +54,4 @@ public final class PocketSpaceSpell extends Spell {
 		PocketSpaceManager.enterNow(caster, scroll.getNbt().getUuid(PocketSpaceStorage.SCROLL_ID));
 	}
 
-	@Override
-	public String getInBookTooltipKey() { return "item.ssc_addon.magic_scroll.tip_in_book_pocket"; }
-
-	@Override
-	public String getSoloTooltipKey() { return "item.ssc_addon.magic_scroll.tip_solo_pocket"; }
 }

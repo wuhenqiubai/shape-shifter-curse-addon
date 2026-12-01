@@ -1,54 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
-import net.minecraft.block.AbstractPressurePlateBlock;
-import net.minecraft.block.AbstractRailBlock;
-import net.minecraft.block.AbstractRedstoneGateBlock;
-import net.minecraft.block.AnvilBlock;
-import net.minecraft.block.BedBlock;
-import net.minecraft.block.BeehiveBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockEntityProvider;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.ButtonBlock;
-import net.minecraft.block.CartographyTableBlock;
-import net.minecraft.block.ChainBlock;
-import net.minecraft.block.CommandBlock;
-import net.minecraft.block.ComposterBlock;
-import net.minecraft.block.CraftingTableBlock;
-import net.minecraft.block.DirtPathBlock;
-import net.minecraft.block.DoorBlock;
-import net.minecraft.block.FarmlandBlock;
-import net.minecraft.block.FenceBlock;
-import net.minecraft.block.FenceGateBlock;
-import net.minecraft.block.FletchingTableBlock;
-import net.minecraft.block.GrindstoneBlock;
-import net.minecraft.block.JigsawBlock;
-import net.minecraft.block.LecternBlock;
-import net.minecraft.block.LeverBlock;
-import net.minecraft.block.LightningRodBlock;
-import net.minecraft.block.LoomBlock;
-import net.minecraft.block.NoteBlock;
-import net.minecraft.block.ObserverBlock;
-import net.minecraft.block.PaneBlock;
-import net.minecraft.block.PistonBlock;
-import net.minecraft.block.PistonExtensionBlock;
-import net.minecraft.block.PistonHeadBlock;
-import net.minecraft.block.RedstoneBlock;
-import net.minecraft.block.RedstoneTorchBlock;
-import net.minecraft.block.RedstoneWireBlock;
-import net.minecraft.block.RespawnAnchorBlock;
-import net.minecraft.block.SlabBlock;
-import net.minecraft.block.SmithingTableBlock;
-import net.minecraft.block.SnowBlock;
-import net.minecraft.block.StairsBlock;
-import net.minecraft.block.StonecutterBlock;
-import net.minecraft.block.StructureBlock;
-import net.minecraft.block.TargetBlock;
-import net.minecraft.block.TrapdoorBlock;
-import net.minecraft.block.TripwireBlock;
-import net.minecraft.block.TripwireHookBlock;
-import net.minecraft.block.WallBlock;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.minecraft.block.*;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
@@ -56,18 +9,21 @@ import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.scoreboard.Scoreboard;
-import net.minecraft.scoreboard.Team;
+import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.state.property.Properties;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
+import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.text.Text;
 import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
@@ -95,6 +51,7 @@ public class AnubisWolfSpDeathDomain {
 	private static final int DOMAIN_RADIUS = 24;
 
 	// ==================== 常量 ====================
+	// 以下常量均为默认值；运行时从 balance 快照读取（scope：abilities.anubis_death_domain）
 	/**
 	 * 领域上下高度差（格）
 	 */
@@ -119,14 +76,7 @@ public class AnubisWolfSpDeathDomain {
 	 * 血量减少百分比
 	 */
 	private static final double HEALTH_REDUCTION = 0.15;
-	/**
-	 * CD时间（tick）
-	 */
-	private static final int COOLDOWN_TICKS = 1000; // 50秒
-	/**
-	 * 惩罚性CD时间（tick）
-	 */
-	private static final int PENALTY_COOLDOWN_TICKS = 200; // 10秒
+	// CD（正常/惩罚）已由统一冷却服务 SkillCooldowns + power JSON 配置管理，原常量已删
 	/**
 	 * 增强领域最大半径（格）
 	 */
@@ -152,14 +102,20 @@ public class AnubisWolfSpDeathDomain {
 	/**
 	 * 血量减少修饰符UUID
 	 */
-	private static final Identifier HEALTH_MODIFIER_UUID = Identifier.of("a7b3c4d5-e6f7-4a8b-9c0d-1e2f3a4b5c6d");
+	private static final UUID HEALTH_MODIFIER_UUID = UUID.fromString("a7b3c4d5-e6f7-4a8b-9c0d-1e2f3a4b5c6d");
 	/**
 	 * 充能减速修饰符UUID
 	 */
-	private static final Identifier CHARGE_SLOW_UUID = Identifier.of("b8c4d5e6-f7a8-4b9c-0d1e-2f3a4b5c6d7e");
+	private static final UUID CHARGE_SLOW_UUID = UUID.fromString("b8c4d5e6-f7a8-4b9c-0d1e-2f3a4b5c6d7e");
 	// ==================== 状态追踪 ====================
 	private static final ConcurrentHashMap<UUID, DomainData> ACTIVE_DOMAINS = new ConcurrentHashMap<>();
+	/** 统一冷却服务的稳定技能 ID（= power 注册路径）。 */
+	private static final String SKILL_ID = "ssc_addon:form_anubis_wolf_sp_death_domain";
+	// COOLDOWN_PLAYERS 已由统一服务 SkillCastManager 接管（写入已移除；clearPlayer/clearCooldowns 仍引用此表作兜底清理，字段在用）
 	private static final ConcurrentHashMap<UUID, Long> COOLDOWN_PLAYERS = new ConcurrentHashMap<>();
+
+	// 阶段 5：服务端权威快照读取（快照未初始化回退默认常量）
+	private static final BalanceReader BAL = new BalanceReader("abilities.anubis_death_domain");
 
 	private AnubisWolfSpDeathDomain() {
 	}
@@ -168,27 +124,24 @@ public class AnubisWolfSpDeathDomain {
 	 * 玩家按下技能键触发
 	 */
 	public static boolean execute(ServerPlayerEntity player) {
-		// CD检查（使用服务端tick，保证多人一致性）
-		long currentTick = player.getWorld().getTime();
-		Long cdEndTick = COOLDOWN_PLAYERS.get(player.getUuid());
-		if (cdEndTick != null && currentTick < cdEndTick) {
-			return false;
-		}
-
-		// 重复释放检查
+		// 重复释放检查（CD 门禁已由 power 层 begin 统一拦截，修 P1-1：去掉内部二次 canBegin 防自锁）
 		if (ACTIVE_DOMAINS.containsKey(player.getUuid())) {
 			return false;
 		}
+		if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.begin(player, SKILL_ID)) return false;
 
 		// 直接开始蓄力，不做前置检查
 		// 创建领域数据
 		BlockPos center = player.getBlockPos();
 		ServerWorld serverWorld = (ServerWorld) player.getWorld();
 		DomainData data = new DomainData(serverWorld, center, (int) player.getY());
+        data.castId = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID);
 
 // 检查灵魂能量是否满：满则进入增强模式并消耗能量
 		if (AnubisWolfSpSoulEnergy.isFullEnergy(player)) {
 			data.enhanced = true;
+			data.summonCooldownTicks = captureSummonCooldown(player);
+			data.soulEnergySpent = AnubisWolfSpSoulEnergy.getEnergy(player);
 			AnubisWolfSpSoulEnergy.consumeEnergy(player);
 			LOGGER.info("[DeathDomain] ENHANCED mode activated for player={}", player.getName().getString());
 		}
@@ -202,9 +155,9 @@ public class AnubisWolfSpDeathDomain {
 		applyChargeSlow(player);
 
 		// 充能开始音效：灵魂沙谷吸引 + 幽灵低吟
-		player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
+		AddonSoundRange.play(player.getWorld(), null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.BLOCK_SOUL_SAND_PLACE, SoundCategory.PLAYERS, 1.5f, 0.5f);
-		player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
+		AddonSoundRange.play(player.getWorld(), null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.ENTITY_WITHER_AMBIENT, SoundCategory.PLAYERS, 1.0f, 0.6f);
 
 		return true;
@@ -216,14 +169,26 @@ public class AnubisWolfSpDeathDomain {
 	public static void tick(ServerPlayerEntity player) {
 		DomainData data = ACTIVE_DOMAINS.get(player.getUuid());
 		if (data == null) return;
+		if ((data.phase == Phase.CHARGING || data.phase == Phase.OPENING) && (!player.isAlive()
+				|| net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID) != data.castId
+				|| net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.spec(player, SKILL_ID) == null)) {
+			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(player, SKILL_ID, data.castId);
+			clearPlayer(player);
+			return;
+		}
 
-		if (!(player.getWorld() instanceof ServerWorld serverWorld)) return;
+        if (player.getWorld() != data.world || !player.isAlive()) {
+            net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(player, SKILL_ID, data.castId);
+            clearPlayer(player);
+            return;
+        }
+        ServerWorld serverWorld = data.world;
 
 		data.ticksElapsed++;
 
 		switch (data.phase) {
 			case CHARGING -> tickCharging(player, serverWorld, data);
-			case EXPANDING -> tickExpanding(player, serverWorld, data);
+			case OPENING, EXPANDING -> tickExpanding(player, serverWorld, data);
 			case SUSTAINING -> tickSustaining(player, serverWorld, data);
 			case RETRACTING -> tickRetracting(player, serverWorld, data);
 			// CLEANUP 阶段由 tickCleanup() 在服务器线程上单独处理方块还原，此处无需操作
@@ -233,13 +198,20 @@ public class AnubisWolfSpDeathDomain {
 
 	// ==================== 公开接口 ====================
 
+	/** Called before vanilla saves the disconnecting player's coordinates. */
+	public static void restoreOnDisconnect(ServerPlayerEntity player) {
+		clearPlayer(player);
+		var data = ACTIVE_DOMAINS.get(player.getUuid());
+		if (data != null && data.phase == Phase.CLEANUP) {
+			restoreAllBlocks(data.world, data);
+			cleanupDebuffs(data.world, data, player);
+			ACTIVE_DOMAINS.remove(player.getUuid(), data);
+		}
+	}
+
 	/**
-	 * 玩家断线/死亡时清理，还原所有已转化方块
-	 * <p>
-	 * 玩家断线时清理玩家特有状态（CD、减速修饰符）
-	 * 不在此处做方块还原，因为DISCONNECT事件在Netty IO线程上触发，
-	 * world.setBlockState()不是线程安全的。
-	 * 方块还原由 tickCleanup()（服务器线程）或 forceRestoreAll()（SERVER_STOPPING）处理。
+	 * 清理玩家技能状态，并标记领域等待服务端还原。断线时 restoreOnDisconnect
+	 * 在玩家位置存盘前完成还原，其他中断由 tickCleanup 处理。
 	 */
 	public static void clearPlayer(ServerPlayerEntity player) {
 		UUID uuid = player.getUuid();
@@ -247,6 +219,9 @@ public class AnubisWolfSpDeathDomain {
 				player.getName().getString(), uuid, ACTIVE_DOMAINS.size(), ACTIVE_DOMAINS.containsKey(uuid));
 		DomainData data = ACTIVE_DOMAINS.get(uuid);
 		if (data != null) {
+            stopDomainVisuals(data);
+            updateOutlines(player, data, Set.of());
+            net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(player, SKILL_ID, data.castId);
 			// 只清理玩家特有状态，不移除ACTIVE_DOMAINS中的数据
 			if (data.phase == Phase.CHARGING) {
 				removeChargeSlow(player);
@@ -261,13 +236,35 @@ public class AnubisWolfSpDeathDomain {
 		COOLDOWN_PLAYERS.remove(uuid);
 	}
 
+	/** 清空 CD 表并同步在线玩家的 SP_PRIMARY_CD 资源条为 0（2026-09-27 审计修复）：
+	 * 仅清 COOLDOWN_PLAYERS 不清 Apoli 资源，reload/停服后玩家会看到残留 CD 条却可立即重放
+	 * （表现不一致）。此处与写入处（tickCharging 设 CD）用同款资源 ID 与工具方法；
+	 * 离线玩家无法同步，资源条由 Apoli 自身过期机制自然归零，无需处理。 */
+	private static void clearCooldowns(net.minecraft.server.MinecraftServer server) {
+		// 有服务器引用才逐个同步（server==null 时无在线玩家可查，只清表）
+		if (server != null) {
+			for (UUID uuid : COOLDOWN_PLAYERS.keySet()) {
+				ServerPlayerEntity player = server.getPlayerManager().getPlayer(uuid);
+				if (player != null) {
+					PowerUtils.setResourceValueAndSync(player, FormIdentifiers.SP_PRIMARY_CD, 0);
+				}
+			}
+		}
+		COOLDOWN_PLAYERS.clear();
+	}
+
 	/**
 	 * 清除所有领域数据和冷却状态
 	 * 用于服务器关闭时清理所有玩家状态
 	 */
 	public static void clearAll() {
+		// 先清 CD（clearCooldowns 内部已同步在线玩家资源条并清表；须在 ACTIVE_DOMAINS 清空前取 server）
+		clearCooldowns(findServer());
+		ACTIVE_DOMAINS.forEach((owner, data) -> {
+			stopDomainVisuals(data);
+			updateOutlines(data.world.getServer().getPlayerManager().getPlayer(owner), data, Set.of());
+		});
 		ACTIVE_DOMAINS.clear();
-		COOLDOWN_PLAYERS.clear();
 	}
 
 	/**
@@ -280,11 +277,12 @@ public class AnubisWolfSpDeathDomain {
 			Map.Entry<UUID, DomainData> entry = it.next();
 			DomainData data = entry.getValue();
 			if (data.phase == Phase.CLEANUP && data.world != null) {
+				stopDomainVisuals(data);
 				int totalBlocks = data.changedBlocksByDistance.values().stream().mapToInt(Map::size).sum();
 				LOGGER.info("[DeathDomain] tickCleanup: restoring uuid={}, totalBlocks={}, world={}",
 						entry.getKey(), totalBlocks, data.world.getRegistryKey().getValue());
 				restoreAllBlocks(data.world, data);
-				cleanupDebuffs(data.world, data);
+				cleanupDebuffs(data.world, data, data.world.getServer().getPlayerManager().getPlayer(entry.getKey()));
 				it.remove();
 				LOGGER.info("[DeathDomain] tickCleanup: restoration completed");
 			}
@@ -318,13 +316,21 @@ public class AnubisWolfSpDeathDomain {
 		if (data.phase != Phase.EXPANDING && data.phase != Phase.SUSTAINING) return false;
 		double dx = pos.getX() - data.center.getX();
 		double dz = pos.getZ() - data.center.getZ();
-		double radius = data.enhanced ? ENHANCED_DOMAIN_RADIUS : DOMAIN_RADIUS;
+		double radius = data.enhanced ? BAL.i("enhanced_domain_radius", ENHANCED_DOMAIN_RADIUS) : BAL.i("domain_radius", DOMAIN_RADIUS);
 		return dx * dx + dz * dz <= radius * radius;
 	}
 
-	/**
-	 * 检查玩家的死亡领域是否为增强模式
-	 */
+	/** PvE combat follows the existing domain's world, actual expansion/retraction radius and height. */
+	public static boolean containsForNpcCombat(ServerPlayerEntity player, LivingEntity target) {
+		DomainData data = ACTIVE_DOMAINS.get(player.getUuid());
+		if (data == null || data.world != target.getWorld() || data.currentRadius <= 0
+				|| data.phase == Phase.CHARGING || data.phase == Phase.CLEANUP) return false;
+		double dx = target.getX() - data.center.getX(), dz = target.getZ() - data.center.getZ();
+		return dx * dx + dz * dz <= data.currentRadius * data.currentRadius
+				&& Math.abs(target.getY() - data.centerY) <= BAL.i("domain_height", DOMAIN_HEIGHT);
+	}
+
+	/** 检查玩家的死亡领域是否为增强模式。 */
 	public static boolean isEnhancedDomain(UUID playerUuid) {
 		DomainData data = ACTIVE_DOMAINS.get(playerUuid);
 		return data != null && data.enhanced;
@@ -334,10 +340,14 @@ public class AnubisWolfSpDeathDomain {
 	 * 服务器关闭或玩家变更形态时，强制还原所有领域
 	 * 每个领域使用自身存储的世界引用，确保还原到正确的维度
 	 */
-	public static void forceRestoreAll() {
+	public static void forceRestoreAll() { forceRestoreAll(false); }
+
+    /** A data reload restores world edits but must not grant a free cooldown reset. */
+    public static void forceRestoreAll(boolean preserveCooldowns) {
 		LOGGER.info("[DeathDomain] forceRestoreAll called, ACTIVE_DOMAINS size={}", ACTIVE_DOMAINS.size());
 		for (Map.Entry<UUID, DomainData> entry : ACTIVE_DOMAINS.entrySet()) {
 			DomainData data = entry.getValue();
+			stopDomainVisuals(data);
 			int totalBlocks = 0;
 			for (Map<BlockPos, BlockState> m : data.changedBlocksByDistance.values()) {
 				totalBlocks += m.size();
@@ -345,21 +355,36 @@ public class AnubisWolfSpDeathDomain {
 			LOGGER.info("[DeathDomain] forceRestoreAll: uuid={}, phase={}, world={}, totalBlocks={}",
 					entry.getKey(), data.phase, data.world != null ? data.world.getRegistryKey().getValue() : "NULL", totalBlocks);
 			if (data.world != null) {
+                var manager = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager.get(data.world);
+                var cast = manager.control(entry.getKey(), SKILL_ID);
+                if (cast != null && cast.castId == data.castId) {
+                    manager.interrupt(data.castId, data.world.getServer().getOverworld().getTime());
+                }
 				restoreAllBlocks(data.world, data);
-				cleanupDebuffs(data.world, data);
+				cleanupDebuffs(data.world, data, data.world.getServer().getPlayerManager().getPlayer(entry.getKey()));
 				// 修复：移除在线玩家的 CHARGE_SLOW 修饰符，避免 reload 后 70% 减速永久挂着
 				if (data.phase == Phase.CHARGING) {
-					net.minecraft.entity.player.PlayerEntity playerEntity = data.world.getPlayerByUuid(entry.getKey());
+					net.minecraft.entity.player.PlayerEntity playerEntity = data.world.getServer().getPlayerManager().getPlayer(entry.getKey());
 					if (playerEntity instanceof ServerPlayerEntity sp) {
 						removeChargeSlow(sp);
 					}
 				}
 			}
 		}
+		// 先取服务器引用（ACTIVE_DOMAINS 清空后无从获取），再还原/清空
+		net.minecraft.server.MinecraftServer server = findServer();
 		ACTIVE_DOMAINS.clear();
-		// 修复：同步清理 CD 表，否则 reload 后旧 CD 仍生效
-		COOLDOWN_PLAYERS.clear();
+		// 修复：同步清理 CD 表，否则 reload 后旧 CD 仍生效；同步在线玩家 CD 资源条为 0
+		if (!preserveCooldowns) clearCooldowns(server);
 		LOGGER.info("[DeathDomain] forceRestoreAll completed");
+	}
+
+	/** 从任一活跃领域的世界取服务器引用（领域均无世界引用时返回 null，CD 只能清表）。 */
+	private static net.minecraft.server.MinecraftServer findServer() {
+		for (DomainData data : ACTIVE_DOMAINS.values()) {
+			if (data.world != null) return data.world.getServer();
+		}
+		return null;
 	}
 
 	/**
@@ -387,7 +412,7 @@ public class AnubisWolfSpDeathDomain {
 	 * 充能阶段：普通2秒/增强1秒，期间减速70%
 	 */
 	private static void tickCharging(ServerPlayerEntity player, ServerWorld world, DomainData data) {
-		int chargeTicks = data.enhanced ? ENHANCED_CHARGE_TICKS : CHARGE_TICKS;
+		int chargeTicks = data.enhanced ? BAL.i("enhanced_charge_ticks", ENHANCED_CHARGE_TICKS) : BAL.i("charge_ticks", CHARGE_TICKS);
 
 // 充能粒子效果：灵魂粒子围绕玩家旋转上升；网络优化：隔 tick 发送（count=0 单粒包，粒子寿命长靠存活衔接，包率 -50%）
                 if (data.ticksElapsed % 2 == 0) {
@@ -399,16 +424,16 @@ public class AnubisWolfSpDeathDomain {
                         double px = player.getX() + Math.cos(a) * radius;
                         double pz = player.getZ() + Math.sin(a) * radius;
                         double py = player.getY() + 0.5 + data.ticksElapsed * 0.025;
-                        ParticleUtils.spawnParticles(world, ParticleTypes.SOUL, px, py, pz, 1, 0, 0.05, 0, 0.01);
+                        ParticleUtils.spawnDecorationParticles(world, player, ParticleTypes.SOUL, px, py, pz, 1, 0, 0.05, 0, 0.01);
                         if (data.enhanced) {
-                                ParticleUtils.spawnParticles(world, ParticleTypes.SOUL_FIRE_FLAME, px, py, pz, 1, 0, 0.08, 0, 0.02);
+                                ParticleUtils.spawnDecorationParticles(world, player, ParticleTypes.SOUL_FIRE_FLAME, px, py, pz, 1, 0, 0.08, 0, 0.02);
                         }
                 }
 		}
 
 		// 心跳音效（每10tick一次）
 		if (data.ticksElapsed % 10 == 0) {
-			player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
+			AddonSoundRange.play(player.getWorld(), null, player.getX(), player.getY(), player.getZ(),
 					SoundEvents.ENTITY_WITHER_HURT, SoundCategory.PLAYERS, 0.8f, 0.5f + data.ticksElapsed * 0.01f);
 		}
 
@@ -418,45 +443,51 @@ public class AnubisWolfSpDeathDomain {
 
 			// 检查脚下是否有可转化方块
 			if (!hasConvertibleBlocksBelow(player)) {
-				// 释放失败：播放失败音效，进入惩罚性CD
-				player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
-						SoundEvents.BLOCK_SOUL_SAND_BREAK, SoundCategory.PLAYERS, 1.0f, 1.5f);
-				COOLDOWN_PLAYERS.put(player.getUuid(), player.getWorld().getTime() + PENALTY_COOLDOWN_TICKS);
-				PowerUtils.setResourceValueAndSync(player, FormIdentifiers.SP_PRIMARY_CD, PENALTY_COOLDOWN_TICKS);
+				// 释放失败：播放失败音效，按 fail_cooldown 结算（统一服务，不再写 COOLDOWN_PLAYERS）
+				AddonSoundRange.play(player.getWorld(), null, player.getX(), player.getY(), player.getZ(),
+					SoundEvents.BLOCK_SOUL_SAND_BREAK, SoundCategory.PLAYERS, 1.0f, 1.5f);
+				net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.failed(player, SKILL_ID, data.castId);
 				ACTIVE_DOMAINS.remove(player.getUuid());
 				return;
 			}
 
-			// 释放成功：设置正常CD，进入延展阶段
-			COOLDOWN_PLAYERS.put(player.getUuid(), player.getWorld().getTime() + COOLDOWN_TICKS);
-			PowerUtils.setResourceValueAndSync(player, FormIdentifiers.SP_PRIMARY_CD, COOLDOWN_TICKS);
-
-			// 更新领域中心为充能完成时的位置
 			data.center = player.getBlockPos();
 			data.centerY = (int) player.getY();
-			data.phase = Phase.EXPANDING;
 			data.ticksElapsed = 0;
 			data.currentRadius = 0;
+			if (data.enhanced) data.phase = Phase.OPENING;
+			else releaseDomain(player, data);
+		}
+	}
 
-			// 释放音效：低沉爆发 + 灵魂回声
-			player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
-					SoundEvents.ENTITY_WITHER_SHOOT, SoundCategory.PLAYERS, 0.7f, 0.4f);
-			player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
-					SoundEvents.ENTITY_WITHER_DEATH, SoundCategory.PLAYERS, 0.5f, 0.5f);
+	private static void releaseDomain(ServerPlayerEntity player, DomainData data) {
+		SkillCooldowns.released(player, SKILL_ID, data.castId);
+		data.phase = Phase.EXPANDING;
+		AddonSoundRange.play(player.getWorld(), null, player.getX(), player.getY(), player.getZ(),
+				SoundEvents.ENTITY_WITHER_SHOOT, SoundCategory.PLAYERS, 0.7f, 0.4f);
+		AddonSoundRange.play(player.getWorld(), null, player.getX(), player.getY(), player.getZ(),
+				SoundEvents.ENTITY_WITHER_DEATH, SoundCategory.PLAYERS, 0.5f, 0.5f);
 
-			// 增强模式：自动召唤冥狼（饰品增加2只），并立即让召唤技能也进入CD
-			if (data.enhanced) {
-				int summonCount = ENHANCED_AUTO_SUMMON_COUNT;
-				if (AnubisWolfSpSummonWolves.hasTrinketEquipped(player)) {
-					summonCount += 2;
-				}
-				AnubisWolfSpSummonWolves.autoSummonForEnhancedDomain(player, summonCount);
-				PowerUtils.setResourceValueAndSync(player, FormIdentifiers.SP_SECONDARY_CD,
-						AnubisWolfSpSummonWolves.getCooldownTicks());
-				// 增强模式额外音效
-				player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
-						SoundEvents.ENTITY_WITHER_SPAWN, SoundCategory.PLAYERS, 0.8f, 0.8f);
-			}
+		if (data.enhanced) {
+			int summonCount = BAL.i("enhanced_auto_summon_count", ENHANCED_AUTO_SUMMON_COUNT);
+			if (AnubisWolfSpSummonWolves.hasTrinketEquipped(player)) summonCount += 2;
+			AnubisWolfSpSummonWolves.autoSummonForEnhancedDomain(player, summonCount);
+			applySummonCooldown(player, data);
+			AddonSoundRange.play(player.getWorld(), null, player.getX(), player.getY(), player.getZ(),
+					SoundEvents.ENTITY_WITHER_SPAWN, SoundCategory.PLAYERS, 0.8f, 0.8f);
+		}
+	}
+
+	private static Integer captureSummonCooldown(ServerPlayerEntity player) {
+		var spec = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.spec(player, AnubisWolfSpSummonWolves.SKILL_ID);
+		return spec == null ? null : spec.cooldown();
+	}
+
+	private static void applySummonCooldown(ServerPlayerEntity player, DomainData data) {
+		// 使用起手配置；缺配置时保留已有 CD，显式配置 0 仍按 0 结算。
+		if (data.summonCooldownTicks != null) {
+			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.force(player, AnubisWolfSpSummonWolves.SKILL_ID,
+					data.summonCooldownTicks);
 		}
 	}
 
@@ -466,30 +497,34 @@ public class AnubisWolfSpDeathDomain {
 	 * 延展阶段：以5格/秒速度从中心向外扩散灵魂沙
 	 */
 	private static void tickExpanding(ServerPlayerEntity player, ServerWorld world, DomainData data) {
-		// 首次进入延展阶段时创建发光 team（把 SP阿努比斯加入）
-		ensureGlowTeam(world, player, data);
-		int maxRadius = data.enhanced ? ENHANCED_DOMAIN_RADIUS : DOMAIN_RADIUS;
-		double prevRadius = data.currentRadius;
-		data.currentRadius += EXPAND_SPEED;
-
-		if (data.currentRadius > maxRadius) {
-			data.currentRadius = maxRadius;
+		int maxRadius = data.enhanced ? BAL.i("enhanced_domain_radius", ENHANCED_DOMAIN_RADIUS) : BAL.i("domain_radius", DOMAIN_RADIUS);
+		double nextRadius = Math.min(data.currentRadius + EXPAND_SPEED, maxRadius);
+		boolean recorded = convertBlocksInRing(world, data, (int) Math.floor(data.currentRadius), (int) Math.ceil(nextRadius));
+		if (!recorded && data.enhanced) {
+			if (data.phase == Phase.OPENING) {
+				SkillCooldowns.aborted(player, SKILL_ID, data.castId);
+				ACTIVE_DOMAINS.remove(player.getUuid(), data);
+				AnubisWolfSpSoulEnergy.addEnergy(player, data.soulEnergySpent);
+				player.sendMessage(Text.translatable("message.ssc_addon.death_domain.open_failed"), true);
+			} else {
+				data.phase = Phase.RETRACTING;
+				data.ticksElapsed = 0;
+				player.sendMessage(Text.translatable("message.ssc_addon.death_domain.expansion_failed"), true);
+			}
+			return;
 		}
-
-		// 转化半径range内的方块
-		int prevR = (int) Math.floor(prevRadius);
-		int currR = (int) Math.ceil(data.currentRadius);
-		convertBlocksInRing(world, data, prevR, currR);
+		data.currentRadius = nextRadius;
+		if (data.phase == Phase.OPENING) releaseDomain(player, data);
 
 		// 对范围内踩在灵魂沙上的生物施加debuff（每tick检查）
 		tickAreaDebuffs(player, world, data);
 
 		// 延展粒子效果：边缘灵魂粒子环
-		spawnEdgeParticles(world, data);
+		touchEdgeVisual(player, world, data);
 
 		// 延展音效（每5tick一次沙砾滑动声）
 		if (data.ticksElapsed % 5 == 0) {
-			player.getWorld().playSound(null, data.center.getX() + 0.5, data.centerY, data.center.getZ() + 0.5,
+			AddonSoundRange.play(player.getWorld(), null, data.center.getX() + 0.5, data.centerY, data.center.getZ() + 0.5,
 					SoundEvents.BLOCK_SOUL_SAND_STEP, SoundCategory.BLOCKS, 0.6f, 0.7f);
 		}
 
@@ -498,7 +533,7 @@ public class AnubisWolfSpDeathDomain {
 			data.ticksElapsed = 0;
 
 			// 完全展开音效
-			player.getWorld().playSound(null, data.center.getX() + 0.5, data.centerY, data.center.getZ() + 0.5,
+			AddonSoundRange.play(player.getWorld(), null, data.center.getX() + 0.5, data.centerY, data.center.getZ() + 0.5,
 					SoundEvents.ENTITY_WITHER_AMBIENT, SoundCategory.PLAYERS, 0.5f, 0.3f);
 		}
 
@@ -506,25 +541,23 @@ public class AnubisWolfSpDeathDomain {
 	}
 
 	/**
-	 * 维持阶段：普通15秒/增强20秒
+	 * 维持阶段：普通15秒/增强25秒
 	 */
 	private static void tickSustaining(ServerPlayerEntity player, ServerWorld world, DomainData data) {
-		int duration = data.enhanced ? ENHANCED_DOMAIN_DURATION : DOMAIN_DURATION;
-		int maxRadius = data.enhanced ? ENHANCED_DOMAIN_RADIUS : DOMAIN_RADIUS;
+		int duration = data.enhanced ? BAL.i("enhanced_domain_duration", ENHANCED_DOMAIN_DURATION) : BAL.i("domain_duration", DOMAIN_DURATION);
+		int maxRadius = data.enhanced ? BAL.i("enhanced_domain_radius", ENHANCED_DOMAIN_RADIUS) : BAL.i("domain_radius", DOMAIN_RADIUS);
 
 		// 持续检查范围内踩在灵魂沙上的生物，施加/移除debuff
 		if (data.ticksElapsed % 10 == 0) {
 			tickAreaDebuffs(player, world, data);
 		}
 
-		// 环境粒子效果（每5tick）
-		if (data.ticksElapsed % 5 == 0) {
-			spawnAmbientParticles(world, data);
-		}
+		// Keep this scene alive between waves so late observers receive the current phase.
+		touchAmbientVisual(player, world, data, maxRadius, duration);
 
 		// 幽灵低语音效（每60tick / 3秒一次）
 		if (data.ticksElapsed % 60 == 0) {
-			player.getWorld().playSound(null, data.center.getX() + 0.5, data.centerY, data.center.getZ() + 0.5,
+			AddonSoundRange.play(player.getWorld(), null, data.center.getX() + 0.5, data.centerY, data.center.getZ() + 0.5,
 					SoundEvents.BLOCK_SOUL_SAND_BREAK, SoundCategory.AMBIENT, 1.0f, 0.5f);
 		}
 
@@ -535,11 +568,11 @@ public class AnubisWolfSpDeathDomain {
 			data.currentRadius = maxRadius;
 
 			// 回退开始音效
-			player.getWorld().playSound(null, data.center.getX() + 0.5, data.centerY, data.center.getZ() + 0.5,
+			AddonSoundRange.play(player.getWorld(), null, data.center.getX() + 0.5, data.centerY, data.center.getZ() + 0.5,
 					SoundEvents.ENTITY_WITHER_SPAWN, SoundCategory.PLAYERS, 0.4f, 0.5f);
 		}
 
-		data.ticksElapsed++;
+		// tick() advances this clock once; advancing it here halves the configured sustain time.
 	}
 
 	/**
@@ -558,37 +591,13 @@ public class AnubisWolfSpDeathDomain {
 		int prevR = (int) Math.ceil(prevRadius);
 		restoreBlocksInRing(world, data, currR, prevR);
 
-		// 修正施法者位置：仅在被还原方块（非灵魂沙）埋住时传送
-		// 灵魂沙的下陷是原版行为，不做干预
-		BlockPos casterFeet = player.getBlockPos();
-		BlockState casterFeetState = world.getBlockState(casterFeet);
-		if (casterFeetState.isSolidBlock(world, casterFeet) && !casterFeetState.isOf(Blocks.SOUL_SAND)) {
-			player.requestTeleport(player.getX(), casterFeet.getY() + 1.0, player.getZ());
-		}
-
-		// 修正其它生物位置，防止还原方块后陷入地面
-		Box ringBox = new Box(
-				data.center.getX() - prevR - 1, data.centerY - DOMAIN_HEIGHT, data.center.getZ() - prevR - 1,
-				data.center.getX() + prevR + 2, data.centerY + DOMAIN_HEIGHT + 2, data.center.getZ() + prevR + 2
-		);
-		for (LivingEntity entity : world.getEntitiesByClass(LivingEntity.class, ringBox, e -> e != player && e.isAlive())) {
-			BlockPos entityFeetPos = entity.getBlockPos();
-			BlockState entityFeetState = world.getBlockState(entityFeetPos);
-			if (entityFeetState.isSolidBlock(world, entityFeetPos) && !entityFeetState.isOf(Blocks.SOUL_SAND)) {
-				if (entity instanceof ServerPlayerEntity sp) {
-					sp.requestTeleport(sp.getX(), entityFeetPos.getY() + 1.0, sp.getZ());
-				} else {
-					entity.setPosition(entity.getX(), entityFeetPos.getY() + 1.0, entity.getZ());
-				}
-			}
-		}
 
 		// 回退粒子效果
-		spawnEdgeParticles(world, data);
+		touchEdgeVisual(player, world, data);
 
 		// 回退音效
 		if (data.ticksElapsed % 5 == 0) {
-			player.getWorld().playSound(null, data.center.getX() + 0.5, data.centerY, data.center.getZ() + 0.5,
+			AddonSoundRange.play(player.getWorld(), null, data.center.getX() + 0.5, data.centerY, data.center.getZ() + 0.5,
 					SoundEvents.BLOCK_SOUL_SAND_BREAK, SoundCategory.BLOCKS, 0.4f, 0.9f);
 		}
 
@@ -596,18 +605,16 @@ public class AnubisWolfSpDeathDomain {
 		tickGlowUpdate(player, world, data);
 
 		if (data.currentRadius <= 0) {
+			stopDomainVisuals(data);
 			// 回退完成，还原所有剩余方块（包括距离0的中心点）
 			restoreAllBlocks(world, data);
-			// 还原完成后修正施法者位置，防止被埋在还原的方块内
-			BlockPos finalFeet = player.getBlockPos();
-			if (world.getBlockState(finalFeet).isSolidBlock(world, finalFeet)) {
-				player.requestTeleport(player.getX(), finalFeet.getY() + 1.0, player.getZ());
-			}
-			cleanupDebuffs(world, data);
+			cleanupDebuffs(world, data, player);
 			ACTIVE_DOMAINS.remove(player.getUuid());
 
+			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ended(player, SKILL_ID, data.castId);
+
 			// 结束音效
-			player.getWorld().playSound(null, data.center.getX() + 0.5, data.centerY, data.center.getZ() + 0.5,
+			AddonSoundRange.play(player.getWorld(), null, data.center.getX() + 0.5, data.centerY, data.center.getZ() + 0.5,
 					SoundEvents.ENTITY_WITHER_BREAK_BLOCK, SoundCategory.PLAYERS, 0.6f, 1.2f);
 		}
 
@@ -617,38 +624,37 @@ public class AnubisWolfSpDeathDomain {
 	/**
 	 * 将指定环形区域内的方块转为灵魂沙
 	 */
-	private static void convertBlocksInRing(ServerWorld world, DomainData data, int innerR, int outerR) {
+	private static boolean convertBlocksInRing(ServerWorld world, DomainData data, int innerR, int outerR) {
 		BlockPos center = data.center;
-		int halfHeight = DOMAIN_HEIGHT;
-
+		int halfHeight = BAL.i("domain_height", DOMAIN_HEIGHT);
+		int domainRadius = data.enhanced ? BAL.i("enhanced_domain_radius", ENHANCED_DOMAIN_RADIUS) : BAL.i("domain_radius", DOMAIN_RADIUS);
+		Map<BlockPos, DeathDomainRecovery.Change> changes = new LinkedHashMap<>();
 		for (int dx = -outerR; dx <= outerR; dx++) {
 			for (int dz = -outerR; dz <= outerR; dz++) {
-				double distSq = dx * dx + dz * dz;
-				int dist = (int) Math.ceil(Math.sqrt(distSq));
-
-				// 只处理这一环的方块
-				if (dist < innerR || dist > outerR || dist > DOMAIN_RADIUS) continue;
-
+				int dist = (int) Math.ceil(Math.sqrt(dx * dx + dz * dz));
+				if (dist < innerR || dist > outerR || dist > domainRadius) continue;
 				for (int dy = -halfHeight; dy <= halfHeight; dy++) {
 					BlockPos pos = center.add(dx, dy, dz);
-					BlockState state = world.getBlockState(pos);
-
-					if (shouldConvert(state)) {
-						// 用dist作为距离键
-						data.changedBlocksByDistance
-								.computeIfAbsent(dist, k -> new LinkedHashMap<>())
-								.putIfAbsent(pos, state);
-						world.setBlockState(pos, Blocks.SOUL_SAND.getDefaultState(), Block.NOTIFY_ALL);
-					} else if (shouldRemoveTemporarily(state)) {
-						// 非完整方块暂时消除
-						data.changedBlocksByDistance
-								.computeIfAbsent(dist, k -> new LinkedHashMap<>())
-								.putIfAbsent(pos, state);
-						world.setBlockState(pos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
-					}
+					BlockState original = world.getBlockState(pos);
+					BlockState replacement = shouldConvert(original) ? Blocks.SOUL_SAND.getDefaultState()
+							: shouldRemoveTemporarily(original) ? Blocks.AIR.getDefaultState() : null;
+					if (replacement != null) changes.put(pos, new DeathDomainRecovery.Change(original, replacement));
 				}
 			}
 		}
+		// Commit the write-ahead ring before applying any changes, including neighbour updates.
+		if (!DeathDomainRecovery.record(world, data.visualId, changes, data.phase == Phase.OPENING)) return false;
+		for (var entry : changes.entrySet()) {
+			BlockPos pos = entry.getKey();
+			var change = entry.getValue();
+			if (!world.getBlockState(pos).equals(change.original())) continue;
+			int dx = pos.getX() - center.getX(), dz = pos.getZ() - center.getZ();
+			int dist = (int) Math.ceil(Math.sqrt(dx * dx + dz * dz));
+			data.changedBlocksByDistance.computeIfAbsent(dist, ignored -> new LinkedHashMap<>())
+					.putIfAbsent(pos, change.original());
+			world.setBlockState(pos, change.expected(), Block.NOTIFY_ALL);
+		}
+		return true;
 	}
 
 	// ==================== 方块转化逻辑 ====================
@@ -657,40 +663,32 @@ public class AnubisWolfSpDeathDomain {
 	 * 还原指定环形区域内的方块
 	 */
 	private static void restoreBlocksInRing(ServerWorld world, DomainData data, int innerR, int outerR) {
-		// 从最外层到最内层还原
+		List<Map<BlockPos, BlockState>> rings = new ArrayList<>();
 		for (int dist = outerR; dist > innerR; dist--) {
-			Map<BlockPos, BlockState> blocks = data.changedBlocksByDistance.get(dist);
-			if (blocks == null) continue;
-
-			for (Map.Entry<BlockPos, BlockState> entry : blocks.entrySet()) {
-				// 如果方块已被挖掉（不再是灵魂沙/空气），跳过还原
-				if (isStillConverted(world, entry.getKey(), entry.getValue())) {
-					world.setBlockState(entry.getKey(), entry.getValue(), Block.NOTIFY_ALL);
-				}
-			}
-			data.changedBlocksByDistance.remove(dist);
+			var blocks = data.changedBlocksByDistance.remove(dist);
+			if (blocks != null) rings.add(blocks);
 		}
+		if (!rings.isEmpty()) restoreBlocks(world, data, rings);
 	}
 
-	/**
-	 * 强制还原所有方块
-	 */
 	private static void restoreAllBlocks(ServerWorld world, DomainData data) {
-		int restored = 0;
-		int skipped = 0;
-		for (Map<BlockPos, BlockState> blocks : data.changedBlocksByDistance.values()) {
-			for (Map.Entry<BlockPos, BlockState> entry : blocks.entrySet()) {
-				if (isStillConverted(world, entry.getKey(), entry.getValue())) {
-					world.setBlockState(entry.getKey(), entry.getValue(), Block.NOTIFY_ALL);
-					restored++;
-				} else {
-					skipped++;
-				}
+		restoreBlocks(world, data, data.changedBlocksByDistance.values());
+		data.changedBlocksByDistance.clear();
+		DeathDomainRecovery.finished(world, data.visualId);
+	}
+
+	private static void restoreBlocks(ServerWorld world, DomainData data, Collection<Map<BlockPos, BlockState>> rings) {
+		var batch = new DeathDomainTerrainRestore(world);
+		for (var ring : rings) {
+			for (var entry : ring.entrySet()) {
+				var pos = entry.getKey();
+				var current = world.getBlockState(pos);
+				var original = entry.getValue();
+				if (isStillConverted(current, original)) batch.restore(pos, original, current, Block.NOTIFY_ALL);
 			}
 		}
-		LOGGER.info("[DeathDomain] restoreAllBlocks: restored={}, skipped={}, world={}",
-				restored, skipped, world.getRegistryKey().getValue());
-		data.changedBlocksByDistance.clear();
+		batch.finish();
+		for (var ring : rings) DeathDomainRecovery.resolved(world, data.visualId, ring.keySet());
 	}
 
 	/**
@@ -698,15 +696,8 @@ public class AnubisWolfSpDeathDomain {
 	 * 转化为灵魂沙的方块→当前应该是灵魂沙；暂时消除的方块→当前应该是空气。
 	 * 如果被玩家挖掉或其他方式改变了，则返回false，不再还原。
 	 */
-	private static boolean isStillConverted(ServerWorld world, BlockPos pos, BlockState originalState) {
-		Block currentBlock = world.getBlockState(pos).getBlock();
-		if (isFullBlock(originalState)) {
-			// 原本是完整方块→被转化为灵魂沙，现在应当仍是灵魂沙
-			return currentBlock == Blocks.SOUL_SAND;
-		} else {
-			// 原本是非完整方块→被暂时消除为空气，现在应当仍是空气
-			return world.getBlockState(pos).isAir();
-		}
+	private static boolean isStillConverted(BlockState current, BlockState original) {
+		return isFullBlock(original) ? current.isOf(Blocks.SOUL_SAND) : current.isAir();
 	}
 
 	/**
@@ -852,15 +843,17 @@ public class AnubisWolfSpDeathDomain {
 	 * 同时对领域范围内所有非白名单生物施加仅SP阿努比斯可见的发光高亮。
 	 */
 	private static void tickAreaDebuffs(ServerPlayerEntity player, ServerWorld world, DomainData data) {
+		int domainHeight = BAL.i("domain_height", DOMAIN_HEIGHT);
 		Box box = new Box(
-				data.center.getX() - data.currentRadius, data.centerY - DOMAIN_HEIGHT, data.center.getZ() - data.currentRadius,
-				data.center.getX() + data.currentRadius + 1, data.centerY + DOMAIN_HEIGHT + 1, data.center.getZ() + data.currentRadius + 1
+				data.center.getX() - data.currentRadius, data.centerY - domainHeight, data.center.getZ() - data.currentRadius,
+				data.center.getX() + data.currentRadius + 1, data.centerY + domainHeight + 1, data.center.getZ() + data.currentRadius + 1
 		);
 
 		List<LivingEntity> entities = world.getEntitiesByClass(LivingEntity.class, box, e -> e != player && e.isAlive());
 
 		Set<UUID> currentlyAffected = new HashSet<>();
 		Set<UUID> currentlyGlown = new HashSet<>();
+		boolean showOutlines = FormUtils.isAnubisWolfSP(player);
 
 		for (LivingEntity entity : entities) {
 			// 检查是否在圆柱范围内
@@ -872,11 +865,7 @@ public class AnubisWolfSpDeathDomain {
 			if (WhitelistUtils.isProtected(player, entity)) continue;
 
 			// === 发光高亮（领域内所有非白名单生物） ===
-			currentlyGlown.add(entity.getUuid());
-			if (!data.glownEntities.contains(entity.getUuid())) {
-				data.glownEntities.add(entity.getUuid());
-				applyGlowing(world, entity, data, player);
-			}
+			if (showOutlines && !NightmareDreamManager.isBlocked(player, entity)) currentlyGlown.add(entity.getUuid());
 
 			// === Debuff（仅踩在灵魂沙上方3格内的生物） ===
 			// 检查是否踩在灵魂沙上方3格以内
@@ -893,7 +882,7 @@ public class AnubisWolfSpDeathDomain {
 			entity.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 40, 0, false, true, true), player);
 			// 凋零仅在实体没有该效果且未达到伤害上限时施加；每次42tick周期造成1HP，上限10HP
 			// 增强模式使用凋零II（amplifier=1）
-			int witherAmplifier = data.enhanced ? ENHANCED_WITHER_AMPLIFIER : 0;
+			int witherAmplifier = data.enhanced ? BAL.i("enhanced_wither_amplifier", ENHANCED_WITHER_AMPLIFIER) : 0;
 			int witherCount = data.witherHitCount.getOrDefault(entity.getUuid(), 0);
 			if (witherCount < 10 && !entity.hasStatusEffect(StatusEffects.WITHER)) {
 				entity.addStatusEffect(new StatusEffectInstance(StatusEffects.WITHER, 42, witherAmplifier, false, true, true), player);
@@ -901,35 +890,24 @@ public class AnubisWolfSpDeathDomain {
 			}
 
 			// 首次进入领域灵魂沙区域时施加血量削减
-			if (!data.debuffedEntities.contains(entity.getUuid())) {
+            var health = entity.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
+            if (!data.debuffedEntities.contains(entity.getUuid())
+                    || (health != null && health.getModifier(HEALTH_MODIFIER_UUID) == null)) {
 				data.debuffedEntities.add(entity.getUuid());
 				applyHealthReduction(entity);
 			}
 		}
 
-		// 对离开领域的生物移除发光
-		Iterator<UUID> glowIt = data.glownEntities.iterator();
-		while (glowIt.hasNext()) {
-			UUID uuid = glowIt.next();
-			if (!currentlyGlown.contains(uuid)) {
-				for (LivingEntity entity : world.getEntitiesByClass(LivingEntity.class,
-						box.expand(32), e -> e.getUuid().equals(uuid))) {
-					removeGlowing(world, entity, data);
-				}
-				glowIt.remove();
-			}
-		}
+		updateOutlines(player, data, currentlyGlown);
 
 		// 对离开灵魂沙区域的生物移除血量削减
 		Iterator<UUID> it = data.debuffedEntities.iterator();
 		while (it.hasNext()) {
 			UUID uuid = it.next();
 			if (!currentlyAffected.contains(uuid)) {
-				// 在更大范围内查找该实体并移除血量修饰符
-				for (LivingEntity entity : world.getEntitiesByClass(LivingEntity.class,
-						box.expand(32), e -> e.getUuid().equals(uuid))) {
-					removeHealthReduction(entity);
-				}
+                for (ServerWorld loadedWorld : world.getServer().getWorlds()) {
+                    if (loadedWorld.getEntity(uuid) instanceof LivingEntity entity) removeHealthReduction(entity);
+                }
 				it.remove();
 			}
 		}
@@ -937,64 +915,13 @@ public class AnubisWolfSpDeathDomain {
 
 	// ==================== 发光高亮逻辑 ====================
 
-	/**
-	 * 确保 SP阿努比斯和发光生物在同一个 scoreboard team 中，
-	 * team 的 nametagVisibility=NEVER/collisionRule=NEVER，
-	 * 这样发光轮廓仅对 team 成员（即 SP阿努比斯）可见。
-	 */
-	private static void ensureGlowTeam(ServerWorld world, ServerPlayerEntity player, DomainData data) {
-		if (data.teamName != null) return;
-		Scoreboard sb = world.getScoreboard();
-		String name = "ssc_dd_" + player.getUuid().toString().substring(0, 8);
-		// 避免名称超长（team名称上限16字符）
-		if (name.length() > 16) name = name.substring(0, 16);
-		data.teamName = name;
-		Team team = sb.getTeam(name);
-		if (team == null) {
-			team = sb.addTeam(name);
-			team.setColor(Formatting.DARK_PURPLE);
+	private static void updateOutlines(ServerPlayerEntity owner, DomainData data, Set<UUID> next) {
+		Set<UUID> previous = data.glownEntities;
+		if (previous.equals(next)) return;
+		if (owner != null && owner.getWorld() == data.world) {
+			SscAddonNetworking.syncDeathDomainOutlines(owner, previous, next);
 		}
-		// 把 SP阿努比斯加入 team
-		sb.addScoreHolderToTeam(String.valueOf(player.getDisplayName()), team);
-	}
-
-	/**
-	 * 给实体施加发光：加入 team 并设置 setGlowing(true)。
-	 * 同 team 的 SP阿努比斯能看到发光轮廓。
-	 */
-	/** 带 owner 的施加发光：owner（领域主）被该实体入梦 → 不施加发光（入梦者看不到食梦魔高光）。 */
-	private static void applyGlowing(ServerWorld world, LivingEntity entity, DomainData data,
-	                                 net.minecraft.server.network.ServerPlayerEntity owner) {
-		if (owner != null
-				&& net.jackcooper.shapeShifterCurseAddon.ability.NightmareDreamManager.isBlocked(owner, entity)) {
-			return;
-		}
-		// 确保 team 已创建（延迟创建，第一次施加发光时触发）
-		if (data.teamName == null) {
-			// team 需要在有玩家上下文时创建，这里跳过——team 应在 tickExpanding 首次调用前创建
-			return;
-		}
-		Scoreboard sb = world.getScoreboard();
-		Team team = sb.getTeam(data.teamName);
-		Team currentTeam = sb.getTeam(String.valueOf(entity.getDisplayName()));
-		if (team != null && (currentTeam == null || !currentTeam.equals(team))) {
-			sb.addScoreHolderToTeam(String.valueOf(entity.getDisplayName()), team);
-		}
-		entity.setGlowing(true);
-	}
-
-	/**
-	 * 移除实体发光：从 team 移除并设置 setGlowing(false)。
-	 */
-	private static void removeGlowing(ServerWorld world, LivingEntity entity, DomainData data) {
-		if (data.teamName == null) return;
-		Scoreboard sb = world.getScoreboard();
-		Team team = sb.getTeam(data.teamName);
-		Team currentTeam = sb.getTeam(String.valueOf(entity.getDisplayName()));
-		if (team != null && currentTeam != null && currentTeam.equals(team)) {
-			sb.removeScoreHolderFromTeam(String.valueOf(entity.getDisplayName()), team);
-		}
-		entity.setGlowing(false);
+		data.glownEntities = next;
 	}
 
 	/**
@@ -1002,58 +929,21 @@ public class AnubisWolfSpDeathDomain {
 	 * 与 tickAreaDebuffs 中的发光逻辑对称，但不施加新的发光。
 	 */
 	private static void tickGlowUpdate(ServerPlayerEntity player, ServerWorld world, DomainData data) {
-		Box box = new Box(
-				data.center.getX() - data.currentRadius, data.centerY - DOMAIN_HEIGHT, data.center.getZ() - data.currentRadius,
-				data.center.getX() + data.currentRadius + 1, data.centerY + DOMAIN_HEIGHT + 1, data.center.getZ() + data.currentRadius + 1
-		);
-		// 收集当前仍在领域范围内的实体UUID
-		Set<UUID> stillInDomain = new HashSet<>();
-		for (LivingEntity entity : world.getEntitiesByClass(LivingEntity.class, box, e -> e != player && e.isAlive())) {
-			double dx = entity.getX() - data.center.getX() - 0.5;
-			double dz = entity.getZ() - data.center.getZ() - 0.5;
-			if (dx * dx + dz * dz > data.currentRadius * data.currentRadius) continue;
-			if (WhitelistUtils.isProtected(player, entity)) continue;
-			stillInDomain.add(entity.getUuid());
-		}
-		// 对离开领域的生物移除发光
-		Iterator<UUID> glowIt = data.glownEntities.iterator();
-		while (glowIt.hasNext()) {
-			UUID uuid = glowIt.next();
-			if (!stillInDomain.contains(uuid)) {
-				for (LivingEntity entity : world.getEntitiesByClass(LivingEntity.class,
-						box.expand(32), e -> e.getUuid().equals(uuid))) {
-					removeGlowing(world, entity, data);
-				}
-				glowIt.remove();
+		if (data.glownEntities.isEmpty()) return;
+		int height = BAL.i("domain_height", DOMAIN_HEIGHT);
+		Box box = new Box(data.center.getX() - data.currentRadius, data.centerY - height, data.center.getZ() - data.currentRadius,
+				data.center.getX() + data.currentRadius + 1, data.centerY + height + 1, data.center.getZ() + data.currentRadius + 1);
+		Set<UUID> remaining = new HashSet<>();
+		if (FormUtils.isAnubisWolfSP(player)) {
+			for (UUID target : data.glownEntities) {
+				if (!(world.getEntity(target) instanceof LivingEntity entity) || !entity.isAlive() || !entity.getBoundingBox().intersects(box)) continue;
+				double dx = entity.getX() - data.center.getX() - 0.5;
+				double dz = entity.getZ() - data.center.getZ() - 0.5;
+				if (dx * dx + dz * dz <= data.currentRadius * data.currentRadius && !WhitelistUtils.isProtected(player, entity)
+						&& !NightmareDreamManager.isBlocked(player, entity)) remaining.add(target);
 			}
 		}
-	}
-
-	/**
-	 * 清理所有发光状态（领域结束时）。
-	 * 用 glownEntities 中的UUID查找实体并清除发光，确保不遗漏。
-	 */
-	private static void cleanupGlowing(ServerWorld world, DomainData data) {
-		// 用 glownEntities 中的UUID直接查找实体并清除发光
-		for (UUID uuid : data.glownEntities) {
-			net.minecraft.entity.Entity e = world.getEntity(uuid);
-			if (e instanceof LivingEntity le) {
-				le.setGlowing(false);
-			}
-		}
-		data.glownEntities.clear();
-		// 删除 team：遍历 team 成员列表移除，然后删除 team
-		if (data.teamName != null) {
-			Scoreboard sb = world.getScoreboard();
-			Team team = sb.getTeam(data.teamName);
-			if (team != null) {
-				for (String memberName : new HashSet<>(team.getPlayerList())) {
-					sb.removeScoreHolderFromTeam(memberName, team);
-				}
-				sb.removeTeam(team);
-			}
-			data.teamName = null;
-		}
+		updateOutlines(player, data, remaining);
 	}
 
 	/**
@@ -1098,14 +988,15 @@ public class AnubisWolfSpDeathDomain {
 		healthAttr.removeModifier(HEALTH_MODIFIER_UUID);
 
 		double maxHealth = healthAttr.getBaseValue();
-		double reduction = -maxHealth * HEALTH_REDUCTION;
+		double reduction = -maxHealth * BAL.d("health_reduction", HEALTH_REDUCTION);
 
 		EntityAttributeModifier modifier = new EntityAttributeModifier(
 				HEALTH_MODIFIER_UUID,
+				"Death Domain Health Reduction",
 				reduction,
-				EntityAttributeModifier.Operation.ADD_VALUE
+				EntityAttributeModifier.Operation.ADDITION
 		);
-		healthAttr.addPersistentModifier(modifier);
+		healthAttr.addTemporaryModifier(modifier);
 
 		// 如果当前血量超过新的上限，降至上限
 		double newMax = entity.getMaxHealth();
@@ -1127,20 +1018,13 @@ public class AnubisWolfSpDeathDomain {
 	/**
 	 * 清理所有debuff（领域结束后）
 	 */
-	private static void cleanupDebuffs(ServerWorld world, DomainData data) {
-		// 清理发光状态
-		cleanupGlowing(world, data);
-		for (UUID entityUuid : data.debuffedEntities) {
-			// 尝试找到实体并移除血量修饰符
-			for (LivingEntity entity : world.getEntitiesByClass(LivingEntity.class,
-					new Box(data.center.getX() - DOMAIN_RADIUS - 32, data.centerY - DOMAIN_HEIGHT - 32,
-							data.center.getZ() - DOMAIN_RADIUS - 32,
-							data.center.getX() + DOMAIN_RADIUS + 32, data.centerY + DOMAIN_HEIGHT + 32,
-							data.center.getZ() + DOMAIN_RADIUS + 32),
-					e -> e.getUuid().equals(entityUuid))) {
-				removeHealthReduction(entity);
-			}
-		}
+	private static void cleanupDebuffs(ServerWorld world, DomainData data, ServerPlayerEntity owner) {
+		updateOutlines(owner, data, Set.of());
+        for (UUID entityUuid : data.debuffedEntities) {
+            for (ServerWorld loadedWorld : world.getServer().getWorlds()) {
+                if (loadedWorld.getEntity(entityUuid) instanceof LivingEntity entity) removeHealthReduction(entity);
+            }
+        }
 		data.debuffedEntities.clear();
 	}
 
@@ -1150,8 +1034,9 @@ public class AnubisWolfSpDeathDomain {
 		speedAttr.removeModifier(CHARGE_SLOW_UUID);
 		EntityAttributeModifier modifier = new EntityAttributeModifier(
 				CHARGE_SLOW_UUID,
-				CHARGE_SLOW_FACTOR - 1.0, // -0.7 = 减速70%
-				EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL
+				"Death Domain Charge Slow",
+				BAL.d("charge_slow_factor", CHARGE_SLOW_FACTOR) - 1.0, // -0.7 = 减速70%
+				EntityAttributeModifier.Operation.MULTIPLY_TOTAL
 		);
 		speedAttr.addTemporaryModifier(modifier);
 	}
@@ -1165,46 +1050,44 @@ public class AnubisWolfSpDeathDomain {
 
 	// ==================== 充能减速 ====================
 
-	/**
-	 * 在领域边缘生成灵魂粒子
-	 */
-	private static void spawnEdgeParticles(ServerWorld world, DomainData data) {
-		double r = data.currentRadius;
-		if (r < 1) return;
-		// 蓝火粒子（减少）
-		int flameCount = Math.min((int) (r * 2), 32);
-		for (int i = 0; i < flameCount; i++) {
-			double angle = (Math.PI * 2 * i) / flameCount;
-			double px = data.center.getX() + 0.5 + Math.cos(angle) * r;
-			double pz = data.center.getZ() + 0.5 + Math.sin(angle) * r;
-			ParticleUtils.spawnParticles(world, ParticleTypes.SOUL_FIRE_FLAME,
-					px, data.centerY + 1, pz, 1, 0, 0.3, 0, 0.01);
-		}
-		// 鬼魂粒子
-		int soulCount = Math.min((int) (r * 1.5), 24);
-		for (int i = 0; i < soulCount; i++) {
-			double angle = (Math.PI * 2 * i) / soulCount;
-			double px = data.center.getX() + 0.5 + Math.cos(angle) * r;
-			double pz = data.center.getZ() + 0.5 + Math.sin(angle) * r;
-			ParticleUtils.spawnParticles(world, ParticleTypes.SOUL,
-					px, data.centerY + 0.5, pz, 1, 0.2, 0.4, 0.2, 0.02);
+	/** Expansion/retraction are linear, so only their first radius and signed speed need syncing. */
+	private static void touchEdgeVisual(ServerPlayerEntity player, ServerWorld world, DomainData data) {
+		double maxRadius = data.enhanced ? BAL.i("enhanced_domain_radius", ENHANCED_DOMAIN_RADIUS) : BAL.i("domain_radius", DOMAIN_RADIUS);
+		prepareDomainVisual(world, data, maxRadius, 0);
+		ParametricVisuals.touch(player, data.visualId, ParametricVisuals.Kind.DOMAIN_EDGE, null,
+				data.visualOrigin, false, data.visualEpoch, data.visualDuration, data.visualExtent, data.visualParams);
+	}
+
+	private static void touchAmbientVisual(ServerPlayerEntity player, ServerWorld world, DomainData data,
+	                                      double maxRadius, int phaseLimit) {
+		prepareDomainVisual(world, data, maxRadius, phaseLimit);
+		ParametricVisuals.touch(player, data.visualId, ParametricVisuals.Kind.DOMAIN_AMBIENT, player.getUuid(),
+				data.visualOrigin, false, data.visualEpoch, data.visualDuration, data.visualExtent, data.visualParams);
+	}
+
+	private static void prepareDomainVisual(ServerWorld world, DomainData data, double maxRadius, int phaseLimit) {
+		if (data.visualPhase == data.phase && data.visualMaxRadius == maxRadius && data.visualPhaseLimit == phaseLimit) return;
+		stopDomainVisuals(data);
+		data.visualPhase = data.phase;
+		data.visualEpoch = world.getTime();
+		data.visualMaxRadius = maxRadius;
+		data.visualPhaseLimit = phaseLimit;
+		data.visualOrigin = new Vec3d(data.center.getX() + 0.5, data.centerY, data.center.getZ() + 0.5);
+		if (data.phase == Phase.SUSTAINING) {
+			data.visualDuration = Math.max(1, phaseLimit - data.ticksElapsed + 1);
+			data.visualExtent = Math.hypot(maxRadius, 3);
+			data.visualParams = new double[]{maxRadius, data.ticksElapsed, 1, phaseLimit};
+		} else {
+			double step = data.phase == Phase.EXPANDING ? EXPAND_SPEED : -EXPAND_SPEED;
+			data.visualDuration = Math.max(1, (int) Math.ceil((step > 0 ? maxRadius - data.currentRadius : data.currentRadius) / EXPAND_SPEED) + 1);
+			data.visualExtent = Math.hypot(maxRadius, 1);
+			data.visualParams = new double[]{data.currentRadius, step, maxRadius};
 		}
 	}
 
-	/**
-	 * 领域维持时的环境粒子
-	 */
-	private static void spawnAmbientParticles(ServerWorld world, DomainData data) {
-		Random random = new Random();
-		for (int i = 0; i < 8; i++) {
-			double angle = random.nextDouble() * Math.PI * 2;
-			double dist = random.nextDouble() * DOMAIN_RADIUS;
-			double px = data.center.getX() + 0.5 + Math.cos(angle) * dist;
-			double pz = data.center.getZ() + 0.5 + Math.sin(angle) * dist;
-			double py = data.centerY + random.nextDouble() * 3;
-			ParticleUtils.spawnParticles(world, ParticleTypes.SOUL,
-					px, py, pz, 1, 0.5, 0.5, 0.5, 0.02);
-		}
+	private static void stopDomainVisuals(DomainData data) {
+		ParametricVisuals.stop(data.visualId, ParametricVisuals.Kind.DOMAIN_EDGE);
+		ParametricVisuals.stop(data.visualId, ParametricVisuals.Kind.DOMAIN_AMBIENT);
 	}
 
 	// ==================== 粒子效果 ====================
@@ -1212,6 +1095,7 @@ public class AnubisWolfSpDeathDomain {
 	// ==================== 阶段枚举 ====================
 	private enum Phase {
 		CHARGING,    // 充能中（2秒）
+		OPENING,     // 增强领域等待首圈日志落盘
 		EXPANDING,   // 延展中（灵魂沙从中心向外扩散）
 		SUSTAINING,  // 领域维持中（15秒）
 		RETRACTING,  // 回退中（从外向内还原）
@@ -1220,6 +1104,16 @@ public class AnubisWolfSpDeathDomain {
 
 	// ==================== 数据类 ====================
 	private static class DomainData {
+        long castId = -1;
+		final UUID visualId = UUID.randomUUID();
+		Phase visualPhase;
+		long visualEpoch;
+		double visualMaxRadius;
+		int visualPhaseLimit;
+		Vec3d visualOrigin;
+		int visualDuration;
+		double visualExtent;
+		double[] visualParams;
 		Phase phase;
 		int ticksElapsed;
 		double currentRadius;       // 当前延展/回退的半径
@@ -1234,10 +1128,10 @@ public class AnubisWolfSpDeathDomain {
 		Map<UUID, Integer> witherHitCount = new HashMap<>();
 		// 增强模式标记（灵魂能量满时施放）
 		boolean enhanced;
+		int soulEnergySpent;
+		Integer summonCooldownTicks; // null = 起手无召狼配置；0 = 数据包明确设置免费
 		// 发光高亮：被施加发光的实体UUID集合
-		Set<UUID> glownEntities = new HashSet<>();
-		// 发光team名称（null=尚未创建）
-		String teamName;
+		Set<UUID> glownEntities = Set.of();
 
 		DomainData(ServerWorld world, BlockPos center, int centerY) {
 			this.phase = Phase.CHARGING;
@@ -1248,4 +1142,7 @@ public class AnubisWolfSpDeathDomain {
 			this.centerY = centerY;
 		}
 	}
+    /** Repair this skill's legacy persisted modifier only; live domains refresh their temporary debuff. */
+    public static void removeLegacyHealthReduction(LivingEntity entity) { removeHealthReduction(entity); }
+
 }

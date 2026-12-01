@@ -1,5 +1,10 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
+import net.jackcooper.shapeShifterCurseAddon.effect.SpellPoison;
+import net.jackcooper.shapeShifterCurseAddon.util.SscIgnitedEntityAccessor;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
@@ -23,6 +28,7 @@ import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 
 /**
@@ -41,7 +47,8 @@ public class LunarSpiritBoltEntity extends ProjectileEntity {
 	private static final double TURN_RATE = 0.14;
 	/** 最大存活（tick）兜底。 */
 	private static final int MAX_TICKS = 80;
-
+	// 阶段 5：服务端权威快照读取（快照未初始化回退默认常量）
+	private static final BalanceReader BAL = new BalanceReader("abilities.lunar_spirit_bolt");
 	/** 变体（0 粉/1 蓝/2 绿，决定命中 debuff 与拖尾配色）。 */
 	private static final TrackedData<Integer> VARIANT =
 			DataTracker.registerData(LunarSpiritBoltEntity.class, TrackedDataHandlerRegistry.INTEGER);
@@ -94,15 +101,18 @@ public class LunarSpiritBoltEntity extends ProjectileEntity {
 		ticksAlive++;
 
 		// —— 曲线转向：每 tick 把速度方向朝目标方向插值（限转向强度）——
+		// 阶段 5：同函数多次读取局部变量化
 		Vec3d velocity = this.getVelocity();
 		LivingEntity target = resolveTarget();
 		if (target != null) {
+			double speed = BAL.d("speed", SPEED);
+			double turnRate = BAL.d("turn_rate", TURN_RATE);
 			Vec3d desired = target.getPos().add(0, target.getHeight() * 0.6, 0)
 					.subtract(this.getPos()).normalize();
 			Vec3d current = velocity.normalize();
 			// 线性插值转向（夹角大时逐步收拢 → 弧线弹道）
-			Vec3d steered = current.multiply(1.0 - TURN_RATE).add(desired.multiply(TURN_RATE)).normalize();
-			velocity = steered.multiply(SPEED);
+			Vec3d steered = current.multiply(1.0 - turnRate).add(desired.multiply(turnRate)).normalize();
+			velocity = steered.multiply(speed);
 			this.setVelocity(velocity);
 		}
 
@@ -117,15 +127,16 @@ public class LunarSpiritBoltEntity extends ProjectileEntity {
 		}
 
 		// 超时自毁（仅服务端权威）
-		if (!this.getWorld().isClient && ticksAlive > MAX_TICKS) {
+		if (!this.getWorld().isClient && ticksAlive > BAL.i("max_ticks", MAX_TICKS)) {
 			this.discard();
 			return;
 		}
 
-		// 末地烛粒子拖尾（服务端撒，天然多人同步；数量按变体微调配色不可行——END_ROD 固定白色，加染色核心粒子）
+		// 末地烛拖尾的参数和时间线同步一次，由客户端按原数量每 tick 生成。
 		if (this.getWorld() instanceof ServerWorld serverWorld) {
-			serverWorld.spawnParticles(ParticleTypes.END_ROD,
-					this.getX(), this.getY(), this.getZ(), 1, 0.02, 0.02, 0.02, 0.002);
+			net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals.touch(
+					this, getUuid(), net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals.Kind.LUNAR_BOLT_TRAIL,
+					null, getPos(), true, serverWorld.getTime() - age, 0, 0);
 		}
 	}
 
@@ -142,35 +153,35 @@ public class LunarSpiritBoltEntity extends ProjectileEntity {
 			}
 			// 伤害：月灵攻击力 + 变体倍率（粉×1.5 / 蓝×0.7 / 绿×1.0）；attacker 归因玩家主人（击杀 / 经验归玩家），
 			// source 标记为光弹本体，供 LunarSpiritTargetLink 区分「玩家亲手攻击」与「月灵光弹命中」
-			float damage = 3.0f;
 			int variant = getVariant();
-			if (variant == 0) {
-				damage *= 1.5f;
-			} else if (variant == 1) {
-				damage *= 0.7f;
-			}
+			float damage = damageForVariant(variant);
+			boolean damaged;
 			if (ownerPlayer != null) {
 				// 法术伤害专用类型；source 保持光弹本体（供 LunarSpiritTargetLink 区分玩家亲手攻击），attacker 归因主人
-				livingTarget.damage(net.jackcooper.shapeShifterCurseAddon.spell.SpellDamageSource
+				damaged = livingTarget.damage(net.jackcooper.shapeShifterCurseAddon.spell.SpellDamageSource
 						.of(this.getDamageSources(), this, ownerPlayer), damage);
 			} else {
-				livingTarget.damage(net.jackcooper.shapeShifterCurseAddon.spell.SpellDamageSource
+				damaged = livingTarget.damage(net.jackcooper.shapeShifterCurseAddon.spell.SpellDamageSource
 						.of(this.getDamageSources()), damage);
 			}
 			// 变体 debuff：粉=点燃 3s / 蓝=缓速 I 3s / 绿=中毒 I 3s
 			if (variant == 0) {
-				livingTarget.setFireTicks(60);
+				SscIgnitedEntityAccessor.setSpellFire(livingTarget, 60, ownerPlayer);
 			} else if (variant == 1) {
 				livingTarget.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
 						net.minecraft.entity.effect.StatusEffects.SLOWNESS, 60, 0));
 			} else {
-				livingTarget.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-						net.minecraft.entity.effect.StatusEffects.POISON, 60, 0));
+				livingTarget.addStatusEffect(SpellPoison.fromCaster(new StatusEffectInstance(StatusEffects.POISON, 60, 0), ownerPlayer));
 			}
-			this.getWorld().playSound(null, target.getX(), target.getY(), target.getZ(),
+			AddonSoundRange.play(this.getWorld(), null, target.getX(), target.getY(), target.getZ(),
 					SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, SoundCategory.PLAYERS, 0.7f, 1.6f);
+            if (damaged) net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.hit(this, livingTarget);
 		}
 	}
+
+    public static float damageForVariant(int variant) {
+        return 3f * (variant == 0 ? 1.5f : variant == 1 ? .7f : 1f);
+    }
 
 	@Override
 	protected void onCollision(HitResult hitResult) {
@@ -187,6 +198,11 @@ public class LunarSpiritBoltEntity extends ProjectileEntity {
 
 	/** 归因链：光弹主人（月灵）的玩家主人。 */
 	private ServerPlayerEntity resolveOwnerPlayer() {
+        var snapshot = ((net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.ProjectileData)this).ssca$anomaly();
+        if (snapshot != null && this.getWorld() instanceof ServerWorld world) {
+            var acceptedOwner = world.getEntity(snapshot.casterUUID());
+            return acceptedOwner instanceof ServerPlayerEntity player ? player : null;
+        }
 		if (this.getOwner() instanceof LunarSpiritEntity spirit) {
 			return spirit.getOwnerPlayer() instanceof ServerPlayerEntity sp ? sp : null;
 		}

@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.particle.ParticleTypes;
@@ -8,7 +9,6 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
@@ -22,8 +22,10 @@ import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.mana.ManaComponent;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 
@@ -41,7 +43,8 @@ import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 public final class MancianimaTeleport {
 
 	public static final int COOLDOWN_TICKS = 70; // 3.5s
-	public static final int RED_KILL_NO_KILL_CD_TICKS = 200; // 10s 成功CD
+	/** 联动攻击（红标闪现斩杀）命中后的独立联动 CD：10s 内不能再发动联动，普通闪现仍只走 3.5s 常规 CD */
+	public static final int RED_LINK_CD_TICKS = 200; // 10s 联动攻击CD
 	public static final int RED_FAIL_CD_TICKS = 70; // 3.5s 失败CD（引导中断/完成时目标已死）
 	public static final int MANA_COST = 5;
 	public static final int RED_MARK_MANA_COST = 20;
@@ -54,33 +57,60 @@ public final class MancianimaTeleport {
 	/** 传送后冻结自然回蓝的 tick 数（5 秒） */
 	public static final int MANA_REGEN_PAUSE_TICKS = 100;
 	/** sp_mana_regen 的暂停计时子资源（apoli:multiple 子键 → power_id + "_" + sub_key） */
-	private static final Identifier MANA_REGEN_PAUSE_RES =
-			Identifier.of("my_addon", "form_familiar_fox_sp_mana_regen_regen_pause_timer");
+	private static final net.minecraft.util.Identifier MANA_REGEN_PAUSE_RES =
+			new net.minecraft.util.Identifier("ssc_addon", "form_familiar_fox_sp_mana_regen_regen_pause_timer");
+	// 阶段 5：运行时快照读取（abilities.mancianima_teleport；快照未初始化回退默认常量）。
+	// MANA_COST=5 与 RED_LINK_CD_TICKS=200 被 client/hud/SkillHudCatalog 引用——HUD 是展示阈值，
+	// 那两处保持常量引用不改；服务端消费一律走 BAL。
+	private static final BalanceReader BAL = new BalanceReader("abilities.mancianima_teleport");
+	/** 统一冷却服务的稳定技能 ID（= 魂跃 power 注册路径）。 */
+	public static final String SKILL_ID = "ssc_addon:form_familiar_fox_mancianima_soul_teleport";
+
+	/** 传送最大距离（双端一致）：客户端预览（computePlatformLanding）与服务端执行共用。
+	 *  客户端读客户端镜像快照，服务端读权威快照（同 MeteorSpell.maxRange 模式）。 */
+	private static double maxRange() {
+		if (net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.isClientThread()) {
+			var s = net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.clientSnapshot();
+			if (s != null) return s.getDouble("abilities.mancianima_teleport", "max_range");
+		}
+		return BAL.d("max_range", MAX_RANGE);
+	}
 
 	private MancianimaTeleport() {
 	}
 
 	/** 模式 0 = RAYCAST，1 = PLATFORM。客户端发送，服务端只信任模式（看向矢量自行从玩家状态读取）。 */
 	public static boolean execute(ServerPlayerEntity player, byte mode) {
+		if (net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyTeleportGuard.reject(player)) return false;
 		if (!isMancianima(player)) return false;
-		if (PowerUtils.getResourceValue(player, FormIdentifiers.SP_SECONDARY_CD) > 0) return false;
+		if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ready(player, SKILL_ID)) return false;
 
 		// 红标联动：如果准星在某个被本玩家红标的生物上，启动 1s 引导
 		net.minecraft.entity.LivingEntity redTarget = tryFindRedMarkedInCrosshair(player);
 		if (redTarget != null) {
-			if (net.onixary.shapeShifterCurseFabric.mana.ManaUtils.getPlayerMana(player) < RED_MARK_MANA_COST) {
+			// 联动攻击独立 CD：10s 内不能再发动联动（准星指红标时提示并不闪现；不指红标不受此限，普通闪现照常）
+			int linkCd = PowerUtils.getResourceValue(player, FormIdentifiers.MANCIANIMA_LINK_CD);
+			if (linkCd > 0) {
+				int sec = (int) Math.ceil(linkCd / 20.0);
+				player.sendMessage(Text.translatable("message.ssc_addon.mancianima.teleport.link_locked", sec), true);
+				return false;
+			}
+			if (net.onixary.shapeShifterCurseFabric.mana.ManaUtils.getPlayerMana(player) < BAL.i("red_mark_mana_cost", RED_MARK_MANA_COST)) {
 				player.sendMessage(Text.translatable("message.ssc_addon.mancianima.teleport.no_mana"), true);
 				return false;
 			}
 			if (MancianimaMarkManager.CHANNELING.containsKey(player.getUuid())) return false;
+            if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.begin(player, SKILL_ID)) return false;
 			long now = ((ServerWorld) player.getWorld()).getTime();
 			MancianimaMarkManager.CHANNELING.put(player.getUuid(),
-					new MancianimaMarkManager.ChannelState(redTarget.getUuid(), now + RED_MARK_CHANNEL_TICKS, 2));
+					new MancianimaMarkManager.ChannelState(redTarget.getUuid(), now + BAL.i("red_mark_channel_ticks", RED_MARK_CHANNEL_TICKS), 2));
+            MancianimaMarkManager.CHANNELING.get(player.getUuid()).castId = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID);
 			player.sendMessage(Text.translatable("message.ssc_addon.mancianima.teleport.channeling"), true);
 			return true;
 		}
 
-		if (ManaUtils.getPlayerMana(player) < MANA_COST) {
+		int manaCost = BAL.i("mana_cost", MANA_COST);
+		if (ManaUtils.getPlayerMana(player) < manaCost) {
 			player.sendMessage(Text.translatable("message.ssc_addon.mancianima.teleport.no_mana"), true);
 			return false;
 		}
@@ -111,36 +141,36 @@ public final class MancianimaTeleport {
 		}
 
 		// 出发点粒子 + 音效（对周围所有玩家可见/可听）
-		ParticleUtils.spawnParticles(world, ParticleTypes.PORTAL,
+		ParticleUtils.spawnDecorationParticles(world, player, ParticleTypes.PORTAL,
 				player.getX(), player.getY() + 1.0, player.getZ(),
 				40, 0.3, 0.8, 0.3, 0.6);
-		ParticleUtils.spawnParticles(world, ParticleTypes.REVERSE_PORTAL,
+		ParticleUtils.spawnDecorationParticles(world, player, ParticleTypes.REVERSE_PORTAL,
 				player.getX(), player.getY() + 1.0, player.getZ(),
 				20, 0.3, 0.5, 0.3, 0.05);
-		world.playSound(null, player.getX(), player.getY(), player.getZ(),
+		AddonSoundRange.play(world, null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.ENTITY_ENDERMAN_TELEPORT, SoundCategory.PLAYERS, 1.0f, 1.2f);
 
 		// 执行传送（保留视角方向）
-		player.teleport(world, targetFeet.x, targetFeet.y, targetFeet.z, player.getYaw(), player.getPitch());
+		player.teleport(targetFeet.x, targetFeet.y, targetFeet.z);
 
 		// 落点粒子 + 音效（对周围所有玩家可见/可听）
-		ParticleUtils.spawnParticles(world, ParticleTypes.PORTAL,
+		ParticleUtils.spawnDecorationParticles(world, player, ParticleTypes.PORTAL,
 				targetFeet.x, targetFeet.y + 1.0, targetFeet.z,
 				40, 0.3, 0.8, 0.3, 0.6);
-		ParticleUtils.spawnParticles(world, ParticleTypes.REVERSE_PORTAL,
+		ParticleUtils.spawnDecorationParticles(world, player, ParticleTypes.REVERSE_PORTAL,
 				targetFeet.x, targetFeet.y + 1.0, targetFeet.z,
 				20, 0.3, 0.5, 0.3, 0.05);
-		world.playSound(null, targetFeet.x, targetFeet.y, targetFeet.z,
+		AddonSoundRange.play(world, null, targetFeet.x, targetFeet.y, targetFeet.z,
 				SoundEvents.ENTITY_ENDERMAN_TELEPORT, SoundCategory.PLAYERS, 1.0f, 1.0f);
 
 		// 扣除法力 + 设置CD
 		ManaComponent mana = ManaUtils.getManaComponent(player);
 		if (mana != null) {
-			mana.setMana(Math.max(0.0, mana.getMana() - MANA_COST));
+			mana.setMana(Math.max(0.0, mana.getMana() - manaCost));
 		}
-		PowerUtils.setResourceValueAndSync(player, FormIdentifiers.SP_SECONDARY_CD, COOLDOWN_TICKS);
+		net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.instant(player, SKILL_ID);
 		// 传送后冻结自然回蓝 3 秒（不影响主动回蓝技能/消耗）
-		PowerUtils.setResourceValueAndSync(player, MANA_REGEN_PAUSE_RES, MANA_REGEN_PAUSE_TICKS);
+		PowerUtils.setResourceValueAndSync(player, MANA_REGEN_PAUSE_RES, BAL.i("mana_regen_pause_ticks", MANA_REGEN_PAUSE_TICKS));
 		return true;
 	}
 
@@ -155,7 +185,7 @@ public final class MancianimaTeleport {
 		if (m == null || m.color != MancianimaMarkManager.MarkColor.RED) return null;
 		Vec3d eye = player.getEyePos();
 		Vec3d look = player.getRotationVector().normalize();
-		Vec3d end = eye.add(look.multiply(RED_MARK_TARGET_RANGE));
+		Vec3d end = eye.add(look.multiply(BAL.d("red_mark_target_range", RED_MARK_TARGET_RANGE)));
 		ServerWorld world = (ServerWorld) player.getWorld();
 		net.minecraft.util.math.Box searchBox = new net.minecraft.util.math.Box(eye, end).expand(2.0);
 		double bestDist = Double.MAX_VALUE;
@@ -164,6 +194,7 @@ public final class MancianimaTeleport {
 				net.minecraft.predicate.entity.EntityPredicates.EXCEPT_SPECTATOR)) {
 			if (!(e instanceof net.minecraft.entity.LivingEntity le) || !le.isAlive()) continue;
 			if (!le.getUuid().equals(m.targetUuid)) continue;
+			if (net.jackcooper.shapeShifterCurseAddon.spell.DomainManager.blocksTargeting(player, le)) continue;
 			net.minecraft.util.math.Box box = e.getBoundingBox().expand(1.0); // "大致对准"放宽
 			java.util.Optional<Vec3d> hit = box.raycast(eye, end);
 			if (hit.isEmpty()) continue;
@@ -174,14 +205,21 @@ public final class MancianimaTeleport {
 	}
 
 	/** MancianimaMarkManager 引导 tick 末尾调用：执行红标瞬移斩杀。 */
-	public static void executeRedMarkChannelComplete(ServerPlayerEntity marker, net.minecraft.entity.LivingEntity target) {
-		if (target == null || !target.isAlive()) {
-			PowerUtils.setResourceValueAndSync(marker, FormIdentifiers.SP_SECONDARY_CD, RED_FAIL_CD_TICKS);
+	public static void executeRedMarkChannelComplete(ServerPlayerEntity marker, net.minecraft.entity.LivingEntity target, long castId) {
+        if (net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(marker, SKILL_ID) != castId || castId < 0) return;
+        if (net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyTeleportGuard.reject(marker)) {
+            net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.failed(marker, SKILL_ID, castId);
+            return;
+        }
+		if (target == null || !target.isAlive()
+				|| WhitelistUtils.isProtected(marker, target)
+				|| net.jackcooper.shapeShifterCurseAddon.spell.DomainManager.blocksTargeting(marker, target)) {
+			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.failed(marker, SKILL_ID, castId);
 			return;
 		}
 		// 扣 mana
 		ManaComponent mana = ManaUtils.getManaComponent(marker);
-		if (mana != null) mana.setMana(Math.max(0.0, mana.getMana() - RED_MARK_MANA_COST));
+		if (mana != null) mana.setMana(Math.max(0.0, mana.getMana() - BAL.i("red_mark_mana_cost", RED_MARK_MANA_COST)));
 		ServerWorld world = (ServerWorld) marker.getWorld();
 		// 计算落点：目标身后1格地面
 		Vec3d targetPos = target.getPos();
@@ -193,7 +231,7 @@ public final class MancianimaTeleport {
 				marker.getX(), marker.getY() + 1.0, marker.getZ(),
 				40, 0.3, 0.8, 0.3, 0.6);
 		// 传送
-		marker.teleport(world, landing.x, landing.y, landing.z, marker.getYaw(), marker.getPitch());
+		marker.teleport(landing.x, landing.y, landing.z);
 		// 让契灵看向目标
 		double dx = target.getX() - landing.x;
 		double dz = target.getZ() - landing.z;
@@ -205,21 +243,26 @@ public final class MancianimaTeleport {
 		ParticleUtils.spawnParticles(world, ParticleTypes.PORTAL,
 				landing.x, landing.y + 1.0, landing.z,
 				40, 0.3, 0.8, 0.3, 0.6);
-		// 50% 缺失血伤害（上限35），无视护甲（用 OUT_OF_WORLD）
+		// 50% 缺失血伤害：原上限默认 37，NPC 上限翻倍；沿用原有 playerAttack 伤害源。
 		float missing = target.getMaxHealth() - target.getHealth();
-		float dmg = (float) Math.max(RED_MARK_DAMAGE_MIN, Math.min(RED_MARK_DAMAGE_CAP, missing * RED_MARK_DAMAGE_PERCENT));
+		float cap = NpcCombatEnhancements.scale(marker, target, (float) BAL.d("red_mark_damage_cap", RED_MARK_DAMAGE_CAP), "mancianima_link_cap_mul", 2.0);
+		float dmg = (float) Math.max(BAL.d("red_mark_damage_min", RED_MARK_DAMAGE_MIN), Math.min(cap, missing * BAL.d("red_mark_damage_percent", RED_MARK_DAMAGE_PERCENT)));
 		boolean wasAlive = target.isAlive();
 		target.damage(world.getDamageSources().playerAttack(marker), dmg);
 		// 广播暴击音效
-		world.playSound(null, target.getX(), target.getY(), target.getZ(),
+		AddonSoundRange.play(world, null, target.getX(), target.getY(), target.getZ(),
 				SoundEvents.ENTITY_PLAYER_ATTACK_CRIT, SoundCategory.PLAYERS, 1.0f, 1.0f);
-		// 设置 CD + 暂停回蓝
-		PowerUtils.setResourceValueAndSync(marker, FormIdentifiers.SP_SECONDARY_CD, RED_KILL_NO_KILL_CD_TICKS);
-		PowerUtils.setResourceValueAndSync(marker, MANA_REGEN_PAUSE_RES, MANA_REGEN_PAUSE_TICKS);
+		// 设置 CD + 暂停回蓝：普通闪现只进 3.5s 常规 CD；联动攻击进独立的 10s 联动 CD（期间可普通闪现、不可再联动）
+		net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.completed(marker, SKILL_ID, castId);
+		PowerUtils.setResourceValueAndSync(marker, FormIdentifiers.MANCIANIMA_LINK_CD,
+				net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.extra(marker, SKILL_ID, "link"));
+		PowerUtils.setResourceValueAndSync(marker, MANA_REGEN_PAUSE_RES, BAL.i("mana_regen_pause_ticks", MANA_REGEN_PAUSE_TICKS));
 		// 击杀奖励：刷新两个 CD + 抗伤补满
 		if (wasAlive && !target.isAlive()) {
-			PowerUtils.setResourceValueAndSync(marker, FormIdentifiers.SP_PRIMARY_CD, 0);
-			PowerUtils.setResourceValueAndSync(marker, FormIdentifiers.SP_SECONDARY_CD, 0);
+			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.reset(marker, MancianimaPrimary.SKILL_ID);
+			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.reset(marker, SKILL_ID);
+			// 击杀奖励同样清空联动 CD，允许立刻再发动下一次联动攻击
+			PowerUtils.setResourceValueAndSync(marker, FormIdentifiers.MANCIANIMA_LINK_CD, 0);
 			int max = PowerUtils.getResourceMax(marker, FormIdentifiers.MANCIANIMA_RESISTANCE);
 			if (max <= 0) max = 2;
 			PowerUtils.setResourceValueAndSync(marker, FormIdentifiers.MANCIANIMA_RESISTANCE, max);
@@ -257,7 +300,7 @@ public final class MancianimaTeleport {
 	 * 共享算法（客户端可调用同一份逻辑做预览）。
 	 */
 	public static Vec3d computeRaycastLanding(World world, Vec3d eye, Vec3d look, PlayerEntity player) {
-		Vec3d end = eye.add(look.multiply(MAX_RANGE));
+		Vec3d end = eye.add(look.multiply(maxRange()));
 		BlockHitResult hit = world.raycast(new RaycastContext(
 				eye, end,
 				RaycastContext.ShapeType.COLLIDER,
@@ -292,7 +335,7 @@ public final class MancianimaTeleport {
 	 * 站立条件只要求：方块顶面非空 + 上方有约 1.8 格空气；不限制平台尺寸。
 	 */
 	public static Vec3d computePlatformLanding(World world, Vec3d eye, Vec3d look, PlayerEntity player) {
-		Vec3d end = eye.add(look.multiply(MAX_RANGE));
+		Vec3d end = eye.add(look.multiply(maxRange()));
 		BlockHitResult hit = world.raycast(new RaycastContext(
 				eye, end,
 				RaycastContext.ShapeType.COLLIDER,
@@ -321,7 +364,7 @@ public final class MancianimaTeleport {
 		Vec3d best = null;
 		double bestSqToEnd = Double.MAX_VALUE;
 		double step = 0.5;
-		for (double d = 1.0; d <= MAX_RANGE; d += step) {
+		for (double d = 1.0; d <= maxRange(); d += step) {
 			Vec3d sample = eye.add(look.multiply(d));
 			Vec3d landing = findBestInColumn(world, player, sample.x, sample.z,
 					MathHelper.floor(sample.x), MathHelper.floor(sample.z), sample.y, eye, end);
@@ -392,7 +435,8 @@ public final class MancianimaTeleport {
 
 	/** 落点距离硬限制（眼睛到落点直线距离）。 */
 	private static boolean withinRange(Vec3d eye, Vec3d landing) {
-		return eye.squaredDistanceTo(landing) <= (MAX_RANGE + 0.5) * (MAX_RANGE + 0.5);
+		double maxRange = maxRange();
+		return eye.squaredDistanceTo(landing) <= (maxRange + 0.5) * (maxRange + 0.5);
 	}
 
 	/** 检查落点处玩家完整碰撞箱是否为空。 */

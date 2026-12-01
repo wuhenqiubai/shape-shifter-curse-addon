@@ -1,20 +1,17 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.power.Power;
 import io.github.apace100.apoli.power.PowerType;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
 import io.github.apace100.apoli.power.VariableIntPower;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
-import java.util.function.Predicate;
+import net.minecraft.client.item.TooltipContext;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -30,6 +27,10 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * SP悦灵单体治疗物品
@@ -46,7 +47,7 @@ public class AllayHealWandItem extends Item {
 	private static final Identifier MANA_RESOURCE_ID = net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.ALLAY_MANA_RESOURCE;
 	private static final Identifier MANA_COOLDOWN_ID = net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.ALLAY_MANA_COOLDOWN;
 
-	public AllayHealWandItem(net.minecraft.item.Item.Settings settings) {
+	public AllayHealWandItem(Settings settings) {
 		super(settings);
 	}
 
@@ -196,9 +197,9 @@ public class AllayHealWandItem extends Item {
 
 					// Play heal sound
 					// User hears private sound
-					serverPlayer.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.5f);
+					AddonSoundRange.play(serverPlayer, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, SoundCategory.PLAYERS, 1.0f, 1.5f);
 					// Target and nearby players hear positional sound (exclude user to avoid double sound)
-					world.playSound(serverPlayer, target.getX(), target.getY(), target.getZ(),
+					AddonSoundRange.play(world, serverPlayer, target.getX(), target.getY(), target.getZ(),
 							SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, SoundCategory.PLAYERS, 1.0f, 1.5f);
 
 					// Set cooldown
@@ -218,9 +219,9 @@ public class AllayHealWandItem extends Item {
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, TooltipContext context, List<Text> tooltip, TooltipType type) {
+	public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
 		tooltip.add(Text.translatable("item.ssc_addon.allay_heal_wand.tooltip").formatted(Formatting.AQUA));
 		tooltip.add(Text.translatable("item.ssc_addon.allay_heal_wand.tooltip.exclusive").formatted(Formatting.LIGHT_PURPLE));
-		super.appendTooltip(stack, context, tooltip, type);
+		super.appendTooltip(stack, world, tooltip, context);
 	}
 }

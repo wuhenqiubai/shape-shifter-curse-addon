@@ -36,10 +36,12 @@
       "net.jackcooper.shapeShifterCurseAddon.SscAddonPreLaunch"
     ],
     "main": [
-      "net.jackcooper.shapeShifterCurseAddon.SscAddon"
+      "net.jackcooper.shapeShifterCurseAddon.SscAddon",
+      "net.jackcooper.shapeShifterCurseAddon.spell.NeoMagic"
     ],
     "client": [
-      "net.jackcooper.shapeShifterCurseAddon.client.SscAddonClient"
+      "net.jackcooper.shapeShifterCurseAddon.client.SscAddonClient",
+      "net.jackcooper.shapeShifterCurseAddon.client.NeoClient"
     ],
     "modmenu": [
       "net.jackcooper.shapeShifterCurseAddon.compat.ModMenuIntegration"
@@ -50,20 +52,27 @@
     "jei_mod_plugin": [
       "net.jackcooper.shapeShifterCurseAddon.compat.jei.SSCA_JEIPlugin"
     ],
+    "emi": [
+      "net.jackcooper.shapeShifterCurseAddon.compat.emi.SSCA_EMIPlugin"
+    ],
     "cardinal-components-entity": [
+      "net.jackcooper.shapeShifterCurseAddon.state.RegAxolotlTailFlint",
+      "net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowFoxMotion",
+      "net.jackcooper.shapeShifterCurseAddon.state.RegInstinctAnchorComponent",
       "net.jackcooper.shapeShifterCurseAddon.evolution.RegEvolutionComponent",
       "net.jackcooper.shapeShifterCurseAddon.state.RegSpiderMoonWeaverStateComponent",
+      "net.jackcooper.shapeShifterCurseAddon.state.RegParasiticFruitStateComponent",
       "net.jackcooper.shapeShifterCurseAddon.spell.RegFormationKnowledgeComponent"
     ]
   },
   "mixins": [
-    "my_addon.mixins.json"
+    "ssc_addon.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.14.1",
+    "fabricloader": ">=0.19.5",
     "minecraft": "1.21.1",
     "java": ">=21",
-    "fabric": ">=0.110.0",
+    "fabric": ">=0.160.0",
     "shape-shifter-curse-unofficial": ">=1.10.0",
     "geckolib": ">=4.7.0"
   },
@@ -73,10 +82,28 @@
     "lambdynlights": "*",
     "asyncparticles": "*"
   },
+  "contributors": [
+    {
+      "name": "wuhenqiubai",
+      "contact": {
+        "github": "https://github.com/wuhenqiubai"
+      }
+    },
+    {
+      "name": "屰月"
+    },
+    {
+      "name": "天玥星"
+    }
+  ],
   "custom": {
     "cardinal-components": [
+      "ssc_addon:axolotl_tail_flint",
+      "ssc_addon:snow_fox_motion",
+      "ssc_addon:instinct_anchor",
       "ssc_addon:evolution",
       "ssc_addon:spider_moon_weaver_state",
+      "ssc_addon:parasitic_fruit_selection",
       "ssc_addon:formation_knowledge"
     ]
   }

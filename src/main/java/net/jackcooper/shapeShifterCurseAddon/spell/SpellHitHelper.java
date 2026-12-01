@@ -1,5 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
+import net.jackcooper.shapeShifterCurseAddon.spell.spells.TaotieSovereignSpell;
+
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -39,13 +41,23 @@ public final class SpellHitHelper {
 	 * @param damage       伤害值
 	 * @param element      法术系别（流派钩子用）
 	 * @param refundCastId 书内施法编号（solo 为 null）
-	 * @param expBounty    待补发经验（×10）；AOE 循环内传 {@code ssc_addon$takePendingExp()}（幂等清零），
+	 * @param expBounty    待补发经验（×10）；AOE 保留本次预算，只有返回 HIT 后才在循环内清零，
 	 *                     弹射物传字段值并在返回 HIT 后清零字段防重复
 	 */
 	public static HitResult projectileHit(Entity owner, LivingEntity target, float damage,
 	                                      FormationElement element, UUID refundCastId, int expBounty) {
-		HitResult result = hitRaw(owner, target, damage, expBounty);
+		return projectileHit(owner,target,damage,element,refundCastId,expBounty,
+                net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.context(owner));
+    }
+
+    /** Explicit snapshot for effects whose damage is resolved after their cast scope exits. */
+    public static HitResult projectileHit(Entity owner, LivingEntity target, float damage,
+            FormationElement element, UUID refundCastId, int expBounty,
+            net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext anomaly) {
+		if (element == FormationElement.FIRE) damage = TaotieSovereignSpell.outgoingFire(AllaySpellLink.owner(owner), target, damage);
+		HitResult result = hitRaw(owner, target, damage, expBounty,anomaly);
 		if (result != HitResult.HIT) return result;
+		owner=AllaySpellLink.owner(owner);
 		// 流派命中钩子（2026-09-17）：燎原/噬咒/噬梦按本次耗蓝返还；固定值类（审魂等）不依赖耗蓝
 		if (owner instanceof ServerPlayerEntity styleOwner) {
 			FormCastingStyle.onSpellHit(styleOwner, target, element, refundCastId);
@@ -57,22 +69,38 @@ public final class SpellHitHelper {
 	 * 基础命中结算（白名单豁免 → 法术伤害 → 经验补发，<b>不调流派钩子</b>）。
 	 * 供需要聚合钩子的场合（FIRE 系击杀/燃烧判定）在循环内使用，钩子由调用方循环外聚合调用。
 	 */
+	public static HitResult hitFire(Entity owner, LivingEntity target, float damage, int expBounty) {
+		return hitRaw(owner, target, TaotieSovereignSpell.outgoingFire(AllaySpellLink.owner(owner), target, damage), expBounty);
+	}
+
 	public static HitResult hitRaw(Entity owner, LivingEntity target, float damage, int expBounty) {
+        return hitRaw(owner,target,damage,expBounty,
+                net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.context(owner));
+    }
+
+    public static HitResult hitRaw(Entity owner, LivingEntity target, float damage, int expBounty,
+            net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext anomaly) {
+        var link=AllaySpellLink.context(owner);
+        var court=CourtSpellLink.of(owner);
+        owner=AllaySpellLink.owner(owner);
 		// 默认白名单：主人在线且目标受保护 → 不造成伤害、不产经验/返还
 		if (owner instanceof ServerPlayerEntity ownerPlayer && WhitelistUtils.isProtected(ownerPlayer, target)) {
 			return HitResult.PROTECTED;
 		}
 		boolean damaged;
+        float healthBefore=target.getHealth();
 		if (owner instanceof LivingEntity livingOwner) {
 			// 法术伤害专用类型（ssc_addon:spell_damage）：供法术抗性附魔精确识别（jackcooper）
-			damaged = target.damage(SpellDamageSource.of(target.getWorld().getDamageSources(), livingOwner), damage);
+			damaged = CourtSpellLink.damage(court,owner,target,()->target.damage(SpellDamageSource.of(target.getWorld().getDamageSources(), livingOwner), damage));
 		} else {
 			damaged = target.damage(SpellDamageSource.of(target.getWorld().getDamageSources()), damage);
 		}
-		// exp_mode 1/2 命中补发：damage 成功才发放（幂等：AOE 循环内 takePendingExp 后续为 0）
+		// exp_mode 1/2 命中补发：damage 成功才发放（调用方在 HIT 后清零，避免保护/免疫吞掉预算）
 		if (damaged && owner instanceof ServerPlayerEntity ownerPlayer) {
 			SpellExpGrant.grant(ownerPlayer, expBounty);
+            if(link!=null)link.damage(ownerPlayer,target,Math.max(0,healthBefore-target.getHealth()));
 		}
+		if(damaged)net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.hit(anomaly,target);
 		return damaged ? HitResult.HIT : HitResult.IMMUNE;
 	}
 }

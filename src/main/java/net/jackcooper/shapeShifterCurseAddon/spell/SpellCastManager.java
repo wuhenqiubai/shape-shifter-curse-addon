@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -39,59 +40,17 @@ public final class SpellCastManager {
 	}
 
 	public static void castDowngraded(ServerPlayerEntity player, int slot, int token) {
-		if (SpellChannelManager.isCasting(player)) return;
-		ItemStack book = getEquippedBook(player);
-		if (book == null || book.isEmpty()) {
-			return;
-		}
-		int count = SpellbookData.getSlotCount(book);
-		if (slot < 0 || slot >= count) {
-			return;
-		}
-		ItemStack scroll = SpellbookData.getScroll(book, slot);
-		if (scroll.isEmpty()) {
-			return;
-		}
-		Spell spell = ScrollData.getSpell(scroll);
-		if (spell == null) {
-			return;
-		}
-		if (FormCastingStyle.isSwapStabilizing(player)) {
-			SpellChannelManager.playNoManaSound(player); // 换书稳定期/CD 类拒绝：火焰熄灭音（2026-09-19 用户定稿）
-			return;
-		}
-		if (ScrollData.isOnCooldown(scroll, player.getWorld())
-				|| SharedSpellCooldowns.isOnSharedCooldown(player, spell)) {
-			SpellChannelManager.playNoManaSound(player); // CD 中施放：火焰熄灭音
-			return;
-		}
-		int top = ScrollData.getCastLevel(scroll);
-		if (top <= 1) {
-			SpellChannelManager.playNoManaSound(player); // 法力不足：火焰熄灭音
-			// 已是最低档仍不足：与正常施放同样提示（保持行为一致）
-			player.sendMessage(Text.translatable("message.ssc_addon.spellbook.no_mana").formatted(Formatting.RED), true);
-			return;
-		}
-		// 从高到低找付得起的最高档（与正式结算同式，含法阵/亲和/潮汐）
-		int payable = 0;
-		for (int lv = top; lv >= 1; lv--) {
-			int cost = SpellNumbers.finalManaCost(spell, book, player, lv);
-			if (FormCastingStyle.canPayCombined(player, book, cost, spell.getElement())) {
-				payable = lv;
-				break;
-			}
-		}
-		if (payable <= 0) {
-			SpellChannelManager.playNoManaSound(player); // 全档位都付不起：熄灭音
-			player.sendMessage(Text.translatable("message.ssc_addon.spellbook.no_mana").formatted(Formatting.RED), true);
-			return;
-		}
-		castInternal(player, slot, payable, 1.2f, token);
+		// C has no affordability gate; manual level selection remains available.
+		castInternal(player, slot, 0, 1.0f, token);
 	}
 
 	/** 内部统一施法：forcedLevel>0 用指定档（临时降档），否则用卷轴档位；cdPenalty 为本次 CD 惩罚倍率。 */
 	private static void castInternal(ServerPlayerEntity player, int slot, int forcedLevel, float cdPenalty, int token) {
+		if (net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard.blocked(player)) return;
 		if (SpellChannelManager.isCasting(player)) return;
+		// 变羊闸门（2026-09-29 用户定稿）：变成羊后禁止施法（羊蹄子翻不动魔法书）；
+		// 不给提示音/红字——与 STUN 沉默处理一致，防变羊期间刷提示
+		if (player.hasStatusEffect(SscAddon.SHEEP_FORM)) return;
 		ItemStack book = getEquippedBook(player);
 		if (book == null || book.isEmpty()) {
 			return;
@@ -104,14 +63,20 @@ public final class SpellCastManager {
 		if (scroll.isEmpty()) {
 			return;
 		}
+		if (ArcaneAnalysis.isUnanalyzed(scroll)) {
+			player.sendMessage(Text.translatable("message.ssc_addon.analysis.required"), true);
+			return;
+		}
 		Spell spell = ScrollData.getSpell(scroll);
 		if (spell == null) {
 			return;
 		}
-		World world = player.getWorld();
+		if(!RuneScheme.validScroll(player,scroll,spell))return;
+        World world = player.getWorld();
 		// 换书稳定期（阶段 C §15.2，已拍板）：战斗中换书后短期内禁止施法（防多书满蓝连用）
 		if (FormCastingStyle.isSwapStabilizing(player)) {
 			SpellChannelManager.playNoManaSound(player); // 换书稳定期拒绝：火焰熄灭音
+			player.sendMessage(SpellCastFeedback.stabilizing(FormCastingStyle.getSwapReadyAt(player) - world.getTime()), true);
 			return;
 		}
 		// 阶段 B（§15.2）：卷轴 NBT 与玩家共享表双源判定——换槽/换书/同法术第二张卷轴均不能绕 CD。
@@ -119,6 +84,7 @@ public final class SpellCastManager {
 		if (ScrollData.isOnCooldown(scroll, world)
 				|| SharedSpellCooldowns.isOnSharedCooldown(player, spell)) {
 			SpellChannelManager.playNoManaSound(player); // CD 中施放：火焰熄灭音
+			player.sendMessage(SpellCastFeedback.cooldown(SharedSpellCooldowns.getEffectiveCooldownEnd(player, scroll) - world.getTime()), true);
 			if (!ScrollData.isOnCooldown(scroll, world)) {
 				long sharedEnd = SharedSpellCooldowns.getCooldownEndOf(player, spell);
 				if (sharedEnd > ScrollData.getCooldownEnd(scroll)) {
@@ -129,21 +95,17 @@ public final class SpellCastManager {
 			return;
 		}
 		// 施放档位（低阶选档，§6.4；缺省=卷轴档位；三连击降档由 forcedLevel 指定临时档）
-		int level = forcedLevel > 0 ? forcedLevel : ScrollData.getCastLevel(scroll);
+		int level = Math.max(1, Math.min(spell.getMaxLevel(), forcedLevel > 0 ? forcedLevel : ScrollData.getCastLevel(scroll)));
 		// 法阵加成：耗蓝倍率（全魔法每级 +10%）+ 形态亲和耗蓝乘区（使魔系 ×0.85）+ 每级耗蓝倍率
 		// （耗蓝按施放档位算——低阶施放省蓝；召唤亲和 +1 只加强施法效果，不推高耗蓝）
-		int manaCost = SpellNumbers.finalManaCost(spell, book, player, level);
-		// 流派支付预检（2026-09-17）：分担型形态书+条合计不足才拒施；书够或无分流派同旧逻辑
-		if (!FormCastingStyle.canPayCombined(player, book, manaCost, spell.getElement())) {
-			SpellChannelManager.playNoManaSound(player); // 法力不足：火焰熄灭音
-			player.sendMessage(Text.translatable("message.ssc_addon.spellbook.no_mana").formatted(Formatting.RED), true);
-			return;
-		}
+		RuneModifiers runeModifiers=RuneScheme.modifiers(player,scroll,level);
+        int manaCost = SpellNumbers.finalManaCost(spell, book, player, level, scroll);
+
 
 		// 施法前置校验（如陨火要求准星命中方块）：失败拒绝施法、不耗法力/CD（仿契灵传送失败不消耗）
-		if (spell.getCastingMode() == SpellCastingRules.Mode.AUTOMATIC && !spell.canCast(player)) {
+		if (spell.getCastingMode() == SpellCastingRules.Mode.AUTOMATIC && !RuneCastContext.with(runeModifiers,()->spell.canCast(player))) {
 			SpellChannelManager.playFailureSound(player);
-			player.sendMessage(Text.translatable("message.ssc_addon.spellbook.no_target").formatted(Formatting.RED), true);
+			player.sendMessage(spell.getCastFailureMessage(player).copy().formatted(Formatting.RED), true);
 			return;
 		}
 
@@ -151,17 +113,16 @@ public final class SpellCastManager {
 		float ratio = ScrollData.getDurabilityRatio(scroll);   // 1=满次数, 越低惩罚越大
 		// 形态亲和等级加成（荧光幼灵/阿澪：召唤系 +1，上限 5）——叠加在施放档位上
 		// （耗蓝已按档位结算完毕；亲和只加强效果等级，不推高耗蓝，语义与旧版一致）
-		level = FormAffinity.bonusSpellLevel(player, spellElement, level);
+		level = FormAffinity.effectiveSpellLevel(player, spell, level);
 		// 法阵加成：同系伤 +12%/级、对立系伤 -12%/级；同系 cd -5%/级；空间法阵只缩空间系 cd
 		// 形态亲和：伤害/耗蓝/CD 三乘区（与法阵独立叠加）
-		float damage = spell.getBaseDamage() * ratio * spell.getDamageMultiplier(level)
-				* FormationData.sumDamageMultiplier(book, spellElement)
-				* FormAffinity.damageMultiplier(player, spellElement);
+		float damage = SpellNumbers.finalPower(spell,book,player,level,scroll,false,runeModifiers);
 		// 阶段 B（§6.2）：统一冷却公式——多乘区 + 双层下限（绝对 floor + 0.2×等级基准），
 		// 与单独使用/客户端 HUD 共用同一实现（SpellNumbers）
 		float formationCdMul = FormationData.sumCooldownMultiplier(book, spellElement);
 		float affinityCdMul = FormAffinity.cooldownMultiplier(player, spellElement);
-		int cd = SpellNumbers.finalCooldownTicks(spell, level, ratio, formationCdMul, affinityCdMul);
+        final float runeDamage=damage;
+        int cd = runeModifiers.cooldown(SpellNumbers.finalCooldownTicks(spell, level, ratio, formationCdMul, affinityCdMul));
 		if (cdPenalty != 1.0f) {
 			cd = Math.round(cd * cdPenalty); // 三连击降档惩罚：本次 CD ×1.2（用户定稿）
 		}
@@ -176,26 +137,26 @@ public final class SpellCastManager {
 		}
 		final int castLevel = level;
 		final int castMana = manaCost;
-		FormCastingStyle.ProgressivePayment payment = new FormCastingStyle.ProgressivePayment(player, book, manaCost, spellElement);
+		// Book bonuses quote collapse; preparation pays the player's C every 2 ticks.
 		SpellChannelManager.start(player, spell, scroll, level, false, token, manaCost, cd,
 				() -> getEquippedBook(player) == book && ItemStack.areEqual(SpellbookData.getScroll(book, slot), scroll),
-				payment::payTo,
-				target -> finishCast(player, book, scroll, spell, damage, castLevel, castMana, forcedLevel, target),
+				target -> finishCast(player, book, scroll, spell, runeDamage, castLevel, castMana, forcedLevel, target),
 				duration -> {
 					ItemStack current = SpellbookData.getScroll(book, slot);
 					long end = player.getWorld().getTime() + duration;
 					boolean unchanged = ItemStack.areEqual(current, scroll);
-					ScrollData.setCooldownEnd(scroll, end);
+					scroll.getOrCreateNbt().putInt("RuneCdTotal",duration);
+                    ScrollData.setCooldownEnd(scroll, end);
 					if (unchanged) SpellbookData.setScroll(book, slot, scroll);
 					SharedSpellCooldowns.record(player, spell, end);
-				});
+				}, ()->{}, runeModifiers, runeDamage);
 	}
 
 	private static void finishCast(ServerPlayerEntity player, ItemStack book, ItemStack scroll, Spell spell,
 			float damage, int level, int manaCost, int forcedLevel, net.minecraft.util.math.Vec3d target) {
 		FormationElement spellElement = spell.getElement();
 		// 记录耗蓝时刻：自然回复 7 秒延迟从此起算（再次施法重置）
-		FormCastingStyle.markManaSpend(player);
+		manaCost = net.jackcooper.shapeShifterCurseAddon.spell.NeoLegacyCasting.actualCost(manaCost);
 		// 一次施法返还预算（阶段 B §7.4）：本次耗蓝 ×50% 为上限，多弹丸/AOE 共享
 		spell.ssc_addon$setRefundCastId(FormCastingStyle.openRefundBudget(player, manaCost));
 		// 经验机制（exp_mode，2026-09-15）——基数按「法术基础成本（基础耗蓝×等级倍率）× 有效技能等级」
@@ -204,10 +165,80 @@ public final class SpellCastManager {
 		//   0 = 释放即得全额；1 = 命中才得（释放时 0，全额挂起）；2 = 释放得 20%、命中补 80%。
 		// 挂起部分经 Spell 桥在 cast 调用前装入：弹射物法术在 cast 内取走存进实体（NBT 持久化，
 		// 命中结算时发放）；AOE 法术在 damage 成功后取走发放（首目标取全额、后续取 0，天然幂等）。
+		int immediateTen = prepareExperience(spell, level, book);
+		// 统一四参入口：法术内部自行决定是否按等级缩放速度/外观/范围（无 instanceof 特判）
+		try {
+			spell.castAtTarget(player, net.jackcooper.shapeShifterCurseAddon.spell.NeoLegacyCasting.power(damage), false, level, scroll, target);
+		} finally {
+			spell.ssc_addon$clearPendingExp();
+			spell.ssc_addon$clearRefundCastId();
+		}
+		// 风灵「风行」等施放即返类流派（不要求命中）
+		if(net.jackcooper.shapeShifterCurseAddon.spell.NeoLegacyCasting.missed())return;
+		FormCastingStyle.onSpellCast(player, spellElement, manaCost);
+		// 降档施放告知（临时档不写卷轴，玩家需要知道本次按了几档）
+		if (forcedLevel > 0) {
+			player.sendMessage(Text.translatable("message.ssc_addon.spell.downgrade_cast",
+					Text.translatable(spell.getNameKey()), forcedLevel), true);
+		}
+		PlayerSpellMastery.grant(player, book, immediateTen);
+		if (SpellNumbers.isAtFloor(spell, level, ScrollData.getDurabilityRatio(scroll),
+				FormationData.sumCooldownMultiplier(book, spellElement), FormAffinity.cooldownMultiplier(player, spellElement))) {
+			player.sendMessage(Text.translatable("message.ssc_addon.spell.cd_floor")
+					.formatted(Formatting.GRAY), true);
+		}
+	}
+
+    /** 跳杀被动：书内原加成保留；白色兜底用虚拟卷轴，不生成/消耗物品，也不清除已有CD。 */
+    public static boolean triggerSpiderCurse(ServerPlayerEntity player,int slot,Spell fallback,net.minecraft.entity.LivingEntity victim) {
+        if(net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard.blocked(player))return false;
+        ItemStack equipped=getEquippedBook(player);
+        final ItemStack book=equipped==null?ItemStack.EMPTY:equipped;
+        boolean free=fallback!=null,hasBook=!book.isEmpty();
+        if(!free&&(!hasBook||slot<0||slot>=SpellbookData.getSlotCount(book)))return false;
+        ItemStack scroll=free?ScrollData.create(fallback.getId().getPath(),1):SpellbookData.getScroll(book,slot);
+        Spell spell=ScrollData.getSpell(scroll);
+        int level=free?1:ScrollData.getCastLevel(scroll);
+        if(spell==null||spell.getElement()!=FormationElement.CURSE||spell.getRarity(level)==SpellRarity.RED
+                ||free&&spell.getRarity(level)!=SpellRarity.WHITE||ArcaneAnalysis.isUnanalyzed(scroll))return false;
+        if(!free&&SharedSpellCooldowns.getEffectiveCooldownEnd(player,scroll)>player.getWorld().getTime())return false;
+        RuneModifiers modifiers=RuneScheme.modifiers(player,scroll,level);
+        if(!RuneScheme.validScroll(player,scroll,spell)||!RuneCastContext.with(modifiers,()->spell.canCast(player)))return false;
+        if(!spell.prepareScroll(player,scroll))return false;
+        float ratio=ScrollData.getDurabilityRatio(scroll);
+        float damage=SpellNumbers.finalPower(spell,book,player,level,scroll,false,modifiers);
+        final float power=damage;
+        int normalCost=hasBook?SpellNumbers.finalManaCost(spell,book,player,level,scroll)
+                :modifiers.mana(Math.round(spell.getManaCost()*spell.getConfig().manaCostMultiplier(level)));
+        int cooldown=modifiers.cooldown(SpellNumbers.finalCooldownTicks(spell,level,ratio,
+                hasBook?FormationData.sumCooldownMultiplier(book,FormationElement.CURSE):1,
+                hasBook?FormAffinity.cooldownMultiplier(player,FormationElement.CURSE):1));
+        var trigger=new SpiderSpellLink.Trigger(victim.getBoundingBox().getCenter(),free);
+        return SpellChannelManager.startTriggered(player,spell,scroll,level,!hasBook,normalCost,cooldown,
+                ()->free||getEquippedBook(player)==book&&ItemStack.areEqual(SpellbookData.getScroll(book,slot),scroll),
+                target->{if(hasBook)finishCast(player,book,scroll,spell,power,level,normalCost,0,target);
+                    else castSoloEffect(player,spell,scroll,level,power,target);},
+                duration->{
+                    long end=player.getWorld().getTime()+duration;
+                    if(!free){scroll.getOrCreateNbt().putInt("RuneCdTotal",duration);ScrollData.setCooldownEnd(scroll,end);SpellbookData.setScroll(book,slot,scroll);}
+                    SharedSpellCooldowns.record(player,spell,end);
+                },modifiers,trigger,power);
+    }
+
+	/** 独立卷轴和书内法术共用经验预算；命中经验仍由原实体桥一次性结算。 */
+	public static void castSoloEffect(ServerPlayerEntity player, Spell spell, ItemStack scroll, int level,
+			float damage, net.minecraft.util.math.Vec3d target) {
+		int immediateTen=prepareExperience(spell,level,null);
+		try { spell.castAtTarget(player,net.jackcooper.shapeShifterCurseAddon.spell.NeoLegacyCasting.power(damage),true,level,scroll,target); }
+		finally { spell.ssc_addon$clearPendingExp(); }
+		if(!net.jackcooper.shapeShifterCurseAddon.spell.NeoLegacyCasting.missed())PlayerSpellMastery.grant(player,null,immediateTen);
+	}
+
+	private static int prepareExperience(Spell spell,int level,ItemStack book) {
 		int expMode = spell.getExpMode();
 		int baseExpTen = Math.round(spell.getManaCost()
 				* spell.getConfig().manaCostMultiplier(level)) * level;
-		int bestExpFormation = FormationData.getBestUniversalVariantLevel(book, FormationData.VARIANT_EXP);
+		int bestExpFormation = book == null ? 0 : FormationData.getBestUniversalVariantLevel(book, FormationData.VARIANT_EXP);
 		if (bestExpFormation > 0) {
 			baseExpTen = Math.round(baseExpTen * FormationData.universalExpMultiplier(bestExpFormation));
 		}
@@ -217,29 +248,8 @@ public final class SpellCastManager {
 			case 2 -> pendingTen = baseExpTen * 8 / 10;       // 释放 20% + 命中补 80%（整数截断）
 			default -> pendingTen = 0;                        // 释放即得：无挂起
 		}
-		if (pendingTen > 0) {
-			spell.ssc_addon$setPendingExp(pendingTen);
-		}
-		// 统一四参入口：法术内部自行决定是否按等级缩放速度/外观/范围（无 instanceof 特判）
-		try {
-			spell.castAtTarget(player, damage, false, level, scroll, target);
-		} finally {
-			spell.ssc_addon$clearPendingExp();
-			spell.ssc_addon$clearRefundCastId();
-		}
-		// 风灵「风行」等施放即返类流派（不要求命中）
-		FormCastingStyle.onSpellCast(player, spellElement, manaCost);
-		// 降档施放告知（临时档不写卷轴，玩家需要知道本次按了几档）
-		if (forcedLevel > 0) {
-			player.sendMessage(Text.translatable("message.ssc_addon.spell.downgrade_cast",
-					Text.translatable(spell.getNameKey()), forcedLevel), true);
-		}
-		SpellbookData.addExpTen(book, baseExpTen - pendingTen);
-		if (SpellNumbers.isAtFloor(spell, level, ScrollData.getDurabilityRatio(scroll),
-				FormationData.sumCooldownMultiplier(book, spellElement), FormAffinity.cooldownMultiplier(player, spellElement))) {
-			player.sendMessage(Text.translatable("message.ssc_addon.spell.cd_floor")
-					.formatted(Formatting.GRAY), true);
-		}
+		spell.ssc_addon$setPendingExp(pendingTen);
+		return baseExpTen-pendingTen;
 	}
 
 	/** 更新当前选中槽（存书 NBT，持久化 + 服务端一致）。 */

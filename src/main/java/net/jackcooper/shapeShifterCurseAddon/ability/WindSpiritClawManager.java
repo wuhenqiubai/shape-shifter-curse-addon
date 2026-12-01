@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
@@ -16,10 +17,9 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 
@@ -41,6 +41,7 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class WindSpiritClawManager {
 
+    // 以下已登记常量均为默认值；运行时从 balance 快照读取（abilities.wind_spirit_claw）
     private static final float BASE_DAMAGE = 8.0f;
     private static final double RADIUS = 2.5;
     private static final double REACH = 2.0;
@@ -67,11 +68,15 @@ public final class WindSpiritClawManager {
 
     private static final Map<UUID, ClawState> STATES = new ConcurrentHashMap<>();
 
-    // 副技能：+50% 徒手/形态伤害 buff
+    // 副技能：+50% 徒手/形态伤害 buff（CD 2 秒由 power JSON 配置，原 SECONDARY_CD_TICKS 常量已删）
     private static final int BUFF_DURATION = 10;      // 0.5 秒
-    private static final int SECONDARY_CD_TICKS = 40; // 2 秒
     private static final float BUFF_MULT = 1.5f;
     private static final Map<UUID, Integer> BUFF_TICKS = new ConcurrentHashMap<>();
+
+    // 阶段 5：服务端权威快照读取（快照未初始化回退默认常量）
+    private static final BalanceReader BAL = new BalanceReader("abilities.wind_spirit_claw");
+    /** 统一冷却服务的稳定技能 ID（网络包触发型）。 */
+    private static final String SKILL_ID = "ssc_addon:form_ocelot_wind_spirit_claw_buff";
 
     public static final class ClawState {
         boolean holding = false;
@@ -80,6 +85,10 @@ public final class WindSpiritClawManager {
         int sinceLastAttack = 0;
         float progress = 1.0f;
         float recovery = 0.0f;
+        int sentPhase = -1;
+        float sentProgress = Float.NaN;
+        float sentStep = Float.NaN;
+        long sentAt = Long.MIN_VALUE;
     }
 
     private WindSpiritClawManager() {
@@ -96,7 +105,7 @@ public final class WindSpiritClawManager {
         if (holding && s.phase == PHASE_IDLE) {
             s.phase = PHASE_CLAW;
             s.holdTicks = 0;
-            s.sinceLastAttack = MIN_INTERVAL; // 按下稍缓冲，避免按下即命中
+            s.sinceLastAttack = BAL.i("min_interval", MIN_INTERVAL); // 按下稍缓冲，避免按下即命中
         }
     }
 
@@ -124,9 +133,18 @@ public final class WindSpiritClawManager {
             }
         }
 
-        // 同步爪击阶段 + 准星条进度给客户端
+        // 爪击扣耐力按事件同步；过热条按服务端回复速度本地推进，每秒校准。
         if (STATES.containsKey(player.getUuid())) {
-            SscAddonNetworking.syncClawState(player, s.phase, crosshairProgress(s));
+            float progress = crosshairProgress(s);
+            float step = s.phase == PHASE_OVERHEAT ? recoveryStep(player) : 0;
+            long now = player.getWorld().getTime();
+            boolean legacy = !net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(player,
+                    net.jackcooper.shapeShifterCurseAddon.network.CountdownSync.STATE);
+            if (legacy || s.sentPhase != s.phase || s.sentStep != step
+                    || s.phase == PHASE_CLAW && s.sentProgress != progress || now - s.sentAt >= 20) {
+                SscAddonNetworking.syncClawState(player, s.phase, progress, step);
+                s.sentPhase = s.phase; s.sentProgress = progress; s.sentStep = step; s.sentAt = now;
+            }
         }
     }
 
@@ -149,7 +167,7 @@ public final class WindSpiritClawManager {
             player.resetLastAttackedTicks(); // 让原版减伤/准星充能反映爪击节奏
         }
 
-        if (s.progress <= 0.0f || s.holdTicks >= MAX_CLAW_TICKS) {
+        if (s.progress <= 0.0f || s.holdTicks >= BAL.i("max_claw_ticks", MAX_CLAW_TICKS)) {
             s.progress = 0.0f;
             enterOverheat(s);
             removeSpeedSlow(player);
@@ -161,15 +179,13 @@ public final class WindSpiritClawManager {
 
         // 停手后立即从当前进度慢慢回满（无延迟）；期间左键 = 弱普攻（getRecoveryMultiplier 缩放 0→90%）。
         // 戴风灵专属项链「御风爪铃」时耐力回复更快（8s → 5.5s）。
-        int recoverTicks = TrinketUtils.isWearing(player, net.jackcooper.shapeShifterCurseAddon.SscAddon.WIND_SPIRIT_STAMINA_NECKLACE)
-                ? RECOVER_TICKS_NECKLACE : RECOVER_TICKS;
-        s.recovery += 1.0f / recoverTicks;
+        s.recovery += recoveryStep(player);
         if (s.recovery >= 1.0f) {
             // 回满：仍按住 → 无缝重启连击；否则结束、准星条消失
             if (s.holding) {
                 s.phase = PHASE_CLAW;
                 s.holdTicks = 0;
-                s.sinceLastAttack = MIN_INTERVAL;
+                s.sinceLastAttack = BAL.i("min_interval", MIN_INTERVAL);
                 s.progress = 1.0f;
                 s.recovery = 0.0f;
             } else {
@@ -183,6 +199,14 @@ public final class WindSpiritClawManager {
         s.recovery = MathHelper.clamp(s.progress, 0.0f, 1.0f); // 从当前剩余进度开始回满（打得越久剩越少、回越久）
     }
 
+    private static float recoveryStep(ServerPlayerEntity player) {
+        int recoverTicks = TrinketUtils.isWearing(player,
+                net.jackcooper.shapeShifterCurseAddon.SscAddon.WIND_SPIRIT_STAMINA_NECKLACE)
+                ? BAL.i("recover_ticks_necklace", RECOVER_TICKS_NECKLACE)
+                : BAL.i("recover_ticks", RECOVER_TICKS);
+        return 1.0f / recoverTicks;
+    }
+
     private static void performClawAttack(ServerPlayerEntity player, ClawState s) {
         ServerWorld sw = (ServerWorld) player.getWorld();
 
@@ -190,18 +214,21 @@ public final class WindSpiritClawManager {
         double randSide = (player.getRandom().nextDouble() - 0.5) * 1.2;
         double randUp = (player.getRandom().nextDouble() - 0.5) * 0.6;
         Vec3d side = new Vec3d(-look.z, 0, look.x).normalize();
+        double reach = BAL.d("reach", REACH);
         Vec3d center = player.getEyePos()
-                .add(look.multiply(REACH))
+                .add(look.multiply(reach))
                 .add(side.multiply(randSide))
                 .add(0, randUp, 0);
 
         // MC 原版攻击冷却减伤系数（真实充能进度）× 爪击时长衰减
         float g = player.getAttackCooldownProgress(0.5f);
         float vanillaFactor = 0.2f + g * g * 0.8f;
-        float clawFactor = 1.0f - Math.min(DMG_DECAY_MAX, DMG_DECAY_PER_SEC * (s.holdTicks / 20.0f));
-        float dmg = BASE_DAMAGE * vanillaFactor * clawFactor;
+        float clawFactor = 1.0f - Math.min((float) BAL.d("dmg_decay_max", DMG_DECAY_MAX),
+                (float) BAL.d("dmg_decay_per_sec", DMG_DECAY_PER_SEC) * (s.holdTicks / 20.0f));
+        float dmg = (float) BAL.d("base_damage", BASE_DAMAGE) * vanillaFactor * clawFactor;
 
-        Box box = new Box(center.subtract(RADIUS, RADIUS, RADIUS), center.add(RADIUS, RADIUS, RADIUS));
+        double radius = BAL.d("radius", RADIUS);
+        Box box = new Box(center.subtract(radius, radius, radius), center.add(radius, radius, radius));
         for (Entity e : sw.getOtherEntities(player, box)) {
             if (!(e instanceof LivingEntity living)) continue;
             if (WhitelistUtils.isProtected(player, living)) continue; // 默认白名单
@@ -216,18 +243,19 @@ public final class WindSpiritClawManager {
 
         sw.spawnParticles(ParticleTypes.SWEEP_ATTACK, center.x, center.y, center.z, 1, 0, 0, 0, 0);
 
-        Vec3d flat = new Vec3d(look.x, 0, look.z).normalize().multiply(FORWARD_LUNGE);
+        Vec3d flat = new Vec3d(look.x, 0, look.z).normalize().multiply((float) BAL.d("forward_lunge", FORWARD_LUNGE));
         player.addVelocity(flat.x, 0.0, flat.z);
         player.velocityModified = true;
 
-        player.addExhaustion(EXHAUSTION_PER_HIT);
+        player.addExhaustion((float) BAL.d("exhaustion_per_hit", EXHAUSTION_PER_HIT));
 
-        sw.playSound(null, player.getX(), player.getY(), player.getZ(),
+        AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, SoundCategory.PLAYERS, 0.7f, 1.4f);
     }
 
     private static float slowFactor(int holdTicks) {
-        return Math.min(SPD_DECAY_MAX, SPD_DECAY_PER_SEC * (holdTicks / 20.0f));
+        return Math.min((float) BAL.d("spd_decay_max", SPD_DECAY_MAX),
+                (float) BAL.d("spd_decay_per_sec", SPD_DECAY_PER_SEC) * (holdTicks / 20.0f));
     }
 
     private static void applySpeedSlow(ServerPlayerEntity player, float factor) {
@@ -253,8 +281,11 @@ public final class WindSpiritClawManager {
 
     /** 按住时长 → 当前攻击间隔（tick）：20 → 3 秒后 7。 */
     private static int currentInterval(int holdTicks) {
-        float t = Math.min(holdTicks, RAMP_TICKS) / (float) RAMP_TICKS;
-        return Math.round(MAX_INTERVAL - (MAX_INTERVAL - MIN_INTERVAL) * t);
+        int rampTicks = BAL.i("ramp_ticks", RAMP_TICKS);
+        float t = Math.min(holdTicks, rampTicks) / (float) rampTicks;
+        int maxInterval = BAL.i("max_interval", MAX_INTERVAL);
+        int minInterval = BAL.i("min_interval", MIN_INTERVAL);
+        return Math.round(maxInterval - (maxInterval - minInterval) * t);
     }
 
     /** 准星条=耐力：爪击期=剩余进度(随每次爪击下降)；过热期=从当前进度回满(0→1)；空闲=1。 */
@@ -268,12 +299,19 @@ public final class WindSpiritClawManager {
 
     /** 徒手/非武器近战伤害倍率 = 过热回复缩放(0-0.9) × 副技能 buff(1.5)。给 ClawDamageBoostMixin 用。 */
     public static float getNormalMeleeMultiplier(ServerPlayerEntity player) {
+        return getNormalMeleeMultiplier(player, null);
+    }
+
+    public static float getNormalMeleeMultiplier(ServerPlayerEntity player, LivingEntity target) {
         float recovery = 1.0f;
         ClawState s = STATES.get(player.getUuid());
         if (s != null && s.phase == PHASE_OVERHEAT) {
             recovery = s.recovery * 0.9f; // 回复进度 0→1 映射伤害 0→90%
         }
-        float buff = BUFF_TICKS.containsKey(player.getUuid()) ? BUFF_MULT : 1.0f;
+        float buff = BUFF_TICKS.containsKey(player.getUuid())
+                ? (float) BAL.d("buff_mult", BUFF_MULT) : 1.0f;
+        if (BUFF_TICKS.containsKey(player.getUuid()) && target != null && NpcCombatEnhancements.isEnemyNpc(player, target))
+            buff *= (float) NpcCombatEnhancements.value("wind_secondary_mul", 2.0);
         return recovery * buff;
     }
 
@@ -293,13 +331,14 @@ public final class WindSpiritClawManager {
     /** 副技能（sp_secondary）：0.5 秒内徒手/形态伤害 +50%，cd 2 秒。 */
     public static void activateSecondaryBuff(ServerPlayerEntity player) {
         if (!FormUtils.isOcelotSP(player)) return;
-        if (PowerUtils.getResourceValue(player, FormIdentifiers.SP_SECONDARY_CD) > 0) return; // CD 中
-        BUFF_TICKS.put(player.getUuid(), BUFF_DURATION);
-        PowerUtils.setResourceValueAndSync(player, FormIdentifiers.SP_SECONDARY_CD, SECONDARY_CD_TICKS);
+        if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ready(player, SKILL_ID)) return; // CD 中
+        net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.instant(player, SKILL_ID);
+        BUFF_TICKS.put(player.getUuid(), BAL.i("buff_duration", BUFF_DURATION));
         ServerWorld sw = (ServerWorld) player.getWorld();
-        sw.playSound(null, player.getX(), player.getY(), player.getZ(),
+        AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.ENTITY_PLAYER_ATTACK_STRONG, SoundCategory.PLAYERS, 0.8f, 1.6f);
-        sw.spawnParticles(ParticleTypes.CRIT, player.getX(), player.getY() + 1.0, player.getZ(), 20, 0.4, 0.5, 0.4, 0.2);
+        // owner 打标：仅本人第一人称避让
+        net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(sw, player, ParticleTypes.CRIT, player.getX(), player.getY() + 1.0, player.getZ(), 20, 0.4, 0.5, 0.4, 0.2);
     }
 
     /** 彻底清理：移除状态 + 移速修饰符，并通知客户端准星条消失。 */

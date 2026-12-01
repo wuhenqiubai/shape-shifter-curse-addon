@@ -1,7 +1,10 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 
 import net.jackcooper.shapeShifterCurseAddon.entity.SpellFrostSpikeEntity;
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpellBacklash;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
@@ -22,6 +25,13 @@ import net.minecraft.util.math.Vec3d;
  */
 public class FrostSpikeSpell extends Spell {
 
+	@Override public double getProjectileRange(int level) { return SpellFrostSpikeEntity.maxDistance(); }
+
+    @Override
+    public SpellBacklash.Effects backlashEffects(ServerPlayerEntity caster, float power, boolean solo, int level) {
+        return SpellBacklash.Effects.hit(power);
+    }
+
 	public FrostSpikeSpell() {
 		super(Identifier.of("ssc_addon", "frost_spike"), SpellRarity.WHITE);
 	}
@@ -36,12 +46,12 @@ public class FrostSpikeSpell extends Spell {
 		SpellFrostSpikeEntity spike = new SpellFrostSpikeEntity(caster.getWorld(), caster);
 		spike.setDamage(power);
 		spike.setLevel(level);
-		spike.setExpBountyTen(solo ? 0 : ssc_addon$takePendingExp()); // exp_mode 1/2 挂起经验随弹射物走
+		spike.setExpBountyTen(ssc_addon$takePendingExp()); // exp_mode 1/2 挂起经验随弹射物走
 		spike.setRefundCastId(solo ? null : ssc_addon$getRefundCastId());
 		Vec3d look = caster.getRotationVec(1.0F);
-		spike.setDirection(look, getSpeedMultiplier(level));
+		spike.setDirection(look,(float)RuneCastContext.current().scale(getSpeedMultiplier(level),RuneModifiers.Stat.SPEED));
 		caster.getWorld().spawnEntity(spike);
-		caster.getWorld().playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+		AddonSoundRange.play(caster.getWorld(), null, caster.getX(), caster.getY(), caster.getZ(),
 				SoundEvents.ENTITY_SNOWBALL_THROW, SoundCategory.PLAYERS, 1.0f, 0.8f);
 	}
 }

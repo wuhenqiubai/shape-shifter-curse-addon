@@ -5,20 +5,7 @@ import io.github.apace100.apoli.power.PowerType;
 import io.github.apace100.apoli.power.factory.PowerFactory;
 import io.github.apace100.calio.data.SerializableData;
 import io.github.apace100.calio.data.SerializableDataTypes;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.block.BambooBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.CaveVinesBodyBlock;
-import net.minecraft.block.CaveVinesHeadBlock;
-import net.minecraft.block.CocoaBlock;
-import net.minecraft.block.CropBlock;
-import net.minecraft.block.NetherWartBlock;
-import net.minecraft.block.SaplingBlock;
-import net.minecraft.block.StemBlock;
-import net.minecraft.block.SugarCaneBlock;
-import net.minecraft.block.SweetBerryBushBlock;
+import net.minecraft.block.*;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.world.ServerWorld;
@@ -26,12 +13,15 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 // 寄生果蝠被动：周期性给身周农作物随机一次催生 randomTick
 // 跨玩家不叠加：同一坐标在一个 tickInterval 周期内只会被任一玩家判定一次
 public class FruitBatPlantGrowthPower extends Power {
 
     // <维度Key, <packedBlockPos, 上次判定时的 server tick>>
-    private static final Map<RegistryKey<World>, Map<Long, Long>> RECENT_PROCESSED = new ConcurrentHashMap<>();
+    private static final Map<ServerWorld, Map<Long, Long>> RECENT_PROCESSED = new java.util.WeakHashMap<>();
 
     private final int tickInterval;
     private final int radius;
@@ -42,12 +32,12 @@ public class FruitBatPlantGrowthPower extends Power {
         this.tickInterval = Math.max(1, tickInterval);
         this.radius = Math.max(0, radius);
         this.chance = Math.max(0f, Math.min(1f, chance));
-        this.setTicking(true);
+        this.setTicking();
     }
 
     public static PowerFactory<Power> createFactory() {
         return new PowerFactory<>(
-                Identifier.of("my_addon", "fruit_bat_plant_growth"),
+                new Identifier("ssc_addon", "fruit_bat_plant_growth"),
                 new SerializableData()
                         .add("tick_interval", SerializableDataTypes.INT, 20)
                         .add("radius", SerializableDataTypes.INT, 5)
@@ -62,13 +52,13 @@ public class FruitBatPlantGrowthPower extends Power {
     @Override
     public void tick() {
         World world = entity.getWorld();
-        if (world.isClient()) return;
+        if (world.isClient() || !isActive()) return;
         if (!(world instanceof ServerWorld serverWorld)) return;
         if (entity.age % tickInterval != 0) return;
 
         long now = serverWorld.getTime();
         Map<Long, Long> dimMap = RECENT_PROCESSED.computeIfAbsent(
-                serverWorld.getRegistryKey(), k -> new ConcurrentHashMap<>());
+                serverWorld, k -> new ConcurrentHashMap<>());
 
         // 顺手清理过老条目（5 倍周期之外）防止长期累积内存
         long expire = now - (long) tickInterval * 5L;
@@ -108,6 +98,7 @@ public class FruitBatPlantGrowthPower extends Power {
                 || b instanceof CocoaBlock       // 可可豆
                 || b instanceof SugarCaneBlock   // 甘蔗
                 || b instanceof BambooBlock      // 竹子
+                || b instanceof BambooSaplingBlock
                 || b instanceof NetherWartBlock  // 地狱疣
                 || b instanceof SaplingBlock     // 树苗
                 || b instanceof SweetBerryBushBlock // 甜浆果丛

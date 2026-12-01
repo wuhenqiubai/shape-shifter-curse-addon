@@ -1,6 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -12,7 +12,7 @@ import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import net.jackcooper.shapeShifterCurseAddon.entity.FrostStormEntity;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.power.FailAwareActiveSelfPower;
 import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 
@@ -31,15 +31,20 @@ public class SnowFoxSpFrostStorm {
     }
     
     private static final ConcurrentHashMap<UUID, ChargingData> CHARGING_PLAYERS = new ConcurrentHashMap<>();
-    private static final ConcurrentHashMap<UUID, Long> COOLDOWN_PLAYERS = new ConcurrentHashMap<>(); // 自定义CD跟踪
     
-    private static final int CHARGE_TICKS = 30; // 1.5秒蓄力
-    private static final double MAX_RANGE = 30.0; // 最大释放距离
-    private static final int MANA_COST = 30; // 霜寒值消耗
-    //未使用: private static final int COOLDOWN = 600;  30秒CD = 600tick
+    private static final int CHARGE_TICKS = 30; // 默认 1.5秒蓄力；balance 可覆盖（abilities.snow_fox_sp_frost_storm）
+    private static final double MAX_RANGE = 30.0; // 默认最大释放距离
+    private static final int MANA_COST = 30; // 默认霜寒值消耗
+    private static final int REGEN_LOCK_TICKS = 100; // 默认 5秒回能锁；balance regen_lock_ticks 可覆盖
+
+    // 阶段 5：服务端权威快照读取
+    private static final net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader BAL =
+            new net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader("abilities.snow_fox_sp_frost_storm");
+    //未使用: private static final int COOLDOWN = 600;  30秒CD = 600tick（CD 已回归 power JSON 原生管理）
     
-    private static final Identifier RESOURCE_ID = Identifier.of("my_addon", "form_snow_fox_sp_resource");
-    private static final Identifier REGEN_COOLDOWN_ID = Identifier.of("my_addon", "form_snow_fox_sp_frost_regen_cooldown_resource");
+    private static final Identifier RESOURCE_ID = new Identifier("ssc_addon", "form_snow_fox_sp_resource");
+    public static final String SKILL_ID = "ssc_addon:form_snow_fox_sp_ranged_secondary";
+    private static final Identifier REGEN_COOLDOWN_ID = new Identifier("ssc_addon", "form_snow_fox_sp_frost_regen_cooldown_resource");
     
     /**
      * 开始蓄力（点按技能键时调用）
@@ -47,37 +52,28 @@ public class SnowFoxSpFrostStorm {
     public static boolean startCharging(ServerPlayerEntity player) {
         // 检查是否已经在蓄力
         if (CHARGING_PLAYERS.containsKey(player.getUuid())) {
+            FailAwareActiveSelfPower.markFail();
             return false;
         }
-        
-        // 检查自定义CD是否结束（使用服务端tick，多人环境一致）
-        long currentTick = player.getWorld().getTime();
-        Long cdEndTick = COOLDOWN_PLAYERS.get(player.getUuid());
-        if (cdEndTick != null && currentTick < cdEndTick) {
-            return false;
-        }
-        
+
         // 检查霜寒值
         int currentMana = getResourceValue(player);
-        if (currentMana < MANA_COST) {
-            player.playSound(SoundEvents.BLOCK_FIRE_EXTINGUISH, 0.5f, 1.0f);
+        if (currentMana < BAL.i("mana_cost", MANA_COST)) {
+            AddonSoundRange.play(player, SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.PLAYERS, 0.5f, 1.0f);
+            FailAwareActiveSelfPower.markFail();
             return false;
         }
-        
+
         // 消耗霜寒值（在蓄力开始时就消耗）
-        changeResourceValue(player, -MANA_COST);
-        // 设置回复冷却（5秒）
-        setRegenCooldown(player, 100);
-        // 设置技能CD（30秒 = 600tick，使用服务端tick保证多人一致性）
-        COOLDOWN_PLAYERS.put(player.getUuid(), currentTick + 600L);
-        // 设置CD显示资源（30秒 = 600tick）
-        PowerUtils.setResourceValueAndSync(player, FormIdentifiers.SNOW_FOX_RANGED_SECONDARY_CD, 600);
-        
-        // 开始蓄力
-        CHARGING_PLAYERS.put(player.getUuid(), new ChargingData(0));
+        if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.begin(player, SKILL_ID)) return false;
+        changeResourceValue(player, -BAL.i("mana_cost", MANA_COST));
+        // 设置回复冷却（默认5秒；balance regen_lock_ticks 可覆盖）
+        setRegenCooldown(player, BAL.i("regen_lock_ticks", REGEN_LOCK_TICKS));
+
+        CHARGING_PLAYERS.put(player.getUuid(), new ChargingData(0, net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID)));
         
         // 播放蓄力开始音效
-        player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
+        AddonSoundRange.play(player.getWorld(), null, player.getX(), player.getY(), player.getZ(),
             SoundEvents.BLOCK_BEACON_ACTIVATE, SoundCategory.PLAYERS, 0.5f, 1.5f);
         
         return true;
@@ -87,9 +83,11 @@ public class SnowFoxSpFrostStorm {
      * 取消蓄力（被净化时调用）
      */
     public static void cancelCharging(ServerPlayerEntity player) {
-        if (CHARGING_PLAYERS.remove(player.getUuid()) != null) {
+        ChargingData data = CHARGING_PLAYERS.remove(player.getUuid());
+        if (data != null) {
+            net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.failed(player, SKILL_ID, data.castId);
             // 播放打断音效
-            player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
+            AddonSoundRange.play(player.getWorld(), null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.BLOCK_BEACON_DEACTIVATE, SoundCategory.PLAYERS, 0.5f, 1.5f);
         }
     }
@@ -99,16 +97,19 @@ public class SnowFoxSpFrostStorm {
      */
     public static void clearPlayer(java.util.UUID uuid) {
         CHARGING_PLAYERS.remove(uuid);
-        COOLDOWN_PLAYERS.remove(uuid);
     }
 
     /**
-     * 清除所有玩家的蓄力 / CD 状态
-     * 用于服务器启动 / 数据包重载，避免长生命周期 JVM 中残留过期数据
+     * Cancel pending charges on reload. Spawned storms own their lifetime/NBT;
+     * active cooldowns must not be reset by a data-pack reload.
      */
     public static void clearAll() {
         CHARGING_PLAYERS.clear();
-        COOLDOWN_PLAYERS.clear();
+    }
+
+    /** A new server has a new tick clock; discard states left by the previous world. */
+    public static void resetForServerStart() {
+        clearAll();
     }
     
     /**
@@ -117,9 +118,13 @@ public class SnowFoxSpFrostStorm {
     public static void tick(ServerPlayerEntity player) {
         ChargingData data = CHARGING_PLAYERS.get(player.getUuid());
         if (data == null) return;
-        
+        if (!player.isAlive()) {
+            cancelCharging(player);
+            return;
+        }
+
         // 检查是否被净化 - 如果有purified效果则取消蓄力
-        if (player.hasStatusEffect(SscAddon.PURIFIED_ENTRY)) {
+        if (player.hasStatusEffect(net.jackcooper.shapeShifterCurseAddon.SscAddon.PURIFIED)) {
             cancelCharging(player);
             return;
         }
@@ -134,12 +139,13 @@ public class SnowFoxSpFrostStorm {
             double x = pos.x + Math.cos(angle) * radius;
             double z = pos.z + Math.sin(angle) * radius;
             // 充能态每 tick 单发：只广播 64 格（原 512 格 ParticleUtils.spawnParticles），减少远处玩家高频网络包；充能主体特效不受影响
-            ParticleUtils.spawnParticlesNearby(serverWorld, ParticleTypes.SNOWFLAKE, x, pos.y + 1, z, 1, 0, 0.1, 0, 0);
+            net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.forced(serverWorld, player,
+                    ParticleTypes.SNOWFLAKE, x, pos.y + 1, z, 1, 0, 0.1, 0, 0, 64);
         }
         
         // 蓄力完成
-        if (data.chargeTicks >= CHARGE_TICKS) {
-            releaseStorm(player);
+        if (data.chargeTicks >= BAL.i("charge_ticks", CHARGE_TICKS)) {
+            releaseStorm(player, data.castId);
             CHARGING_PLAYERS.remove(player.getUuid());
         }
     }
@@ -147,13 +153,14 @@ public class SnowFoxSpFrostStorm {
     /**
      * 释放冰风暴
      */
-    private static void releaseStorm(ServerPlayerEntity player) {
-        // 霜寒值已在startCharging时消耗，CD也已设置
+    private static void releaseStorm(ServerPlayerEntity player, long castId) {
+        if (castId < 0 || net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID) != castId) return;
+        net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.released(player, SKILL_ID, castId);
 
         // 计算准星位置（射线检测）
         Vec3d start = player.getEyePos();
         Vec3d look = player.getRotationVec(1.0f);
-        Vec3d end = start.add(look.multiply(MAX_RANGE));
+        Vec3d end = start.add(look.multiply(BAL.d("max_range", MAX_RANGE)));
         
         BlockHitResult hitResult = player.getWorld().raycast(new RaycastContext(
             start, end, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, player
@@ -166,16 +173,17 @@ public class SnowFoxSpFrostStorm {
             targetPos = end;
         }
         
-        // 创建冰风暴实体
+        // 创建冰风暴实体（绑定本次 cast：旧风暴/重登后不误伤新施放）
         FrostStormEntity storm = new FrostStormEntity(
             player.getWorld(),
             targetPos.x, targetPos.y, targetPos.z,
             player
         );
+        storm.bindCast(castId);
         player.getWorld().spawnEntity(storm);
         
         // 播放释放音效
-        player.getWorld().playSound(null, targetPos.x, targetPos.y, targetPos.z,
+        AddonSoundRange.play(player.getWorld(), null, targetPos.x, targetPos.y, targetPos.z,
             SoundEvents.ENTITY_EVOKER_PREPARE_SUMMON, SoundCategory.PLAYERS, 1.0f, 0.8f);
         
         // 生成释放粒子
@@ -212,8 +220,10 @@ public class SnowFoxSpFrostStorm {
      */
     private static class ChargingData {
         int chargeTicks;
+        final long castId;
 
-        ChargingData(int chargeTicks) {
+        ChargingData(int chargeTicks, long castId) {
+            this.castId = castId;
             this.chargeTicks = chargeTicks;
         }
     }

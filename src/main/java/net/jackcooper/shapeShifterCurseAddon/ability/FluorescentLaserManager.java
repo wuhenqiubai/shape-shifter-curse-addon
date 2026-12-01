@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
@@ -9,10 +10,11 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.compat.FluorescentAxolotlPerks;
 import net.jackcooper.shapeShifterCurseAddon.entity.LaserBeamEntity;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
@@ -33,7 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p><b>普通</b>（未装备海晶荧光坠）：按 sp_primary → 生成 {@link LaserBeamEntity}（原蓄力/释放/消退单发，全程定身）。
  *
  * <p><b>海晶荧光坠增强</b>：按 sp_primary 展开斜后方三法阵进入 combo；之后窗口内每按一次从一个法阵朝准星发射一道
- * 缩型激光（8t、范围缩到原 30%、每目标 12 点物理只结算 1 次），消耗 1 法阵 + 累加 6s CD + 重置 5s 窗口；
+ * 缩型激光（8t、每发对每个目标只结算一次物理伤害），消耗 1 法阵 + 累加 6s CD + 重置 5s 窗口；
  * 3 法阵用尽或 5s 未再发射则结束，按累积 CD 起算。整段移速 -50%（视角不受限）。
  */
 public final class FluorescentLaserManager {
@@ -46,10 +48,12 @@ public final class FluorescentLaserManager {
 	private static final int WINDOW_TICKS = 100;           // 5 秒发射窗口
 	private static final int SHOT_TICKS = 8;               // 每道激光 8t
 	private static final net.minecraft.util.Identifier SHOT_HUD =
-			new net.minecraft.util.Identifier("my_addon", "form_axolotl_fluorescent_shot_cd");
+			new net.minecraft.util.Identifier("ssc_addon", "form_axolotl_fluorescent_shot_cd");
 	private static final int SHOT_DAMAGE_INTERVAL = 2;     // 每 2t 判定一次（共 4 次）
-	private static final float SHOT_DAMAGE = 12.0f;        // 每道 12 点物理（每目标每道只 1 次）
-	private static final int CD_PER_SHOT = 120;            // 每发累加 6 秒 CD
+	private static final float SHOT_DAMAGE = 15.0f;        // 佩坠三连发的每发基础物理伤害
+	private static final float ALING_SHOT_DAMAGE = 20.0f;
+	/** 技能 ID（= 荷光幼灵/阿漪挂载的激光 power）；增强版每发累加 extra_cooldowns.per_shot。 */
+	public static final String SKILL_ID = "ssc_addon:form_axolotl_fluorescent_laser";
 	private static final double SPEED_PENALTY = -0.5;      // 整段移速 -50%
 	// 缩型激光几何（原 32/2.5 的 30%）
 	private static final double ENH_BEAM_LENGTH = 24.0;        // 攻击距离最大 24 格（与渲染光柱一致）
@@ -60,11 +64,22 @@ public final class FluorescentLaserManager {
 	private static final double ARRAY_SIDE = 1.3;
 	private static final double ARRAY_UP = 1.7;
 
-	private static final Identifier LASER_SPEED_UUID = Identifier.of("b7e1c2d3-4f50-6172-8394-a5b6c7d8e9f0");
+	// 阶段 5：运行时快照读取（abilities.fluorescent_laser；快照未初始化回退默认常量；
+	// 几何摆位 ARRAY_COUNT/ARRAY_BACK/SIDE/UP 不迁移）
+	private static final BalanceReader BAL = new BalanceReader("abilities.fluorescent_laser");
+
+	/** HUD 门槛同源：单发读条 tick（balance 可调；HUD 展示用）。 */
+	public static int shotTicksForHud() { return BAL.i("shot_ticks", SHOT_TICKS); }
+
+	private static final UUID LASER_SPEED_UUID = UUID.fromString("b7e1c2d3-4f50-6172-8394-a5b6c7d8e9f0");
 
 	private static final class ComboSession {
+        ServerPlayerEntity owner;
+        long castId = -1;
+        int perShotCooldown;
 		boolean active = false;
-		boolean isAling = false;        // 阿澪：伤害/射程/判定半径 ×1.2
+		boolean isAling = false;        // 阿澪：射程与判定半径 ×1.2
+		boolean efficient;
 		int arraysLeft = ARRAY_COUNT;
 		int windowTicks = 0;
 		int accumulatedCd = 0;
@@ -83,6 +98,19 @@ public final class FluorescentLaserManager {
 	/** 客户端「按下主要技能键」时调用。 */
 	public static void onKeyPress(ServerPlayerEntity player) {
 		if (!FormUtils.isAxolotlFluorescent(player)) return;
+		// Keep the active cast's variant. Changing equipment cannot start a second variant over it.
+		LaserBeamEntity activeBeam = ACTIVE.get(player.getUuid());
+		if (activeBeam != null && activeBeam.isAlive()) return;
+		ComboSession activeCombo = COMBOS.get(player.getUuid());
+		if (activeCombo != null && activeCombo.active) {
+			if (activeCombo.isAling != FormUtils.isForm(player, FormIdentifiers.AXOLOTL_ALING)
+					|| !(activeCombo.isAling || TrinketUtils.isWearing(player, SscAddon.SEA_CRYSTAL_PENDANT))) {
+				endCombo(player, activeCombo);
+				return;
+			}
+			onKeyPressEnhanced(player);
+			return;
+		}
 		// 阿澪天生使用三连发（无需饰品）；荧光幼灵需装备海晶荧光坠才进三连发
 		boolean useEnhanced = FormUtils.isForm(player, FormIdentifiers.AXOLOTL_ALING)
 				|| TrinketUtils.isWearing(player, SscAddon.SEA_CRYSTAL_PENDANT);
@@ -91,11 +119,13 @@ public final class FluorescentLaserManager {
 			return;
 		}
 		// 普通单发：CD 中 / 已有活跃激光 → 忽略
-		if (PowerUtils.getResourceValue(player, FormIdentifiers.SP_PRIMARY_CD) > 0) return;
+		if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ready(player, SKILL_ID)) return;
 		LaserBeamEntity existing = ACTIVE.get(player.getUuid());
 		if (existing != null && existing.isAlive()) return;
 		if (!(player.getWorld() instanceof ServerWorld sw)) return;
-		LaserBeamEntity laser = new LaserBeamEntity(sw, player);
+		if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.begin(player, SKILL_ID)) return;
+        LaserBeamEntity laser = new LaserBeamEntity(sw, player);
+        laser.bindCast(net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID));
 		sw.spawnEntity(laser);
 		ACTIVE.put(player.getUuid(), laser);
 	}
@@ -106,11 +136,19 @@ public final class FluorescentLaserManager {
 		if (!(player.getWorld() instanceof ServerWorld sw)) return;
 		if (!s.active) {
 			// 首次：CD 中不可用
-			if (PowerUtils.getResourceValue(player, FormIdentifiers.SP_PRIMARY_CD) > 0) return;
+            var spec = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.spec(player, SKILL_ID);
+            if (spec == null || !net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.begin(player, SKILL_ID)) return;
+            s.owner = player;
+            s.castId = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID);
+            s.perShotCooldown = spec.extra("per_shot");
+            net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.retune(player, SKILL_ID, s.castId, 0);
+            net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.released(player, SKILL_ID, s.castId);
 			s.active = true;
 			s.isAling = FormUtils.isForm(player, FormIdentifiers.AXOLOTL_ALING);
+			// Once this is a three-shot session, the Perk bonus has no equipment requirement.
+			s.efficient = FluorescentAxolotlPerks.hasWaterMagicEfficiency(player);
 			s.arraysLeft = ARRAY_COUNT;
-			s.windowTicks = WINDOW_TICKS;
+			s.windowTicks = BAL.i("window_ticks", WINDOW_TICKS);
 			s.accumulatedCd = 0;
 			s.shotTicks = 0;
 			applyLaserSpeed(player, true);
@@ -119,9 +157,9 @@ public final class FluorescentLaserManager {
 			e.setArraysLeft(ARRAY_COUNT);
 			sw.spawnEntity(e);
 			s.laser = e;
-			sw.playSound(null, player.getX(), player.getY(), player.getZ(),
+			AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
 					SoundEvents.BLOCK_CONDUIT_ACTIVATE, SoundCategory.PLAYERS, 1.0f, 1.3f);
-			sw.playSound(null, player.getX(), player.getY(), player.getZ(),
+			AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
 					SoundEvents.BLOCK_BEACON_ACTIVATE, SoundCategory.PLAYERS, 0.6f, 1.6f);
 		} else if (s.arraysLeft > 0 && s.shotTicks <= 0) {
 			// 窗口内再按：发射一道
@@ -131,26 +169,28 @@ public final class FluorescentLaserManager {
 
 	private static void fireShot(ServerPlayerEntity player, ComboSession s, ServerWorld sw) {
 		int idx = ARRAY_COUNT - s.arraysLeft;       // 0=左 1=右 2=上
-		double beamLen = s.isAling ? ENH_BEAM_LENGTH * 1.2 : ENH_BEAM_LENGTH;   // 阿澪射程 ×1.2
+		double enhBeamLen = BAL.d("enh_beam_length", ENH_BEAM_LENGTH);
+		double beamLen = s.isAling ? enhBeamLen * 1.2 : enhBeamLen;   // 阿澪射程 ×1.2
 		// 发射瞬间准星落点（方块 / 微自瞄生物）= 定格世界锁定点；激光落点固定于此，法阵随玩家移动时激光始终指向它（追踪锁定）
 		Vec3d fireLock = resolveHitPoint(player, sw, beamLen);
 		s.fireLock = fireLock;
 		s.firingIdx = idx;
-		s.shotTicks = SHOT_TICKS;
+		s.shotTicks = BAL.i("shot_ticks", SHOT_TICKS);
 		PowerUtils.setResourceValueAndSync(player, SHOT_HUD, s.shotTicks);
 		s.damagedThisShot.clear();
 		s.arraysLeft--;
-		s.accumulatedCd += CD_PER_SHOT;
-		s.windowTicks = WINDOW_TICKS;               // 重置窗口
+        s.accumulatedCd += s.perShotCooldown;
+        net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.retune(player, SKILL_ID, s.castId, s.accumulatedCd);
+		s.windowTicks = BAL.i("window_ticks", WINDOW_TICKS);               // 重置窗口
 		// 持久待机法阵实体进入发射态（存固定锁定点），并同步剩余法阵数
 		if (s.laser != null && s.laser.isAlive()) {
 			s.laser.startFiring(idx, fireLock);
 			s.laser.setArraysLeft(s.arraysLeft);
 		}
 		Vec3d origin = arrayPos(player, idx);
-		sw.playSound(null, origin.x, origin.y, origin.z,
+		AddonSoundRange.play(sw, null, origin.x, origin.y, origin.z,
 				SoundEvents.ENTITY_WARDEN_SONIC_BOOM, SoundCategory.PLAYERS, 0.8f, 1.5f);
-		sw.playSound(null, origin.x, origin.y, origin.z,
+		AddonSoundRange.play(sw, null, origin.x, origin.y, origin.z,
 				SoundEvents.BLOCK_CONDUIT_ACTIVATE, SoundCategory.PLAYERS, 0.8f, 1.2f);
 	}
 
@@ -189,15 +229,17 @@ public final class FluorescentLaserManager {
 	/** 微自瞄：准星 AIM_CONE_DEG 锥内、maxDist 内、最近的非白名单存活生物。 */
 	private static LivingEntity findAimTarget(ServerPlayerEntity player, ServerWorld sw, Vec3d eye, Vec3d aim, double maxDist) {
 		if (maxDist < 0.5) return null;
-		double cosCone = Math.cos(Math.toRadians(AIM_CONE_DEG));
+		double aimConeDeg = BAL.d("aim_cone_deg", AIM_CONE_DEG);
+		double cosCone = Math.cos(Math.toRadians(aimConeDeg));
 		Vec3d end = eye.add(aim.multiply(maxDist));
-		double expand = maxDist * Math.tan(Math.toRadians(AIM_CONE_DEG)) + 1.0;
+		double expand = maxDist * Math.tan(Math.toRadians(aimConeDeg)) + 1.0;
 		Box search = new Box(eye, end).expand(expand);
 		LivingEntity best = null;
 		double bestDist = Double.MAX_VALUE;
 		for (Entity e : sw.getOtherEntities(player, search, EntityPredicates.EXCEPT_SPECTATOR)) {
 			if (!(e instanceof LivingEntity le) || !le.isAlive()) continue;
 			if (WhitelistUtils.isProtected(player, le)) continue;
+			if (net.jackcooper.shapeShifterCurseAddon.spell.DomainManager.blocksTargeting(player, le)) continue;
 			Vec3d center = le.getPos().add(0, le.getHeight() * 0.5, 0);
 			Vec3d toE = center.subtract(eye);
 			double dist = toE.length();
@@ -212,17 +254,20 @@ public final class FluorescentLaserManager {
 	public static void tick(ServerPlayerEntity player) {
 		ComboSession s = COMBOS.get(player.getUuid());
 		if (s == null || !s.active) {
-			if (PowerUtils.getResourceValue(player, SHOT_HUD) > 0) {
+			// 兜底清理降频到每秒一次：endCombo 已统一清零 SHOT_HUD，此查询仅防异常残留；
+			// 原实现对全员每 tick 做 Apoli 资源查询（遍历 power 列表），非荧光幼灵玩家 100% 浪费
+			if (player.age % 20 == 0 && PowerUtils.getResourceValue(player, SHOT_HUD) > 0) {
 				PowerUtils.setResourceValueAndSync(player, SHOT_HUD, 0);
 			}
 			return;
 		}
 		// 被 SP 悦灵净化打断：立即结束 combo（与死亡/卸饰品同路径，含失活音效 + CD 结算）
-		if (player.hasStatusEffect(SscAddon.PURIFIED_ENTRY)) {
+		if (player.hasStatusEffect(SscAddon.PURIFIED)) {
 			endCombo(player, s);
 			return;
 		}
 		if (player.isDead() || !FormUtils.isAxolotlFluorescent(player)
+				|| s.isAling != FormUtils.isForm(player, FormIdentifiers.AXOLOTL_ALING)
 				|| !(s.isAling || TrinketUtils.isWearing(player, SscAddon.SEA_CRYSTAL_PENDANT))
 				|| !(player.getWorld() instanceof ServerWorld sw)) {
 			endCombo(player, s);
@@ -230,17 +275,20 @@ public final class FluorescentLaserManager {
 		}
 		// 实时锁定点（准星落点）同步给渲染器，剩余待发射法阵据此预瞑转向
 		if (s.laser != null && s.laser.isAlive()) {
-			double preLen = s.isAling ? ENH_BEAM_LENGTH * 1.2 : ENH_BEAM_LENGTH;
+			double enhLen = BAL.d("enh_beam_length", ENH_BEAM_LENGTH);
+			double preLen = s.isAling ? enhLen * 1.2 : enhLen;
 			s.laser.setLockPoint(resolveHitPoint(player, sw, preLen));
 		}
 		// 活跃发射推进（8t，其间每 2t 判定，每目标只 1 次）
 		if (s.shotTicks > 0) {
-			int elapsed = SHOT_TICKS - s.shotTicks;   // 0..7
-			if (elapsed % SHOT_DAMAGE_INTERVAL == 0) {
+			int shotTicks = BAL.i("shot_ticks", SHOT_TICKS);
+			int elapsed = shotTicks - s.shotTicks;   // 0..7
+			if (elapsed % BAL.i("shot_damage_interval", SHOT_DAMAGE_INTERVAL) == 0) {
 				shotDamage(sw, player, s);
 			}
 			s.shotTicks--;
-			PowerUtils.setResourceValueAndSync(player, SHOT_HUD, s.shotTicks);
+			// 每 tick 恰好 -1 的短倒计时：走批量预测通道（2026-09-24）
+			PowerUtils.countDownAndSync(player, SHOT_HUD, s.shotTicks);
 		}
 		// 窗口计时（仅在没有活跃发射时倒数）
 		if (s.shotTicks <= 0) {
@@ -252,17 +300,24 @@ public final class FluorescentLaserManager {
 		}
 	}
 
+	/** Both variants retain the server's shot_damage scaling; the efficiency perk applies last. */
+	static float damagePerShot(boolean aling, boolean efficient) {
+		double base = BAL.d("shot_damage", SHOT_DAMAGE);
+		if (aling) base = base * ALING_SHOT_DAMAGE / SHOT_DAMAGE;
+		return FluorescentAxolotlPerks.enhancedLaserDamage((float)base, efficient);
+	}
+
 	private static void shotDamage(ServerWorld sw, ServerPlayerEntity player, ComboSession s) {
 		if (s.fireLock == null) return;
 		Vec3d origin = arrayPos(player, s.firingIdx);   // 当前法阵位置（随玩家移动）
 		Vec3d end = s.fireLock;                          // 固定世界锁定点
 		Vec3d diff = end.subtract(origin);
-		double len = diff.length();
-		if (len < 1.0e-4) return;
-		Vec3d dir = diff.multiply(1.0 / len);
+		double lengthSquared = diff.lengthSquared();
+		if (lengthSquared < 1.0e-8) return;
 		// 阿澪：判定半径 ×1.2
-		double radius = s.isAling ? ENH_BEAM_RADIUS * 1.2 : ENH_BEAM_RADIUS;
-		float dmg = s.isAling ? SHOT_DAMAGE * 1.2f : SHOT_DAMAGE;   // 阿澪伤害 ×1.2（12→14.4）
+		double enhBeamRadius = BAL.d("enh_beam_radius", ENH_BEAM_RADIUS);
+		double radius = s.isAling ? enhBeamRadius * 1.2 : enhBeamRadius;
+		float dmg = damagePerShot(s.isAling, s.efficient);
 		Box box = new Box(origin, end).expand(radius);
 		List<LivingEntity> targets = sw.getEntitiesByClass(LivingEntity.class, box,
 				e -> e.isAlive() && !e.isSpectator() && !e.getUuid().equals(player.getUuid()));
@@ -270,27 +325,37 @@ public final class FluorescentLaserManager {
 			if (s.damagedThisShot.contains(t.getUuid())) continue;   // 每道每目标只 1 次
 			if (WhitelistUtils.isProtected(player, t)) continue;      // 默认白名单
 			Vec3d center = t.getPos().add(0, t.getHeight() * 0.5, 0);
-			double proj = center.subtract(origin).dotProduct(dir);
-			if (proj < 0 || proj > len) continue;
-			Vec3d closest = origin.add(dir.multiply(proj));
+			// Compare in squared-length units so a target centered exactly at fireLock is included.
+			double projection = center.subtract(origin).dotProduct(diff);
+			if (projection < 0 || projection > lengthSquared) continue;
+			Vec3d closest = origin.add(diff.multiply(projection / lengthSquared));
 			if (center.squaredDistanceTo(closest) > radius * radius) continue;
-			if (t.damage(t.getDamageSources().playerAttack(player), dmg)) {   // 12 点物理（阿澪 14.4）
+			if (t.damage(t.getDamageSources().playerAttack(player), dmg)) {
+				FluorescentAxolotlPerks.onLaserHit(player);
 				t.timeUntilRegen = 10;   // 主要技能：受击无敌 20→10 减半，令目标更快可再次受击
 			}
 			s.damagedThisShot.add(t.getUuid());
 		}
 	}
 
+	public static void interruptControl(ServerPlayerEntity player) {
+		LaserBeamEntity beam = ACTIVE.remove(player.getUuid());
+		if (beam != null && beam.isAlive()) beam.interruptControl(player);
+		ComboSession combo = COMBOS.get(player.getUuid());
+		if (combo != null && combo.active) endCombo(player, combo);
+	}
+
 	private static void endCombo(ServerPlayerEntity player, ComboSession s) {
+        if (!s.active) return;
+        s.active = false;
+        COMBOS.remove(player.getUuid(), s);
 		PowerUtils.setResourceValueAndSync(player, SHOT_HUD, 0);
 		applyLaserSpeed(player, false);
-		if (s.accumulatedCd > 0) {
-			PowerUtils.setResourceValueAndSync(player, FormIdentifiers.SP_PRIMARY_CD, s.accumulatedCd);
-		}
+        net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ended(player, SKILL_ID, s.castId);
 		// 结束音效：三发射尽 / 窗口超时失效 / 被 SP 悦灵净化打断 等所有结束路径统一播放
 		// （信标失活，与开场 BLOCK_BEACON_ACTIVATE 呼应；全员可闻）
 		if (player.getWorld() instanceof ServerWorld sw) {
-			sw.playSound(null, player.getX(), player.getY(), player.getZ(),
+			AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
 					SoundEvents.BLOCK_BEACON_DEACTIVATE, SoundCategory.PLAYERS, 1.0f, 1.6f);
 		}
 		if (s.laser != null) { s.laser.discard(); s.laser = null; }
@@ -307,22 +372,29 @@ public final class FluorescentLaserManager {
 		attr.removeModifier(LASER_SPEED_UUID);
 		if (apply) {
 			attr.addTemporaryModifier(new EntityAttributeModifier(
-					LASER_SPEED_UUID, SPEED_PENALTY,
-					EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+					LASER_SPEED_UUID, "Enhanced Laser Slow", BAL.d("speed_penalty", SPEED_PENALTY),
+					EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
 		}
 	}
 
-	public static void onPlayerDisconnect(UUID uuid) {
-		LaserBeamEntity e = ACTIVE.remove(uuid);
-		if (e != null) e.discard();
-		ComboSession s = COMBOS.remove(uuid);
-		if (s != null && s.laser != null) s.laser.discard();
-	}
+    public static void onPlayerDisconnect(ServerPlayerEntity player) {
+        interruptControl(player);
+        COMBOS.remove(player.getUuid());
+    }
 
-	public static void clearAll() {
-		for (LaserBeamEntity e : ACTIVE.values()) e.discard();
-		ACTIVE.clear();
-		for (ComboSession s : COMBOS.values()) if (s.laser != null) s.laser.discard();
-		COMBOS.clear();
-	}
+    public static void onBeamRemoved(LaserBeamEntity beam, ServerPlayerEntity owner) {
+        if (owner == null) return;
+        ACTIVE.remove(owner.getUuid(), beam);
+        ComboSession session = COMBOS.get(owner.getUuid());
+        if (session != null && session.laser == beam && session.active) endCombo(owner, session);
+    }
+
+    public static void clearAll() {
+        for (ComboSession session : List.copyOf(COMBOS.values())) {
+            if (session.owner != null && session.active) endCombo(session.owner, session);
+        }
+        for (LaserBeamEntity beam : List.copyOf(ACTIVE.values())) beam.discard();
+        ACTIVE.clear();
+        COMBOS.clear();
+    }
 }

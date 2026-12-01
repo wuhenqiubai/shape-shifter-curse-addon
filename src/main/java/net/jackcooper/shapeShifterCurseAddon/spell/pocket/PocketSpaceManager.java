@@ -1,10 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.pocket;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.fabricmc.fabric.api.entity.event.v1.EntitySleepEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.block.BedBlock;
@@ -31,8 +33,10 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public final class PocketSpaceManager {
@@ -42,14 +46,14 @@ public final class PocketSpaceManager {
 	private static final Map<Integer, Generation> GENERATIONS = new HashMap<>();
 	private static final Map<UUID, PocketPortalGate> GATES = new HashMap<>();
 	/** 房间消除倒计时（槽位 → 剩余 tick）：房内有人时先屏幕中央提示 5 秒再送回。 */
-	private static final Map<Integer, Integer> EVICTIONS = new HashMap<>();
+	private static final Map<Integer, Eviction> EVICTIONS = new HashMap<>();
 	/** 已排队清空的槽位（逐 tick 分批清）。 */
 	private static final Map<Integer, Wipe> WIPES = new HashMap<>();
+	private static final Map<Integer, UUID> COMPLETED_WIPES = new HashMap<>();
 	private static final UUID CHANNEL_SLOW_ID = UUID.fromString("9d17b640-476a-4bdc-a396-8a729fbd5ced");
-	/** 卷轴“消失”宽限：连续 5 分钟未在任何在线玩家背包/书内/已加载掉落物中被看到。 */
-	private static final long UNSEEN_LIMIT = 6000;
-	private static final int EVICTION_TICKS = 100;
 	private static boolean generating;
+	private static MinecraftServer activeServer;
+	private static boolean recoveredTasks;
 
 	private PocketSpaceManager() {}
 
@@ -58,14 +62,18 @@ public final class PocketSpaceManager {
 	}
 
 	public static boolean canEnter(ServerPlayerEntity player) {
+		ensureServer(player.getServer());
 		return player.isAlive() && !player.isSpectator() && !player.hasVehicle() && !player.hasPassengers()
+				&& !net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyEffects.teleportBlocked(player)
 				&& !isPocket(player.getWorld()) && !CHANNELS.containsKey(player.getUuid())
 				&& player.getServer().getWorld(WORLD_KEY) != null;
 	}
 
 	public static void start(ServerPlayerEntity player, UUID scrollId, int ticks) {
+		ensureServer(player.getServer());
+		if (net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyTeleportGuard.reject(player)) return;
 		PocketSpaceStorage.Room room = PocketSpaceStorage.findRoom(player.getServer(), scrollId);
-		if (room == null) return;
+		if (room == null || room.collapsing) return;
 		CHANNELS.put(player.getUuid(), new Channel(player, scrollId, Math.max(1, ticks)));
 		EntityAttributeInstance speed = player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
 		if (speed != null) {
@@ -74,13 +82,14 @@ public final class PocketSpaceManager {
 					PocketChannelRules.SPEED_MULTIPLIER - 1.0, EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
 		}
 		if (!room.initialized()) GENERATIONS.computeIfAbsent(room.layout().index(), ignored -> new Generation(room));
-		player.getServerWorld().playSound(null, player.getBlockPos(), SoundEvents.BLOCK_BEACON_ACTIVATE,
+		AddonSoundRange.play(player.getServerWorld(), null, player.getBlockPos(), SoundEvents.BLOCK_BEACON_ACTIVATE,
 				SoundCategory.PLAYERS, 0.6f, 1.6f);
 	}
 
 	public static boolean prepareRoom(ServerPlayerEntity player, UUID scrollId) {
+		ensureServer(player.getServer());
 		PocketSpaceStorage.Room room = PocketSpaceStorage.findRoom(player.getServer(), scrollId);
-		if (room == null) return false;
+		if (room == null || room.collapsing) return false;
 		if (!room.initialized()) GENERATIONS.computeIfAbsent(room.layout().index(), ignored -> new Generation(room));
 		return room.initialized() && !WIPES.containsKey(room.layout().index());
 	}
@@ -94,12 +103,14 @@ public final class PocketSpaceManager {
 	}
 
 	public static void init() {
+		ServerWorldEvents.LOAD.register((server, world) -> PocketTerrainFilter.onWorldLoad(world));
+		ServerLifecycleEvents.SERVER_STARTING.register(PocketSpaceManager::ensureServer);
 		ServerTickEvents.END_SERVER_TICK.register(PocketSpaceManager::tick);
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
 			if (amount > 0 && entity instanceof ServerPlayerEntity player) interrupt(player);
 			return true;
 		});
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+		net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup.register((handler, server) -> {
 			CHANNELS.remove(handler.player.getUuid());
 			clearSlow(handler.player);
 			GATES.remove(handler.player.getUuid());
@@ -114,9 +125,10 @@ public final class PocketSpaceManager {
 		ServerLifecycleEvents.SERVER_STOPPING.register(server ->
 				server.getPlayerManager().getPlayerList().forEach(PocketSpaceManager::clearSlow));
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-			CHANNELS.clear();
-			GENERATIONS.clear();
-			GATES.clear();
+			if (activeServer == server) {
+				clearTransientTasks();
+				activeServer = null;
+			}
 		});
 		EntitySleepEvents.ALLOW_SLEEPING.register((player, pos) ->
 				isPocket(player.getWorld()) ? PlayerEntity.SleepFailureReason.OTHER_PROBLEM : null);
@@ -131,9 +143,74 @@ public final class PocketSpaceManager {
 		});
 	}
 
+	private static void clearTransientTasks() {
+		CHANNELS.clear();
+		GENERATIONS.clear();
+		GATES.clear();
+		EVICTIONS.clear();
+		WIPES.clear();
+		COMPLETED_WIPES.clear();
+		generating = false;
+		recoveredTasks = false;
+	}
+
+	private static void ensureServer(MinecraftServer server) {
+		if (activeServer != server) {
+			clearTransientTasks();
+			activeServer = server;
+		}
+	}
+
+	private static void recoverTasks(MinecraftServer server) {
+		if (recoveredTasks) return;
+		PocketSpaceStorage.Registry registry = PocketSpaceStorage.registry(server);
+		// Legacy tasks were created from an incomplete "not seen" census. They are
+		// not evidence of destruction and must never resume destructive work.
+		EVICTIONS.clear();
+		WIPES.clear();
+		COMPLETED_WIPES.clear();
+		boolean changed = false;
+		for (PocketSpaceStorage.Room room : registry.rooms()) {
+			if (room.collapsing) {
+				room.collapsing = false;
+				changed = true;
+			}
+		}
+		// Keep unknown legacy wipe slots reserved: their missing layout cannot safely
+		// be reconstructed, and reusing the coordinates would destroy remaining blocks.
+		if (changed) {
+			registry.markDirty();
+			PocketSpaceStorage.persistRegistry(server);
+		}
+		recoveredTasks = true;
+	}
+
+	/** Do not release a wiped slot until the pocket dimension's cleared chunks are durable. */
+	public static void afterFlushedSave(ServerWorld world) {
+		if (!isPocket(world) || activeServer != world.getServer() || COMPLETED_WIPES.isEmpty()) return;
+		PocketSpaceStorage.Registry registry = PocketSpaceStorage.registry(world.getServer());
+		Map<Integer, UUID> removed = new HashMap<>();
+		COMPLETED_WIPES.forEach((slot, scroll) -> {
+			if (!registry.bySlot.containsKey(slot) && registry.pendingWipes.remove(slot, scroll)) removed.put(slot, scroll);
+		});
+		if (removed.isEmpty()) return;
+		registry.markDirty();
+		if (PocketSpaceStorage.persistRegistry(world.getServer())) {
+			removed.forEach((slot, scroll) -> COMPLETED_WIPES.remove(slot, scroll));
+		} else {
+			registry.pendingWipes.putAll(removed);
+			registry.markDirty();
+		}
+	}
+
+	// 分段守卫（非整体短路）：setTimeOfDay/视距/census 必须照常跑，且「有人在
+	//  口袋维度」的检测本身就需要玩家循环——整体短路不可行；改为各迭代器段包空表守卫、GATES.remove
+	//  包 !GATES.isEmpty()，行为不变，常态（四表全空）只剩每玩家一次 isPocket 判断。
 	private static void tick(MinecraftServer server) {
+		ensureServer(server);
 		ServerWorld pocket = server.getWorld(WORLD_KEY);
 		if (pocket == null) return;
+		recoverTasks(server);
 		pocket.setTimeOfDay(6000); // 口袋维度无时间概念：永远正午
 		// 口袋维度观察距离压到 3：服务器只为玩家加载周围 7×7 区块（足以覆盖任意等级房间盒），
 		// 而非全视距 441 个区块——这是“进入卡很久”的主源。周期重设防全局视距变更把它改回去。
@@ -141,35 +218,48 @@ public final class PocketSpaceManager {
 			((net.jackcooper.shapeShifterCurseAddon.mixin.ThreadedAnvilChunkStorageAccessor)
 					pocket.getChunkManager().threadedAnvilChunkStorage).sscAddon$setViewDistance(3);
 		}
-		// census 每 5s 一次（原每 1s）：驱逐宽限 UNSEEN_LIMIT=5min，5s 粒度误差 0.08% 无感，
-		// 但全服背包+全维度掉落物扫描量降 80%（空闲服 CPU 收益）
+		// Census records positive observations only. Missing observations never reclaim rooms.
 		if (server.getOverworld().getTime() % 100 == 0) census(server, pocket);
-		tickEvictions(server, pocket);
+		if (!EVICTIONS.isEmpty()) tickEvictions(server, pocket);
 		int budget = 4096;
-		Iterator<Wipe> wipes = WIPES.values().iterator();
-		while (wipes.hasNext() && budget > 0) {
-			Wipe wipe = wipes.next();
-			budget -= wipe.advance(pocket, budget);
-			if (wipe.done()) wipes.remove();
-		}
-		Iterator<Generation> builds = GENERATIONS.values().iterator();
-		while (builds.hasNext() && budget > 0) {
-			Generation generation = builds.next();
-			budget -= generation.advance(pocket, budget);
-			if (generation.done()) {
-				generation.room.finishGeneration();
-				PocketSpaceStorage.registry(server).markDirty();
-				builds.remove();
+		if (!WIPES.isEmpty()) {
+			Iterator<Wipe> wipes = WIPES.values().iterator();
+			while (wipes.hasNext() && budget > 0) {
+				Wipe wipe = wipes.next();
+				PocketSpaceStorage.Registry registry = PocketSpaceStorage.registry(server);
+				if (!wipe.belongsTo(server, registry)) {
+					wipes.remove();
+					continue;
+				}
+				budget -= wipe.advance(pocket, budget);
+				if (wipe.done()) {
+					wipes.remove();
+					COMPLETED_WIPES.put(wipe.slot, wipe.scrollId);
+				}
 			}
 		}
-		Iterator<Map.Entry<UUID, Channel>> channels = CHANNELS.entrySet().iterator();
-		while (channels.hasNext()) {
+		if (!GENERATIONS.isEmpty()) {
+			Iterator<Generation> builds = GENERATIONS.values().iterator();
+			while (builds.hasNext() && budget > 0) {
+				Generation generation = builds.next();
+				budget -= generation.advance(pocket, budget);
+				if (generation.done()) {
+					generation.room.finishGeneration();
+					PocketSpaceStorage.registry(server).markDirty();
+					builds.remove();
+				}
+			}
+		}
+		if (!CHANNELS.isEmpty()) {
+			Iterator<Map.Entry<UUID, Channel>> channels = CHANNELS.entrySet().iterator();
+			while (channels.hasNext()) {
 			Map.Entry<UUID, Channel> entry = channels.next();
 			Channel channel = entry.getValue();
 			ServerPlayerEntity player = server.getPlayerManager().getPlayer(entry.getKey());
 			PocketSpaceStorage.Room room = PocketSpaceStorage.findRoom(server, channel.scrollId);
 			if (player == null || !player.isAlive() || player.hasVehicle() || player.hasPassengers()
 					|| player.isSpectator()
+					|| net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyEffects.teleportBlocked(player)
 					|| !player.getWorld().getRegistryKey().equals(channel.dimension)
 					|| room == null) {
 				if (player != null) {
@@ -183,7 +273,8 @@ public final class PocketSpaceManager {
 				GENERATIONS.computeIfAbsent(room.layout().index(), ignored -> new Generation(room));
 			}
 			if (channel.ticks % 5 == 0) {
-				player.getServerWorld().spawnParticles(ParticleTypes.PORTAL, player.getX(), player.getBodyY(0.7),
+				// owner 打标：仅本人第一人称避让（引导门雾）
+				net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(player.getServerWorld(), player, ParticleTypes.PORTAL, player.getX(), player.getBodyY(0.7),
 						player.getZ(), 5, 0.4, 0.5, 0.4, 0.05);
 				message(player, "channel", (Math.max(0, channel.ticks) + 19) / 20);
 			}
@@ -192,10 +283,11 @@ public final class PocketSpaceManager {
 				enter(player, channel, pocket, room);
 				channels.remove();
 			}
+			}
 		}
 		for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
 			if (!isPocket(player.getWorld())) {
-				GATES.remove(player.getUuid());
+				if (!GATES.isEmpty()) GATES.remove(player.getUuid());
 				continue;
 			}
 			if (!player.isAlive() || player.isSpectator()) continue;
@@ -228,6 +320,12 @@ public final class PocketSpaceManager {
 			boolean onPortal = insidePortal && Math.abs(player.getY()
 					- (PocketSpaceLayout.FLOOR_Y + 1 + PocketSpaceLayout.PORTAL_TOP_HEIGHT)) < 0.08
 					&& player.isOnGround();
+            if (net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyEffects.teleportBlocked(player)) {
+                gate.tick(insidePortal, false); // Voluntary exit waits; eviction/safety-return paths above remain available.
+                if (onPortal && player.age % 20 == 0)
+                    net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyTeleportGuard.reject(player);
+                continue;
+            }
 			if (gate.tick(insidePortal, onPortal)) {
 				leave(player, visit);
 				GATES.put(player.getUuid(), new PocketPortalGate());
@@ -242,82 +340,84 @@ public final class PocketSpaceManager {
 	}
 
 	/**
-	 * 卷轴存在普查（每秒一次）：在线玩家背包/佩戴魔法书内、以及已加载的掉落物中出现即视为存在并刷新心跳；
-	 * 连续超过宽限期未见 → 判定卷轴已物理消失 → 启动房间消除。
+	 * 刷新已观察到卷轴的心跳。箱子、离线玩家和未加载实体无法被此扫描普查；
+	 * 未被观察到不等于卷轴消失，也不会触发房间驱逐或清空。
 	 */
 	private static void census(MinecraftServer server, ServerWorld pocket) {
 		PocketSpaceStorage.Registry registry = PocketSpaceStorage.registry(server);
-		if (registry.rooms().isEmpty()) return;
+		Set<UUID> registered = registry.byScroll.keySet();
+		if (registered.isEmpty()) return;
 		long now = server.getOverworld().getTime();
-		java.util.Set<UUID> seen = new java.util.HashSet<>();
+		Set<UUID> seen = new HashSet<>();
 		for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-			for (int i = 0; i < player.getInventory().size(); i++) collectScroll(player.getInventory().getStack(i), seen);
+			for (int i = 0; i < player.getInventory().size() && seen.size() < registered.size(); i++) {
+				collectScroll(player.getInventory().getStack(i), registered, seen);
+			}
+			if (seen.size() == registered.size()) break;
 			ItemStack book = net.jackcooper.shapeShifterCurseAddon.spell.SpellCastManager.getEquippedBook(player);
 			if (book != null) {
-				for (int slot = 0; slot < net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData.getSlotCount(book); slot++) {
-					collectScroll(net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData.getScroll(book, slot), seen);
+				int slots = net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData.getSlotCount(book);
+				for (int slot = 0; slot < slots && seen.size() < registered.size(); slot++) {
+					collectScroll(net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData.getScroll(book, slot), registered, seen);
 				}
 			}
 		}
 		for (ServerWorld world : server.getWorlds()) {
+			if (seen.size() == registered.size()) break;
 			for (net.minecraft.entity.Entity entity : world.iterateEntities()) {
-				if (entity instanceof net.minecraft.entity.ItemEntity item) collectScroll(item.getStack(), seen);
+				if (entity instanceof net.minecraft.entity.ItemEntity item) {
+					collectScroll(item.getStack(), registered, seen);
+					if (seen.size() == registered.size()) break;
+				}
 			}
 		}
-		for (PocketSpaceStorage.Room room : new java.util.ArrayList<>(registry.rooms())) {
-			if (seen.contains(room.scrollId)) {
-				room.touch(now);
-				registry.markDirty();
-			} else if (now - room.lastSeen() > UNSEEN_LIMIT && !EVICTIONS.containsKey(room.layout().index())) {
-				beginEviction(server, pocket, room);
-			}
+		if (seen.isEmpty()) return;
+		if (registry.bySlot.size() == registered.size()) {
+			for (UUID id : seen) registry.byScroll.get(id).touch(now);
+		} else {
+			// An older registry can contain two room slots with the same scroll ID.
+			for (var room : registry.rooms()) if (seen.contains(room.scrollId)) room.touch(now);
 		}
+		registry.markDirty();
 	}
 
-	private static void collectScroll(ItemStack stack, java.util.Set<UUID> seen) {
+	private static void collectScroll(ItemStack stack, Set<UUID> registered, Set<UUID> seen) {
 		if (stack.isEmpty()) return;
 		net.minecraft.nbt.NbtCompound nbt = stack.getNbt();
-		if (nbt != null && nbt.containsUuid(PocketSpaceStorage.SCROLL_ID)) seen.add(nbt.getUuid(PocketSpaceStorage.SCROLL_ID));
+		if (nbt == null) return;
+		if (nbt.containsUuid(PocketSpaceStorage.SCROLL_ID)) {
+			UUID id = nbt.getUuid(PocketSpaceStorage.SCROLL_ID);
+			if (registered.contains(id)) seen.add(id);
+		}
 		// 卷轴装在别的容器物品里（如魔法书在背包而非佩戴）：递归扫 Items 列表
-		if (nbt != null && nbt.contains(net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData.NBT_ITEMS, 9)) {
+		if (seen.size() < registered.size() && nbt.contains(net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData.NBT_ITEMS, 9)) {
 			net.minecraft.nbt.NbtList list = nbt.getList(net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData.NBT_ITEMS, 10);
-			for (int i = 0; i < list.size(); i++) collectScroll(ItemStack.fromNbt(list.getCompound(i)), seen);
-		}
-	}
-
-	/** 开始消除：房内无人立即清空；有人则屏幕中央提示 5 秒后送回再清空。 */
-	private static void beginEviction(MinecraftServer server, ServerWorld pocket, PocketSpaceStorage.Room room) {
-		java.util.List<ServerPlayerEntity> inside = playersInRoom(server, room);
-		if (inside.isEmpty()) {
-			wipe(server, pocket, room);
-			return;
-		}
-		EVICTIONS.put(room.layout().index(), EVICTION_TICKS);
-		for (ServerPlayerEntity player : inside) {
-			player.networkHandler.sendPacket(new net.minecraft.network.packet.s2c.play.TitleFadeS2CPacket(5, 90, 10));
-			player.networkHandler.sendPacket(new net.minecraft.network.packet.s2c.play.TitleS2CPacket(
-					Text.translatable("message.ssc_addon.pocket_space.collapse_title")));
-			player.networkHandler.sendPacket(new net.minecraft.network.packet.s2c.play.SubtitleS2CPacket(
-					Text.translatable("message.ssc_addon.pocket_space.collapse_subtitle", EVICTION_TICKS / 20)));
+			for (int i = 0; i < list.size() && seen.size() < registered.size(); i++) {
+				collectScroll(ItemStack.fromNbt(list.getCompound(i)), registered, seen);
+			}
 		}
 	}
 
 	private static void tickEvictions(MinecraftServer server, ServerWorld pocket) {
-		Iterator<Map.Entry<Integer, Integer>> it = EVICTIONS.entrySet().iterator();
+		Iterator<Map.Entry<Integer, Eviction>> it = EVICTIONS.entrySet().iterator();
 		while (it.hasNext()) {
-			Map.Entry<Integer, Integer> entry = it.next();
+			Map.Entry<Integer, Eviction> entry = it.next();
 			PocketSpaceStorage.Room room = PocketSpaceStorage.registry(server).bySlot.get(entry.getKey());
-			if (room == null) { it.remove(); continue; }
-			int remaining = entry.getValue() - 1;
+			if (room == null || !room.scrollId.equals(entry.getValue().scrollId)) { it.remove(); continue; }
+			int remaining = entry.getValue().ticks - 1;
 			if (remaining > 0) {
-				entry.setValue(remaining);
+				entry.setValue(new Eviction(room.scrollId, remaining));
 				continue;
 			}
 			for (ServerPlayerEntity player : playersInRoom(server, room)) {
 				leave(player, PocketSpaceStorage.visit(player));
 			}
-			it.remove();
 			wipe(server, pocket, room);
+			if (PocketSpaceStorage.findRoom(server, room.scrollId) == room) {
+				entry.setValue(new Eviction(room.scrollId, 20));
+			} else {
+				it.remove();
+			}
 		}
 	}
 
@@ -332,12 +432,12 @@ public final class PocketSpaceManager {
 		return list;
 	}
 
-	/** 消除房间：登记先注销（槽位立刻可复用）、方块分批清空、房内非玩家实体移除。 */
+	/** 消除房间：先保存注销与预留槽位，再分批清空、移除房内非玩家实体。 */
 	private static void wipe(MinecraftServer server, ServerWorld pocket, PocketSpaceStorage.Room room) {
 		int slot = room.layout().index();
+		if (!PocketSpaceStorage.unbind(server, room)) return;
 		GENERATIONS.remove(slot);
-		PocketSpaceStorage.unbind(server, room);
-		WIPES.put(slot, new Wipe(slot));
+		WIPES.put(slot, new Wipe(server, slot, room.scrollId));
 		net.minecraft.util.math.Box box = new net.minecraft.util.math.Box(
 				PocketSpaceLayout.slotBoundsMinX(slot), PocketSpaceLayout.FLOOR_Y, PocketSpaceLayout.slotBoundsMinZ(slot),
 				PocketSpaceLayout.slotBoundsMaxX(slot) + 1, PocketSpaceLayout.slotBoundsMaxY() + 1, PocketSpaceLayout.slotBoundsMaxZ(slot) + 1);
@@ -369,6 +469,7 @@ public final class PocketSpaceManager {
 	}
 
 	private static void enter(ServerPlayerEntity player, Channel channel, ServerWorld pocket, PocketSpaceStorage.Room room) {
+		if (net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyTeleportGuard.reject(player)) return;
 		PocketSpaceStorage.Visit visit = PocketSpaceStorage.visit(player);
 		visit.begin(channel.scrollId, channel.dimension, channel.position, channel.yaw, channel.pitch);
 		PocketSpaceStorage.save(player.getServer());
@@ -399,7 +500,7 @@ public final class PocketSpaceManager {
 				layout.minZ() - 2, 0, 0);
 		player.setVelocity(Vec3d.ZERO);
 		player.fallDistance = 0;
-		pocket.playSound(null, player.getBlockPos(), SoundEvents.ENTITY_ENDERMAN_TELEPORT,
+		AddonSoundRange.play(pocket, null, player.getBlockPos(), SoundEvents.ENTITY_ENDERMAN_TELEPORT,
 				SoundCategory.PLAYERS, 0.7f, 1.2f);
 	}
 
@@ -431,7 +532,7 @@ public final class PocketSpaceManager {
 		player.fallDistance = 0;
 		visit.clear();
 		PocketSpaceStorage.save(player.getServer());
-		destination.playSound(null, player.getBlockPos(), SoundEvents.ENTITY_ENDERMAN_TELEPORT,
+		AddonSoundRange.play(destination, null, player.getBlockPos(), SoundEvents.ENTITY_ENDERMAN_TELEPORT,
 				SoundCategory.PLAYERS, 0.7f, 1.0f);
 	}
 
@@ -495,15 +596,26 @@ public final class PocketSpaceManager {
 
 	/** 分批清空一个槽位的全部方块（按 Lv5 最大包围盒），与生成共用 generating 开关绕过边界保护。 */
 	private static final class Wipe {
+		final MinecraftServer server;
+		final int slot;
+		final UUID scrollId;
 		final int minX, minZ, width, depth, height;
 		int cursor;
 
-		Wipe(int slot) {
+		Wipe(MinecraftServer server, int slot, UUID scrollId) {
+			this.server = server;
+			this.slot = slot;
+			this.scrollId = scrollId;
 			this.minX = PocketSpaceLayout.slotBoundsMinX(slot);
 			this.minZ = PocketSpaceLayout.slotBoundsMinZ(slot);
 			this.width = PocketSpaceLayout.slotBoundsMaxX(slot) - minX + 1;
 			this.depth = PocketSpaceLayout.slotBoundsMaxZ(slot) - minZ + 1;
 			this.height = PocketSpaceLayout.slotBoundsMaxY() - PocketSpaceLayout.FLOOR_Y + 1;
+		}
+
+		boolean belongsTo(MinecraftServer current, PocketSpaceStorage.Registry registry) {
+			return server == current && !registry.bySlot.containsKey(slot)
+					&& scrollId.equals(registry.pendingWipes.get(slot));
 		}
 
 		boolean done() { return cursor >= width * depth * height; }
@@ -530,6 +642,8 @@ public final class PocketSpaceManager {
 			return used;
 		}
 	}
+
+	private record Eviction(UUID scrollId, int ticks) {}
 
 	private static final class Generation {
 		final PocketSpaceStorage.Room room;

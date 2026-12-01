@@ -22,9 +22,9 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 通用增强法阵的「形态能量 → 书法术值」转化（jackcooper，服务端每秒结算）。
  *
- * <p>装入魔法书五角星的<b>回能变体</b>通用法阵生效（regen 变体；增能/经验变体不参与转化）：当玩家当前形态持有能量条（SSCA 资源条
+ * <p>装入魔法书六芒星的<b>回能变体</b>通用法阵生效（regen 变体；增能/经验变体不参与转化）：当玩家当前形态持有能量条（SSCA 资源条
  * 悦灵/蝙蝠/阿努比斯/雪狐，或原版 ManaComponent 体系——使魔/蜘蛛/契灵）
- * 且<b>书法术值占比低于阈值</b>时，每秒消耗 3 点形态能量回复 6 点书法术值。</p>
+ * 且<b>书法术值占比低于阈值</b>时，每秒消耗 2 点形态能量回复 10 点书法术值。</p>
  *
  * <p>阈值按书内<b>等级最高</b>的回能法阵决定（多张不叠加转化速率）：Lv1=20% …
  * Lv5=100%（{@link FormationData#universalThreshold}）。</p>
@@ -52,7 +52,7 @@ public final class UniversalFormationManager {
 				tickPlayer(player);
 			}
 		});
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> clearCharging(handler.player));
+		net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup.register((handler, server) -> clearCharging(handler.player));
 	}
 
 	public static boolean isCharging(PlayerEntity player) {
@@ -70,6 +70,11 @@ public final class UniversalFormationManager {
 	}
 
 	private static void tickPlayer(ServerPlayerEntity player) {
+		// 施法期间不做形态能量→书法术值转化（2026-09-23 用户定稿）：起手已一次性全额扣蓝，
+		// 读条中回能会把净消耗吃掉（35 秒爆裂最多回 350），与一次结清语义冲突。
+		if (net.jackcooper.shapeShifterCurseAddon.spell.NeoLegacyCasting.isCasting(player)) {
+			return;
+		}
 		// 书未装备 → 不动作
 		ItemStack book = TrinketUtils.findFirstEquipped(player, s -> s.getItem() == SscAddon.MOON_DUST_SPELLBOOK);
 		if (book == null || book.isEmpty()) {
@@ -81,10 +86,10 @@ public final class UniversalFormationManager {
 			return;
 		}
 		// 水位判定：书法术值占比低于阈值才转化（书已满则跳过，防每秒空转写 NBT）
-		int mana = SpellbookData.getMana(book);
-		int maxMana = SpellbookData.getMaxMana(book);
+		double collapse = net.jackcooper.shapeShifterCurseAddon.spell.NeoRuntime.data(player).burden;
+		double maxMana = net.jackcooper.shapeShifterCurseAddon.spell.NeoRuntime.profile(player).safety();
 		double threshold = FormationData.universalThreshold(bestLevel);
-		if (maxMana <= 0 || mana >= maxMana * threshold) {
+		if (maxMana <= 0 || collapse <= maxMana * (1-threshold)) {
 			return;
 		}
 		// 当前形态无能量条 → 不动作（判定与 UniversalEnergyPotionItem.canRestore 同源；朔望排除）
@@ -94,12 +99,12 @@ public final class UniversalFormationManager {
 		}
 		// 转化：耗 2 形态能量 → 回 10 书法术值（统一汇率 5:1，用户定稿 2026-09-17；
 		// 朔望旧亲和已作废——朔望无能量条，改走 FormCastingStyle 月相书内自回流派）
-		int drain = (int) FormationData.UNIVERSAL_MANA_DRAIN_PER_SEC;
-		int restore = (int) FormationData.UNIVERSAL_BOOK_MANA_PER_SEC;
+		int drain = (int) FormationData.universalManaDrainPerSec();
+		int restore = (int) FormationData.universalBookManaPerSec();
 		if (!ResourceBars.consume(player, bar, drain)) {
 			return;
 		}
-		SpellbookData.addMana(book, restore);
+		net.jackcooper.shapeShifterCurseAddon.spell.NeoLegacyCasting.restore(player, restore);
 		markCharging(player);
 	}
 

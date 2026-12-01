@@ -5,21 +5,19 @@ import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.LingeringPotionItem;
-import net.minecraft.item.PotionItem;
-import net.minecraft.item.SplashPotionItem;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtList;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.item.InfiniteEnergyPotionItem;
+import net.jackcooper.shapeShifterCurseAddon.item.PotionBagItem;
 
 public class PotionBagScreenHandler extends ScreenHandler {
 	private final Inventory inventory;
 	private final ItemStack bagStack;
 	private final PlayerEntity player;
+	private boolean loading;
 
 	public PotionBagScreenHandler(int syncId, PlayerInventory playerInventory, ItemStack bagStack) {
 		super(SscAddon.POTION_BAG_SCREEN_HANDLER, syncId);
@@ -30,27 +28,31 @@ public class PotionBagScreenHandler extends ScreenHandler {
 			@Override
 			public void markDirty() {
 				super.markDirty();
-				PotionBagScreenHandler.this.saveToNbt();
+				if (!PotionBagScreenHandler.this.loading) PotionBagScreenHandler.this.saveToNbt();
 			}
 
 			@Override
 			public int getMaxCountPerStack() {
-				return 8; // Max stack size: 8
+				// 保留已有16管存档；玩家权限和物品种类的插入上限由槽位统一控制。
+				return 64;
 			}
 
 			@Override
 			public boolean isValid(int slot, ItemStack stack) {
-				return stack.getItem() instanceof PotionItem ||
-						stack.getItem() instanceof SplashPotionItem ||
-						stack.getItem() instanceof LingeringPotionItem ||
-						stack.getItem() instanceof InfiniteEnergyPotionItem;
+				return PotionBagItem.isStorable(stack);
 			}
 		};
 
 		// Load NBT
-		loadFromNbt(bagStack.getOrDefault(net.minecraft.component.DataComponentTypes.CUSTOM_DATA, net.minecraft.component.type.NbtComponent.DEFAULT).getNbt());
+		loading = true;
+		try {
+			loadFromNbt(bagStack.hasNbt() ? bagStack.getNbt().copy() : null);
+		} finally {
+			loading = false;
+		}
 		// 清理已充满的无限药水空瓶标记，使打开时袋内显示正常名称
 		cleanRechargedInfinitePotions();
+		saveToNbt();
 
 		inventory.onOpen(playerInventory.player);
 
@@ -60,23 +62,12 @@ public class PotionBagScreenHandler extends ScreenHandler {
 			this.addSlot(new Slot(inventory, col, 8 + col * 18, 18) {
 				@Override
 				public boolean canInsert(ItemStack stack) {
-					return stack.getItem() instanceof PotionItem ||
-							stack.getItem() instanceof SplashPotionItem ||
-							stack.getItem() instanceof LingeringPotionItem ||
-							stack.getItem() instanceof InfiniteEnergyPotionItem;
+					return PotionBagItem.isStorable(stack);
 				}
 
 				@Override
 				public int getMaxItemCount(ItemStack stack) {
-					// 无限压缩能量药水每瓶独立自充能，不可叠加（每格仅 1 个）
-					if (stack.getItem() instanceof InfiniteEnergyPotionItem) {
-						return 1;
-					}
-					if (stack.getItem() instanceof PotionItem ||
-							stack.getItem() instanceof SplashPotionItem ||
-							stack.getItem() instanceof LingeringPotionItem) {
-						return 8;
-					}
+					if (PotionBagItem.isStorable(stack)) return PotionBagItem.maxPerSlot(stack, PotionBagScreenHandler.this.player);
 					return super.getMaxItemCount(stack);
 				}
 			});
@@ -107,7 +98,14 @@ public class PotionBagScreenHandler extends ScreenHandler {
 
 	@Override
 	public boolean canUse(PlayerEntity player) {
-		return this.inventory.canPlayerUse(player); // Simple close if too far
+		if (player.getWorld().isClient) return this.inventory.canPlayerUse(player);
+		if (player != this.player || !bagStack.isOf(SscAddon.POTION_BAG)) return false;
+		// 形态回收会倒出袋内物品；旧界面的独立库存不能再被取出一次。
+		// 必须核对原物品引用，另一只相同NBT的袋子不能继承这个界面。
+		for (int i = 0; i < player.getInventory().size(); i++) {
+			if (player.getInventory().getStack(i) == bagStack) return true;
+		}
+		return false;
 	}
 
 	@Override
@@ -121,7 +119,7 @@ public class PotionBagScreenHandler extends ScreenHandler {
 				if (!this.insertItem(originalStack, this.inventory.size(), this.slots.size(), true)) {
 					return ItemStack.EMPTY;
 				}
-			} else if (!this.insertItem(originalStack, 0, this.inventory.size(), false)) {
+			} else if (!this.insertIntoBagInventory(originalStack)) {
 				return ItemStack.EMPTY;
 			}
 
@@ -134,15 +132,35 @@ public class PotionBagScreenHandler extends ScreenHandler {
 		return newStack;
 	}
 
+	/** Shift入袋按带物品参数的上限合并，避免原版空槽路径误用背后inventory的64上限。 */
+	private boolean insertIntoBagInventory(ItemStack source) {
+		if (!PotionBagItem.isStorable(source)) return false;
+		int before = source.getCount();
+		for (int i = 0; i < inventory.size() && !source.isEmpty(); i++) {
+			Slot slot = getSlot(i);
+			ItemStack target = slot.getStack();
+			if (target.isEmpty() || !ItemStack.canCombine(target, source)) continue;
+			int amount = Math.min(source.getCount(), Math.max(0, slot.getMaxItemCount(source) - target.getCount()));
+			if (amount > 0) { target.increment(amount); source.decrement(amount); slot.markDirty(); }
+		}
+		for (int i = 0; i < inventory.size() && !source.isEmpty(); i++) {
+			Slot slot = getSlot(i);
+			if (!slot.hasStack() && slot.canInsert(source)) {
+				int amount = Math.min(source.getCount(), slot.getMaxItemCount(source));
+				slot.setStack(source.copyWithCount(amount)); source.decrement(amount);
+			}
+		}
+		return source.getCount() != before;
+	}
+
 	private void loadFromNbt(NbtCompound nbt) {
 		if (nbt != null && nbt.contains("Items", 9)) {
-			net.minecraft.registry.DynamicRegistryManager registries = player.getWorld().getRegistryManager();
 			NbtList list = nbt.getList("Items", 10);
 			for (int i = 0; i < list.size(); ++i) {
 				NbtCompound itemTag = list.getCompound(i);
 				int slot = itemTag.getByte("Slot") & 255;
 				if (slot >= 0 && slot < inventory.size()) {
-					ItemStack.fromNbt(registries, itemTag).ifPresent(s -> inventory.setStack(slot, s));
+					inventory.setStack(slot, ItemStack.fromNbt(itemTag));
 				}
 			}
 		}
@@ -150,18 +168,17 @@ public class PotionBagScreenHandler extends ScreenHandler {
 
 	private void saveToNbt() {
 		if (!bagStack.isEmpty()) {
-			net.minecraft.registry.DynamicRegistryManager registries = player.getWorld().getRegistryManager();
 			NbtList list = new NbtList();
 			for (int i = 0; i < inventory.size(); ++i) {
-				ItemStack s = inventory.getStack(i);
-				if (!s.isEmpty()) {
+				ItemStack stack = inventory.getStack(i);
+				if (!stack.isEmpty()) {
 					NbtCompound itemTag = new NbtCompound();
 					itemTag.putByte("Slot", (byte) i);
-					itemTag = (NbtCompound) s.encode(registries, itemTag);
+					stack.writeNbt(itemTag);
 					list.add(itemTag);
 				}
 			}
-			net.minecraft.component.type.NbtComponent.set(net.minecraft.component.DataComponentTypes.CUSTOM_DATA, bagStack, bn -> bn.put("Items", list));
+			bagStack.getOrCreateNbt().put("Items", list);
 		}
 	}
 
@@ -204,16 +221,16 @@ public class PotionBagScreenHandler extends ScreenHandler {
 	 *
 	 * @return 该槽位物品；不存在时返回 {@link ItemStack#EMPTY}
 	 */
-	public static ItemStack getStoredStack(ItemStack bagStack, int slot, RegistryWrapper.WrapperLookup registries) {
-		net.minecraft.component.type.NbtComponent nbt = bagStack.get(net.minecraft.component.DataComponentTypes.CUSTOM_DATA);
-		if (nbt == null) return ItemStack.EMPTY;
-		NbtCompound nbtCompound = nbt.getNbt();
-		if (!nbtCompound.contains("Items", 9)) return ItemStack.EMPTY;
-		NbtList list = nbtCompound.getList("Items", 10);
+	public static ItemStack getStoredStack(ItemStack bagStack, int slot) {
+		NbtCompound nbt = bagStack.getNbt();
+		if (nbt == null || !nbt.contains("Items", 9)) {
+			return ItemStack.EMPTY;
+		}
+		NbtList list = nbt.getList("Items", 10);
 		for (int i = 0; i < list.size(); ++i) {
 			NbtCompound itemTag = list.getCompound(i);
 			if ((itemTag.getByte("Slot") & 255) == slot) {
-				return ItemStack.fromNbt(registries, itemTag).orElse(ItemStack.EMPTY);
+				return ItemStack.fromNbt(itemTag);
 			}
 		}
 		return ItemStack.EMPTY;
@@ -223,9 +240,9 @@ public class PotionBagScreenHandler extends ScreenHandler {
 	 * 写回药水包指定槽位的物品（{@code stack} 为空则移除该槽位条目）。
 	 * 供快捷投放栏消耗药水后更新存储，与 GUI 的 {@link #saveToNbt} 使用同一 NBT 结构。
 	 */
-	public static void setStoredStack(ItemStack bagStack, int slot, ItemStack stack, RegistryWrapper.WrapperLookup registries) {
-		net.minecraft.component.type.NbtComponent nbt = bagStack.getOrDefault(net.minecraft.component.DataComponentTypes.CUSTOM_DATA, net.minecraft.component.type.NbtComponent.DEFAULT);
-		net.minecraft.nbt.NbtList list = nbt.getNbt().contains("Items", 9) ? nbt.getNbt().getList("Items", 10) : new net.minecraft.nbt.NbtList();
+	public static void setStoredStack(ItemStack bagStack, int slot, ItemStack stack) {
+		NbtCompound nbt = bagStack.getOrCreateNbt();
+		NbtList list = nbt.contains("Items", 9) ? nbt.getList("Items", 10) : new NbtList();
 		for (int i = list.size() - 1; i >= 0; --i) {
 			if ((list.getCompound(i).getByte("Slot") & 255) == slot) {
 				list.remove(i);
@@ -234,10 +251,10 @@ public class PotionBagScreenHandler extends ScreenHandler {
 		if (!stack.isEmpty()) {
 			NbtCompound itemTag = new NbtCompound();
 			itemTag.putByte("Slot", (byte) slot);
-			itemTag = (NbtCompound) stack.encode(registries, itemTag);
+			stack.writeNbt(itemTag);
 			list.add(itemTag);
 		}
-		net.minecraft.component.type.NbtComponent.set(net.minecraft.component.DataComponentTypes.CUSTOM_DATA, bagStack, bn -> bn.put("Items", list));
+		nbt.put("Items", list);
 	}
 
 }

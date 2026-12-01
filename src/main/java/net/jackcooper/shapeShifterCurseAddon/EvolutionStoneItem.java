@@ -4,10 +4,9 @@ import net.minecraft.client.resource.language.I18n;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
@@ -20,12 +19,11 @@ import net.onixary.shapeShifterCurseFabric.player_form.utils.TransformManager;
 import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionManager;
 import net.jackcooper.shapeShifterCurseAddon.util.AdvancementUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-
-import java.util.List;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 
 public class EvolutionStoneItem extends Item {
 
-	public EvolutionStoneItem(net.minecraft.item.Item.Settings settings) {
+	public EvolutionStoneItem(Settings settings) {
 		super(settings);
 	}
 
@@ -35,7 +33,7 @@ public class EvolutionStoneItem extends Item {
 	}
 
 	@Override
-	public int getMaxUseTime(ItemStack stack, LivingEntity user) {
+	public int getMaxUseTime(ItemStack stack) {
 		return 32;
 	}
 
@@ -55,62 +53,66 @@ public class EvolutionStoneItem extends Item {
 
 			if (playerFormID != null) {
 				// Allow Wild Cat (Feral Cat SP) to evolve to Wild Cat SP
-				if (playerFormID.equals(Identifier.of("shape-shifter-curse", "feral_cat_sp"))) {
-					targetFormId = Identifier.of("my_addon", "wild_cat_sp");
+				if (playerFormID.equals(new Identifier("shape-shifter-curse", "feral_cat_sp"))) {
+					targetFormId = FormIdentifiers.WILD_CAT_SP;
 					canEvolve = true;
 				}
-				// Allow Snow Fox 3 (permanent phase) to evolve to Snow Fox SP
-				else if (playerFormID.equals(Identifier.of("shape-shifter-curse", "snow_fox_3"))) {
-					targetFormId = Identifier.of("my_addon", "snow_fox_sp");
+				// Snow foxes enter their progression before choosing a final form.
+				else if (playerFormID.equals(new Identifier("shape-shifter-curse", "snow_fox_3"))) {
+					targetFormId = FormIdentifiers.UPGRADE_SNOW_FOX;
+					canEvolve = true;
+				}
+				else if (playerFormID.equals(FormIdentifiers.UPGRADE_SNOW_FOX)) {
+					targetFormId = FormIdentifiers.SNOW_FOX_SP;
 					canEvolve = true;
 				}
 				// Allow Allay to evolve to SP Allay
-				else if (playerFormID.equals(Identifier.of("shape-shifter-curse", "allay_sp"))) {
-					targetFormId = net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.ALLAY_SP;
+				else if (playerFormID.equals(new Identifier("shape-shifter-curse", "allay_sp"))) {
+					targetFormId = FormIdentifiers.ALLAY_SP;
 					canEvolve = true;
 				}
 				// 允许原版三阶段胡狼使用进化石进化为金沙岚
-				else if (playerFormID.equals(Identifier.of("shape-shifter-curse", "anubis_wolf_3"))) {
-					targetFormId = Identifier.of("my_addon", "golden_sandstorm_sp");
+				else if (playerFormID.equals(new Identifier("shape-shifter-curse", "anubis_wolf_3"))) {
+					targetFormId = FormIdentifiers.GOLDEN_SANDSTORM_SP;
 					canEvolve = true;
 				}
 				// 允许原版三阶段使魔使用进化石进化为契灵（与月髓环→灵界之主的路径并行存在）
-				else if (playerFormID.equals(Identifier.of("shape-shifter-curse", "familiar_fox_3"))) {
-					targetFormId = Identifier.of("my_addon", "familiar_fox_mancianima");
+				else if (playerFormID.equals(new Identifier("shape-shifter-curse", "familiar_fox_3"))) {
+					targetFormId = new Identifier("ssc_addon", "familiar_fox_mancianima");
 					canEvolve = true;
 				}
-				// 允许进化使魔（SSCA 路线）使用进化石进化为契灵：需 50 级解锁两分支后才允许（门控在下方）
-				else if (playerFormID.equals(Identifier.of("my_addon", "upgrade_familiar_fox"))) {
-					targetFormId = Identifier.of("my_addon", "familiar_fox_mancianima");
+				// 进化使魔选择契灵后可用进化石。
+				else if (playerFormID.equals(FormIdentifiers.UPGRADE_FAMILIAR_FOX)) {
+					targetFormId = new Identifier("ssc_addon", "familiar_fox_mancianima");
 					canEvolve = true;
 				}
 				// 允许原版三阶段蝙蝠使用进化石进化为寄生果蝠
-				else if (playerFormID.equals(Identifier.of("shape-shifter-curse", "bat_3"))) {
-					targetFormId = Identifier.of("my_addon", "bat_parasitic_fruit");
+				else if (playerFormID.equals(new Identifier("shape-shifter-curse", "bat_3"))) {
+					targetFormId = new Identifier("ssc_addon", "bat_parasitic_fruit");
 					canEvolve = true;
 				}
 				// 允许原版三阶段美西螈使用进化石进化为荧光幼灵
-				else if (playerFormID.equals(Identifier.of("shape-shifter-curse", "axolotl_3"))) {
-					targetFormId = Identifier.of("my_addon", "axolotl_fluorescent");
+				else if (playerFormID.equals(new Identifier("shape-shifter-curse", "axolotl_3"))) {
+					targetFormId = new Identifier("ssc_addon", "axolotl_fluorescent");
 					canEvolve = true;				}
-				// 允许进化美西螈（SSCA 路线）使用进化石进化为荧光幼灵：需 50 级解锁两分支后才允许（门控在下方）
-				else if (playerFormID.equals(Identifier.of("my_addon", "upgrade_axolotl"))) {
-					targetFormId = Identifier.of("my_addon", "axolotl_fluorescent");
+				// 进化美西螈选择荧光幼灵后可用进化石。
+				else if (playerFormID.equals(FormIdentifiers.UPGRADE_AXOLOTL)) {
+					targetFormId = new Identifier("ssc_addon", "axolotl_fluorescent");
 					canEvolve = true;				}				// 允许原版豹猫永久形态 ocelot_3 使用进化石进化为朔望（与月髓环→风灵并行存在，不同道具不冲突）
-				else if (playerFormID.equals(Identifier.of("shape-shifter-curse", "ocelot_3"))) {
-					targetFormId = Identifier.of("my_addon", "ocelot_nova");
+				else if (playerFormID.equals(new Identifier("shape-shifter-curse", "ocelot_3"))) {
+					targetFormId = new Identifier("ssc_addon", "ocelot_nova");
 					canEvolve = true;
 				}
 				// 允许原版三阶段蜘蛛使用进化石进化为跳蛛（与月髓环→月织蛛并行存在，不同道具不冲突）
-				else if (playerFormID.equals(Identifier.of("shape-shifter-curse", "spider_3"))) {
-					targetFormId = Identifier.of("my_addon", "spider_salticidae");
+				else if (playerFormID.equals(new Identifier("shape-shifter-curse", "spider_3"))) {
+					targetFormId = new Identifier("ssc_addon", "spider_salticidae");
 					canEvolve = true;
 				}			}
 
 			if (canEvolve) {
-				// 进化形态门控（使魔 / 美西螈等所有 SSCA 进化路线起点形态）：必须先解锁全部分支才能用进化石继续进化
+				// 在开始变身和扣除进化石前检查对应目标。
 				if (player instanceof ServerPlayerEntity spStone
-						&& !EvolutionManager.canUpgradeFoxEvolve(spStone)) {
+						&& !EvolutionManager.canEvolveTo(spStone, targetFormId)) {
 					player.sendMessage(Text.translatable("message.ssc_addon.evolution.fail.branches_locked").formatted(Formatting.RED, Formatting.ITALIC), false);
 					world.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.PLAYERS, 1.0F, 1.0F);
 					return stack;
@@ -118,9 +120,9 @@ public class EvolutionStoneItem extends Item {
 				IForm formBase = RegPlayerForms.getPlayerForm(targetFormId);
 				if (formBase != null) {
 					// 带黑屏淡入淡出动画变身（startTransform），STUN 在动画期间定身
-					TransformManager.startTransform(player, formBase, null);
+					if (!TransformManager.startTransform(player, formBase, null)) return stack;
 					// 变身演出（黑屏淡入 IN + 淡出 OUT，共 160 tick）期间定身玩家，避免演出过程中走动
-					player.addStatusEffect(new StatusEffectInstance(SscAddon.STUN_ENTRY,
+					player.addStatusEffect(new StatusEffectInstance(SscAddon.STUN,
 							StaticParams.TRANSFORM_FX_DURATION_IN + StaticParams.TRANSFORM_FX_DURATION_OUT, 0, false, false, false));
 					player.sendMessage(Text.translatable("message.ssc_addon.evolution_stone.success").formatted(Formatting.GREEN, Formatting.BOLD), false);
 					world.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 1.0F, 1.0F);
@@ -128,7 +130,7 @@ public class EvolutionStoneItem extends Item {
 						stack.decrement(1);
 					}
 					// 成就：哦？玩家的样子......！- 首次使用进化石进化
-					AdvancementUtils.grant(player, Identifier.of("ssc_addon", "player_form_shock"));
+					AdvancementUtils.grant(player, new Identifier("ssc_addon", "player_form_shock"));
 				} else {
 					// 走 lang key，避免硬编码（合规 #48）
 					player.sendMessage(Text.translatable("message.ssc_addon.evolution_stone.target_not_found", targetFormId).formatted(Formatting.RED), false);
@@ -142,8 +144,8 @@ public class EvolutionStoneItem extends Item {
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, TooltipContext context, List<Text> tooltip, TooltipType type) {
-		super.appendTooltip(stack, context, tooltip, type);
+	public void appendTooltip(ItemStack stack, @org.jetbrains.annotations.Nullable World world, java.util.List<Text> tooltip, net.minecraft.client.item.TooltipContext context) {
+		super.appendTooltip(stack, world, tooltip, context);
 		String key = "item.ssc_addon.evolution_stone.tooltip";
 		if (I18n.hasTranslation(key)) {
 			String translated = I18n.translate(key);

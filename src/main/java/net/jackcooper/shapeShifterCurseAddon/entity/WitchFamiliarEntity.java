@@ -1,32 +1,31 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.animation.*;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.core.animation.Animation;
+import software.bernie.geckolib.core.animation.AnimationController;
+import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.core.object.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.SweetBerryBushBlock;
-import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityGroup;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.MovementType;
-import net.minecraft.entity.TntEntity;
-import net.minecraft.entity.ai.goal.ActiveTargetGoal;
-import net.minecraft.entity.ai.goal.Goal;
-import net.minecraft.entity.ai.goal.LookAroundGoal;
-import net.minecraft.entity.ai.goal.LookAtEntityGoal;
-import net.minecraft.entity.ai.goal.MeleeAttackGoal;
-import net.minecraft.entity.ai.goal.RevengeGoal;
-import net.minecraft.entity.ai.goal.SwimGoal;
-import net.minecraft.entity.ai.goal.TrackTargetGoal;
-import net.minecraft.entity.ai.goal.WanderAroundFarGoal;
+import net.minecraft.entity.ai.goal.*;
 import net.minecraft.entity.attribute.DefaultAttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.damage.DamageType;
+import net.minecraft.enchantment.ProtectionEnchantment;
+import net.minecraft.entity.TntEntity;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.SweetBerryBushBlock;
+import net.minecraft.entity.MovementType;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
+
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.mob.VexEntity;
 import net.minecraft.entity.mob.WitchEntity;
@@ -43,7 +42,6 @@ import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
@@ -68,15 +66,15 @@ public class WitchFamiliarEntity extends HostileEntity implements GeoEntity {
 	private static final int FIRE_RING_POWER = 3;           // 爆炸威力（原版explosion_damage_entity power=3）
 	private static final float FIRE_RING_EFFECT_RADIUS = FIRE_RING_POWER * 2.0f; // 实际影响半径=6.0格
 	// 自定义伤害类型：effects=hurt（普通），受护甲/盾牌减伤，与 on_fire（火焰、穿透盔甲）区分
-	private static final Identifier FIRE_RING_DAMAGE_TYPE =
-			Identifier.of("ssc_addon", "witch_familiar_fire_ring");
-	private static final float FIRE_RING_DAMAGE = 6.0f;     // 瞬间伤害（受护甲减伤；原 on_fire 为 8，现降为 6）
-	private static final int FIRE_RING_IGNITE_SECONDS = 10; // 着火10秒
+private static final Identifier FIRE_RING_DAMAGE_TYPE =
+		new Identifier("ssc_addon", "witch_familiar_fire_ring");
+private static final float FIRE_RING_DAMAGE = 6.0f;     // 瞬间伤害（受护甲减伤；原 on_fire 为 8，现降为 6）
+	private static final int FIRE_RING_IGNITE_SECONDS = 3; // 着火3秒（2026-10-20 由10秒砍短，减少穿甲灼烧总量）
 	private static final float PARTICLE_OUTER_RADIUS = 4.0f; // 粒子外圈半径4格
 	private static final float PARTICLE_INNER_RADIUS = 1.5f; // 粒子内圈半径1.5格
 	// 原版使魔形态ID（用于友军判定）
 	// 注意：PlayerFormBase.FormID 不带 "form_" 前缀，getOriginID() 才会拼接
-	private static final Identifier VANILLA_FAMILIAR_FOX_3 = Identifier.of("shape-shifter-curse", "familiar_fox_3");
+	private static final Identifier VANILLA_FAMILIAR_FOX_3 = new Identifier("shape-shifter-curse", "familiar_fox_3");
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 	private int fireRingCooldown = 0;
 	// 主人（女巫）UUID，用于跟随和攻击同步
@@ -223,9 +221,9 @@ public class WitchFamiliarEntity extends HostileEntity implements GeoEntity {
 		double z = this.getZ();
 
 		// 音效
-		serverWorld.playSound(null, x, y, z, SoundEvents.ITEM_FIRECHARGE_USE, SoundCategory.HOSTILE, 0.5f, 1.0f);
-		serverWorld.playSound(null, x, y, z, SoundEvents.BLOCK_FIRE_AMBIENT, SoundCategory.HOSTILE, 0.5f, 1.0f);
-		serverWorld.playSound(null, x, y, z, SoundEvents.ENTITY_EVOKER_PREPARE_SUMMON, SoundCategory.HOSTILE, 0.5f, 1.0f);
+		AddonSoundRange.play(serverWorld, null, x, y, z, SoundEvents.ITEM_FIRECHARGE_USE, SoundCategory.HOSTILE, 0.5f, 1.0f);
+		AddonSoundRange.play(serverWorld, null, x, y, z, SoundEvents.BLOCK_FIRE_AMBIENT, SoundCategory.HOSTILE, 0.5f, 1.0f);
+		AddonSoundRange.play(serverWorld, null, x, y, z, SoundEvents.ENTITY_EVOKER_PREPARE_SUMMON, SoundCategory.HOSTILE, 0.5f, 1.0f);
 
 		// 粒子效果 - 外圈火焰（半径4格，64个采样点）
 		for (int i = 0; i < 64; i++) {
@@ -259,14 +257,14 @@ public class WitchFamiliarEntity extends HostileEntity implements GeoEntity {
 		int u = MathHelper.floor(explosionPos.getZ() + q + 1.0);
 
 		// 获取范围内所有实体（排除自身）
-		List<Entity> entityList = serverWorld.getOtherEntities(
-				this, new Box(k, r, t, l, s, u));
+		List<net.minecraft.entity.Entity> entityList = serverWorld.getOtherEntities(
+				this, new net.minecraft.util.math.Box(k, r, t, l, s, u));
 
 		RegistryKey<DamageType> fireRingKey = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, FIRE_RING_DAMAGE_TYPE);
 
-		for (Entity targetEntity : entityList) {
+		for (net.minecraft.entity.Entity targetEntity : entityList) {
 			// 跳过爆炸免疫实体
-			if (targetEntity.isImmuneToExplosion(null)) continue;
+			if (targetEntity.isImmuneToExplosion()) continue;
 			// 跳过非生物实体或不应受火环影响的实体
 			if (!(targetEntity instanceof LivingEntity living)) continue;
 			if (!shouldFireRingAffect(living)) continue;
@@ -293,7 +291,7 @@ public class WitchFamiliarEntity extends HostileEntity implements GeoEntity {
 			// 但应用爆炸击退
 			double knockbackIntensity;
 			if (targetEntity instanceof LivingEntity le) {
-				knockbackIntensity = intensity;  // ProtectionEnchantment removed in 1.21.1
+				knockbackIntensity = ProtectionEnchantment.transformExplosionKnockback(le, intensity);
 			} else {
 				knockbackIntensity = intensity;
 			}
@@ -374,7 +372,10 @@ public class WitchFamiliarEntity extends HostileEntity implements GeoEntity {
 	 * 使 SSC 的 MobEntityTeamMixin 能正确识别女巫使魔为劫掠阵营成员，
 	 * 从而让拥有 PillagerFriendlyPower 的使魔形态玩家被视为队友
 	 */
-
+	@Override
+	public EntityGroup getGroup() {
+		return EntityGroup.ILLAGER;
+	}
 
 	// ========== 免疫系统（与SP使魔形态一致） ==========
 
@@ -384,7 +385,7 @@ public class WitchFamiliarEntity extends HostileEntity implements GeoEntity {
 	 */
 	@Override
 	public boolean canHaveStatusEffect(StatusEffectInstance effect) {
-		StatusEffect type = effect.getEffectType().value();
+		StatusEffect type = effect.getEffectType();
 		if (type == StatusEffects.POISON
 				|| type == StatusEffects.HUNGER
 				|| type == StatusEffects.SPEED
@@ -452,7 +453,7 @@ public class WitchFamiliarEntity extends HostileEntity implements GeoEntity {
 		this.heal(20.0f);
 
 		// 播放音效
-		serverWorld.playSound(null, this.getX(), this.getY(), this.getZ(),
+		AddonSoundRange.play(serverWorld, null, this.getX(), this.getY(), this.getZ(),
 				SoundEvents.ENTITY_ENDER_EYE_DEATH, SoundCategory.NEUTRAL, 1.0f, 1.0f);
 
 		// 玩家自伤1HP

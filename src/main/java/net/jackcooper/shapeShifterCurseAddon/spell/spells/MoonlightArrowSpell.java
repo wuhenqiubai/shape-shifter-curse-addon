@@ -1,7 +1,10 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 
 import net.jackcooper.shapeShifterCurseAddon.entity.SpellMoonlightArrowEntity;
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpellBacklash;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
@@ -18,6 +21,13 @@ import net.minecraft.util.math.Vec3d;
  */
 public class MoonlightArrowSpell extends Spell {
 
+	@Override public double getProjectileRange(int level) { return SpellMoonlightArrowEntity.maxDistance(); }
+
+    @Override
+    public SpellBacklash.Effects backlashEffects(ServerPlayerEntity caster, float power, boolean solo, int level) {
+        return SpellBacklash.Effects.hit(power);
+    }
+
 	public MoonlightArrowSpell() {
 		super(new Identifier("ssc_addon", "moonlight_arrow"), SpellRarity.GREEN);
 	}
@@ -32,11 +42,17 @@ public class MoonlightArrowSpell extends Spell {
 		SpellMoonlightArrowEntity arrow = new SpellMoonlightArrowEntity(caster.getWorld(), caster);
 		arrow.setDamage(power);
 		arrow.setLevel(level);
+		arrow.setExpBountyTen(ssc_addon$takePendingExp());
 		arrow.setRefundCastId(solo ? null : ssc_addon$getRefundCastId());
 		Vec3d look = caster.getRotationVec(1.0F);
-		arrow.setDirection(look, getSpeedMultiplier(level));
+		arrow.setDirection(look,(float)RuneCastContext.current().scale(getSpeedMultiplier(level),RuneModifiers.Stat.SPEED));
 		caster.getWorld().spawnEntity(arrow);
-		caster.getWorld().playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+		AddonSoundRange.play(caster.getWorld(), null, caster.getX(), caster.getY(), caster.getZ(),
+				SoundEvents.BLOCK_DISPENSER_LAUNCH, SoundCategory.PLAYERS, 1.0f, 1.0f);
+		// Amethyst shimmer has a quiet material gain; give release a clear crystal attack.
+		AddonSoundRange.play(caster.getWorld(), null, caster.getX(), caster.getY(), caster.getZ(),
+				SoundEvents.BLOCK_NOTE_BLOCK_CHIME.value(), SoundCategory.PLAYERS, 0.8f, 1.6f);
+		AddonSoundRange.play(caster.getWorld(), null, caster.getX(), caster.getY(), caster.getZ(),
 				SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, SoundCategory.PLAYERS, 1.0f, 1.8f);
 	}
 }

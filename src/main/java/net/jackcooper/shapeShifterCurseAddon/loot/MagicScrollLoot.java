@@ -1,16 +1,24 @@
 package net.jackcooper.shapeShifterCurseAddon.loot;
 
-import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.fabricmc.fabric.api.loot.v2.LootTableEvents;
+import net.minecraft.block.entity.ChestBlockEntity;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.inventory.Inventory;
 import net.minecraft.loot.LootPool;
 import net.minecraft.loot.condition.RandomChanceLootCondition;
 import net.minecraft.loot.entry.ItemEntry;
-import net.minecraft.loot.entry.LootPoolEntry;
-import net.minecraft.loot.function.SetCustomDataLootFunction;
+import net.minecraft.loot.function.SetNbtLootFunction;
 import net.minecraft.loot.provider.number.ConstantLootNumberProvider;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.ItemScatterer;
+import net.minecraft.world.World;
+import org.jetbrains.annotations.Nullable;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
+import net.jackcooper.shapeShifterCurseAddon.spell.ArcaneAnalysis;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRegistry;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.item.ItemStack;
 
@@ -27,14 +35,17 @@ public final class MagicScrollLoot {
 
 	/** 各等级生成权重（index = level-1）。 */
 	private static final int[] LEVEL_WEIGHTS = {30, 28, 22, 13, 7};
-	/** 各法术生成权重（与下方法顺序一致；新法术比冰锥稍稀有，AOE/防御类再低一档）。 */
-	private static final int[] SPELL_WEIGHTS = {30, 22, 14, 8, 18, 14, 10, 16, 12, 14, 12, 10, 8, 6, 10, 10, 8, 10, 8, 6, 6};
-	/** 参与宝箱抽取的法术 id 列表（顺序与权重一致）：冰锥/火球/烈焰新星/陨火/冰锥齐射/冰霜新星/霜甲/月光箭/月华治愈/月幕/诅咒标记/恐惧低语/腐蚀之雾/召唤月灵/伙伴共鸣/虚空吞噬/虚空侵蚀/空间跳跃/空间漫步/空间归途。 */
-	private static final String[] SPELL_PATHS = {
-			"frost_spike", "fire_bolt", "flame_nova", "meteor", "ice_barrage", "frost_nova", "frost_armor",
-			"moonlight_arrow", "lunar_mend", "lunar_veil", "curse_mark", "dread_whisper", "corrupt_mist",
-			"summon_lunar_spirit", "companion_resonance", "void_devour", "void_erosion",
-			"space_blink", "space_stride", "space_recall", "pocket_space"
+	private record Drop(String spell, int weight) {}
+	private static final Drop[] SPELL_DROPS = {
+			new Drop("frost_spike", 30), new Drop("fire_bolt", 22), new Drop("flame_nova", 14),
+			new Drop("meteor", 8), new Drop("taotie_sovereign", 8), new Drop("ice_barrage", 18), new Drop("frost_nova", 14),
+			new Drop("frost_armor", 10), new Drop("moonlight_arrow", 16), new Drop("lunar_mend", 12),
+			new Drop("lunar_veil", 14), new Drop("lunar_phase", 12), new Drop("curse_mark", 8),
+			new Drop("dread_whisper", 10), new Drop("wrath_mark", 8), new Drop("corrupt_mist", 8), new Drop("summon_lunar_spirit", 6),
+			new Drop("companion_resonance", 10), new Drop("void_devour", 10), new Drop("void_erosion", 8),
+			new Drop("space_blink", 10), new Drop("space_stride", 8), new Drop("space_recall", 6),
+			new Drop("pocket_space", 6), new Drop("beep_sheep", 8), new Drop("false_witchcraft", 8),
+			new Drop("calamity_pact", 8)
 	};
 	/** 每个箱子生成魔法卷轴的概率。 */
 	private static final float CHANCE = 0.05F;
@@ -42,54 +53,56 @@ public final class MagicScrollLoot {
 	/** 目标原版结构箱子战利品表（覆盖常见探险结构，与故事书生成同域）。 */
 	private static final Identifier[] TARGET_CHESTS = {
 			// 村庄各类箱子
-			Identifier.of("minecraft", "chests/village/village_plains_house"),
-			Identifier.of("minecraft", "chests/village/village_savanna_house"),
-			Identifier.of("minecraft", "chests/village/village_snowy_house"),
-			Identifier.of("minecraft", "chests/village/village_desert_house"),
-			Identifier.of("minecraft", "chests/village/village_taiga_house"),
-			Identifier.of("minecraft", "chests/village/village_fisher"),
-			Identifier.of("minecraft", "chests/village/village_armorer"),
-			Identifier.of("minecraft", "chests/village/village_butcher"),
-			Identifier.of("minecraft", "chests/village/village_cartographer"),
-			Identifier.of("minecraft", "chests/village/village_mason"),
-			Identifier.of("minecraft", "chests/village/village_shepherd"),
-			Identifier.of("minecraft", "chests/village/village_tannery"),
-			Identifier.of("minecraft", "chests/village/village_temple"),
-			Identifier.of("minecraft", "chests/village/village_toolsmith"),
-			Identifier.of("minecraft", "chests/village/village_weaponsmith"),
+			new Identifier("minecraft", "chests/village/village_plains_house"),
+			new Identifier("minecraft", "chests/village/village_savanna_house"),
+			new Identifier("minecraft", "chests/village/village_snowy_house"),
+			new Identifier("minecraft", "chests/village/village_desert_house"),
+			new Identifier("minecraft", "chests/village/village_taiga_house"),
+			new Identifier("minecraft", "chests/village/village_fisher"),
+			new Identifier("minecraft", "chests/village/village_armorer"),
+			new Identifier("minecraft", "chests/village/village_butcher"),
+			new Identifier("minecraft", "chests/village/village_cartographer"),
+			new Identifier("minecraft", "chests/village/village_mason"),
+			new Identifier("minecraft", "chests/village/village_shepherd"),
+			new Identifier("minecraft", "chests/village/village_tannery"),
+			new Identifier("minecraft", "chests/village/village_temple"),
+			new Identifier("minecraft", "chests/village/village_toolsmith"),
+			new Identifier("minecraft", "chests/village/village_weaponsmith"),
 			// 地下城 / 废弃矿井 / 雪屋 / 林地府邸 / 废弃传送门
-			Identifier.of("minecraft", "chests/simple_dungeon"),
-			Identifier.of("minecraft", "chests/abandoned_mineshaft"),
-			Identifier.of("minecraft", "chests/igloo_chest"),
-			Identifier.of("minecraft", "chests/woodland_mansion"),
-			Identifier.of("minecraft", "chests/ruined_portal"),
+			new Identifier("minecraft", "chests/simple_dungeon"),
+			new Identifier("minecraft", "chests/abandoned_mineshaft"),
+			new Identifier("minecraft", "chests/igloo_chest"),
+			new Identifier("minecraft", "chests/woodland_mansion"),
+			new Identifier("minecraft", "chests/ruined_portal"),
 			// 沉船 / 埋藏的宝藏 / 水下遗迹
-			Identifier.of("minecraft", "chests/shipwreck_supply"),
-			Identifier.of("minecraft", "chests/shipwreck_treasure"),
-			Identifier.of("minecraft", "chests/buried_treasure"),
-			Identifier.of("minecraft", "chests/underwater_ruin_small"),
-			Identifier.of("minecraft", "chests/underwater_ruin_big"),
+			new Identifier("minecraft", "chests/shipwreck_supply"),
+			new Identifier("minecraft", "chests/shipwreck_treasure"),
+			new Identifier("minecraft", "chests/buried_treasure"),
+			new Identifier("minecraft", "chests/underwater_ruin_small"),
+			new Identifier("minecraft", "chests/underwater_ruin_big"),
 			// 要塞 / 古城 / 堡垒遗迹 / 末地城
-			Identifier.of("minecraft", "chests/stronghold_library"),
-			Identifier.of("minecraft", "chests/stronghold_corridor"),
-			Identifier.of("minecraft", "chests/stronghold_crossing"),
-			Identifier.of("minecraft", "chests/ancient_city"),
-			Identifier.of("minecraft", "chests/bastion_other"),
-			Identifier.of("minecraft", "chests/end_city_treasure")
+			new Identifier("minecraft", "chests/stronghold_library"),
+			new Identifier("minecraft", "chests/stronghold_corridor"),
+			new Identifier("minecraft", "chests/stronghold_crossing"),
+			new Identifier("minecraft", "chests/ancient_city"),
+			new Identifier("minecraft", "chests/bastion_other"),
+			new Identifier("minecraft", "chests/end_city_treasure")
 	};
 
 	public static void register() {
-		LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
-			if (!isTargetChest(key.getValue())) {
+		RandomRuneLootFunction.register();
+		LootTableEvents.MODIFY.register((resourceManager, lootManager, id, tableBuilder, source) -> {
+			if (!isTargetChest(id)) {
 				return;
 			}
 			// 5% 概率触发；触发后先抽法术、再抽等级（权重两层级联）
 			LootPool.Builder pool = LootPool.builder()
 					.rolls(ConstantLootNumberProvider.create(1.0F))
 					.conditionally(RandomChanceLootCondition.builder(CHANCE));
-			for (int s = 0; s < SPELL_PATHS.length; s++) {
-				for (int level = 1; level <= LEVEL_WEIGHTS.length; level++) {
-					pool.with(scrollEntry(SPELL_PATHS[s], level, LEVEL_WEIGHTS[level - 1] * SPELL_WEIGHTS[s]));
+			for (Drop drop : SPELL_DROPS) {
+				int maxLevel = Math.min(LEVEL_WEIGHTS.length, SpellRegistry.get(drop.spell()).getMaxLevel());
+				for (int level = 1; level <= maxLevel; level++) {
+					pool.with(scrollEntry(drop.spell(), level, LEVEL_WEIGHTS[level - 1] * drop.weight()));
 				}
 			}
 			tableBuilder.pool(pool);
@@ -98,15 +111,10 @@ public final class MagicScrollLoot {
 
 	// 1.20.1 中 SetNbtLootFunction.builder(NbtCompound) 是唯一可用重载（@Deprecated 但无替代，同 StoryBookLoot）
 	@SuppressWarnings("deprecation")
-	private static LootPoolEntry.Builder<?> scrollEntry(String spellPath, int level, int weight) {
-		NbtCompound nbt = new NbtCompound();
-		nbt.putString(ScrollData.NBT_SPELL, spellPath);
-		// 单独使用次数按等级对应品质上限（如白8/绿6/蓝4/紫2/橙1）
-		net.jackcooper.shapeShifterCurseAddon.spell.Spell spell = SpellRegistry.get(spellPath);
-		nbt.putInt(ScrollData.NBT_USES, spell == null ? 8 : spell.getRarity(level).soloUses);
-		nbt.putInt(ScrollData.NBT_LEVEL, level);
+	private static net.minecraft.loot.entry.LootPoolEntry.Builder<?> scrollEntry(String spellPath, int level, int weight) {
+		NbtCompound nbt = createNaturalScroll(spellPath, level).getOrCreateNbt();
 		return ItemEntry.builder(SscAddon.MAGIC_SCROLL)
-				.apply(SetCustomDataLootFunction.builder(nbt))
+				.apply(SetNbtLootFunction.builder(nbt))
 				.weight(weight);
 	}
 
@@ -122,5 +130,61 @@ public final class MagicScrollLoot {
 	/** 供命令调试：生成一张指定等级的冰锥卷轴。 */
 	public static ItemStack createFrostSpikeScroll(int level) {
 		return ScrollData.create("frost_spike", level);
+	}
+
+	public static ItemStack createNaturalScroll(String spellPath, int level) {
+		var spell = SpellRegistry.get(spellPath);
+		if (spell == null || level < 1 || level > spell.getMaxLevel()) return ItemStack.EMPTY;
+		return ArcaneAnalysis.markUnanalyzed(ScrollData.create(spellPath, level));
+	}
+
+	/** Roll once after the loot table fills this particular chest inventory. */
+	public static void rollDimensionScroll(ChestBlockEntity chest, Inventory inventory, @Nullable PlayerEntity personalOwner) {
+		World world = chest.getWorld();
+		if (world == null || world.isClient) return;
+		String spell;
+		float chance;
+		if (world.getRegistryKey().equals(World.END)) {
+			spell = "domain";
+			chance = 0.02F;
+		} else if (world.getRegistryKey().equals(World.NETHER)) {
+			spell = "explosion";
+			chance = 0.03F;
+		} else if (world.getRegistryKey().equals(World.OVERWORLD)) {
+			spell = "death_finale";
+			chance = 0.02F;
+		} else {
+			return;
+		}
+		if (world.random.nextFloat() >= chance) return;
+		ItemStack scroll = createNaturalScroll(spell, 1);
+		if (scroll.isEmpty()) return;
+		var empty = new java.util.ArrayList<Integer>();
+		for (int slot = 0; slot < inventory.size(); slot++) {
+			if (inventory.getStack(slot).isEmpty()) empty.add(slot);
+		}
+		if (!empty.isEmpty()) {
+			inventory.setStack(empty.get(world.random.nextInt(empty.size())), scroll);
+		} else {
+			var pos = chest.getPos();
+			if (personalOwner == null) {
+				ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, scroll);
+			} else {
+				ItemEntity drop = new ItemEntity(world, pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, scroll);
+				drop.setOwner(personalOwner.getUuid());
+				drop.setToDefaultPickupDelay();
+				world.spawnEntity(drop);
+			}
+		}
+		chest.markDirty();
+	}
+
+	public static ItemStack createNaturalScroll(WorldRuneState world, String spellPath, int level, long seed) {
+		return createNaturalScroll(spellPath, level);
+	}
+
+	/** Compatibility for old callers: new loot is plain, existing imprints remain untouched. */
+	public static ItemStack addRandomRunes(WorldRuneState world, ItemStack scroll, long seed) {
+		return scroll;
 	}
 }

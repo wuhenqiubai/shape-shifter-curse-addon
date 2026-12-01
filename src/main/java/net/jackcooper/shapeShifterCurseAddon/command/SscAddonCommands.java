@@ -9,6 +9,8 @@ import net.minecraft.command.CommandSource;
 import net.minecraft.command.argument.EntityArgumentType;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemStack;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -49,11 +51,27 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 public class SscAddonCommands {
 	private static final Logger LOGGER = LoggerFactory.getLogger("SscAddon-Debug");
 	private static final String SKILL_BLOCKED_PREFIX = "ssc_skill_blocked:";
+
+	private static int giveUnanalyzedScroll(CommandContext<ServerCommandSource> context, int level) throws CommandSyntaxException {
+		ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
+		String spellPath = StringArgumentType.getString(context, "spell");
+		var stack = net.jackcooper.shapeShifterCurseAddon.loot.MagicScrollLoot.createNaturalScroll(
+				net.jackcooper.shapeShifterCurseAddon.spell.research.WorldRuneState.get(player.getServer()),
+				spellPath, level, player.getWorld().random.nextLong());
+		if (stack.isEmpty()) {
+			context.getSource().sendError(Text.translatable("command.ssc_addon.unanalyzed.invalid", spellPath, level));
+			return 0;
+		}
+		if (!player.getInventory().insertStack(stack)) player.dropItem(stack, false);
+		context.getSource().sendFeedback(() -> Text.translatable("command.ssc_addon.unanalyzed.given", spellPath, level), false);
+		return 1;
+	}
 
 	private SscAddonCommands() {
 		// This utility class should not be instantiated
@@ -61,6 +79,28 @@ public class SscAddonCommands {
 
 	public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
 		dispatcher.register(CommandManager.literal("ssc_addon")
+				.then(CommandManager.literal("moon_dust_spellbook")
+						.requires(source -> source.hasPermissionLevel(2))
+						.then(CommandManager.literal("exp")
+								.then(CommandManager.literal("addon")
+										.then(CommandManager.argument("amount", IntegerArgumentType.integer(1))
+												.executes(SscAddonCommands::addSpellbookExp)
+												.then(CommandManager.literal("equipped")
+														.executes(context -> addSpellbookExp(context, true))))))
+						.then(CommandManager.literal("cd")
+								.then(CommandManager.literal("reset")
+										.executes(SscAddonCommands::resetSpellCdOnSelf)
+										.then(CommandManager.argument("targets", EntityArgumentType.players())
+												.executes(context -> resetSpellCd(context, EntityArgumentType.getPlayers(context, "targets")))))))
+				.then(CommandManager.literal("give_unanalyzed_scroll")
+						.requires(source -> source.hasPermissionLevel(2))
+						.then(CommandManager.argument("spell", StringArgumentType.word())
+								.suggests((context, builder) -> CommandSource.suggestMatching(
+										net.jackcooper.shapeShifterCurseAddon.spell.SpellRegistry.all().stream()
+												.map(spell -> spell.getId().getPath()), builder))
+								.executes(context -> giveUnanalyzedScroll(context, 1))
+								.then(CommandManager.argument("level", IntegerArgumentType.integer(1, 5))
+										.executes(context -> giveUnanalyzedScroll(context, IntegerArgumentType.getInteger(context, "level"))))))
 				.then(CommandManager.literal("set_mana")
 						.requires(source -> source.hasPermissionLevel(2))
 						.then(CommandManager.argument("targets", EntityArgumentType.players())
@@ -124,12 +164,12 @@ public class SscAddonCommands {
 				.then(CommandManager.literal("my_whitelist")
 						.executes(SscAddonCommands::openWhitelistGui)
 				)
-				// 入门三选一（阶段 C / 计划书 §5：每玩家一次，火球/冰锥/月光箭任选一张 Lv1 卷轴；无 OP 限制）
-				.then(CommandManager.literal("starter")
-						.then(CommandManager.argument("choice", StringArgumentType.word())
-								.suggests((context, builder) -> CommandSource.suggestMatching(
-										new String[]{"fire_bolt", "frost_spike", "moonlight_arrow"}, builder))
-								.executes(SscAddonCommands::giveStarterScroll)
+				// 重置法术 CD（OP）：清目标玩家全部法术冷却（共享表 + 书内卷轴 NBT + 施法 GCD）
+				.then(CommandManager.literal("reset_spell_cd")
+						.requires(source -> source.hasPermissionLevel(2))
+						.executes(SscAddonCommands::resetSpellCdOnSelf)
+						.then(CommandManager.argument("targets", EntityArgumentType.players())
+								.executes(context -> resetSpellCd(context, EntityArgumentType.getPlayers(context, "targets")))
 						)
 				)
 				.then(CommandManager.literal("skill")
@@ -324,7 +364,10 @@ public class SscAddonCommands {
 
 	private static int evolutionReset(CommandContext<ServerCommandSource> ctx, ServerPlayerEntity player) {
 		if (player == null) { ctx.getSource().sendError(Text.literal("目标玩家无效")); return 0; }
-		EvolutionManager.reset(player);
+		if (!EvolutionManager.reset(player)) {
+			ctx.getSource().sendError(Text.translatable("message.ssc_addon.evolution.reset.transforming"));
+			return 0;
+		}
 		ctx.getSource().sendFeedback(() -> Text.literal("已重置 " + player.getName().getString() + " 的 SSCA 进化数据"), true);
 		return 1;
 	}
@@ -395,7 +438,7 @@ public class SscAddonCommands {
 		int max = PowerUtils.getResourceMax(player, FormIdentifiers.MANCIANIMA_RESISTANCE);
 		if (max <= 0) { ctx.getSource().sendError(Text.translatable("command.ssc_addon.resistance.no_power")); return 0; }
 		int cur = PowerUtils.getResourceValue(player, FormIdentifiers.MANCIANIMA_RESISTANCE);
-		int next = Math.max(0, Math.min(cur + delta, max));
+		int next = (int) Math.max(0L, Math.min((long) cur + delta, max));
 		PowerUtils.setResourceValueAndSync(player, FormIdentifiers.MANCIANIMA_RESISTANCE, next);
 		ctx.getSource().sendFeedback(() -> Text.translatable("command.ssc_addon.resistance.add", player.getName().getString(), cur, next, max), true);
 		return 1;
@@ -730,38 +773,78 @@ public class SscAddonCommands {
 		return 1;
 	}
 
-	/**
-	 * 入门三选一（阶段 C / 计划书 §5）：每玩家一次，火球/冰锥/月光箭任选一张 Lv1 卷轴。
-	 * 无 OP 限制（仅作用于执行者本人，无 target 参数）；领取同时自动记录该法术图谱。
-	 */
-	private static int giveStarterScroll(CommandContext<ServerCommandSource> context) {
-		ServerPlayerEntity player = context.getSource().getPlayer();
-		if (player == null) {
-			context.getSource().sendError(Text.translatable("command.ssc_addon.starter.console_only"));
+	private static int addSpellbookExp(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {
+		return addSpellbookExp(context, false);
+	}
+
+	private static int addSpellbookExp(CommandContext<ServerCommandSource> context, boolean equipped) throws CommandSyntaxException {
+		ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
+		ItemStack book = SpellbookExperience.select(equipped, player.getMainHandStack(), player.getOffHandStack(),
+				() -> net.jackcooper.shapeShifterCurseAddon.spell.SpellCastManager.getEquippedBook(player));
+		if (book == null || book.isEmpty()) {
+			context.getSource().sendError(Text.translatable("command.ssc_addon.moon_dust_spellbook.exp."
+					+ (equipped ? "not_equipped" : "not_held")));
 			return 0;
 		}
-		String choice = StringArgumentType.getString(context, "choice");
-		if (!choice.equals("fire_bolt") && !choice.equals("frost_spike") && !choice.equals("moonlight_arrow")) {
-			context.getSource().sendError(Text.translatable("command.ssc_addon.starter.invalid_choice", choice));
+		int amount = IntegerArgumentType.getInteger(context, "amount");
+		var result = SpellbookExperience.add(player, book, amount);
+		if (!result.success()) {
+			context.getSource().sendError(Text.translatable("command.ssc_addon.moon_dust_spellbook.exp.too_large",
+					result.maximumAdditional()));
 			return 0;
 		}
-		net.jackcooper.shapeShifterCurseAddon.spell.FormationKnowledgeComponent knowledge =
-				net.jackcooper.shapeShifterCurseAddon.spell.FormationKnowledgeComponent.get(player);
-		if (knowledge.isStarterClaimed()) {
-			context.getSource().sendError(Text.translatable("command.ssc_addon.starter.already_claimed"));
-			return 0;
+		player.getInventory().markDirty();
+		player.currentScreenHandler.sendContentUpdates();
+		if (player.currentScreenHandler != player.playerScreenHandler) {
+			player.playerScreenHandler.sendContentUpdates();
 		}
-		net.minecraft.item.ItemStack scroll = net.jackcooper.shapeShifterCurseAddon.spell.ScrollData.create(choice, 1);
-		if (!player.getInventory().insertStack(scroll)) {
-			context.getSource().sendError(Text.translatable("command.ssc_addon.starter.inventory_full"));
-			return 0;
+		String total = String.format(Locale.ROOT, "%.1f", result.totalTen() / 10.0);
+		if(SpellbookData.getLevel(book)>=SpellbookData.MAX_LEVEL) {
+			context.getSource().sendFeedback(()->Text.translatable("text.ssc_addon.player_mastery.command",amount,total),true);
+			return 1;
 		}
-		knowledge.claimStarter();
-		knowledge.recordSpell(choice);
-		net.jackcooper.shapeShifterCurseAddon.spell.FormationKnowledgeComponent.sync(player);
-		player.sendMessage(Text.translatable("command.ssc_addon.starter.claimed",
-				Text.translatable("spell.ssc_addon." + choice + ".name")).formatted(net.minecraft.util.Formatting.GREEN), false);
+		context.getSource().sendFeedback(() -> Text.translatable("command.ssc_addon.moon_dust_spellbook.exp."
+				+ (equipped ? "added_equipped" : "added"), amount, total), true);
 		return 1;
+	}
+
+	private static int resetSpellCdOnSelf(CommandContext<ServerCommandSource> context) {
+		ServerPlayerEntity player = context.getSource().getPlayer();
+		return resetSpellCd(context, player == null ? Collections.emptyList() : Collections.singletonList(player));
+	}
+
+	/**
+	 * 重置目标玩家的全部法术 CD（/ssc_addon moon_dust_spellbook cd reset，OP；保留 reset_spell_cd）。
+	 * 清理三处：① 共享 CD 表（施法判定权威）；② 装备书内所有卷轴的 NBT Cd；
+	 * ③ 施法 GCD 门（释放后 0.8s 间隔）。正在读条的会话不强制中断（CD 重置只影响下一次起手）。
+	 */
+	private static int resetSpellCd(CommandContext<ServerCommandSource> context, Collection<ServerPlayerEntity> targets) {
+		if (targets.isEmpty()) {
+			context.getSource().sendError(Text.translatable("command.ssc_addon.reset_spell_cd.console_need_target"));
+			return 0;
+		}
+		int count = 0;
+		for (ServerPlayerEntity player : targets) {
+			// ① 共享 CD 表（权威）
+			net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns.clearAllFor(player);
+			// ② 装备书内卷轴 NBT Cd（HUD 显示用；共享表已清，这里是保持显示一致）
+			net.minecraft.item.ItemStack book = net.jackcooper.shapeShifterCurseAddon.spell.SpellCastManager.getEquippedBook(player);
+			if (book != null && !book.isEmpty()) {
+				for (int slot = 0; slot < net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData.getSlotCount(book); slot++) {
+					net.minecraft.item.ItemStack scroll = net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData.getScroll(book, slot);
+					if (!scroll.isEmpty()) {
+						net.jackcooper.shapeShifterCurseAddon.spell.ScrollData.setCooldownEnd(scroll, 0L);
+						net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData.setScroll(book, slot, scroll);
+					}
+				}
+			}
+			// ③ 施法 GCD 门
+			net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager.clearCastGate(player);
+			count++;
+		}
+		final int cleared = count;
+		context.getSource().sendFeedback(() -> Text.translatable("command.ssc_addon.reset_spell_cd.success", cleared), true);
+		return count;
 	}
 
 	private static List<String> getSkillsForForm(String form) {
@@ -1003,10 +1086,6 @@ default -> {
 	}
 
 	private static boolean invokeSnowFoxFrostBall(ServerPlayerEntity player) {
-		if (PowerUtils.getResourceValue(player, FormIdentifiers.SNOW_FOX_RANGED_PRIMARY_CD) > 0) {
-			return false;
-		}
-
 		int manaCost = 10;
 		int currentMana = PowerUtils.getResourceValue(player, FormIdentifiers.SNOW_FOX_RESOURCE);
 		if (currentMana >= manaCost) {
@@ -1014,7 +1093,6 @@ default -> {
 		} else {
 			return false;
 		}
-		PowerUtils.setResourceValueAndSync(player, FormIdentifiers.SNOW_FOX_RANGED_PRIMARY_CD, 100);
 
 		FrostBallEntity frostBall = new FrostBallEntity(player.getWorld(), player);
 		Vec3d lookDir = player.getRotationVector().normalize();

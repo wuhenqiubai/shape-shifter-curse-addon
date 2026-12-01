@@ -1,7 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.entity.LunarSpiritEntity;
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpellBacklash;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -27,12 +31,24 @@ import net.minecraft.entity.Entity;
  */
 public class SummonLunarSpiritSpell extends Spell {
 
-	/** 基础寿命（tick）：30s + 10s/级。 */
+	/** 基础寿命（tick）默认：30s + 10s/级；运行时从 balance 快照读取。 */
 	private static final int BASE_LIFE_TICKS = 600;
+	/** 每级增加的寿命（tick）默认：10s；运行时从 balance 快照读取。 */
 	private static final int LIFE_PER_LEVEL = 200;
+
+	// 阶段 5：服务端权威快照读取（spells.summon_lunar_spirit；快照未初始化回退默认常量）
+	private static final BalanceReader BAL = new BalanceReader("spells.summon_lunar_spirit");
 
 	/** 契约容量：同时存活的月灵总数上限（每只占 1；超出顶替最早召唤的）。 */
 	public static final int CONTRACT_CAPACITY = 6;
+
+    @Override
+    public SpellBacklash.Effects backlashEffects(ServerPlayerEntity caster, float power, boolean solo, int level) {
+        float hit = 0;
+        for (int variant = 0; variant < 3; variant++) hit = Math.max(hit,
+                net.jackcooper.shapeShifterCurseAddon.entity.LunarSpiritBoltEntity.damageForVariant(variant));
+        return SpellBacklash.Effects.hit(hit);
+    }
 
 	public SummonLunarSpiritSpell() {
 		super(new Identifier("ssc_addon", "summon_lunar_spirit"), SpellRarity.BLUE);
@@ -49,7 +65,8 @@ public class SummonLunarSpiritSpell extends Spell {
 			return;
 		}
 		// 召唤数量：每两级 +1（L1-2=1只、L3-4=2只、L5=3只）
-		int count = 1 + (level - 1) / 2;
+		int count = net.jackcooper.shapeShifterCurseAddon.spell.NeoLegacyCasting.summonCount(1 + (level - 1) / 2);
+        if (count <= 0) {net.jackcooper.shapeShifterCurseAddon.spell.NeoLegacyCasting.miss();return;}
 		// 契约容量（阶段 B）：超出容量的旧月灵（最早召唤优先）被新召唤顶替——不拦截施法、
 		// 不扣费失败，满编时自动腾位（计划书 §11.2「替换预览」的服务端等价实现）。
 		// 全维度计数（修复：原先只查施法者周围 128 格，远处月灵不计入可超额存活）
@@ -68,12 +85,19 @@ public class SummonLunarSpiritSpell extends Spell {
 				owned.get(i).discard();
 			}
 		}
-		int lifeTicks = BASE_LIFE_TICKS + (level - 1) * LIFE_PER_LEVEL;
+		int lifeTicks = BAL.i("base_life_ticks", BASE_LIFE_TICKS)
+				+ (level - 1) * BAL.i("life_per_level", LIFE_PER_LEVEL);
+        var creatingCast = net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.current();
+        var boltAnomaly = creatingCast == null ? null : new net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext(
+                new Identifier("ssc_addon", "summon_lunar_spirit_bolt"), "summon", level,
+                net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyRules.syntheticAmount("summon_lunar_spirit_bolt", level),
+                creatingCast.casterUUID(), creatingCast.castUUID());
 		for (int i = 0; i < count; i++) {
 			LunarSpiritEntity spirit = new LunarSpiritEntity(
 					net.jackcooper.shapeShifterCurseAddon.SscAddon.LUNAR_SPIRIT_ENTITY, serverWorld);
 			spirit.setOwnerUuid(caster.getUuid());
-			spirit.setLifeTicks(lifeTicks);
+			spirit.ssca$summonAnomaly(boltAnomaly);
+			spirit.setLifeTicks(RuneCastContext.current().duration(lifeTicks,RuneModifiers.Stat.SUMMON_DURATION));
 			// 三色纯随机分配（2026-09-18 用户定稿：粉/蓝/绿随机，不再按召唤序号固定）；
 			// 多只同色属正常结果，每只独立掷骰
 			spirit.setVariant(serverWorld.getRandom().nextInt(3));
@@ -91,9 +115,9 @@ public class SummonLunarSpiritSpell extends Spell {
 			serverWorld.spawnParticles(ParticleTypes.END_ROD,
 					spirit.getX(), spirit.getBodyY(0.5), spirit.getZ(), 16, 0.3, 0.4, 0.3, 0.05);
 		}
-		serverWorld.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+		AddonSoundRange.play(serverWorld, null, caster.getX(), caster.getY(), caster.getZ(),
 				SoundEvents.BLOCK_ENCHANTMENT_TABLE_USE, SoundCategory.PLAYERS, 1.0f, 1.4f);
-		serverWorld.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+		AddonSoundRange.play(serverWorld, null, caster.getX(), caster.getY(), caster.getZ(),
 				SoundEvents.BLOCK_AMETHYST_BLOCK_RESONATE, SoundCategory.PLAYERS, 1.0f, 1.2f);
 	}
 }

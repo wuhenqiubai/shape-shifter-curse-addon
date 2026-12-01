@@ -1,5 +1,4 @@
 # 幻形者诅咒附属模组
-
 > **📖 玩法指南 / Gameplay Guide**  
 > **THIS MOD IS FREE FOR ALL,DON'T TRUST ANYONE WHO CLAIMS TO SELL THIS MOD.**
 > 
@@ -30,9 +29,12 @@
 
 ### TODO已移除，请查看[Roadmap](https://github.com/users/MangZai-120/projects/2)
 
+###你可以在[Actions](https://github.com/MangZai-120/shape-shifter-curse-addon/actions)内下载ssc和ssca开发版
+
 ## 添加模组
 
 - 将下载后的.jar文件放入游戏的 `mods` 文件夹，并确保你下载的是.jar格式的模组文件，而不是源代码。下载请到Releases(发行作品)或Actions(操作)里去找。
+- 在 Minecraft 1.20.1 的 Forge 实例里运行时，请安装 Sinytra Connector、对应的 SSC 信雅版本和 [Forgified Fabric API（1.20.1 Forge）](https://modrinth.com/mod/forgified-fabric-api/versions?g=1.20.1)。Connector Extras 是单独的兼容扩展。启动日志若同时提示缺少 `fabric-api-base`、`fabric-resource-loader-v0` 和 `fabric-rendering-v1`，请先检查该实例的 `mods` 中是否装好 Forgified Fabric API。
 
 ## 注意事项
 
@@ -45,12 +47,14 @@
 -  wuhenqiubai 感谢他为我的模组进行bug修复、代码优化以及帮助。
 -  xu233333 感谢他为我的模组进行bug修复以及帮助。
 -  尼古莉娜 感谢他为SSCA绘制魔法材质。
+-  屰月 制作了 SSCA 的 Boss 模型和动画。
+-  天玥星 绘制了 SSCA 大部分法术图标。
 -  以及所有为这个模组提供过帮助的人们，包括但不限于游玩、推荐、提供bug反馈、测试、建议等的玩家们，感谢你游玩我的模组。
 
 ## 许可协议 / License
 
 - **代码部分**：采用 [AGPL-3.0-or-later License](LICENSE) 进行许可。
-- **故事内容**（包括 `story/` 目录、游戏内书籍、Codex 叙事文本）：采用 [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/) 进行许可。
+- **故事内容**（包括 `story/` 目录、游戏内书籍、Codex 叙事文本）：采用 [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/) 进行许可。（可以翻译，但需保持原意）
   - 可自由转发，不得商用，不得修改内容。文本须按原样提供，但允许更改字体和字号。
 - **基于 SSC 制作的模型资产**：所有基于幻形者诅咒（SSC）制作的模型资产采用 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) 进行许可。
   - 可自由使用与修改，须署名，不得商用。
@@ -89,10 +93,26 @@
 - The development of this mod has taken a great deal of my time and effort. If you'd like to support me in keeping it going, feel free to sponsor me via [Patreon](https://www.patreon.com/cw/JackCooper120) or [Afdian (爱发电)](https://ifdian.net/a/jackcooper120). Thank you in advance to everyone who supports me!
 - Sponsorship is entirely voluntary. Sponsors and non-sponsors receive **exactly the same** in-game content — sponsoring does not grant any additional features or privileges, nor does it have any effect on game balance or content.
 
----
-## Q&A
+### 赞助名单 / Sponsors
 
-> ⚠️ **非官方维护分支 — Minecraft 1.21.1 / Fabric 移植**
+感谢以下赞助者对 SSCA 开发的支持！名单不分先后，核对日期：2026-11-15。
+
+Thank you to the following sponsors for supporting SSCA's development! Names are listed in no particular order. Last checked: 2026-11-15.
+
+#### 爱发电 / Afdian
+
+- 爱发电用户_f0ed4
+- 爱发电用户_Ug4s
+- 无痕秋白
+- 吽运挡头
+
+#### Patreon
+
+暂无赞助者。/ No sponsors yet.
+
+## Q/A
+---
+> **非官方维护分支 — Minecraft 1.21.1 / Fabric 移植**
 > 此分支由 [wuhenqiubai](https://github.com/wuhenqiubai) 移植并维护至 **Minecraft 1.21.1**。
 > 如需原始版本请查看上游 [MangZai-120/shape-shifter-curse-addon](https://github.com/MangZai-120/shape-shifter-curse-addon)。
 ---
@@ -119,3 +139,5 @@
 
 - Q:我可以把它用在我的服务器内么？
 - A:可以的兄弟，我很欢迎，你只要不要靠它来盈利就行。
+
+2026.10.24 法术系统需要重做，需要修复多个严重bug，推迟上线，无法做到和ssc v1.10.0同步推出。

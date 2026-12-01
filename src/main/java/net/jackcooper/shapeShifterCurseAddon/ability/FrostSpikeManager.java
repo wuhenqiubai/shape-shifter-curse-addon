@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.entity.FrostThornEntity;
 import net.jackcooper.shapeShifterCurseAddon.entity.FrostArrayEntity;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
@@ -13,9 +14,8 @@ import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.UUID;
@@ -28,23 +28,27 @@ import java.util.Map;
  * <p>长按主技能键蓄力：每 {@value #CHARGE_INTERVAL} tick（1.2 秒）凝聚一根冰锥，最多 {@value #MAX_THORNS} 根，
  * 冰锥在玩家背部竖直面上按 150° 扇形（上→左→右→左上→右上）开屏分布；朝向与身体朝向平行，尖朝头部所指方向（最多偏 30°）。
  * 满 5 根后继续蓄力则替换存在时间最久（剩余最短）的一根。点按主技能键按生成顺序（最旧优先）发射一根，
- * 内置 {@value #FIRE_CD} tick（0.2 秒）发射冷却（走 SP_PRIMARY_CD）。主人被 SP 悦灵净化时全部冰锥碎裂。</p>
+ * 发射冷却读 power JSON form_snow_fox_frostspine_frost_spike。主人被 SP 悦灵净化时全部冰锥碎裂。</p>
  *
  * <p>每根冰锥各自独立 60 秒存在时间由 {@link FrostThornEntity} 自行计时；本管理器只负责环绕定位、蓄力节奏与发射。
  * 全部判定在服务端，冰锥实体走 EntityTracker 天然多人同步。</p>
  */
 public final class FrostSpikeManager {
 
-	private static final int CHARGE_INTERVAL = 24; // 1.2 秒凝聚一根
-	private static final int MAX_THORNS = 5;
-	private static final int FIRE_CD = 4;          // 0.2 秒内置发射冷却
+	// 以下常量均为默认值；运行时从 balance 快照读取（scope：abilities.frost_spike_manager）
+	private static final int CHARGE_INTERVAL = 24; // 默认 1.2 秒凝聚一根
+	private static final int MAX_THORNS = 5;       // 默认环绕冰锥上限
+	private static final String SKILL_ID = "ssc_addon:form_snow_fox_frostspine_frost_spike";
 	// ===== 凝棘（次技能）蓄力 =====
-	private static final int SECONDARY_CONSUME_INTERVAL = 20;   // 每 1 秒消耗一个环绕冰锥强化
-	private static final double SECONDARY_SLOW_AMOUNT = -0.90;  // 蓄力时移速降为 10%（MULTIPLY_TOTAL -0.9）
-	private static final Identifier SECONDARY_SLOW_UUID = Identifier.of("f2a7c3d1-8b64-4e29-9a11-6c3d0f7e51ab");
+	private static final int SECONDARY_CONSUME_INTERVAL = 20;   // 默认每 1 秒消耗一个环绕冰锥强化
+	private static final double SECONDARY_SLOW_AMOUNT = -0.90;  // 默认蓄力时移速降为 10%（MULTIPLY_TOTAL -0.9）
+	private static final UUID SECONDARY_SLOW_UUID = UUID.fromString("f2a7c3d1-8b64-4e29-9a11-6c3d0f7e51ab");
 	// 环绕几何统一在 FrostThornEntity.hoverTarget/hoverYaw（服务端权威设置；客户端每 tick 按本地玩家自算贴合，平滑不卡顿）
 
 	private static final Map<UUID, State> STATES = new ConcurrentHashMap<>();
+
+	// 阶段 5：服务端权威快照读取（快照未初始化回退默认常量）
+	private static final BalanceReader BAL = new BalanceReader("abilities.frost_spike_manager");
 
 	private static final class State {
 		boolean charging = false;
@@ -54,7 +58,7 @@ public final class FrostSpikeManager {
 		int secondaryTicks = 0;
 		int secondaryLevel = 0;
 		FrostArrayEntity arrayEntity = null; // 蓄力法阵（视觉）
-		final FrostThornEntity[] slots = new FrostThornEntity[MAX_THORNS];
+		final FrostThornEntity[] slots = new FrostThornEntity[BAL.i("max_thorns", MAX_THORNS)];
 	}
 
 	private FrostSpikeManager() {}
@@ -80,10 +84,15 @@ public final class FrostSpikeManager {
 		}
 	}
 
+	public static boolean isCharging(ServerPlayerEntity player) {
+		State s = STATES.get(player.getUuid());
+		return s != null && s.charging;
+	}
+
 	/** 客户端「点按」→ 按生成顺序（最旧优先）发射一根冰锥。 */
 	public static void fire(ServerPlayerEntity player) {
 		if (!isFrostspine(player)) return;
-		if (PowerUtils.getResourceValue(player, FormIdentifiers.SP_PRIMARY_CD) > 0) return; // 0.2s 内置发射冷却
+		if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ready(player, SKILL_ID)) return; // 发射冷却
 		State s = STATES.get(player.getUuid());
 		if (s == null) return;
 		cleanupDead(s);
@@ -96,9 +105,9 @@ public final class FrostSpikeManager {
 		// 从冰锥当前(环绕)位置发射；飞行中自然靠拢到发射瞬间的准星射线，汇入后沿射线继续飞
 		thorn.launch(player.getEyePos(), player.getRotationVector());
 		ServerWorld sw = (ServerWorld) player.getWorld();
-		sw.playSound(null, player.getX(), player.getY(), player.getZ(),
+		AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.BLOCK_AMETHYST_BLOCK_HIT, SoundCategory.PLAYERS, 0.9f, 1.4f);
-		PowerUtils.setResourceValueAndSync(player, FormIdentifiers.SP_PRIMARY_CD, FIRE_CD);
+		net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.instant(player, SKILL_ID);
 	}
 
 /**
@@ -118,7 +127,7 @@ public final class FrostSpikeManager {
 		if (s == null) return;
 		cleanupDead(s);
 		if (countThorns(s) == 0) return; // 无环绕冰锥：按次键无效
-		s.charging = false; s.chargeTicks = 0; // 清主技能蓄力
+		stopCharge(player); // 同时结束所有观察者的主蓄力视觉。
 		s.secondaryCharging = true;
 		s.secondaryTicks = 0;
 		s.secondaryLevel = 0;
@@ -129,7 +138,7 @@ public final class FrostSpikeManager {
 			sw.spawnEntity(array);
 			s.arrayEntity = array;
 			// 潮涌核心蓄力启动音
-			sw.playSound(null, player.getX(), player.getY(), player.getZ(),
+			AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
 					SoundEvents.BLOCK_CONDUIT_ACTIVATE, SoundCategory.PLAYERS, 0.9f, 1.0f);
 			// 按下瞬间的汇聚波已移到客户端：法阵实体生成包即客户端开始本地自算（零网络粒子包）
 		}
@@ -157,7 +166,7 @@ public final class FrostSpikeManager {
 		// （若先 spawn，生成包捕获的是构造器位置+朝向 0°，客户端起步姿态错误 → 起飞瞬间甩转）
 		thorn.launchEnhanced(origin, flyDir, level, player.getEyePos(), dir);
 		sw.spawnEntity(thorn);
-		sw.playSound(null, player.getX(), player.getY(), player.getZ(),
+		AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.ENTITY_WARDEN_ROAR, SoundCategory.PLAYERS, 1.0f, 1.0f);
 	}
 
@@ -167,12 +176,19 @@ public final class FrostSpikeManager {
 		if (speed != null) {
 			speed.removeModifier(SECONDARY_SLOW_UUID);
 			speed.addTemporaryModifier(new EntityAttributeModifier(
-					SECONDARY_SLOW_UUID, SECONDARY_SLOW_AMOUNT,
-					EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+					SECONDARY_SLOW_UUID, "Frost Forge Charge Slow", BAL.d("secondary_slow_amount", SECONDARY_SLOW_AMOUNT),
+					EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
 		}
 	}
 
 	/** 结束凝棘蓄力：移除减速 + 清蓄力态。所有结束路径统一走此方法，防减速泄漏。 */
+	public static void interruptControl(ServerPlayerEntity player) {
+		State s = STATES.get(player.getUuid());
+		if (s == null) return;
+		stopCharge(player);
+		if (s.secondaryCharging) endSecondaryCharge(player, s);
+	}
+
 	private static void endSecondaryCharge(ServerPlayerEntity player, State s) {
 		EntityAttributeInstance speed = player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
 		if (speed != null) speed.removeModifier(SECONDARY_SLOW_UUID);
@@ -190,20 +206,21 @@ public final class FrostSpikeManager {
 			if (s.charging) SscAddonNetworking.syncFrostSpikeChargeState(player, false);
 			s.charging = false; s.chargeTicks = 0; STATES.remove(player.getUuid()); return; }
 		// 净化：主人被 SP 悦灵净化 → 全部环绕冰锥碎裂（飞行中的由实体自身 tick 处理）
-		if (player.hasStatusEffect(SscAddon.PURIFIED_ENTRY)) { endSecondaryCharge(player, s); clearAll(s);
+		if (player.hasStatusEffect(SscAddon.PURIFIED)) { endSecondaryCharge(player, s); clearAll(s);
 			if (s.charging) SscAddonNetworking.syncFrostSpikeChargeState(player, false);
 			s.charging = false; s.chargeTicks = 0; return; }
 		cleanupDead(s);
 		// 凝棘次技能蓄力：每 1 秒消耗一个环绕冰锥强化（无冰锥可消耗则停在当前强化等待松开）
 		if (s.secondaryCharging) {
+			int consumeInterval = BAL.i("secondary_consume_interval", SECONDARY_CONSUME_INTERVAL);
 			s.secondaryTicks++;
 			// 潮涌核心蓄力氛围音（循环嗡鸣，充能感；压低避免盖住每秒的紫水晶消耗钟声）
 			if (player.age % 25 == 0 && player.getWorld() instanceof ServerWorld amb) {
-				amb.playSound(null, player.getX(), player.getY(), player.getZ(),
+				AddonSoundRange.play(amb, null, player.getX(), player.getY(), player.getZ(),
 						SoundEvents.BLOCK_CONDUIT_AMBIENT, SoundCategory.PLAYERS, 0.35f, 1.0f);
 			}
 			// 持续汇聚已移到客户端（法阵实体 tick 本地自算，零网络粒子包）
-			if (s.secondaryTicks >= SECONDARY_CONSUME_INTERVAL) {
+			if (s.secondaryTicks >= consumeInterval) {
 					s.secondaryTicks = 0;
 				int idx = consumeSlot(s); // 固定消耗顺序：上→左→右→左上→右上（slot 0→4）
 					if (idx >= 0) {
@@ -215,14 +232,14 @@ public final class FrostSpikeManager {
 						}
 						if (s.slots[idx] != null) s.slots[idx].discard();
 					s.slots[idx] = null;
-					s.secondaryLevel = Math.min(MAX_THORNS, s.secondaryLevel + 1);
+					s.secondaryLevel = Math.min(BAL.i("max_thorns", MAX_THORNS), s.secondaryLevel + 1);
 					float pitch = 0.8f + s.secondaryLevel * 0.22f; // 越来越高的紫水晶音
 					if (player.getWorld() instanceof ServerWorld sw) {
 							// 双音：经验球叮声本身响亮（主音）+ 紫水晶 CHIME 作水晶泛音。
 							// CHIME 原版响度极低且 volume>1 只扩可闻距离不增源响度，单提音量无效
-							sw.playSound(null, player.getX(), player.getY(), player.getZ(),
+							AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
 									SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, SoundCategory.PLAYERS, 1.2f, pitch);
-							sw.playSound(null, player.getX(), player.getY(), player.getZ(),
+							AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
 									SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, SoundCategory.PLAYERS, 1.8f, pitch);
 					}
 				}
@@ -230,15 +247,16 @@ public final class FrostSpikeManager {
 			// 同步法阵中央冰锥大小（随蓄力等级放大）+ 蓄力总进度（HUD 副槽侧边内置条从 0 涨到满）
 			if (s.arrayEntity != null && !s.arrayEntity.isRemoved()) {
 				s.arrayEntity.setLevel(s.secondaryLevel);
-				s.arrayEntity.setProgress(s.secondaryLevel * SECONDARY_CONSUME_INTERVAL + s.secondaryTicks);
+				s.arrayEntity.setProgressCycle(s.secondaryLevel * consumeInterval, s.secondaryTicks, consumeInterval);
 			}
 		} else if (s.charging) {
 			s.chargeTicks++;
 			// 主技能持续汇聚已移到客户端（状态包驱动本地自算，零网络粒子包）
 			// 寒棘项圈：凝聚间隔 ×1.75（1.2s → 2.1s = 42t），与被动/饰品实时判定、摘下即回原
+			int baseInterval = BAL.i("charge_interval", CHARGE_INTERVAL);
 			int interval = net.jackcooper.shapeShifterCurseAddon.item.FrostSpineCollarItem.isWearingBy(player)
-					? Math.round(CHARGE_INTERVAL * net.jackcooper.shapeShifterCurseAddon.item.FrostSpineCollarItem.CHARGE_INTERVAL_MULTIPLIER)
-					: CHARGE_INTERVAL;
+					? Math.round(baseInterval * net.jackcooper.shapeShifterCurseAddon.item.FrostSpineCollarItem.CHARGE_INTERVAL_MULTIPLIER)
+					: baseInterval;
 			if (s.chargeTicks >= interval) { s.chargeTicks = 0; spawnOrReplaceThorn(player, s); }
 		}
 		updateHoverPositions(player, s);
@@ -259,13 +277,14 @@ public final class FrostSpikeManager {
 	 * 飞行中的冰锥直接清空（不持久化）。重进后由 onJoin 按存档重建。
 	 */
 	public static void onDisconnect(ServerPlayerEntity player) {
+		stopCharge(player);
 		State s = STATES.remove(player.getUuid());
 		if (s != null) endSecondaryCharge(player, s);
 		FrostSpikeState state = FrostSpikeState.get(player.getServer());
-		int[] ticks = new int[MAX_THORNS];
+		int[] ticks = new int[s != null ? s.slots.length : BAL.i("max_thorns", MAX_THORNS)];
 		java.util.Arrays.fill(ticks, -1);
 		if (s != null) {
-			for (int i = 0; i < MAX_THORNS; i++) {
+			for (int i = 0; i < s.slots.length; i++) {
 				FrostThornEntity t = s.slots[i];
 				if (t != null && !t.isRemoved()) {
 					ticks[i] = t.getHoverTicks();
@@ -273,7 +292,8 @@ public final class FrostSpikeManager {
 				}
 			}
 		}
-		state.thorns.put(player.getUuid(), ticks);
+        if (java.util.Arrays.stream(ticks).anyMatch(t -> t >= 0)) state.thorns.put(player.getUuid(), ticks);
+        else state.thorns.remove(player.getUuid());
 		state.markDirty();
 		// 飞行中的冰锥：同主人的全部清空（速度/起点不持久化，留着会冻在空中）
 				if (player.getWorld() instanceof ServerWorld sw) {
@@ -294,7 +314,7 @@ public final class FrostSpikeManager {
 		if (!isFrostspine(player)) return;
 		if (!(player.getWorld() instanceof ServerWorld sw)) return;
 		State s = STATES.computeIfAbsent(player.getUuid(), k -> new State());
-		for (int i = 0; i < MAX_THORNS; i++) {
+		for (int i = 0; i < ticks.length && i < s.slots.length; i++) {
 			if (ticks[i] < 0) continue;
 			FrostThornEntity thorn = new FrostThornEntity(sw, player);
 			thorn.setSlot(i);
@@ -322,8 +342,8 @@ public final class FrostSpikeManager {
 		State s = STATES.computeIfAbsent(player.getUuid(), k -> new State());
 		cleanupDead(s);
 		int idx = thorn.getSlot();
-		if (idx >= 0 && idx < MAX_THORNS && s.slots[idx] == thorn) return; // 已认领
-		if (idx < 0 || idx >= MAX_THORNS || s.slots[idx] != null) {
+		if (idx >= 0 && idx < s.slots.length && s.slots[idx] == thorn) return; // 已认领
+		if (idx < 0 || idx >= s.slots.length || s.slots[idx] != null) {
 			idx = firstEmptySlot(s);
 			if (idx < 0) { thorn.discard(); return; }     // 超出 5 根（异常）→ 丢弃
 			thorn.setSlot(idx);
@@ -362,7 +382,7 @@ public final class FrostSpikeManager {
 		// 服务端预测点与客户端插值位置的错位彻底消失
 		int count = countThorns(s);
 		float pitch = 0.9f + count * 0.12f; // 紫水晶凝聚音，pitch 随冰锥数递增
-		sw.playSound(null, player.getX(), player.getY(), player.getZ(),
+		AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.BLOCK_AMETHYST_BLOCK_STEP, SoundCategory.PLAYERS, 1.0f, pitch);
 	}
 
@@ -372,7 +392,7 @@ public final class FrostSpikeManager {
 	private static void updateHoverPositions(ServerPlayerEntity player, State s) {
 		// HOVER 态服务端不逐 tick 移动（无移动→无移动包，客户端独占每 tick 自算贴合位置，避免与延迟网络包打架致鬼畜）。
 		// 仅当服务端残留位置离玩家超过 40 格（超出常规移动范围、追踪快失效且远不可见）才校正一次，维持实体在追踪范围内。
-		for (int i = 0; i < MAX_THORNS; i++) {
+		for (int i = 0; i < s.slots.length; i++) {
 			FrostThornEntity t = s.slots[i];
 			if (t == null || t.isRemoved() || !t.isHover()) continue;
 			if (t.squaredDistanceTo(player) > 40.0 * 40.0) {
@@ -382,28 +402,28 @@ public final class FrostSpikeManager {
 	}
 
 	private static void cleanupDead(State s) {
-		for (int i = 0; i < MAX_THORNS; i++) {
+		for (int i = 0; i < s.slots.length; i++) {
 			FrostThornEntity t = s.slots[i];
 			if (t != null && (t.isRemoved() || !t.isHover())) s.slots[i] = null;
 		}
 	}
 
 	private static void clearAll(State s) {
-		for (int i = 0; i < MAX_THORNS; i++) {
+		for (int i = 0; i < s.slots.length; i++) {
 			if (s.slots[i] != null && !s.slots[i].isRemoved()) s.slots[i].discard();
 			s.slots[i] = null;
 		}
 	}
 
 	private static int firstEmptySlot(State s) {
-		for (int i = 0; i < MAX_THORNS; i++) if (s.slots[i] == null) return i;
+		for (int i = 0; i < s.slots.length; i++) if (s.slots[i] == null) return i;
 		return -1;
 	}
 
 	/** 存在时间最久（hoverTicks 最大 = 最旧 = 剩余最短）的 slot。 */
 	private static int oldestSlot(State s) {
 		int idx = -1, max = -1;
-		for (int i = 0; i < MAX_THORNS; i++) {
+		for (int i = 0; i < s.slots.length; i++) {
 			FrostThornEntity t = s.slots[i];
 			if (t != null && t.getHoverTicks() > max) { max = t.getHoverTicks(); idx = i; }
 		}
@@ -418,8 +438,17 @@ public final class FrostSpikeManager {
 
 	private static int countThorns(State s) {
 		int c = 0;
-		for (int i = 0; i < MAX_THORNS; i++) if (s.slots[i] != null) c++;
+		for (int i = 0; i < s.slots.length; i++) if (s.slots[i] != null) c++;
 		return c;
+	}
+
+	/** Current same-world hovering contributors, without consuming or including already fired thorns. */
+	public static java.util.List<FrostThornEntity> hoveringThorns(ServerPlayerEntity player) {
+		State s=STATES.get(player.getUuid());
+		if(s==null)return java.util.List.of();
+		cleanupDead(s);
+		return java.util.Arrays.stream(s.slots).filter(java.util.Objects::nonNull)
+				.filter(t->t.getWorld()==player.getWorld()&&player.getUuid().equals(t.getOwnerUuid().orElse(null))).toList();
 	}
 
 	/** 寒棘护体（棘甲）用：指定玩家当前环绕冰锥数（服务端权威；清死槽后计数）。 */

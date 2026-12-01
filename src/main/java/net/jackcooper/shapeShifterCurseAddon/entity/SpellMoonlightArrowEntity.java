@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
@@ -23,6 +24,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 
 /**
@@ -34,6 +36,11 @@ public class SpellMoonlightArrowEntity extends ProjectileEntity {
 
 	private static final double SPEED = 1.0;         // 20 格/秒（比火球快，箭矢感）
 	private static final double MAX_DISTANCE = 50.0; // 最大飞行距离
+
+	public static double maxDistance() { return BAL.d("max_distance", MAX_DISTANCE); }
+
+	// 阶段 5：服务端权威快照读取（快照未初始化回退默认常量）
+	private static final BalanceReader BAL = new BalanceReader("spells.moonlight_arrow_entity");
 
 	/** 魔法等级（1-5），DataTracker 同步（预留渲染端换模型/缩放，当前仅存档用）。 */
 	private static final TrackedData<Integer> LEVEL =
@@ -96,7 +103,7 @@ public class SpellMoonlightArrowEntity extends ProjectileEntity {
 
 	/** 设置飞行方向（朝准星），速度按等级倍率缩放。 */
 	public void setDirection(Vec3d direction, float speedMultiplier) {
-		Vec3d velocity = direction.normalize().multiply(SPEED * speedMultiplier);
+		Vec3d velocity = direction.normalize().multiply(BAL.d("speed", SPEED) * speedMultiplier);
 		this.setVelocity(velocity.x, velocity.y, velocity.z);
 		updateRotationFromVelocity(velocity);
 	}
@@ -111,14 +118,17 @@ public class SpellMoonlightArrowEntity extends ProjectileEntity {
 	@Override
 	public void tick() {
 		super.tick();
+        if(this.isRemoved())return;
 		ticksAlive++;
 
 		// 无重力匀速移动
 		Vec3d velocity = this.getVelocity();
-		this.setPosition(this.getX() + velocity.x, this.getY() + velocity.y, this.getZ() + velocity.z);
+		boolean limited=((net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle.HomingProjectile)this).ssca$hasRangeLimit();
+        if(!limited)this.setPosition(this.getPos().add(velocity));
 
 		// 碰撞检测
 		HitResult hitResult = ProjectileUtil.getCollision(this, this::canHit);
+		if(limited)this.setPosition(this.getPos().add(velocity));
 		if (hitResult.getType() != HitResult.Type.MISS) {
 			this.onCollision(hitResult);
 		}
@@ -128,7 +138,8 @@ public class SpellMoonlightArrowEntity extends ProjectileEntity {
 
 		// 超距 / 超时自毁（仅服务端权威，理由同冰锥：客户端实体 startPos 恒原点，双端判会误删）
 		if (!this.getWorld().isClient) {
-			if (startPos != null && this.squaredDistanceTo(startPos) > MAX_DISTANCE * MAX_DISTANCE) {
+			double maxDistance = maxDistance();
+			if (!limited && startPos != null && this.squaredDistanceTo(startPos) > maxDistance * maxDistance) {
 				this.discard();
 				return;
 			}
@@ -155,15 +166,16 @@ public class SpellMoonlightArrowEntity extends ProjectileEntity {
 			// 公共命中结算（白名单豁免 → 法术伤害 → 经验补发 → 流派钩子）：见 SpellHitHelper
 			net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.HitResult hit =
 					net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.projectileHit(
-							this.getOwner(), livingTarget, finalDamage,
+							this, livingTarget, finalDamage,
 							net.jackcooper.shapeShifterCurseAddon.spell.FormationElement.LUNAR, refundCastId, expBountyTen);
 			if (hit == net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.HitResult.HIT) {
+				net.jackcooper.shapeShifterCurseAddon.spell.SpiderSpellLink.directHit(this,livingTarget);
 				expBountyTen = 0; // 经验已发放，清零防重复
 			}
 			if (hit == net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.HitResult.PROTECTED) {
 				return; // 白名单豁免：不播音
 			}
-			this.getWorld().playSound(null, target.getX(), target.getY(), target.getZ(),
+			AddonSoundRange.play(this.getWorld(), null, target.getX(), target.getY(), target.getZ(),
 					SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, SoundCategory.PLAYERS, 1.0f, 1.5f);
 		}
 	}
@@ -200,6 +212,7 @@ public class SpellMoonlightArrowEntity extends ProjectileEntity {
 		if (nbt.contains("SpellLevel")) {
 			setLevel(nbt.getInt("SpellLevel"));
 		}
+		this.expBountyTen = Math.max(0, nbt.getInt("ExpBountyTen"));
 		refundCastId = nbt.containsUuid("RefundCastId") ? nbt.getUuid("RefundCastId") : null;
 	}
 
@@ -211,6 +224,7 @@ public class SpellMoonlightArrowEntity extends ProjectileEntity {
 			nbt.putDouble("StartY", startPos.y);
 			nbt.putDouble("StartZ", startPos.z);
 		}
+		nbt.putInt("ExpBountyTen", this.expBountyTen);
 		nbt.putFloat("Damage", this.damage);
 		nbt.putInt("SpellLevel", getSpellLevel());
 		if (refundCastId != null) nbt.putUuid("RefundCastId", refundCastId);

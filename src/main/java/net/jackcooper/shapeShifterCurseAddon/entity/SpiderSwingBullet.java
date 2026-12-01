@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.ability.SpiderMoonWeaverSwingManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
@@ -100,8 +101,8 @@ public class SpiderSwingBullet extends WebBullet {
 	public void onBlockHit(BlockHitResult hit) {
 		if (this.getWorld() instanceof ServerWorld sw && this.owner instanceof ServerPlayerEntity sp) {
 			Vec3d anchor = hit.getPos();
-			SpiderMoonWeaverSwingManager.onBulletHitBlock(sp, anchor);
-			sw.playSound(null, anchor.x, anchor.y, anchor.z,
+			SpiderMoonWeaverSwingManager.onBulletHitBlock(sp, anchor, this);
+			AddonSoundRange.play(sw, null, anchor.x, anchor.y, anchor.z,
 					SoundEvents.BLOCK_TRIPWIRE_ATTACH, SoundCategory.PLAYERS, 0.9f, 1.4f);
 		}
 		this.discard();
@@ -112,8 +113,8 @@ public class SpiderSwingBullet extends WebBullet {
 		Entity e = hit.getEntity();
 		if (this.getWorld() instanceof ServerWorld sw && this.owner instanceof ServerPlayerEntity sp
 				&& e instanceof LivingEntity living && living != sp) {
-			SpiderMoonWeaverSwingManager.onBulletHitEntity(sp, living);
-			sw.playSound(null, living.getX(), living.getY(), living.getZ(),
+			SpiderMoonWeaverSwingManager.onBulletHitEntity(sp, living, this);
+			AddonSoundRange.play(sw, null, living.getX(), living.getY(), living.getZ(),
 					SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), SoundCategory.PLAYERS, 0.9f, 1.6f); // 叮！
 			this.discard();
 		}
@@ -123,7 +124,7 @@ public class SpiderSwingBullet extends WebBullet {
 	private void fadeOut(ServerWorld sw) {
 		sw.spawnParticles(ParticleTypes.CLOUD, this.getX(), this.getY(), this.getZ(),
 				12, 0.2, 0.2, 0.2, 0.02);
-		sw.playSound(null, this.getX(), this.getY(), this.getZ(),
+		AddonSoundRange.play(sw, null, this.getX(), this.getY(), this.getZ(),
 				SoundEvents.BLOCK_WOOL_BREAK, SoundCategory.NEUTRAL, 0.5f, 1.2f);
 	}
 
@@ -131,7 +132,7 @@ public class SpiderSwingBullet extends WebBullet {
 	public void remove(Entity.RemovalReason reason) {
 		// 统一 miss 处理（超程/超时/液体/未命中）：onBulletMiss 幂等，仅仍在飞（未命中）时给 5 秒 CD
 		if (!this.getWorld().isClient && this.owner instanceof ServerPlayerEntity sp) {
-			SpiderMoonWeaverSwingManager.onBulletMiss(sp);
+			SpiderMoonWeaverSwingManager.onBulletMiss(sp, this);
 		}
 		super.remove(reason);
 	}

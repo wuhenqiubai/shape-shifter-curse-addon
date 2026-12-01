@@ -1,0 +1,16 @@
+{
+  "type": "apoli:modify_food",
+  "condition": {
+    "type": "ssc_addon:food_habit_enabled"
+  },
+  "food_modifier": {
+    "name": "Decreased food points",
+    "operation": "multiply_base_multiplicative",
+    "value": -0.8
+  },
+  "saturation_modifier": {
+    "name": "Decreased saturation points",
+    "operation": "multiply_base_multiplicative",
+    "value": -0.8
+  }
+}

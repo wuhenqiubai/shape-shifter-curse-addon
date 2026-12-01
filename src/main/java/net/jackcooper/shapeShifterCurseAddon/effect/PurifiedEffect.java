@@ -1,11 +1,16 @@
 package net.jackcooper.shapeShifterCurseAddon.effect;
 
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.attribute.AttributeContainer;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectCategory;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.jackcooper.shapeShifterCurseAddon.ability.InfectionSporeManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.AllaySPGroupHeal;
+import net.jackcooper.shapeShifterCurseAddon.ability.VortexChargeManager;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,21 +28,39 @@ public class PurifiedEffect extends StatusEffect {
 	}
 
 	@Override
+	public void onApplied(LivingEntity entity, AttributeContainer attributes, int amplifier) {
+		super.onApplied(entity, attributes, amplifier);
+		net.jackcooper.shapeShifterCurseAddon.spell.WrathMark.purify(entity);
+		// Interrupt immediately, before a last-tick release or its cooldown can win the tick order.
+		interruptCasting(entity);
+	}
+
+	private static void interruptCasting(LivingEntity entity) {
+		if (entity.getWorld().isClient || !(entity instanceof ServerPlayerEntity player)) return;
+		SpellChannelManager.onPurified(player);
+		VortexChargeManager.onPurified(player);
+		AllaySPGroupHeal.onPurified(player);
+	}
+
+	@Override
 	public boolean canApplyUpdateEffect(int duration, int amplifier) {
 		return true;
 	}
 
 	@Override
-	public boolean applyUpdateEffect(LivingEntity entity, int amplifier) {
-		if (entity.getWorld().isClient) return false;
+	public void applyUpdateEffect(LivingEntity entity, int amplifier) {
+		if (entity.getWorld().isClient) return;
+		interruptCasting(entity);
 
-		// Clear all harmful effects (or all effects except this one)
-		// Since we are iterating while modifying, we need a copy
-		List<StatusEffectInstance> effects = new ArrayList<>(entity.getStatusEffects());
+		// The release action already clears every existing NPC buff and debuff once.
+		// Keep subsequent NPC effects, including Purification's own weakness/slowness.
+		// Players retain continuous removal of all effects except the marker itself.
+		List<StatusEffectInstance> effects = entity instanceof ServerPlayerEntity
+				? new ArrayList<>(entity.getStatusEffects()) : List.of();
 
 		for (StatusEffectInstance instance : effects) {
 			// Don't remove self
-			if (instance.getEffectType().value() == this) continue;
+			if (instance.getEffectType() == this) continue;
 
 			// Remove the effect
 			// Note: removeStatusEffect returns boolean, doesn't throw concurrent modification if we iterate over a copy
@@ -47,8 +70,7 @@ public class PurifiedEffect extends StatusEffect {
 		// 净化同样清除“感染孢子”（由自定义管理器维护，非原版状态效果），并驱散身边的滞留毒雾云
 		if (entity.getWorld() instanceof ServerWorld sw) {
 			InfectionSporeManager.cureInfection(entity.getUuid());
-			InfectionSporeManager.dissipateCloudsNear(sw, entity.getPos(), InfectionSporeManager.CLOUD_PURIFY_REACH);
+			InfectionSporeManager.dissipateCloudsNear(sw, entity.getPos(), InfectionSporeManager.cloudPurifyReach());
 		}
-		return false;
 	}
 }

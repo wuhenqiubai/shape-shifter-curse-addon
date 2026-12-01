@@ -15,13 +15,9 @@ import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.TransformManager;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import org.jetbrains.annotations.UnknownNullability;
 
 /**
- * SSCA 进化加点系统 - 服务端业务逻辑入口（框架骨架）。
- *
- * 网络包接收器与指令统一调用本类，避免业务逻辑散落。
- * 「待后续设计」标注处为技能解锁规则 / EXP 消耗 / 前置校验等，留待业务设计阶段填充。
+ * SSCA 进化加点系统的服务端校验、经验累计、存档迁移与转职结算。
  */
 public final class EvolutionManager {
     private EvolutionManager() {
@@ -37,20 +33,33 @@ public final class EvolutionManager {
 
     /**
      * 进化形态继续进化的门控：当前形态若是某条进化路线的起点形态，
-     * 必须已解锁该路线的【全部分支节点】，才允许月髓环 / 进化石继续进化到分支形态。
+     * 内置路线须已确认最终形态。旧数据包仍按各自的自动分支条件判断。
      *
      * <p>当前形态不是任何路线的起点形态时恒为 true（不施加门控）。</p>
      */
     public static boolean canUpgradeFoxEvolve(ServerPlayerEntity player) {
+        return canEvolveTo(player, null);
+    }
+
+    public static boolean canEvolveTo(ServerPlayerEntity player, Identifier targetForm) {
         IForm nowForm = RegPlayerFormComponent.PLAYER_FORM.get(player).nowForm;
         Identifier nowFormId = (nowForm == null) ? null : nowForm.getFormID();
         EvolutionRoute route = EvolutionRegistry.INSTANCE.getRouteByStartForm(nowFormId);
         if (route == null) {
-            return true; // 非任何进化路线的起点形态 → 不限制
+            // Missing configuration must not turn an existing evolution gate into a free upgrade.
+            return !get(player).isOnSscaRoute()
+                    && !net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.UPGRADE_FAMILIAR_FOX.equals(nowFormId)
+                    && !net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.UPGRADE_AXOLOTL.equals(nowFormId)
+                    && !net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.UPGRADE_SNOW_FOX.equals(nowFormId);
         }
         EvolutionComponent comp = get(player);
-        if (!comp.isOnSscaRoute()) {
+        if (!route.routeId.equals(comp.getRoute()) || comp.isJobChanging()) {
             return false;
+        }
+        if (route.branchChoiceLevel > 0) {
+            EvolutionRoute.Branch chosen = route.branches.get(comp.getBranch());
+            return chosen != null && comp.hasGrantedLevel(route.branchChoiceLevel)
+                    && (targetForm == null || chosen.spForm.equals(targetForm));
         }
         java.util.List<String> branchNodes = route.getBranchNodeIds();
         if (branchNodes.isEmpty()) {
@@ -70,34 +79,19 @@ public final class EvolutionManager {
     /** 灵能宝珠转职代价：需 ≥ 该点数才能转职，且转职倒退该数量个里程碑档。 */
     public static final int JOB_CHANGE_COST = 3;
 
-    /** 选择进化路线；自动解锁该路线初始节点，并（若当前非起点形态）变身进入起点形态。 */
+    /** 仅关联玩家已经处于的起点形态；换路线必须使用正常转职流程。 */
     public static void selectRoute(ServerPlayerEntity player, String routeId) {
         EvolutionComponent comp = get(player);
-        comp.setRoute(routeId);
         EvolutionRoute route = EvolutionRegistry.INSTANCE.getRoute(routeId);
-        if (route != null) {
-            if (route.getBaseNodeId() != null) {
-                comp.unlock(route.getBaseNodeId());
-            }
-            transformToStartForm(player, route);
-        }
-        sync(player);
-    }
-
-    /** 若玩家当前形态非该路线起点形态，立即变身为起点形态。 */
-    private static void transformToStartForm(ServerPlayerEntity player, EvolutionRoute route) {
-        if (route.startForm == null) {
-            return;
-        }
         IForm currentForm = RegPlayerFormComponent.PLAYER_FORM.get(player).nowForm;
-        Identifier formId = (currentForm == null) ? null : currentForm.getFormID();
-        if (formId == null || formId.equals(route.startForm)) {
+        if (route == null || !route.enabled || route.startForm == null || comp.isOnSscaRoute()
+                || comp.isJobChanging() || currentForm == null || !route.startForm.equals(currentForm.getFormID())) {
             return;
         }
-        IForm startForm = RegPlayerForms.getPlayerForm(route.startForm);
-        if (startForm != null) {
-            TransformManager.immediatelyTransform(player, startForm);
-        }
+        comp.setRoute(route.routeId);
+        if (route.getBaseNodeId() != null) comp.unlock(route.getBaseNodeId());
+        checkAndMigrate(player);
+        sync(player);
     }
 
     /** 该形态 id 是否为某条「已开放」进化路线的起点形态（可在开局选形态界面进入）。 */
@@ -116,7 +110,9 @@ public final class EvolutionManager {
      * @param formIdStr 目标 SSCA 起点形态 ID 字符串
      */
     public static void startSscaRoute(ServerPlayerEntity player, String formIdStr) {
-        if (!RegPlayerForms.ORIGINAL_BEFORE_ENABLE.isPlayerForm(player)) {
+        if (!RegPlayerForms.ORIGINAL_BEFORE_ENABLE.isPlayerForm(player)
+                || get(player).isOnSscaRoute() || get(player).isJobChanging()
+                || RegPlayerFormComponent.PLAYER_FORM.get(player).transformTargetForm != null) {
             return;
         }
         Identifier formId = Identifier.tryParse(formIdStr);
@@ -124,30 +120,48 @@ public final class EvolutionManager {
             return;
         }
         IForm targetForm = RegPlayerForms.getPlayerForm(formId);
-        if (targetForm == null) {
+        if (targetForm == null || !net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils.isFormCanUse(player, targetForm)) {
             return;
         }
         EvolutionRoute route = EvolutionRegistry.INSTANCE.getRouteByStartForm(formId);
         // 设置进化路线并解锁初始节点（独立于变身动画）
         EvolutionComponent comp = get(player);
         comp.setRoute(route.routeId);
+        comp.setRouteStartForm(route.startForm.toString());
         if (route.getBaseNodeId() != null) {
             comp.unlock(route.getBaseNodeId());
         }
+        comp.markMigrated();
         sync(player);
-        // 启用 mod 语义（成就 / 状态），与本体「翻开幻形者之书」一致
+        var server = player.getServer();
+        var playerId = player.getUuid();
+        boolean accepted = TransformManager.startTransform(player, targetForm, data -> {
+            ServerPlayerEntity online = server == null ? null : server.getPlayerManager().getPlayer(playerId);
+            if (online != null) online.getWorld().playSound(null, online.getX(), online.getY(), online.getZ(),
+                    SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 1.0F, 1.0F);
+        });
+        if (!accepted) {
+            comp.reset();
+            sync(player);
+            return;
+        }
         ShapeShifterCurseFabric.ON_ENABLE_MOD.trigger(player);
-        // 进化演出：黑屏淡入淡出动画期间定身，完成时升级音效
-        int fxDuration = StaticParams.TRANSFORM_FX_DURATION_IN + StaticParams.TRANSFORM_FX_DURATION_OUT;
-        player.addStatusEffect(new StatusEffectInstance(SscAddon.STUN_ENTRY, fxDuration, 0, false, false, false));
-        TransformManager.startTransform(player, targetForm, data ->
-                player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 1.0F, 1.0F));
+        // An immediate transformation has no animation to immobilize the player for.
+        if (RegPlayerFormComponent.PLAYER_FORM.get(player).transformTargetForm != null) {
+            int fxDuration = StaticParams.TRANSFORM_FX_DURATION_IN + StaticParams.TRANSFORM_FX_DURATION_OUT;
+            player.addStatusEffect(new StatusEffectInstance(SscAddon.STUN, fxDuration, 0, false, false, false));
+        }
     }
 
-    /** 选择 SP 分支。框架阶段不校验分支前置条件，待业务设计。 */
+    /** 分支元数据只接受当前路线已解锁的分支。 */
     public static void selectBranch(ServerPlayerEntity player, String branchId) {
-        get(player).setBranch(branchId);
+        EvolutionComponent comp = get(player);
+        EvolutionRoute route = currentRoute(player);
+        if (route == null || route.branchChoiceLevel > 0 || comp.isJobChanging()) return;
+        EvolutionRoute.Branch branch = route.branches.get(branchId);
+        if (branch == null || branch.requiresNodes.stream().anyMatch(id -> !comp.isUnlocked(id))) return;
+        if (route.nodes.stream().anyMatch(node -> branchId.equals(node.branch) && !comp.isUnlocked(node.id))) return;
+        comp.setBranch(branchId);
         sync(player);
     }
 
@@ -156,16 +170,20 @@ public final class EvolutionManager {
      * 通过则扣点并解锁。节点取自玩家当前路线（数据驱动）。
      */
     public static boolean tryUnlock(ServerPlayerEntity player, String nodeId) {
+        return tryUnlock(player, nodeId, true);
+    }
+
+    private static boolean tryUnlock(ServerPlayerEntity player, String nodeId, boolean synchronize) {
         if (nodeId == null || nodeId.isEmpty()) {
             return false;
         }
         EvolutionComponent comp = get(player);
-        if (!comp.isOnSscaRoute()) {
+        if (!comp.isOnSscaRoute() || comp.isJobChanging()) {
             return false;
         }
-        EvolutionRoute route = EvolutionRegistry.INSTANCE.getRoute(comp.getRoute());
+        EvolutionRoute route = currentRoute(player);
         EvolutionNode node = (route == null) ? null : route.getNode(nodeId);
-        if (node == null || node.autoUnlock || comp.isUnlocked(nodeId)) {
+        if (node == null || node.cost < 0 || node.autoUnlock || route.isUnlocked(comp, node) || !route.canChoose(comp, node)) {
             return false;
         }
         if (!prereqsMet(comp, node)) {
@@ -175,21 +193,14 @@ public final class EvolutionManager {
             return false;
         }
         comp.unlock(nodeId);
-        sync(player);
+        if (route.isBranchChoice(node)) comp.setBranch(node.branch);
+        if (synchronize) sync(player);
         return true;
     }
 
     /** 前置语义：节点无前置，或前置中【全部】已解锁才满足（AND）。 */
     private static boolean prereqsMet(EvolutionComponent comp, EvolutionNode node) {
-        if (node.prereqs.isEmpty()) {
-            return true;
-        }
-        for (String p : node.prereqs) {
-            if (!comp.isUnlocked(p)) {
-                return false;
-            }
-        }
-        return true;
+        return EvolutionSelection.prerequisitesMet(comp, node, java.util.Set.of());
     }
 
     /**
@@ -201,6 +212,7 @@ public final class EvolutionManager {
         EvolutionComponent comp = get(player);
         // 转职（灵能宝珠）变身演出期间豁免：避免 nowForm 已切新形态但 route 未切时被下方「离开起点形态即重置」误清空。
         if (comp.isJobChanging()) {
+            tickJobChange(player);
             return;
         }
         IForm nowForm = RegPlayerFormComponent.PLAYER_FORM.get(player).nowForm;
@@ -209,7 +221,7 @@ public final class EvolutionManager {
         // 成为「某进化路线的起点形态」即自动进入该 SSCA 路线并解锁初始节点
         //（覆盖开局之书 / 指令等所有途径）；放在 isOnSscaRoute 早退之前以便首次自动设路线。
         EvolutionRoute enterRoute = EvolutionRegistry.INSTANCE.getRouteByStartForm(nowFormId);
-        if (enterRoute != null) {
+        if (enterRoute != null && (!comp.isOnSscaRoute() || enterRoute.routeId.equals(comp.getRoute()))) {
             boolean autoChanged = false;
             if (!comp.isOnSscaRoute()) {
                 comp.setRoute(enterRoute.routeId);
@@ -234,50 +246,76 @@ public final class EvolutionManager {
         }
 
         EvolutionRoute route = EvolutionRegistry.INSTANCE.getRoute(comp.getRoute());
+        if (!comp.hasStarted() && !comp.getRouteStartForm().isEmpty() && nowFormId != null
+                && !nowFormId.toString().equals(comp.getRouteStartForm())
+                && (route == null || !nowFormId.equals(route.startForm))
+                && RegPlayerFormComponent.PLAYER_FORM.get(player).transformTargetForm == null) {
+            // Initial entry was interrupted before reaching its form. Do not strand the book.
+            comp.reset();
+            sync(player);
+            return;
+        }
+        // Only a real form change can reset progress, never a missing or edited route.
+        String rememberedForm = comp.getRouteStartForm();
+        if (rememberedForm.isEmpty() && route != null && route.startForm != null
+                && route.startForm.equals(nowFormId)) {
+            comp.setRouteStartForm(route.startForm.toString());
+            rememberedForm = comp.getRouteStartForm();
+        }
+        if (comp.hasStarted() && nowFormId != null && !rememberedForm.isEmpty()
+                && !rememberedForm.equals(nowFormId.toString())) {
+            comp.reset();
+            sync(player);
+            return;
+        }
+        if (route == null || route.startForm == null) return;
         boolean onOwnStartForm = route != null && route.startForm != null
                 && route.startForm.equals(nowFormId);
 
         // 离开自己路线的起点形态（变成其它形态）→ 重置进度。
         // 用 started 标志避免变身动画期间（route 已设但尚未变成起点形态）误重置。
-        if (!onOwnStartForm && comp.hasStarted()) {
-            comp.reset();
-            sync(player);
-            return;
-        }
+        if (!onOwnStartForm) return; // A changed start_form requires an explicit migration.
 
-        // 进化 exp 累积（不用 mixin）：用原版总经验的正增量，只算获得、天然排除花费（附魔/铁砧）与死亡掉落。
-        int curTotalExp = player.totalExperience;
-        int lastExp = comp.getLastTotalExp();
-        if (lastExp < 0) {
-            comp.setLastTotalExp(curTotalExp); // 首次：以当前为基准，从此刻起算增量
-        } else if (curTotalExp != lastExp) {
-            if (curTotalExp > lastExp) {
-                comp.addExp(curTotalExp - lastExp);
-                sync(player);
-            }
-            comp.setLastTotalExp(curTotalExp);
-        }
+        checkAndMigrate(player);
 
         // 性能优化：XP 里程碑 / 自动分支解锁检查降频到每 20t（XP 变化低频，升级解锁最多晚 1s，肉眼不可察）。
         // 上方「自动进入路线 / 离开起点形态重置」保持每 tick 即时响应变身，不受此节流影响。
         if (player.age % 20 != 0) {
             return;
         }
+        if (applyLevelRewards(comp, route)) sync(player);
+    }
+
+    public static boolean investExperience(ServerPlayerEntity player, String expectedRoute, int expectedExp, int amount) {
+        EvolutionComponent comp = get(player);
+        EvolutionRoute route = currentRoute(player);
+        if (route == null || !route.routeId.equals(expectedRoute) || comp.isJobChanging()
+                || !comp.hasStarted() || amount <= 0) return false;
+        checkAndMigrate(player);
+        if (comp.getExp() != expectedExp || amount > EvolutionExperience.available(player, comp)
+                || !EvolutionExperience.spend(player, amount)) return false;
+        comp.addExp(amount);
+        applyLevelRewards(comp, route);
+        sync(player);
+        return true;
+    }
+
+    private static boolean applyLevelRewards(EvolutionComponent comp, EvolutionRoute route) {
         int level = comp.getEvoLevel();
         boolean changed = grantMilestonePoints(comp, route, level);
         int autoBranchLevel = (route != null) ? route.autoBranchLevel : 50;
-        if (route != null && autoBranchLevel > 0 && level >= autoBranchLevel) {
+        boolean unlocked;
+        do {
+            unlocked = false;
             for (EvolutionNode node : route.nodes) {
-                if (node.autoUnlock && !node.branch.isEmpty()
+                if (node.autoUnlock && (node.branch.isEmpty() || autoBranchLevel > 0 && level >= autoBranchLevel)
                         && !comp.isUnlocked(node.id) && prereqsMet(comp, node)) {
                     comp.unlock(node.id);
-                    changed = true;
+                    changed = unlocked = true;
                 }
             }
-        }
-        if (changed) {
-            sync(player);
-        }
+        } while (unlocked);
+        return changed;
     }
 
     /** 管理指令：把目标玩家进化路线设为全解锁。 */
@@ -287,18 +325,25 @@ public final class EvolutionManager {
     }
 
     /** 管理指令：重置目标玩家全部进化数据。 */
-    public static void reset(ServerPlayerEntity player) {
-        get(player).reset();
+    public static boolean reset(ServerPlayerEntity player) {
+        EvolutionComponent comp = get(player);
+        // SSC owns the animation callback. Never clear its payment while it can still change form.
+        if (comp.isJobAnimationActive() || RegPlayerFormComponent.PLAYER_FORM.get(player).transformTargetForm != null)
+            return false;
+        if (comp.isJobChanging()) cancelJobChange(player);
+        comp.reset();
         sync(player);
+        return true;
     }
 
     /** 按当前进化等级发放未发过的里程碑升级点，返回是否有变化。 */
     private static boolean grantMilestonePoints(EvolutionComponent comp, EvolutionRoute route, int evoLevel) {
-        int[] milestones = (route != null && route.levelMilestones.length > 0)
-                ? route.levelMilestones : LEVEL_MILESTONES;
+        int[] milestones = route != null ? route.getLevelMilestones() : LEVEL_MILESTONES;
         boolean changed = false;
         for (int milestone : milestones) {
             if (evoLevel >= milestone && !comp.hasGrantedLevel(milestone)) {
+                // Old saves could have both free endpoints and a non-binding branch preference.
+                if (route != null && milestone == route.branchChoiceLevel) comp.clearLegacyBranches(route);
                 comp.markGrantedLevel(milestone);
                 comp.addPoints(1);
                 changed = true;
@@ -307,9 +352,31 @@ public final class EvolutionManager {
         return changed;
     }
 
+    private static EvolutionRoute currentRoute(ServerPlayerEntity player) {
+        EvolutionComponent comp = get(player);
+        EvolutionRoute route = EvolutionRegistry.INSTANCE.getRoute(comp.getRoute());
+        IForm form = RegPlayerFormComponent.PLAYER_FORM.get(player).nowForm;
+        return route != null && form != null && form.getFormID().equals(route.startForm) ? route : null;
+    }
+
+    public static int tryUnlockBatch(ServerPlayerEntity player, java.util.Collection<String> requested) {
+        EvolutionComponent comp = get(player);
+        if (comp.isJobChanging()) return 0;
+        int unlocked = 0;
+        try {
+            for (String id : EvolutionSelection.resolve(currentRoute(player), comp, requested)) {
+                if (tryUnlock(player, id, false)) unlocked++;
+            }
+            return unlocked;
+        } finally {
+            // Preserve the successfully applied state even if a later validation fails unexpectedly.
+            if (unlocked > 0) sync(player);
+        }
+    }
+
     /**
      * 灵能宝珠转职：从当前进化起点形态转职到另一个进化起点形态。
-     * 校验（服务端权威）：当前处于某进化起点形态 + 目标是另一个 enabled 路线的起点形态 + 可用点数 ≥ {@link #JOB_CHANGE_COST}。
+     * 校验：当前形态与路线一致，目标路线开放，已获得的里程碑点数（含已使用）≥ {@link #JOB_CHANGE_COST}。
      * 通过则置转职标志并带动画变身，变身完成回调里倒退里程碑、扣点、切换到新路线。
      */
     public static void startJobChange(ServerPlayerEntity player, String targetFormIdStr) {
@@ -325,53 +392,135 @@ public final class EvolutionManager {
         }
         EvolutionRoute targetRoute = EvolutionRegistry.INSTANCE.getRouteByStartForm(targetFormId);
         if (targetRoute == null || !targetRoute.enabled) {
-            player.sendMessageToClient(Text.translatable("message.ssc_addon.job_change.fail.invalid_target").formatted(Formatting.RED), true);
+            player.sendMessage(Text.translatable("message.ssc_addon.job_change.fail.invalid_target").formatted(Formatting.RED), true);
             return;
         }
         EvolutionComponent comp = get(player);
-        if (comp.isJobChanging()) {
+        if (comp.isJobChanging() || !curRoute.routeId.equals(comp.getRoute())
+                || RegPlayerFormComponent.PLAYER_FORM.get(player).transformTargetForm != null) {
             return; // 正在转职中，忽略重复请求
         }
+        checkAndMigrate(player);
         // 门槛按「总进化点数（已用 + 未用）」判定，即已获得的里程碑点数总量
         if (comp.getGrantedLevelCount() < JOB_CHANGE_COST) {
-            player.sendMessageToClient(Text.translatable("message.ssc_addon.job_change.fail.not_enough_points", JOB_CHANGE_COST).formatted(Formatting.RED), true);
+            player.sendMessage(Text.translatable("message.ssc_addon.job_change.fail.not_enough_points", JOB_CHANGE_COST).formatted(Formatting.RED), true);
             player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.PLAYERS, 1.0F, 1.0F);
             return;
         }
         IForm targetForm = RegPlayerForms.getPlayerForm(targetFormId);
-        if (targetForm == null) {
+        if (targetForm == null || !net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils.isFormCanUse(player, targetForm)) {
             return;
         }
-        // 消耗一个灵能宝珠（创造模式不消耗）；没有则拒绝转职（异常情况，界面本由长按道具打开）
-        if (!player.getAbilities().creativeMode && !consumeOnePsionicOrb(player)) {
-            return;
-        }
-        comp.setJobChanging(true);
-        int fxDuration = StaticParams.TRANSFORM_FX_DURATION_IN + StaticParams.TRANSFORM_FX_DURATION_OUT;
-        player.addStatusEffect(new StatusEffectInstance(SscAddon.STUN_ENTRY, fxDuration, 0, false, false, false));
-        // 带黑屏淡入淡出动画变身；完成回调里（nowForm 已是目标形态）再倒退里程碑 + 切路线
-        TransformManager.startTransform(player, targetForm, data -> completeJobChange(player, targetRoute));
+        ItemStack payment = player.getAbilities().creativeMode ? ItemStack.EMPTY : takeOnePsionicOrb(player);
+        if (!player.getAbilities().creativeMode && payment.isEmpty()) return;
+        int[] milestones = curRoute.getOrdinaryMilestones();
+        int crossed = 0;
+        for (int milestone : milestones) if (comp.getEvoLevel() >= milestone) crossed++;
+        int remaining = Math.max(0, crossed - JOB_CHANGE_COST);
+        int targetLevel = remaining == 0 ? 0 : milestones[remaining - 1];
+        comp.beginJobChange(targetRoute.routeId, targetRoute.startForm.toString(), targetLevel, payment);
+        sync(player);
+        resumeJobChange(player);
     }
 
-    /** 转职变身完成回调（nowForm 已是新起点形态）：倒退里程碑、切换到新路线、按倒退后等级重发点。 */
-    private static void completeJobChange(ServerPlayerEntity player, EvolutionRoute targetRoute) {
+    private static void tickJobChange(ServerPlayerEntity player) {
         EvolutionComponent comp = get(player);
-        // 倒退用「当前（旧）路线」的里程碑档计算目标等级
-        EvolutionRoute oldRoute = EvolutionRegistry.INSTANCE.getRoute(comp.getRoute());
-        int[] oldMs = (oldRoute != null && oldRoute.levelMilestones.length > 0)
-                ? oldRoute.levelMilestones : LEVEL_MILESTONES;
-        int curLevel = comp.getEvoLevel();
-        int crossed = 0;
-        for (int m : oldMs) {
-            if (curLevel >= m) crossed++;
+        if (comp.isJobAnimationActive()) {
+            IForm requested = RegPlayerFormComponent.PLAYER_FORM.get(player).transformTargetForm;
+            EvolutionRoute target = EvolutionRegistry.INSTANCE.getRoute(comp.getJobChangeRoute());
+            if (requested != null && !comp.getJobChangeForm().isEmpty()
+                    && !requested.getFormID().toString().equals(comp.getJobChangeForm())) {
+                cancelJobChange(player);
+                return;
+            }
+            if (!matchesJobTarget(comp, target)) {
+                handleUnavailableJobTarget(player);
+                return;
+            }
+            if (requested != null && !requested.getFormID().equals(target.startForm)) {
+                cancelJobChange(player);
+                return;
+            }
+            if (comp.tickJobAnimation()) return;
         }
-        int targetCrossed = Math.max(0, crossed - JOB_CHANGE_COST);
-        int targetLevel = (targetCrossed <= 0) ? 0 : oldMs[targetCrossed - 1];
-        // 倒退内置 exp 到目标等级对应值（exp = 目标等级总经验 * 2，因每 2 经验 = 1 进化 exp）
-        comp.setExp(EvolutionComponent.levelToTotalExp(targetLevel) * 2);
+        resumeJobChange(player);
+    }
+
+    /** 重载后已到目标形态则结算；仍在旧起点则恢复演出，不再次扣宝珠。 */
+    private static void resumeJobChange(ServerPlayerEntity player) {
+        EvolutionComponent comp = get(player);
+        EvolutionRoute target = EvolutionRegistry.INSTANCE.getRoute(comp.getJobChangeRoute());
+        IForm current = RegPlayerFormComponent.PLAYER_FORM.get(player).nowForm;
+        if (!matchesJobTarget(comp, target)) {
+            handleUnavailableJobTarget(player);
+            return;
+        }
+        if (current == null) {
+            cancelJobChange(player);
+            return;
+        }
+        if (target.startForm.equals(current.getFormID())) {
+            completeJobChange(player, comp.getJobChangeId());
+            return;
+        }
+        EvolutionRoute source = currentRoute(player);
+        IForm targetForm = RegPlayerForms.getPlayerForm(target.startForm);
+        if (source == null || targetForm == null) {
+            cancelJobChange(player);
+            return;
+        }
+        int duration = StaticParams.TRANSFORM_FX_DURATION_IN + StaticParams.TRANSFORM_FX_DURATION_OUT;
+        String transaction = comp.getJobChangeId();
+        var server = player.getServer();
+        var playerId = player.getUuid();
+        // 按 UUID 找当前在线实体，事务 id 防止旧连接回调结算下一次转职。
+        comp.startJobAnimation(duration + 20);
+        boolean accepted = TransformManager.startTransform(player, targetForm, data -> {
+            if (server == null) return;
+            ServerPlayerEntity online = server.getPlayerManager().getPlayer(playerId);
+            if (online != null) completeJobChange(online, transaction);
+        });
+        if (!accepted) {
+            cancelJobChange(player);
+        } else if (comp.isJobChanging()) {
+            player.addStatusEffect(new StatusEffectInstance(SscAddon.STUN, duration, 0, false, false, false));
+        }
+    }
+
+    private static boolean matchesJobTarget(EvolutionComponent comp, EvolutionRoute target) {
+        return target != null && target.startForm != null && (comp.getJobChangeForm().isEmpty()
+                || comp.getJobChangeForm().equals(target.startForm.toString()));
+    }
+
+    private static void handleUnavailableJobTarget(ServerPlayerEntity player) {
+        EvolutionComponent comp = get(player);
+        IForm current = RegPlayerFormComponent.PLAYER_FORM.get(player).nowForm;
+        if (current != null && current.getFormID().toString().equals(comp.getJobChangeForm())) {
+            // Already crossed the animation midpoint: preserve the paid transaction until the route
+            // returns, or an administrator explicitly resets it. Never erase the old progression.
+            net.jackcooper.shapeShifterCurseAddon.compat.TransformSessionCleanup.cancelExpected(player,
+                    Identifier.tryParse(comp.getJobChangeForm()));
+            if (comp.isJobAnimationActive()) {
+                comp.stopJobAnimation();
+                sync(player);
+                player.sendMessage(Text.translatable("message.ssc_addon.job_change.route_unavailable"), false);
+            }
+        } else cancelJobChange(player);
+    }
+
+    /** 唯一结算入口：事务 id 和实际形态都一致才可扣等级并切换技能树。 */
+    private static void completeJobChange(ServerPlayerEntity player, String transaction) {
+        EvolutionComponent comp = get(player);
+        if (!comp.isJobChanging() || !comp.getJobChangeId().equals(transaction)) return;
+        EvolutionRoute targetRoute = EvolutionRegistry.INSTANCE.getRoute(comp.getJobChangeRoute());
+        IForm current = RegPlayerFormComponent.PLAYER_FORM.get(player).nowForm;
+        if (!matchesJobTarget(comp, targetRoute) || current == null || !current.getFormID().equals(targetRoute.startForm)) return;
+        comp.setExp(EvolutionComponent.levelToTotalExp(comp.getJobChangeLevel()) * 2);
         // 切换到新路线：新技能树重开
         comp.setRoute(targetRoute.routeId);
+        comp.setRouteStartForm(targetRoute.startForm.toString());
+        comp.setBranch("");
         comp.clearUnlockedNodes();
         if (targetRoute.getBaseNodeId() != null) {
             comp.unlock(targetRoute.getBaseNodeId());
@@ -382,34 +531,35 @@ public final class EvolutionManager {
         grantMilestonePoints(comp, targetRoute, comp.getEvoLevel());
         comp.markStarted();
         comp.markMigrated();
-        comp.setJobChanging(false);
+        comp.clearJobChange();
         sync(player);
-        player.sendMessageToClient(Text.translatable("message.ssc_addon.job_change.success").formatted(Formatting.GREEN, Formatting.BOLD), false);
+        player.sendMessage(Text.translatable("message.ssc_addon.job_change.success").formatted(Formatting.GREEN, Formatting.BOLD), false);
         player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 1.0F, 1.0F);
     }
 
+    private static void cancelJobChange(ServerPlayerEntity player) {
+        EvolutionComponent comp = get(player);
+        ItemStack refund = comp.getJobChangePayment();
+        net.jackcooper.shapeShifterCurseAddon.compat.TransformSessionCleanup.cancelExpected(player,
+                Identifier.tryParse(comp.getJobChangeForm()));
+        comp.clearJobChange();
+        sync(player);
+        if (!refund.isEmpty()) player.getInventory().offerOrDrop(refund);
+    }
+
     /**
-     * 旧存档迁移：玩家首次打开加点界面时检测。
-     * 旧存档特征：已在进化路线 + 未迁移 + 内置 exp 仍为 0（旧机制未用）+ 已发过里程碑点。
-     * 命中则把进化等级加满、发满里程碑点（扣除已花），并提示机制已更新。
+     * 在累计新经验前核对旧存档，兼容曾被旧版误标 migrated 的低等级数据。
+     * 只补足里程碑证明的等级，不修改已有点数或节点，也不降低有效的新机制经验。
      */
     public static void checkAndMigrate(ServerPlayerEntity player) {
         EvolutionComponent comp = get(player);
-        if (comp.hasMigrated()) {
-            return;
-        }
-        boolean oldSave = comp.isOnSscaRoute() && comp.getExp() <= 0 && comp.getGrantedLevelCount() > 0;
-        if (!oldSave) {
-            // 新玩家：标记已迁移 + 初始化累积基准，避免以后误判
-            comp.markMigrated();
-            comp.setLastTotalExp(player.totalExperience);
-            sync(player);
+        if (comp.hasMigrated() || !comp.isOnSscaRoute() || comp.isJobChanging()) {
             return;
         }
         EvolutionRoute route = EvolutionRegistry.INSTANCE.getRoute(comp.getRoute());
-        int[] milestones = (route != null && route.levelMilestones.length > 0)
-                ? route.levelMilestones : LEVEL_MILESTONES;
+        if (route == null) return;
+        int[] milestones = route.getOrdinaryMilestones();
         // 按玩家当前拥有的进化点数总量（= 已发里程碑数，含已使用过的）反推进化等级；
         // 例：已获得 5 个点（无论花没花）→ 定到第 5 个里程碑（30 级）。points / 已解锁节点保持不变。
         int totalPoints = comp.getGrantedLevelCount();
@@ -421,30 +571,29 @@ public final class EvolutionManager {
         } else {
             level = milestones[totalPoints - 1];
         }
-        comp.setExp(EvolutionComponent.levelToTotalExp(level) * 2);
-        comp.setLastTotalExp(player.totalExperience); // 初始化累积基准
+        // 已有里程碑证明至少达到过对应等级；少量新经验不能让旧数据跳过迁移。
+        int floor = totalPoints <= 0 ? 0 : milestones[Math.min(totalPoints, milestones.length) - 1];
+        boolean restored = totalPoints > 0 && (comp.getExp() == 0 || comp.getEvoLevel() < floor);
+        if (restored) comp.setExp(Math.max(comp.getExp(), EvolutionComponent.levelToTotalExp(level) * 2));
         comp.markMigrated();
         sync(player);
-        player.sendMessageToClient(Text.translatable("message.ssc_addon.evolution.migrated", level).formatted(Formatting.GOLD), false);
+        if (restored) player.sendMessage(Text.translatable("message.ssc_addon.evolution.migrated", comp.getEvoLevel()).formatted(Formatting.GOLD), false);
     }
 
-    /** 从玩家主手/副手/物品栏消耗一个灵能宝珠，成功返回 true。 */
-    private static boolean consumeOnePsionicOrb(@UnknownNullability ServerPlayerEntity player) {
+    /** 保存实际扣下的宝珠及其 NBT，转职被拒绝时可原样退还。 */
+    private static ItemStack takeOnePsionicOrb(ServerPlayerEntity player) {
         if (player.getMainHandStack().isOf(SscAddon.PSIONIC_ORB)) {
-            player.getMainHandStack().decrement(1);
-            return true;
+            return player.getMainHandStack().split(1);
         }
         if (player.getOffHandStack().isOf(SscAddon.PSIONIC_ORB)) {
-            player.getOffHandStack().decrement(1);
-            return true;
+            return player.getOffHandStack().split(1);
         }
         for (int i = 0; i < player.getInventory().size(); i++) {
             ItemStack s = player.getInventory().getStack(i);
             if (s.isOf(SscAddon.PSIONIC_ORB)) {
-                s.decrement(1);
-                return true;
+                return s.split(1);
             }
         }
-        return false;
+        return ItemStack.EMPTY;
     }
 }

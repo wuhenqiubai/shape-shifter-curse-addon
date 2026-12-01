@@ -4,7 +4,6 @@ import io.github.apace100.apoli.data.ApoliDataTypes;
 import io.github.apace100.apoli.power.factory.action.ActionFactory;
 import io.github.apace100.calio.data.SerializableData;
 import io.github.apace100.calio.data.SerializableDataTypes;
-import java.util.function.Predicate;
 import net.minecraft.entity.Entity;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -12,6 +11,8 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Pair;
 import net.minecraft.util.math.Vec3d;
+
+import java.util.function.Predicate;
 
 /**
  * 旋转圆环粒子 action（附属专用）。
@@ -86,7 +87,7 @@ public class SpawnRotatingCircleAction {
 
     public static ActionFactory<Entity> getFactory() {
         return new ActionFactory<>(
-                Identifier.of("my_addon", "spawn_rotating_circle"),
+                new Identifier("ssc_addon", "spawn_rotating_circle"),
                 new SerializableData()
                         .add("particle", SerializableDataTypes.PARTICLE_EFFECT_OR_TYPE)
                         .add("bientity_condition", ApoliDataTypes.BIENTITY_CONDITION, null)

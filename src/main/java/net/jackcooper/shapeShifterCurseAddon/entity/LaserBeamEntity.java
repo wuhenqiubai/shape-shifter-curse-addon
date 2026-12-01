@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
@@ -8,12 +9,13 @@ import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import org.joml.Vector3f;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
-import net.minecraft.server.network.EntityTrackerEntry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
@@ -24,11 +26,14 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.compat.FluorescentAxolotlPerks;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.ability.FluorescentLaserAim;
+import net.jackcooper.shapeShifterCurseAddon.util.EntityDisplayClock;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
-import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.UUID;
@@ -39,26 +44,28 @@ import java.util.UUID;
  * <p>阶段：
  * <ul>
  *   <li>CHARGE（0~7s=140t）：玩家定身（ROOTED，仅锁移动/跳跃、视角自由）。前方放法阵；
- *       0~2.5s 四条 END_ROD 白线从法阵四角延伸到 24 格；2.5~6.5s 四线随法阵旋转 + 加速向中心聚拢、
+ *       0~2.5s 四条白线从法阵四角延伸至光柱末端；2.5~6.5s 四线随法阵旋转 + 加速向中心聚拢、
  *       末尾聚到较小间隔并慢慢停转；6.5~7s 停稳。可被净化打断（取消、无 CD）。</li>
- *   <li>RELEASE（7~10s=60t）：视角限速 5°/s（LASER_STATE=2 由 ViewRateLimitMixin 处理）。
- *       沿朝向发射直径 5 格、长 24 格的穿墙光柱，每 4t 造成 6 点魔法伤害（默认白名单）；
+ *   <li>RELEASE（7~10s=60t）：光柱以 5°/s 追向准星。
+ *       沿朝向发射直径 5 格、长 48 格的穿墙光柱，每 10t 造成 40 点基础魔法伤害（默认白名单）；
  *       周围白/青螺旋粒子沿光柱前进。不可被打断。</li>
  *   <li>FADE（10~11.5s=30t）：光柱半径 1.5s 内缩小后随法阵消失；结束后设 20s CD。</li>
  * </ul>
  * 渲染（法阵 + 光柱）由 {@code FluorescentLaserRenderer} 负责；四线/螺旋/爆裂粒子服务端生成（所有人可见）。
  */
 public class LaserBeamEntity extends Entity {
+    private long cooldownCastId = -1;
+    public void bindCast(long id) { cooldownCastId = id; }
+
 
 	// ===== 时序 =====
 	private static final int CHARGE_TICKS = 140;      // 7 秒蓄力
 	private static final int RELEASE_TICKS = 60;      // 3 秒激光
 	private static final int FADE_TICKS = 30;         // 1.5 秒消退
-	private static final int CD_TICKS = 400;          // 20 秒 CD
 
 	// ===== 几何 =====
 	private static final double ARRAY_DIST = 3.0;     // 法阵在玩家前方距离
-	private static final double BEAM_LENGTH = 32.0;    // 光柱/四线长度
+	private static final double BEAM_LENGTH = 48.0;    // 光柱/四线长度
 	private static final double BEAM_RADIUS = 2.5;     // 光柱半径（直径 5 格）
 
 	// ===== 海晶荧光坠增强（三连发单道视觉）=====
@@ -69,13 +76,18 @@ public class LaserBeamEntity extends Entity {
 
 	// ===== 伤害 =====
 	private static final int DAMAGE_INTERVAL = 10;      // 每 10t 结算
-	private static final float DAMAGE = 20.0f;          // 每次 20 魔法伤害（释放 60t 共 6 次 = 120）
+	private static final float DAMAGE = 40.0f;          // 每次 40 魔法伤害（释放 60t 共 6 次 = 240）
+
+	// 阶段 5：运行时快照读取（abilities.laser_beam；快照未初始化回退默认常量；
+	// 几何 ARRAY_DIST 与装饰 ENH_ARRAY_SCALE 不迁移）
+	private static final BalanceReader BAL = new BalanceReader("abilities.laser_beam");
 
 	// ===== 同步数据（供渲染器）=====
 	private static final TrackedData<Integer> PHASE = DataTracker.registerData(LaserBeamEntity.class, TrackedDataHandlerRegistry.INTEGER);       // 0 CHARGE / 1 RELEASE / 2 FADE
-	private static final TrackedData<Integer> PHASE_TICK = DataTracker.registerData(LaserBeamEntity.class, TrackedDataHandlerRegistry.INTEGER);  // 当前阶段已用 tick
+	private static final TrackedData<Long> PHASE_EPOCH = DataTracker.registerData(LaserBeamEntity.class, TrackedDataHandlerRegistry.LONG);
+	private static final TrackedData<Integer> CHARGE_DURATION = DataTracker.registerData(LaserBeamEntity.class, TrackedDataHandlerRegistry.INTEGER);
 	private static final TrackedData<Integer> OWNER_ID = DataTracker.registerData(LaserBeamEntity.class, TrackedDataHandlerRegistry.INTEGER);
-	// 海晶荧光坠增强：单道视觉标记 + 发射方向（Vec3 拆 3 个 float 同步给渲染器）
+	// 海晶荧光坠增强：单道视觉标记 + 发射方向（Vec3d 拆 3 个 float 同步给渲染器）
 	private static final TrackedData<Boolean> ENHANCED = DataTracker.registerData(LaserBeamEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
 	private static final TrackedData<Float> DIR_X = DataTracker.registerData(LaserBeamEntity.class, TrackedDataHandlerRegistry.FLOAT);
 	private static final TrackedData<Float> DIR_Y = DataTracker.registerData(LaserBeamEntity.class, TrackedDataHandlerRegistry.FLOAT);
@@ -88,13 +100,19 @@ public class LaserBeamEntity extends Entity {
 	private static final TrackedData<Float> LOCK_Y = DataTracker.registerData(LaserBeamEntity.class, TrackedDataHandlerRegistry.FLOAT);
 	private static final TrackedData<Float> LOCK_Z = DataTracker.registerData(LaserBeamEntity.class, TrackedDataHandlerRegistry.FLOAT);
 
+	private static final TrackedData<Vector3f> BEAM_AIM = DataTracker.registerData(LaserBeamEntity.class, TrackedDataHandlerRegistry.VECTOR3F);
+	private Vec3d beamAim = Vec3d.ZERO;
+	private Vec3d previousBeamAim = Vec3d.ZERO;
+	private Vec3d turnVelocity = Vec3d.ZERO;
+
 	private enum Phase { CHARGE, RELEASE, FADE }
 
 	private Phase phase = Phase.CHARGE;
 	private int phaseTicks = 0;
 	private UUID ownerUuid;
-	private float damage = DAMAGE;
-	private int releaseTicks = RELEASE_TICKS;
+	private Identifier casterForm;
+	private float damage = (float) BAL.d("damage", DAMAGE);
+	private int releaseTicks = BAL.i("release_ticks", RELEASE_TICKS);
 	private int enhFiringTicks = 0;   // 增强发射态剩余 tick
 
 	/** 客户端渲染器粒子门控：记录本阶段 tick 已发过粒子（render 每帧调用，同 tick 多帧只放行一次，
@@ -109,8 +127,13 @@ public class LaserBeamEntity extends Entity {
 	public LaserBeamEntity(World world, ServerPlayerEntity owner) {
 		super(SscAddon.LASER_BEAM_ENTITY, world);
 		this.ownerUuid = owner.getUuid();
+		setBeamAim(owner.getRotationVector().normalize());
+		this.casterForm = net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils.getPlayerForm(owner).getFormID();
 		this.setPosition(owner.getX(), owner.getEyeY(), owner.getZ());
 		this.dataTracker.set(OWNER_ID, owner.getId());
+		this.dataTracker.set(CHARGE_DURATION, FluorescentAxolotlPerks.laserChargeTicks(
+				BAL.i("charge_ticks", CHARGE_TICKS), FluorescentAxolotlPerks.hasWaterMagicEfficiency(owner)));
+		syncPhaseClock();
 		this.noClip = true;
 	}
 
@@ -123,6 +146,7 @@ public class LaserBeamEntity extends Entity {
 		this.dataTracker.set(OWNER_ID, owner.getId());
 		this.dataTracker.set(ENHANCED, true);
 		this.dataTracker.set(PHASE, 1);
+		syncPhaseClock();
 		this.noClip = true;
 	}
 
@@ -134,7 +158,7 @@ public class LaserBeamEntity extends Entity {
 		this.dataTracker.set(DIR_X, (float) fireLock.x);
 		this.dataTracker.set(DIR_Y, (float) fireLock.y);
 		this.dataTracker.set(DIR_Z, (float) fireLock.z);
-		this.enhFiringTicks = ENH_SHOT_TICKS;
+		this.enhFiringTicks = BAL.i("enh_shot_ticks", ENH_SHOT_TICKS);
 	}
 
 	public boolean isFiring() {
@@ -171,20 +195,22 @@ public class LaserBeamEntity extends Entity {
 	}
 
 	@Override
-	protected void initDataTracker(DataTracker.Builder builder) {
-		this.dataTracker.set(PHASE, 0);
-		this.dataTracker.set(PHASE_TICK, 0);
-		this.dataTracker.set(OWNER_ID, 0);
-		this.dataTracker.set(ENHANCED, false);
-		this.dataTracker.set(DIR_X, 0f);
-		this.dataTracker.set(DIR_Y, 0f);
-		this.dataTracker.set(DIR_Z, 0f);
-		this.dataTracker.set(FIRING, false);
-		this.dataTracker.set(ARRAYS_LEFT, 3);
-		this.dataTracker.set(FIRING_IDX, 0);
-		this.dataTracker.set(LOCK_X, 0f);
-		this.dataTracker.set(LOCK_Y, 0f);
-		this.dataTracker.set(LOCK_Z, 0f);
+	protected void initDataTracker() {
+		this.dataTracker.startTracking(PHASE, 0);
+		this.dataTracker.startTracking(PHASE_EPOCH, EntityDisplayClock.UNSET);
+		this.dataTracker.startTracking(CHARGE_DURATION, CHARGE_TICKS);
+		this.dataTracker.startTracking(OWNER_ID, 0);
+		this.dataTracker.startTracking(ENHANCED, false);
+		this.dataTracker.startTracking(DIR_X, 0f);
+		this.dataTracker.startTracking(DIR_Y, 0f);
+		this.dataTracker.startTracking(DIR_Z, 0f);
+		this.dataTracker.startTracking(FIRING, false);
+		this.dataTracker.startTracking(ARRAYS_LEFT, 3);
+		this.dataTracker.startTracking(FIRING_IDX, 0);
+		this.dataTracker.startTracking(LOCK_X, 0f);
+		this.dataTracker.startTracking(LOCK_Y, 0f);
+		this.dataTracker.startTracking(LOCK_Z, 0f);
+		this.dataTracker.startTracking(BEAM_AIM, new Vector3f());
 	}
 
 	// ===== 渲染器读取 =====
@@ -193,7 +219,20 @@ public class LaserBeamEntity extends Entity {
 	}
 
 	public int getPhaseTick() {
-		return this.dataTracker.get(PHASE_TICK);
+		return this.getWorld().isClient
+				? EntityDisplayClock.elapsed(this.getWorld().getTime(), this.dataTracker.get(PHASE_EPOCH))
+				: phaseTicks;
+	}
+
+	/** The server counter remains authoritative; a stable phase only needs its start marker. */
+	private void syncPhaseClock() {
+		long epoch = this.getWorld().getTime() - phaseTicks;
+		if (this.dataTracker.get(PHASE_EPOCH) != epoch) this.dataTracker.set(PHASE_EPOCH, epoch);
+	}
+
+	/** Per-cast duration, synchronized to clients and retained through entity NBT. */
+	public int getChargeTicks() {
+		return this.dataTracker.get(CHARGE_DURATION);
 	}
 
 	public int getTrackedOwnerId() {
@@ -214,7 +253,12 @@ public class LaserBeamEntity extends Entity {
 	}
 
 	public float enhBeamRadius() {
-		return ENH_BEAM_RADIUS;
+		// 渲染器（客户端）与服务端 shotDamage（Manager 侧独立读）共用：双端一致读取
+		if (net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.isClientThread()) {
+			var s = net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.clientSnapshot();
+			if (s != null) return (float) s.getDouble("abilities.laser_beam", "enh_beam_radius");
+		}
+		return (float) BAL.d("enh_beam_radius", ENH_BEAM_RADIUS);
 	}
 
 	public static double arrayDist() {
@@ -222,7 +266,13 @@ public class LaserBeamEntity extends Entity {
 	}
 
 	public double beamLength() {
-		return BEAM_LENGTH;
+		// 渲染器（客户端）与服务端 beamDamage 共用：双端一致读取——
+		// 客户端读客户端镜像快照，服务端读权威快照（同 MeteorSpell.maxRange 模式）
+		if (net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.isClientThread()) {
+			var s = net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.clientSnapshot();
+			if (s != null) return s.getDouble("abilities.laser_beam", "beam_length");
+		}
+		return BAL.d("beam_length", BEAM_LENGTH);
 	}
 
 	/** 增强单道光柱达 24 格、碰撞盒仅 0.5，放宽视锥剔除避免离屏被 cull。 */
@@ -232,9 +282,10 @@ public class LaserBeamEntity extends Entity {
 	}
 
 	@Override
-	public @NotNull Box getVisibilityBoundingBox() {
+	public Box getVisibilityBoundingBox() {
 		// 增强单道光柱最长 24 格、起点在玩家斜后方，扩大可见盒避免视锥剔除导致法阵/光柱整体不渲染
-		return this.dataTracker.get(ENHANCED) ? this.getBoundingBox().expand(48.0) : super.getVisibilityBoundingBox();
+		if (isEnhanced()) return getBoundingBox().expand(48.0);
+		return getBoundingBox().stretch(beamAim.multiply(ARRAY_DIST + beamLength())).expand(ARRAY_DIST);
 	}
 
 	@Override
@@ -251,7 +302,7 @@ public class LaserBeamEntity extends Entity {
 			}
 			this.setPosition(ownerE.getX(), ownerE.getEyeY(), ownerE.getZ());   // 跟随玩家
 			phaseTicks++;
-			this.dataTracker.set(PHASE_TICK, phaseTicks);
+			syncPhaseClock();
 			if (this.dataTracker.get(FIRING)) {
 				enhFiringTicks--;
 				if (enhFiringTicks <= 0) this.dataTracker.set(FIRING, false);
@@ -259,13 +310,18 @@ public class LaserBeamEntity extends Entity {
 			return;
 		}
 		if (this.getWorld().isClient) {
-			return;   // 渲染由 FluorescentLaserRenderer 负责；粒子由服务端生成
+			previousBeamAim = beamAim;
+			beamAim = new Vec3d(dataTracker.get(BEAM_AIM)).normalize();
+			if (previousBeamAim.lengthSquared() == 0) previousBeamAim = beamAim;
+			return;
 		}
 		if (!(this.getWorld() instanceof ServerWorld sw)) return;
 
 		ServerPlayerEntity owner = getOwner(sw);
 		if (owner == null || owner.isRemoved() || owner.isDead()
-				|| !FormUtils.isAxolotlFluorescent(owner)) {
+				|| !FormUtils.isAxolotlFluorescent(owner)
+				|| (casterForm != null && !casterForm.equals(
+					net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils.getPlayerForm(owner).getFormID()))) {
 			cancelNoCd(owner);
 			this.discard();
 			return;
@@ -274,10 +330,15 @@ public class LaserBeamEntity extends Entity {
 		// 跟随玩家眼部（法阵在前方由 aim 计算）
 		this.setPosition(owner.getX(), owner.getEyeY(), owner.getZ());
 
-		// 定身：每 tick 刷新 ROOTED（仅锁移动，视角自由；释放期视角限速由 mixin 处理）
-		owner.addStatusEffect(new StatusEffectInstance(SscAddon.ROOTED_ENTRY, 8, 0, false, false, false));
+		// 定身只锁移动。施法者可以自由转头，法阵单独追向准星。
+		owner.addStatusEffect(new StatusEffectInstance(SscAddon.ROOTED, 8, 0, false, false, false));
 
-		Vec3d aim = owner.getRotationVec(1.0f).normalize();
+		Vec3d target = owner.getRotationVector().normalize();
+		double degreesPerSecond = phase == Phase.CHARGE ? 25.0 - 0.5 * MathHelper.clamp(phaseTicks - 100, 0, 40) : 5.0;
+		var turn = FluorescentLaserAim.advance(beamAim, target, turnVelocity, degreesPerSecond);
+		setBeamAim(turn.direction());
+		turnVelocity = turn.angularVelocity();
+		Vec3d aim = beamAim;
 		Vec3d arrayPos = new Vec3d(owner.getX(), owner.getEyeY(), owner.getZ()).add(aim.multiply(ARRAY_DIST));
 
 		phaseTicks++;
@@ -286,7 +347,18 @@ public class LaserBeamEntity extends Entity {
 			case RELEASE -> tickRelease(sw, owner, aim, arrayPos);
 			case FADE -> tickFade(sw, owner, aim, arrayPos);
 		}
-		this.dataTracker.set(PHASE_TICK, phaseTicks);
+		syncPhaseClock();
+	}
+
+	private void setBeamAim(Vec3d direction) {
+		previousBeamAim = beamAim.lengthSquared() == 0 ? direction : beamAim;
+		beamAim = direction;
+		dataTracker.set(BEAM_AIM, direction.toVector3f());
+	}
+
+	public Vec3d getBeamAim(float tickDelta) {
+		if (beamAim.lengthSquared() == 0) return new Vec3d(dataTracker.get(BEAM_AIM)).normalize();
+		return previousBeamAim.lerp(beamAim, tickDelta).normalize();
 	}
 
 	// ==================== LASER_STATE 去重同步 ====================
@@ -302,38 +374,40 @@ public class LaserBeamEntity extends Entity {
 	// ==================== CHARGE ====================
 	private void tickCharge(ServerWorld sw, ServerPlayerEntity owner, Vec3d aim, Vec3d arrayPos) {
 		// 净化打断：取消，返还 40% CD（进 60% CD）
-		if (owner.hasStatusEffect(SscAddon.PURIFIED_ENTRY)) {
+		if (owner.hasStatusEffect(SscAddon.PURIFIED)) {
 			cancelWithInterruptCd(owner);
-			sw.playSound(null, owner.getX(), owner.getY(), owner.getZ(),
+			AddonSoundRange.play(sw, null, owner.getX(), owner.getY(), owner.getZ(),
 					SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.PLAYERS, 1.0f, 1.2f);
 			this.discard();
 			return;
 		}
 		syncLaserStateDedup(owner, 1);
+		int chargeTicks = getChargeTicks();
 
 		// 蓄力音效（volume=3.0：反编译实证客户端 clamp 到 1，近处响度不变不震耳；
 		// 可闻半径 16×3=48 格=光柱射程 32 格+16 格富余，OpenAL 距离线性衰减到 48 格归零）
 		if (phaseTicks == 1) {
-			sw.playSound(null, arrayPos.x, arrayPos.y, arrayPos.z,
+			AddonSoundRange.play(sw, null, arrayPos.x, arrayPos.y, arrayPos.z,
 					SoundEvents.BLOCK_BEACON_ACTIVATE, SoundCategory.PLAYERS, 3.0f, 0.8f);
 		}
 		if (phaseTicks % 12 == 0) {
-			float p = phaseTicks / (float) CHARGE_TICKS;
-			sw.playSound(null, arrayPos.x, arrayPos.y, arrayPos.z,
+			float p = phaseTicks / (float) chargeTicks;
+			AddonSoundRange.play(sw, null, arrayPos.x, arrayPos.y, arrayPos.z,
 					SoundEvents.BLOCK_CONDUIT_AMBIENT, SoundCategory.PLAYERS, 3.0f, 0.8f + p * 0.8f);
 		}
 
 		// 四条白线由渲染器绘制（客户端，无粒子残留）；法阵核心发光粒子改为客户端渲染器按视角生成
 		// （第一人称不生成、第三人称生成），避免服务端粒子无法区分视角导致第一人称被遮挡
-		if (phaseTicks >= CHARGE_TICKS) {
+		if (phaseTicks >= chargeTicks) {
 			phase = Phase.RELEASE;
+            net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.released(owner, net.jackcooper.shapeShifterCurseAddon.ability.FluorescentLaserManager.SKILL_ID, cooldownCastId);
 			phaseTicks = 0;
 			this.dataTracker.set(PHASE, 1);
 			syncLaserStateDedup(owner, 2);
 				// 发射音（volume=3.0：48 格可闻=射程+16，距离衰减归零；近处 clamp 到 1 不震耳）
-				sw.playSound(null, arrayPos.x, arrayPos.y, arrayPos.z,
+				AddonSoundRange.play(sw, null, arrayPos.x, arrayPos.y, arrayPos.z,
 						SoundEvents.ENTITY_WARDEN_SONIC_BOOM, SoundCategory.PLAYERS, 3.0f, 1.0f);
-				sw.playSound(null, arrayPos.x, arrayPos.y, arrayPos.z,
+				AddonSoundRange.play(sw, null, arrayPos.x, arrayPos.y, arrayPos.z,
 						SoundEvents.BLOCK_CONDUIT_ACTIVATE, SoundCategory.PLAYERS, 3.0f, 0.7f);
 		}
 	}
@@ -342,12 +416,12 @@ public class LaserBeamEntity extends Entity {
 	private void tickRelease(ServerWorld sw, ServerPlayerEntity owner, Vec3d aim, Vec3d arrayPos) {
 		syncLaserStateDedup(owner, 2);
 		// 螺旋粒子已移到客户端渲染器自绘（逐行照抄未改参数，网络包归零）
-		// 伤害：每 4t 一次，5 格直径穿墙圆柱
-		if (phaseTicks % DAMAGE_INTERVAL == 0) {
-			beamDamage(sw, owner, arrayPos, aim, BEAM_RADIUS);
+		// 伤害沿穿墙光柱的轴线按配置间隔结算。
+		if (phaseTicks % BAL.i("damage_interval", DAMAGE_INTERVAL) == 0) {
+			beamDamage(sw, owner, arrayPos, aim, BAL.d("beam_radius", BEAM_RADIUS));
 		}
 		if (phaseTicks % 8 == 0) {
-			sw.playSound(null, arrayPos.x, arrayPos.y, arrayPos.z,
+			AddonSoundRange.play(sw, null, arrayPos.x, arrayPos.y, arrayPos.z,
 					SoundEvents.BLOCK_BEACON_AMBIENT, SoundCategory.PLAYERS, 3.0f, 1.4f);
 		}
 		if (phaseTicks >= releaseTicks) {
@@ -361,12 +435,13 @@ public class LaserBeamEntity extends Entity {
 	// ==================== FADE ====================
 	private void tickFade(ServerWorld sw, ServerPlayerEntity owner, Vec3d aim, Vec3d arrayPos) {
 		// 螺旋粒子已移到客户端渲染器自绘（含消退期半径缩小，网络包归零）
-		if (phaseTicks >= FADE_TICKS) {
+		if (phaseTicks >= BAL.i("fade_ticks", FADE_TICKS)) {
 			// 完全消失 → 进 CD、解除定身、清状态
-			owner.removeStatusEffect(SscAddon.ROOTED_ENTRY);
+			owner.removeStatusEffect(SscAddon.ROOTED);
 			syncLaserStateDedup(owner, 0);
-			PowerUtils.setResourceValueAndSync(owner, FormIdentifiers.SP_PRIMARY_CD, CD_TICKS);
-			sw.playSound(null, arrayPos.x, arrayPos.y, arrayPos.z,
+			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.completed(owner,
+					net.jackcooper.shapeShifterCurseAddon.ability.FluorescentLaserManager.SKILL_ID, cooldownCastId);
+			AddonSoundRange.play(sw, null, arrayPos.x, arrayPos.y, arrayPos.z,
 					SoundEvents.BLOCK_BEACON_DEACTIVATE, SoundCategory.PLAYERS, 3.0f, 1.0f);
 			this.discard();
 		}
@@ -384,7 +459,7 @@ public class LaserBeamEntity extends Entity {
 		List<LivingEntity> targets = sw.getEntitiesByClass(LivingEntity.class, box,
 				e -> e.isAlive() && !e.isSpectator() && !e.getUuid().equals(ownerUuid));
 		RegistryKey<net.minecraft.entity.damage.DamageType> key =
-				RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.of("minecraft", "magic"));
+				RegistryKey.of(RegistryKeys.DAMAGE_TYPE, new Identifier("minecraft", "magic"));
 		for (LivingEntity t : targets) {
 			// 默认白名单豁免
 			if (WhitelistUtils.isProtected(owner, t)) continue;
@@ -395,67 +470,116 @@ public class LaserBeamEntity extends Entity {
 			Vec3d closest = arrayPos.add(aim.multiply(proj));
 			double distSq = t.getPos().add(0, t.getHeight() * 0.5, 0).squaredDistanceTo(closest);
 			if (distSq > radius * radius) continue;
-			t.damage(t.getDamageSources().create(key, owner, owner), damage);
+			if (t.damage(t.getDamageSources().create(key, owner, owner), damage)) {
+				FluorescentAxolotlPerks.onLaserHit(owner);
+			}
 		}
 	}
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (!isRemoved() && getWorld() instanceof ServerWorld world) {
+            ServerPlayerEntity owner = getOwner(world);
+            var manager = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager.get(world);
+            var cast = ownerUuid == null ? null : manager.control(ownerUuid,
+                    net.jackcooper.shapeShifterCurseAddon.ability.FluorescentLaserManager.SKILL_ID);
+            if (!isEnhanced() && cast != null && cast.castId == cooldownCastId) {
+                manager.interrupt(cooldownCastId, world.getServer().getOverworld().getTime());
+                if (owner != null) {
+                    owner.removeStatusEffect(SscAddon.ROOTED);
+                    syncLaserStateDedup(owner, 0);
+                }
+            }
+            super.remove(reason);
+            net.jackcooper.shapeShifterCurseAddon.ability.FluorescentLaserManager.onBeamRemoved(this, owner);
+            return;
+        }
+        super.remove(reason);
+    }
 
 	// ==================== 取消/清理 ====================
+	public void interruptControl(ServerPlayerEntity owner) {
+		cancelNoCd(owner);
+		discard();
+	}
+
 	private void cancelNoCd(ServerPlayerEntity owner) {
 		if (owner != null) {
-			owner.removeStatusEffect(SscAddon.ROOTED_ENTRY);
+            net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(owner, net.jackcooper.shapeShifterCurseAddon.ability.FluorescentLaserManager.SKILL_ID, cooldownCastId);
+			owner.removeStatusEffect(SscAddon.ROOTED);
 			syncLaserStateDedup(owner, 0);
 		}
 	}
 
-	/** 被净化打断时取消：返还 40% CD（进 60% CD = 400 × 0.6 = 240t = 12 秒）。 */
+	/** 被净化打断时取消：按 power JSON fail_cooldown 进 CD。 */
 	private void cancelWithInterruptCd(ServerPlayerEntity owner) {
 		if (owner != null) {
-			owner.removeStatusEffect(SscAddon.ROOTED_ENTRY);
+			owner.removeStatusEffect(SscAddon.ROOTED);
 			syncLaserStateDedup(owner, 0);
-			PowerUtils.setResourceValueAndSync(owner, FormIdentifiers.SP_PRIMARY_CD, (int)(CD_TICKS * 0.6));
+			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.failed(owner,
+					net.jackcooper.shapeShifterCurseAddon.ability.FluorescentLaserManager.SKILL_ID, cooldownCastId);
 		}
 	}
 
 	private ServerPlayerEntity getOwner(ServerWorld sw) {
 		if (ownerUuid == null) return null;
 		var server = sw.getServer();
-		return server == null ? null : server.getPlayerManager().getPlayer(ownerUuid);
+		ServerPlayerEntity owner = server == null ? null : server.getPlayerManager().getPlayer(ownerUuid);
+		if (owner != null && this.dataTracker.get(OWNER_ID) != owner.getId()) this.dataTracker.set(OWNER_ID, owner.getId());
+		return owner;
 	}
 
 	/** laser_state 资源 id（0 空闲 /1 蓄力 /2 释放 /3 消退）。 */
 	public static final Identifier LASER_STATE =
-			Identifier.of("my_addon", "form_axolotl_fluorescent_laser_state");
+			new Identifier("ssc_addon", "form_axolotl_fluorescent_laser_state");
 
-	/** 客户端查询某玩家的活跃激光实体（供视角限速读取 phase/phaseTick）。 */
+	/** Find the owner's normal laser; enhanced arrays have independent aiming. */
+	@net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
 	public static LaserBeamEntity getActiveForClient(net.minecraft.client.network.ClientPlayerEntity player) {
-		net.minecraft.client.world.ClientWorld w = net.minecraft.client.MinecraftClient.getInstance().world;
-		if (w == null) return null;
-		for (Entity e : w.getEntities()) {
-			if (e instanceof LaserBeamEntity laser && !laser.isEnhanced()) {
-				if (player != null && player.getId() == laser.getTrackedOwnerId()) return laser;
-			}
-		}
-		return null;
+		return net.jackcooper.shapeShifterCurseAddon.client.ClientLaserBeams.find(player);
 	}
 
 	@Override
 	public void writeCustomDataToNbt(NbtCompound nbt) {
 		nbt.putInt("Phase", phase.ordinal());
 		nbt.putInt("PhaseTicks", phaseTicks);
+		nbt.putInt("ChargeTicks", getChargeTicks());
+		nbt.putLong("CooldownCastId", cooldownCastId);
+		if (beamAim.lengthSquared() > 0) nbt.put("BeamAim", toNbtList(beamAim.x, beamAim.y, beamAim.z));
+		if (turnVelocity.lengthSquared() > 0) nbt.put("BeamTurnVelocity", toNbtList(turnVelocity.x, turnVelocity.y, turnVelocity.z));
+		if (casterForm != null) nbt.putString("CasterForm", casterForm.toString());
 		if (ownerUuid != null) nbt.putUuid("Owner", ownerUuid);
 	}
 
 	@Override
 	public void readCustomDataFromNbt(NbtCompound nbt) {
+		var savedAim = nbt.getList("BeamAim", NbtElement.DOUBLE_TYPE);
+		if (savedAim.size() == 3) {
+			var direction = new Vec3d(savedAim.getDouble(0), savedAim.getDouble(1), savedAim.getDouble(2));
+			if (Double.isFinite(direction.lengthSquared()) && direction.lengthSquared() > 1.0e-8) setBeamAim(direction.normalize());
+		}
+		turnVelocity = Vec3d.ZERO;
+		var savedVelocity = nbt.getList("BeamTurnVelocity", NbtElement.DOUBLE_TYPE);
+		if (savedAim.size() == 3 && savedVelocity.size() == 3) {
+			var v = new Vec3d(savedVelocity.getDouble(0), savedVelocity.getDouble(1), savedVelocity.getDouble(2));
+			if (Double.isFinite(v.lengthSquared()) && v.length() <= Math.toRadians(25.0 / 20) + 1e-9)
+				turnVelocity = v.subtract(beamAim.multiply(v.dotProduct(beamAim)));
+		}
 		int p = nbt.contains("Phase") ? nbt.getInt("Phase") : 0;
 		phase = Phase.values()[MathHelper.clamp(p, 0, Phase.values().length - 1)];
 		phaseTicks = nbt.contains("PhaseTicks") ? nbt.getInt("PhaseTicks") : 0;
+		this.dataTracker.set(PHASE, phase.ordinal());
+		syncPhaseClock();
+		this.dataTracker.set(CHARGE_DURATION, Math.max(1, nbt.contains("ChargeTicks")
+				? nbt.getInt("ChargeTicks") : BAL.i("charge_ticks", CHARGE_TICKS)));
+		if (nbt.contains("CooldownCastId")) cooldownCastId = nbt.getLong("CooldownCastId");
+		if (nbt.contains("CasterForm")) casterForm = FormIdMigration.canonical(Identifier.tryParse(nbt.getString("CasterForm")));
 		if (nbt.containsUuid("Owner")) ownerUuid = nbt.getUuid("Owner");
 	}
 
 	@Override
-	public Packet<ClientPlayPacketListener> createSpawnPacket(EntityTrackerEntry entityTrackerEntry) {
-		return new EntitySpawnS2CPacket(this, entityTrackerEntry);
+	public Packet<ClientPlayPacketListener> createSpawnPacket() {
+		return new EntitySpawnS2CPacket(this);
 	}
 
 	@Override

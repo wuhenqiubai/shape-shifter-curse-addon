@@ -1,5 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
+import net.jackcooper.shapeShifterCurseAddon.util.SscIgnitedEntityAccessor;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.FlyingItemEntity;
 import net.minecraft.entity.EntityType;
@@ -19,6 +21,8 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals;
 import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 
 import java.util.List;
@@ -26,8 +30,8 @@ import java.util.List;
 /**
  * 月尘魔法·陨火实体（jackcooper）。两阶段：
  * <ol>
- *   <li><b>落点标记阶段</b>（前 {@link #DELAY_TICKS} tick）：悬停在目标落点上空，服务端持续撒
- *       火焰/烟圈粒子提示落点范围，客户端天然同步看到预警圈；</li>
+	 *   <li><b>落点标记阶段</b>（前 {@link #DELAY_TICKS} tick）：悬停在目标落点上空，服务端同步
+	 *       预警参数，客户端按同一时间线生成火焰/烟圈粒子，提示落点范围；</li>
  *   <li><b>落下阶段</b>：从落点上空 20 格急速坠落到落点，撞击后 AOE 结算
  *       （伤害 + 点燃 3s + 击退，白名单保护、不含施法者），火光/爆炸音效/粒子，随即消失。</li>
  * </ol>
@@ -42,8 +46,13 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 	/** 下落速度（格/tick）。 */
 	private static final double FALL_SPEED = 2.5;
 
+	// 阶段 5：服务端权威快照读取（快照未初始化回退默认常量）
+	private static final BalanceReader BAL = new BalanceReader("spells.meteor_entity");
+
 	/** 魔法等级（1-5），DataTracker 同步。 */
 	private static final TrackedData<Integer> LEVEL =
+			DataTracker.registerData(SpellMeteorEntity.class, TrackedDataHandlerRegistry.INTEGER);
+	private static final TrackedData<Integer> RESUME_TICKS =
 			DataTracker.registerData(SpellMeteorEntity.class, TrackedDataHandlerRegistry.INTEGER);
 
 	private int ticksAlive = 0;
@@ -51,6 +60,10 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 	/** AOE 半径（格）。 */
 	private double radius = 3.0;
 	private boolean falling = false;
+	private boolean legacyFallingResume;
+	private double[] warningVisualParams;
+    private int runeFireTicks=60;
+    public void setFireTicks(int ticks){runeFireTicks=Math.max(0,ticks);}
 
 	/** 命中发放的经验赏金（×10 整数；exp_mode 1/2 挂起部分由施法时装入，NBT 持久化跨 tick）。 */
 	private int expBountyTen = 0;
@@ -76,9 +89,10 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 	}
 
 	@Override
-	protected void initDataTracker(DataTracker.Builder builder) {
+	protected void initDataTracker() {
 		// 不调 super（同冰锥写法：dataTracker 由 Entity 构造器初始化）
-		this.dataTracker.set(LEVEL, 1);
+		this.dataTracker.startTracking(LEVEL, 1);
+		this.dataTracker.startTracking(RESUME_TICKS, 0);
 	}
 
 	/** 设置陨火 AOE 伤害。 */
@@ -103,39 +117,44 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 
 	/** 初始化落点：悬停位置 = 落点上空 FALL_HEIGHT（施法时调用）。 */
 	public void setImpactTarget(double x, double y, double z) {
-		this.setPosition(x, y + FALL_HEIGHT, z);
+		this.setPosition(x, y + BAL.d("fall_height", FALL_HEIGHT), z);
 	}
 
 	@Override
 	public void tick() {
 		super.tick();
+        if(this.isRemoved())return;
+		if (getWorld().isClient && ticksAlive == 0) {
+			ticksAlive = dataTracker.get(RESUME_TICKS);
+			falling = ticksAlive >= BAL.i("delay_ticks", DELAY_TICKS);
+		}
+		// Old saves lack the remaining fall time. Resolve at the saved position rather than
+		// replaying a complete descent through the original impact point.
+		if (legacyFallingResume && getWorld() instanceof ServerWorld serverWorld) {
+			legacyFallingResume = false;
+			explode(serverWorld);
+			return;
+		}
 		ticksAlive++;
 
 		if (!falling) {
-			// 标记阶段：服务端撒落点预警粒子（火焰圈 + 上升火星），客户端经粒子包同步
+			// 阶段 5：同函数多次读取局部变量化
+			double fallHeight = BAL.d("fall_height", FALL_HEIGHT);
+			// The fixed impact warning uses one shared timeline instead of one packet per ring point.
 			if (!this.getWorld().isClient && this.getWorld() instanceof ServerWorld serverWorld) {
-				// 落点 = 当前悬停位置正下方 FALL_HEIGHT 处
-				double ix = this.getX();
-				double iy = this.getY() - FALL_HEIGHT;
-				double iz = this.getZ();
-				// 预警圈：沿半径撒火焰粒子勾勒 AOE 范围
-				int ringCount = (int) Math.max(12, radius * 10);
-				for (int i = 0; i < ringCount; i++) {
-					double angle = (i * 2 * Math.PI / ringCount) + (this.age * 0.15);
-					double r = radius * 0.95;
-					serverWorld.spawnParticles(ParticleTypes.FLAME,
-							ix + Math.cos(angle) * r, iy + 0.1, iz + Math.sin(angle) * r,
-							1, 0.02, 0.02, 0.02, 0.005);
-				}
-				// 中心上升烟柱提示
-				serverWorld.spawnParticles(ParticleTypes.LARGE_SMOKE,
-						ix, iy + 0.5, iz, 3, 0.3, 0.5, 0.3, 0.02);
+				int visualAgeOffset = this.age - ticksAlive;
+				if (warningVisualParams == null || warningVisualParams[0] != radius || warningVisualParams[1] != visualAgeOffset)
+					warningVisualParams = new double[]{radius, visualAgeOffset};
+				ParametricVisuals.touch(this, this.getUuid(), ParametricVisuals.Kind.METEOR_WARNING,
+						null, this.getPos().add(0, -fallHeight, 0), false,
+						serverWorld.getTime() - ticksAlive, BAL.i("delay_ticks", DELAY_TICKS),
+						Math.hypot(radius, 0.5), warningVisualParams);
 			}
 			// 延迟期满：切入下落阶段（双端都切，客户端实体也要开始下落动画）
-			if (ticksAlive >= DELAY_TICKS) {
+			if (ticksAlive >= BAL.i("delay_ticks", DELAY_TICKS)) {
 				falling = true;
 				if (!this.getWorld().isClient) {
-					this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(),
+					AddonSoundRange.play(this.getWorld(), null, this.getX(), this.getY(), this.getZ(),
 							SoundEvents.ENTITY_BLAZE_SHOOT, SoundCategory.PLAYERS, 1.0f, 0.6f);
 				}
 			}
@@ -143,23 +162,62 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 		}
 
 		// 下落阶段：双端同步下坠（客户端按速度插值即可看到火球砸下）
-		Vec3d velocity = new Vec3d(0, -FALL_SPEED, 0);
-		this.setPosition(this.getX(), this.getY() + velocity.y, this.getZ());
+        var homing=(net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle.HomingProjectile)this;
+        boolean guided=homing.ssca$isHoming();
+        double speedFactor=homing.ssca$flightSpeedMultiplier();
+        double fallSpeed=BAL.d("fall_speed",FALL_SPEED)*speedFactor;
+        if(!guided&&speedFactor!=1) {
+            int fallAge=Math.max(0,ticksAlive-BAL.i("delay_ticks",DELAY_TICKS)-1);
+            fallSpeed=Math.min(fallSpeed,Math.max(0,BAL.d("fall_height",FALL_HEIGHT)-fallAge*fallSpeed));
+        }
+		Vec3d velocity = new Vec3d(0,-fallSpeed,0);
+        velocity=homing.ssca$guidedVelocity(velocity);
+        boolean weaving=((net.jackcooper.shapeShifterCurseAddon.spell.SpiderSpellLink.WebProjectile)this).ssca$weave().enabled();
+        if((guided||weaving)&&!this.getWorld().isClient&&this.getWorld() instanceof ServerWorld impactWorld) {
+            Vec3d end=this.getPos().add(velocity);
+            var wall=this.getWorld().raycast(new net.minecraft.world.RaycastContext(this.getPos(),end,
+                    net.minecraft.world.RaycastContext.ShapeType.COLLIDER,net.minecraft.world.RaycastContext.FluidHandling.NONE,this));
+            Vec3d clipped=wall.getType()==net.minecraft.util.hit.HitResult.Type.BLOCK?wall.getPos():end;
+            var hit=net.minecraft.entity.projectile.ProjectileUtil.getEntityCollision(this.getWorld(),this,this.getPos(),end,
+                    this.getBoundingBox().stretch(velocity).expand(1),e->e!=this.getOwner()&&e instanceof LivingEntity&&e.isAlive());
+            if(hit!=null&&hit.getPos().squaredDistanceTo(this.getPos())<=clipped.squaredDistanceTo(this.getPos())){
+                this.setPosition(hit.getPos());explode(impactWorld,(LivingEntity)hit.getEntity(),null);return;
+            }
+            if(wall.getType()==net.minecraft.util.hit.HitResult.Type.BLOCK){
+                this.setPosition(wall.getPos());explode(impactWorld,null,wall);return;
+            }
+        }
+		this.setPosition(this.getPos().add(velocity));
 		if (this.getWorld() instanceof ServerWorld serverWorld) {
+			ParametricVisuals.stop(this.getUuid(), ParametricVisuals.Kind.METEOR_WARNING);
 			ParticleUtils.spawnParticles(serverWorld, ParticleTypes.FLAME,
 					this.getX(), this.getY(), this.getZ(), 4, 0.2, 0.2, 0.2, 0.02);
 		}
 
 		// 服务端：下落阶段每 tick 降 FALL_SPEED，累计 ceil(FALL_HEIGHT / FALL_SPEED) tick 后到达落点，引爆
 		if (!this.getWorld().isClient && this.getWorld() instanceof ServerWorld impactWorld) {
-			if (ticksAlive >= DELAY_TICKS + Math.ceil(FALL_HEIGHT / FALL_SPEED)) {
-				explode(impactWorld);
+			// 阶段 5：同函数多次读取局部变量化（与标记阶段、下落速度保持同一 tick 快照一致性）
+			double fallHeight2 = BAL.d("fall_height", FALL_HEIGHT);
+			double fallSpeed2 = BAL.d("fall_speed", FALL_SPEED)*speedFactor;
+			int delayTicks2 = BAL.i("delay_ticks", DELAY_TICKS);
+			if (!guided&&ticksAlive >= delayTicks2 + Math.ceil(fallHeight2 / fallSpeed2)) {
+                // 20/2.5等整除落点恰好落在方块上表面，射线终点可能不进入方块；只探测脚下薄层。
+                var floor=weaving?impactWorld.raycast(new net.minecraft.world.RaycastContext(
+                        this.getPos().add(0,.01,0),this.getPos().add(0,-.05,0),
+                        net.minecraft.world.RaycastContext.ShapeType.COLLIDER,net.minecraft.world.RaycastContext.FluidHandling.NONE,this)):null;
+                explode(impactWorld,null,floor!=null&&floor.getType()==net.minecraft.util.hit.HitResult.Type.BLOCK?floor:null);
 			}
+            if(guided&&ticksAlive>160)this.discard();
 		}
 	}
 
 	/** 引爆：AOE 伤害 + 点燃 3s + 击退，白名单保护、不含施法者；火光爆炸演出后自毁。 */
 	private void explode(ServerWorld serverWorld) {
+        explode(serverWorld,null,null);
+    }
+    private void explode(ServerWorld serverWorld,LivingEntity direct,net.minecraft.util.hit.BlockHitResult ground) {
+        var weave=((net.jackcooper.shapeShifterCurseAddon.spell.SpiderSpellLink.WebProjectile)this).ssca$weave();
+        if(direct!=null)weave.direct();
 		double ix = this.getX();
 		double iy = this.getY();
 		double iz = this.getZ();
@@ -180,12 +238,13 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 				continue;
 			}
 			// 公共命中结算（白名单豁免 → 法术伤害 → 经验补发；流派钩子为聚合语义，循环外调）：见 SpellHitHelper
-			var hit = net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.hitRaw(
-					this.getOwner(), target, dmg, hitAnyTarget ? 0 : expBountyTen);
+			var hit = net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.hitFire(
+					this, target, dmg, hitAnyTarget ? 0 : expBountyTen);
 			if (hit != net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.HitResult.HIT) {
 				continue;
 			}
 			hitBurningTarget |= target.getFireTicks() > 0;
+            if(target==direct)net.jackcooper.shapeShifterCurseAddon.spell.SpiderSpellLink.directHit(this,target);
 			hitAnyTarget = true;
 			lastHitTarget = target;
 			// 击杀判定快照（damage 后立即查——修复：原先传给钩子的目标先 filter(isAlive) 导致击杀分支永不可达）
@@ -193,7 +252,7 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 				killedTarget = target;
 			}
 			// 点燃 3s + 轻微击退（离开爆心方向）
-			target.setFireTicks(60);
+			SscIgnitedEntityAccessor.setSpellFire(target, runeFireTicks, getOwner());
 			Vec3d knock = new Vec3d(target.getX() - ix, 0.1, target.getZ() - iz).normalize().multiply(0.6);
 			target.addVelocity(knock.x, knock.y, knock.z);
 			target.velocityModified = true;
@@ -210,10 +269,11 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 		serverWorld.spawnParticles(ParticleTypes.EXPLOSION_EMITTER, ix, iy + 0.5, iz, 1, 0, 0, 0, 0);
 		serverWorld.spawnParticles(ParticleTypes.FLAME, ix, iy + 0.5, iz, 40, (double) (radius * 0.6), 0.4, (double) (radius * 0.6), 0.15);
 		serverWorld.spawnParticles(ParticleTypes.LARGE_SMOKE, ix, iy + 0.5, iz, 20, (double) (radius * 0.5), 0.3, (double) (radius * 0.5), 0.1);
-		this.getWorld().playSound(null, ix, iy, iz,
+		AddonSoundRange.play(this.getWorld(), null, ix, iy, iz,
 				SoundEvents.ENTITY_GENERIC_EXPLODE, SoundCategory.PLAYERS, 1.2f, 1.1f);
-		this.getWorld().playSound(null, ix, iy, iz,
+		AddonSoundRange.play(this.getWorld(), null, ix, iy, iz,
 				SoundEvents.ENTITY_BLAZE_SHOOT, SoundCategory.PLAYERS, 1.0f, 0.5f);
+        if(ground!=null&&this.getOwner() instanceof ServerPlayerEntity caster&&caster.getWorld()==serverWorld)weave.ground(caster,ground);
 		this.discard();
 	}
 
@@ -225,6 +285,7 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 	@Override
 	public void readCustomDataFromNbt(NbtCompound nbt) {
 		super.readCustomDataFromNbt(nbt);
+        runeFireTicks=nbt.contains("RuneFireTicks")?Math.max(0,nbt.getInt("RuneFireTicks")):60;
 		if (nbt.contains("Damage")) {
 			this.damage = nbt.getFloat("Damage");
 		}
@@ -237,6 +298,10 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 		if (nbt.contains("Falling")) {
 			this.falling = nbt.getBoolean("Falling");
 		}
+		legacyFallingResume = this.falling && !nbt.contains("TicksAlive");
+		this.ticksAlive = Math.max(0, nbt.contains("TicksAlive") ? nbt.getInt("TicksAlive")
+				: this.falling ? BAL.i("delay_ticks", DELAY_TICKS) : 0);
+		this.dataTracker.set(RESUME_TICKS, ticksAlive);
 		if (nbt.contains("ExpBountyTen")) {
 			this.expBountyTen = Math.max(0, nbt.getInt("ExpBountyTen"));
 		}
@@ -246,10 +311,12 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 	@Override
 	public void writeCustomDataToNbt(NbtCompound nbt) {
 		super.writeCustomDataToNbt(nbt);
+        nbt.putInt("RuneFireTicks",runeFireTicks);
 		nbt.putFloat("Damage", this.damage);
 		nbt.putDouble("Radius", this.radius);
 		nbt.putInt("SpellLevel", getSpellLevel());
 		nbt.putBoolean("Falling", this.falling);
+		nbt.putInt("TicksAlive", this.ticksAlive);
 		nbt.putInt("ExpBountyTen", this.expBountyTen);
 		if (refundCastId != null) nbt.putUuid("RefundCastId", refundCastId);
 	}

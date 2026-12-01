@@ -51,7 +51,9 @@ public final class SpellCastHud {
 	private static State state;
 
 	public record State(java.util.UUID casterUuid, Spell spell, int token, int elapsed, int duration, SpellCastingRules.Mode mode,
-			boolean released, boolean immobilized, boolean solo, boolean continuous, int cancelTicks) {}
+			boolean released, boolean immobilized, boolean solo, boolean continuous, int cancelTicks,
+			/** 锁定态（服务端 isLockedIn：领域壳扩张后/爆裂红白球生成后不可打断）：倒计时红显且忽略取消显示。 */
+			boolean locked, int level, int lockTick, float projectileRange) {}
 
 	private SpellCastHud() {}
 
@@ -72,6 +74,7 @@ public final class SpellCastHud {
 	private static boolean localCancelling;
 
 	public static void clear() {
+		net.jackcooper.shapeShifterCurseAddon.client.sound.SpellChargeSoundInstance.stopCurrent();
 		state = null;
 		slideInAt = null;
 		endAt = null;
@@ -83,29 +86,36 @@ public final class SpellCastHud {
 		SpellChannelManager.setClientImmobile(null);
 	}
 
+	/** 解码活动会话；校准包沿用首包的有效等级，不从当前卷轴等级重新推算。 */
+	public static State readActiveState(net.minecraft.network.PacketByteBuf buf, State old) {
+		if (buf.readBoolean()) {
+			Spell spell = SpellRegistry.get(buf.readIdentifier().getPath());
+			java.util.UUID casterUuid = buf.readUuid();
+			return new State(casterUuid, spell, buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+					buf.readEnumConstant(SpellCastingRules.Mode.class), buf.readBoolean(), buf.readBoolean(),
+					buf.readBoolean(), buf.readBoolean(), buf.readVarInt(), buf.readBoolean(), buf.readVarInt(),buf.readVarInt(),buf.readFloat());
+		}
+		if (old == null) return null;
+		return new State(old.casterUuid(), old.spell(), buf.readVarInt(), buf.readVarInt(),
+				old.duration(), old.mode(), buf.readBoolean(), old.immobilized(), old.solo(),
+				old.continuous(), buf.readVarInt(), buf.readBoolean(), old.level(),old.lockTick(),old.projectileRange());
+	}
+
 	public static void register() {
+        net.jackcooper.shapeShifterCurseAddon.spell.OcelotSpellLink.clientReleaseLocked=player->
+                state!=null&&endAt==null&&state.casterUuid().equals(player.getUuid())
+                &&(state.locked()||state.lockTick()>=0&&effectiveElapsed(state)>=state.lockTick());
+        net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle.clientRangeSnapshot=player ->
+                state!=null&&endAt==null&&state.casterUuid().equals(player.getUuid())?state.projectileRange():Double.NaN;
 		ClientPlayNetworking.registerGlobalReceiver(SpellChannelManager.STATE, (client, handler, buf, sender) -> {
 			if (!buf.readBoolean()) {
 				client.execute(SpellCastHud::onChannelEnd);
 				return;
 			}
 			// 双格式：full=true 全量首包（起手一次）/ false 轻量校准包（每 20t，仅 token+elapsed+标志位）
-			boolean full = buf.readBoolean();
-			State incoming;
-			if (full) {
-				Spell spell = SpellRegistry.get(buf.readIdentifier().getPath());
-				java.util.UUID casterUuid = buf.readUuid();
-				incoming = new State(casterUuid, spell, buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
-						buf.readEnumConstant(SpellCastingRules.Mode.class), buf.readBoolean(), buf.readBoolean(),
-						buf.readBoolean(), buf.readBoolean(), buf.readVarInt());
-			} else {
-				// 轻量校准：只更新 elapsed/已释放/取消计数，静态字段沿用上一状态
-				State old = state;
-				if (old == null) return; // 全量首包丢了：无法恢复静态字段，丢弃（看门狗会兜底清场）
-				incoming = new State(old.casterUuid(), old.spell(), buf.readVarInt(), buf.readVarInt(),
-						old.duration(), old.mode(), buf.readBoolean(), old.immobilized(), old.solo(),
-						old.continuous(), buf.readVarInt());
-			}
+			boolean full = buf.getBoolean(buf.readerIndex());
+			State incoming = readActiveState(buf, state);
+			if (incoming == null) return;
 			final boolean fullPacket = full;
 			final State packetState = incoming;
 			client.execute(() -> {
@@ -120,14 +130,20 @@ public final class SpellCastHud {
 				endAt = null;
 				endedByInterrupt = false;
 				if (old == null && packetState != null && packetState.duration() > 0) slideInAt = now();
-				// 蓄力音：新施法开始沿起播（短蓄力自动截断；CD 中无 STATE 不响）。
+				// 蓄力音：新施法开始沿起播；实际蓄力小于3秒时入口保持静音。
 				// 空间广播：跟随施法者坐标、24 格衰减——本人/旁观者各自听到对应响度。
 				if (old == null && packetState != null && packetState.duration() > 0 && client.player != null) {
-					// 施法者定位：本人施法用本地玩家；他人施法则从玩家列表查 UUID 对应实体
-					var caster = client.player.networkHandler.getWorld().getPlayerByUuid(packetState.casterUuid());
-					if (caster == null) caster = client.player;
-					net.jackcooper.shapeShifterCurseAddon.client.sound.SpellChargeSoundInstance
-							.onChannelStart(caster, packetState.duration());
+					// 领域蓄力除外（2026-09-22 定稿）：领域的服务端广播音（0-16 格零衰减、
+					// 16-64 格线性归零）已覆盖施法者本人，跳过本机循环音保证施法者与
+					// 他人听到的完全一致，避免双重音源音量叠加。
+					if (packetState.spell() == null
+							|| !java.util.Set.of("domain", "death_finale").contains(packetState.spell().getId().getPath())) {
+						// 施法者定位：本人施法用本地玩家；他人施法则从玩家列表查 UUID 对应实体
+						var caster = client.player.networkHandler.getWorld().getPlayerByUuid(packetState.casterUuid());
+						if (caster == null) caster = client.player;
+						net.jackcooper.shapeShifterCurseAddon.client.sound.SpellChargeSoundInstance
+								.onChannelStart(caster, packetState.duration());
+					}
 				}
 				SpellChannelManager.setClientImmobile(packetState.immobilized() && client.player != null
 						? client.player.getUuid() : null);
@@ -142,15 +158,24 @@ public final class SpellCastHud {
 		HudRenderCallback.EVENT.register(SpellCastHud::render);
 	}
 
-	/** 施法键再次按下（AUTOMATIC 取消长按）本地即时置红字：不等 20t 校准包。 */
+	/** 施法键再次按下（取消长按）本地即时置红字：仅在按键按住期间有效，
+	 * 松手时由 SpellcastClient 调 clearLocalCancelling 立即撤销（不等 20t 校准包）。
+	 * 与服务端 cancelTicks 权威值叠加：cancelling = localCancelling || cancelTicks > 0。 */
 	public static void markLocalCancelling() {
 		localCancelling = true;
+	}
+
+	/** 取消长按松手：立即撤销本地红字（服务端 cancelTicks 归零最多滞后 20t 校准，
+	 * 此期间按住状态才是权威的「正在取消」信号）。 */
+	public static void clearLocalCancelling() {
+		localCancelling = false;
 	}
 
 	/** 通道结束（服务端下发 inactive）：冻结本地推进快照 + 记录退场时刻与方式，进入滑出阶段。 */
 	private static void onChannelEnd() {
 		State current = state;
 		if (current != null) {
+			net.jackcooper.shapeShifterCurseAddon.client.sound.SpellChargeSoundInstance.stopFor(current.casterUuid());
 			// 打断时进度必然未满（elapsed<duration）；正常结束/蓄满释放 elapsed≥duration
 			// （用本地推进的有效值判定，而非可能滞后 ≤20t 的包内值）
 			endedByInterrupt = effectiveElapsed(current) < current.duration();
@@ -191,6 +216,10 @@ public final class SpellCastHud {
 	}
 
 	private static void render(DrawContext context, float tickDelta) {
+        net.jackcooper.shapeShifterCurseAddon.client.hud.HudScaling.render(context, 4, () -> renderUnscaled(context, tickDelta));
+    }
+
+    private static void renderUnscaled(DrawContext context, float tickDelta) {
 		MinecraftClient client = MinecraftClient.getInstance();
 		State current = state;
 		// ===== 掉包看门狗：校准包每 20t 一发，静默超 45t（且不在退场动画中）→ 会话已死，直接清 =====
@@ -210,7 +239,8 @@ public final class SpellCastHud {
 			}
 		}
 		if (current == null || current.spell() == null || client.player == null || client.world == null
-				|| client.options.hudHidden || client.currentScreen != null) return;
+				|| client.options.hudHidden || client.currentScreen != null
+				|| !SSCAddonConfig.client().showChargeBar) return;
 		// 零读条不绘制（instant 从未滑入；但退场计时已在上方推进）
 		if (current.duration() <= 0) return;
 		long t = now();
@@ -261,7 +291,15 @@ public final class SpellCastHud {
 		float progress = current.duration() <= 0 ? 1
 				: clamp01((elapsed + (exiting ? 0 : tickDelta)) / (float) current.duration());
 		boolean full = elapsed >= current.duration();
-		boolean cancelling = localCancelling || current.cancelTicks() > 0;
+		// 锁定态（2026-09-23 用户定稿）：忽略取消显示（服务端不会取消，避免「取消中」红字永驻），
+		// 倒计时改红提示「不可打断必须释放」。
+		// 本地预测兜底（2026-09-24）：锁定判定 = 服务端包内 locked 位 || 本地 elapsed ≥ 该法术锁定转换 tick。
+		// 爆裂锁定窗口 682-700t 不在 20t 校准网格上，只靠服务端单点补发一次（时滞/丢包即整窗不红，
+		// 领域 200t 恰在网格上由周期包天然冗余携带故从未出问题）——本地预测不依赖网络，红显零时滞。
+		// 一致性：预测基于同一 elapsed 推进链，最多早/晚 1 个校准周期；服务端位到达后即权威覆盖。
+		int lockTick = current.lockTick();
+		boolean locked = current.locked() || lockTick >= 0 && elapsed >= lockTick;
+		boolean cancelling = !locked && (localCancelling || current.cancelTicks() > 0);
 		// ===== 绘制：空框 → 满图自下而上裁切（左/右双贴图选图）→ 条旁倒计时 =====
 		int drawX = (int) x;
 		int drawY = baseY;
@@ -287,7 +325,8 @@ public final class SpellCastHud {
 		} else {
 			float remainTicks = current.duration() - (elapsed + (exiting ? 0 : tickDelta));
 			timeText = String.format(java.util.Locale.ROOT, "%.1f", Math.max(0, remainTicks) / 20.0F);
-			color = 0xFFFFFFFF;
+			// 锁定态红显（2026-09-23 用户定稿）：不可打断阶段倒计时红色提示必须释放
+			color = locked ? 0xFFFF5555 : 0xFFFFFFFF;
 		}
 		int textW = client.textRenderer.getWidth(timeText);
 		// 窄条（14px）内放不下文字：倒计时画在条外侧、指向屏幕中心（条在右→文字在左，条在左→文字在右）

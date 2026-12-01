@@ -1,16 +1,16 @@
 package net.jackcooper.shapeShifterCurseAddon;
 
+import net.minecraft.client.item.TooltipContext;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageType;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
-import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
@@ -25,8 +25,10 @@ import net.jackcooper.shapeShifterCurseAddon.story.MoonScarStoryManager;
 import net.jackcooper.shapeShifterCurseAddon.story.TideSpiritStoryManager;
 import net.jackcooper.shapeShifterCurseAddon.util.AdvancementUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
 import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionManager;
 import net.jackcooper.shapeShifterCurseAddon.util.MoonMarrowFormAdvancements;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.List;
@@ -34,8 +36,8 @@ import java.util.Map;
 
 public class SpUpgradeItem extends Item {
 
-	public static final RegistryKey<DamageType> CURSED_EROSION = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.of("my_addon", "cursed_erosion"));
-	public static final RegistryKey<DamageType> CURSED_BURST = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.of("my_addon", "cursed_burst"));
+	public static final RegistryKey<DamageType> CURSED_EROSION = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, new Identifier("ssc_addon", "cursed_erosion"));
+	public static final RegistryKey<DamageType> CURSED_BURST = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, new Identifier("ssc_addon", "cursed_burst"));
 	/**
 	 * Map storing the mapping from Base Form ID to Target SP Form ID
 	 * Key: Current Origin ID (Identifier), Value: Target Origin ID (Identifier)
@@ -45,33 +47,35 @@ public class SpUpgradeItem extends Item {
 	static {
 		// Registers the SP evolution for Familiar Fox
 		// From: shape-shifter-curse:form_familiar_fox_3
-		// To:   my_addon:form_familiar_fox_sp
-		registerUpgrade("shape-shifter-curse", "familiar_fox_3", "my_addon", "familiar_fox_sp");
-		registerUpgrade("shape-shifter-curse", "axolotl_3", "my_addon", "axolotl_sp");
-		registerUpgrade("shape-shifter-curse", "allay_sp", "my_addon", "fallen_allay_sp");
-		registerUpgrade("shape-shifter-curse", "anubis_wolf_3", "my_addon", "anubis_wolf_sp");
+		// To:   ssc_addon:form_familiar_fox_sp
+		registerUpgrade("shape-shifter-curse", "familiar_fox_3", "ssc_addon", "familiar_fox_sp");
+		registerUpgrade("shape-shifter-curse", "axolotl_3", "ssc_addon", "axolotl_sp");
+		registerUpgrade("shape-shifter-curse", "allay_sp", "ssc_addon", "fallen_allay_sp");
+		registerUpgrade("shape-shifter-curse", "anubis_wolf_3", "ssc_addon", "anubis_wolf_sp");
 		// 吸血蝙蝠：原版蝙蝠三阶段永久态 → desmodus（月髓环 + 诅咒之月夜进化）
-		registerUpgrade("shape-shifter-curse", "bat_3", "my_addon", "bat_desmodus");
+		registerUpgrade("shape-shifter-curse", "bat_3", "ssc_addon", "bat_desmodus");
 		// 风灵：原版豹猫永久形态 ocelot_3 → 风灵（月髓环 + 诅咒之月夜进化）
-		registerUpgrade("shape-shifter-curse", "ocelot_3", "my_addon", "ocelot_wind_spirit");
+		registerUpgrade("shape-shifter-curse", "ocelot_3", "ssc_addon", "ocelot_wind_spirit");
 		// 月织蛛：原版蜘蛛三阶段永久态 → 月织蛛（月髓环 + 诅咒之月夜进化）
-		registerUpgrade("shape-shifter-curse", "spider_3", "my_addon", "spider_moon_weaver");
+		registerUpgrade("shape-shifter-curse", "spider_3", "ssc_addon", "spider_moon_weaver");
 		// 食梦魔：原版野猫 SP 形态 → 食梦魔（月髓环 + 诅咒之月夜进化）
-		registerUpgrade("shape-shifter-curse", "feral_cat_sp", "my_addon", "wild_cat_nightmare");
-		// 寒棘狐：原版雪狐三阶段永久态 snow_fox_3 → 寒棘狐（月髓环 + 诅咒之月夜进化）；补齐雪狐线月髓环分支
-		registerUpgrade("shape-shifter-curse", "snow_fox_3", "my_addon", "snow_fox_frostspine");
-		// 进化使魔（SSCA 路线）→ 灵界之主：需 50 级解锁两分支后才允许（门控在 finishUsing）
-		registerUpgrade("my_addon", "upgrade_familiar_fox", "my_addon", "familiar_fox_sp");
-		// 进化美西螈（SSCA 路线）→ SP 美西螈：需 50 级解锁两分支后才允许（门控在 finishUsing）
-		registerUpgrade("my_addon", "upgrade_axolotl", "my_addon", "axolotl_sp");
+		registerUpgrade("shape-shifter-curse", "feral_cat_sp", "ssc_addon", "wild_cat_nightmare");
+		// 三阶雪狐先进入进化树，点满后在诅咒之月夜进化为寒棘狐。
+		registerUpgrade("shape-shifter-curse", "snow_fox_3", "ssc_addon", "snow_fox_upgrade");
+		registerUpgrade("ssc_addon", "snow_fox_upgrade", "ssc_addon", "snow_fox_frostspine");
+		// 进化使魔选择灵界之主后可用月髓环。
+		registerUpgrade("ssc_addon", "upgrade_familiar_fox", "ssc_addon", "familiar_fox_sp");
+		// 进化美西螈选择深渊霸主后可用月髓环。
+		registerUpgrade("ssc_addon", "upgrade_axolotl", "ssc_addon", "axolotl_sp");
 	}
 
-	public SpUpgradeItem(net.minecraft.item.Item.Settings settings) {
+	public SpUpgradeItem(Settings settings) {
 		super(settings);
 	}
 
 	public static void registerUpgrade(String fromNamespace, String fromPath, String toNamespace, String toPath) {
-		UPGRADE_MAP.put(Identifier.of(fromNamespace, fromPath), Identifier.of(toNamespace, toPath));
+		UPGRADE_MAP.put(FormIdMigration.canonical(new Identifier(fromNamespace, fromPath)),
+				FormIdMigration.canonical(new Identifier(toNamespace, toPath)));
 	}
 
 	@Override
@@ -80,7 +84,7 @@ public class SpUpgradeItem extends Item {
 	}
 
 	@Override
-	public int getMaxUseTime(ItemStack stack, LivingEntity user) {
+	public int getMaxUseTime(ItemStack stack) {
 		return 32;
 	}
 
@@ -101,10 +105,10 @@ public class SpUpgradeItem extends Item {
 			if (TideSpiritStoryManager.tryFreeRevertFromAling(player)) {
 				return stack;
 			}
-			Identifier targetFormId = getTargetFormId(player);
-			// 进化形态门控（使魔 / 美西螈等所有 SSCA 进化路线起点形态）：必须先解锁全部分支才能用月髃环继续进化
+			Identifier targetFormId = getEvolutionTarget(getPlayerFormID(player));
+			// 先检查目标分支，再按月相结算道具效果。
 			if (targetFormId != null && player instanceof ServerPlayerEntity spEvo
-					&& !EvolutionManager.canUpgradeFoxEvolve(spEvo)) {
+					&& !EvolutionManager.canEvolveTo(spEvo, targetFormId)) {
 				player.sendMessage(Text.translatable("message.ssc_addon.evolution.fail.branches_locked").formatted(Formatting.RED, Formatting.ITALIC), false);
 				world.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.PLAYERS, 1.0F, 1.0F);
 				return stack;
@@ -113,7 +117,7 @@ public class SpUpgradeItem extends Item {
 			boolean isValidForm = targetFormId != null;
 			boolean isAlreadySP = isAlreadySP(player);
 
-			if (isCursedMoon && isAlreadySP) {
+			if (isCursedMoon && isAlreadySP && !isValidForm) {
 				// Deadly Resonance: Already SP + Cursed Moon
 				player.sendMessage(Text.translatable("message.ssc_addon.evolution.fail.already_sp").formatted(Formatting.RED, Formatting.ITALIC), false);
 				world.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.PLAYERS, 1.0F, 1.0F);
@@ -123,36 +127,36 @@ public class SpUpgradeItem extends Item {
 					stack.decrement(1);
 				}
 				// 成就：Boom Boom Boom! - 错误使用月髓环导致爆炸
-				AdvancementUtils.grant(player, Identifier.of("ssc_addon", "boom_boom_boom"));
+				AdvancementUtils.grant(player, new Identifier("ssc_addon", "boom_boom_boom"));
 			} else if (isValidForm && isCursedMoon) {
 				// Success: Base Form + Cursed Moon
 
-				// 5% Chance for Red Form (when upgrading to SP Fox)
-				if (targetFormId != null && targetFormId.equals(net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.FAMILIAR_FOX_SP)
-						&& Identifier.of("shape-shifter-curse", "familiar_fox_3").equals(getPlayerFormID(player))
+				// Choose one final target before starting the transformation animation.
+				IForm formBase = RegPlayerForms.getPlayerForm(targetFormId);
+				boolean temporaryRed = false;
+				if (targetFormId.equals(net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.FAMILIAR_FOX_SP)
+						&& new Identifier("shape-shifter-curse", "familiar_fox_3").equals(getPlayerFormID(player))
 						&& world.random.nextFloat() < 0.05f) {
-					Identifier redFormId = net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.FAMILIAR_FOX_RED;
-					IForm redForm = RegPlayerForms.getPlayerForm(redFormId);
+					IForm redForm = RegPlayerForms.getPlayerForm(net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.FAMILIAR_FOX_RED);
 					if (redForm != null) {
-						// 带黑屏淡入淡出动画变身（原版 1.10.1 把 handleDirectTransform 拆为 startTransform/immediatelyTransform，
-						// 此处对应原 handleDirectTransform(...,false) 的动画变身，应用 startTransform 而非 immediatelyTransform）
-						TransformManager.startTransform(player, redForm, null);
-
-						// 10 Minutes = 12000 ticks
-						long expireTime = world.getTime() + 12000;
-						player.addCommandTag("ssc_addon_red_expire:" + expireTime);
-
-						player.sendMessage(Text.translatable("message.ssc_addon.red_transformation_special").formatted(Formatting.GREEN), false);
+						formBase = redForm;
+						temporaryRed = true;
 					}
 				}
 
-
-				IForm formBase = RegPlayerForms.getPlayerForm(targetFormId);
 				if (formBase != null) {
 					// 带黑屏淡入淡出动画变身（startTransform），STUN 在动画期间定身
-					TransformManager.startTransform(player, formBase, null);
+					if (!TransformManager.startTransform(player, formBase, null)) return stack;
+					if (temporaryRed) {
+						for (String tag : new java.util.HashSet<>(player.getCommandTags())) {
+							if (tag.startsWith("ssc_addon_red_expire:")) player.removeScoreboardTag(tag);
+						}
+						player.addCommandTag("ssc_addon_red_expire:" + (world.getTime() + 12000));
+						player.sendMessage(Text.translatable("message.ssc_addon.red_transformation_special").formatted(Formatting.GREEN), false);
+					}
+
 					// 变身演出（黑屏淡入 IN + 淡出 OUT，共 160 tick）期间定身玩家，避免演出过程中走动
-					player.addStatusEffect(new StatusEffectInstance(SscAddon.STUN_ENTRY,
+					player.addStatusEffect(new StatusEffectInstance(SscAddon.STUN,
 							StaticParams.TRANSFORM_FX_DURATION_IN + StaticParams.TRANSFORM_FX_DURATION_OUT, 0, false, false, false));
 					player.sendMessage(Text.translatable("message.ssc_addon.evolution.success").formatted(Formatting.GREEN, Formatting.ITALIC), false);
 					world.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 1.0F, 1.0F);
@@ -160,7 +164,7 @@ public class SpUpgradeItem extends Item {
 						stack.decrement(1);
 					}
 					// 成就：今晚月色真美 - 首次使用月髓环成功变形
-					AdvancementUtils.grant(player, Identifier.of("ssc_addon", "tonight_moon_beautiful"));
+					AdvancementUtils.grant(player, new Identifier("ssc_addon", "tonight_moon_beautiful"));
 					// 成就（可选）：每种目标形态对应的子成就，未注册时静默跳过
 					Identifier subAdv = MoonMarrowFormAdvancements.get(targetFormId);
 					if (subAdv != null) {
@@ -218,22 +222,13 @@ public class SpUpgradeItem extends Item {
 		return currentForm != null ? currentForm.getFormID() : null;
 	}
 
-	private Identifier getTargetFormId(PlayerEntity player) {
-		Identifier playerFormID = getPlayerFormID(player);
-		// playerFormID为null时，直接返回null，不进入遍历
-		if (playerFormID == null) return null;
-		for (Map.Entry<Identifier, Identifier> entry : UPGRADE_MAP.entrySet()) {
-			Identifier currentFormId = entry.getKey();
-			if (playerFormID.equals(currentFormId)) {
-				return entry.getValue();
-			}
-		}
-		return null;
+	public static @Nullable Identifier getEvolutionTarget(@Nullable Identifier formId) {
+		return UPGRADE_MAP.get(formId);
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, TooltipContext context, List<Text> tooltip, TooltipType type) {
-		super.appendTooltip(stack, context, tooltip, type);
+	public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
+		super.appendTooltip(stack, world, tooltip, context);
 		tooltip.add(Text.translatable("item.ssc_addon.sp_upgrade_thing.tooltip"));
 	}
 }

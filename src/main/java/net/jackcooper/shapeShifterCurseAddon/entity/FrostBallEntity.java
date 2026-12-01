@@ -1,10 +1,10 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.FlyingItemEntity;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.entity.projectile.ProjectileUtil;
@@ -15,7 +15,6 @@ import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.server.network.EntityTrackerEntry;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
@@ -25,6 +24,7 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 
@@ -41,7 +41,8 @@ public class FrostBallEntity extends ProjectileEntity implements FlyingItemEntit
 	private static final double SPEED = 0.75; // 15格/秒 = 0.75格/tick（原10格/秒增加1.5倍）
 	private static final double MAX_DISTANCE = 50.0; // 最大飞行距离（原25格增加2倍）
 	private static final int FROST_FALL_DURATION = 80; // 霜降持续4秒
-
+	// 阶段 5：服务端权威快照读取（快照未初始化回退默认常量）
+	private static final BalanceReader BAL = new BalanceReader("abilities.frost_ball");
 	private Vec3d startPos;
 	private int ticksAlive = 0;
 
@@ -73,12 +74,12 @@ public class FrostBallEntity extends ProjectileEntity implements FlyingItemEntit
 	 * 设置冰球的飞行方向
 	 */
 	public void setDirection(Vec3d direction) {
-		Vec3d velocity = direction.normalize().multiply(SPEED);
+		Vec3d velocity = direction.normalize().multiply(BAL.d("speed", SPEED));
 		this.setVelocity(velocity.x, velocity.y, velocity.z);
 	}
 
 	@Override
-	protected void initDataTracker(DataTracker.Builder builder) {
+	protected void initDataTracker() {
 		// 不需要额外的数据追踪器
 	}
 
@@ -96,7 +97,7 @@ public class FrostBallEntity extends ProjectileEntity implements FlyingItemEntit
 			// 简单的追踪转向
 			Vec3d currentVel = this.getVelocity().normalize();
 			// 0.2f 的转向系数
-			Vec3d newVel = currentVel.add(direction.multiply(0.2)).normalize().multiply(SPEED);
+			Vec3d newVel = currentVel.add(direction.multiply(0.2)).normalize().multiply(BAL.d("speed", SPEED));
 
 			this.setVelocity(newVel.x, newVel.y, newVel.z);
 		}
@@ -114,8 +115,9 @@ public class FrostBallEntity extends ProjectileEntity implements FlyingItemEntit
 		// 如果在碰撞处理中实体被移除了（比如撞到了什么），就不再移动
 		if (this.isRemoved()) return;
 
-		// 检查是否超过最大飞行距离
-		if (startPos != null && this.squaredDistanceTo(startPos) > MAX_DISTANCE * MAX_DISTANCE) {
+		// 检查是否超过最大飞行距离（局部变量化：本函数内只读一次快照）
+		double maxDistance = BAL.d("max_distance", MAX_DISTANCE);
+		if (!getWorld().isClient && startPos != null && this.squaredDistanceTo(startPos) > maxDistance * maxDistance) {
 			this.discard();
 			return;
 		}
@@ -140,7 +142,7 @@ public class FrostBallEntity extends ProjectileEntity implements FlyingItemEntit
 
 		if (!this.getWorld().isClient) {
 			// 播放击中音效
-			this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(),
+			AddonSoundRange.play(this.getWorld(), null, this.getX(), this.getY(), this.getZ(),
 					SoundEvents.BLOCK_GLASS_BREAK, SoundCategory.PLAYERS, 1.0f, 1.5f);
 
 			// 生成爆炸粒子
@@ -166,17 +168,19 @@ public class FrostBallEntity extends ProjectileEntity implements FlyingItemEntit
 				return;
 			}
 			// 施加霜降效果（带主人 source 供入梦拦截归因）
-			livingTarget.addStatusEffect(new StatusEffectInstance(
-					SscAddon.FROST_FALL_ENTRY,
-					FROST_FALL_DURATION,
+			boolean applied=livingTarget.addStatusEffect(new StatusEffectInstance(
+					SscAddon.FROST_FALL,
+					BAL.i("frost_fall_duration", FROST_FALL_DURATION),
 					0,
 					false,
 					true,
 					true
 			), this.getOwner());
+			if(applied&&getOwner() instanceof net.minecraft.server.network.ServerPlayerEntity caster)
+				net.jackcooper.shapeShifterCurseAddon.spell.FrostSpellLink.onNativeHit(caster,livingTarget);
 
 			// 播放击中音效
-			this.getWorld().playSound(null, target.getX(), target.getY(), target.getZ(),
+			AddonSoundRange.play(this.getWorld(), null, target.getX(), target.getY(), target.getZ(),
 					SoundEvents.ENTITY_PLAYER_HURT_FREEZE, SoundCategory.PLAYERS, 1.0f, 1.2f);
 
 			// 霜之护符逻辑：如果是玩家发射的，且不是分裂的子弹，且装备了护符
@@ -256,8 +260,8 @@ public class FrostBallEntity extends ProjectileEntity implements FlyingItemEntit
 	}
 
 	@Override
-	public Packet<ClientPlayPacketListener> createSpawnPacket(EntityTrackerEntry entityTrackerEntry) {
-		return new EntitySpawnS2CPacket(this, entityTrackerEntry);
+	public Packet<ClientPlayPacketListener> createSpawnPacket() {
+		return new EntitySpawnS2CPacket(this);
 	}
 
 	/**

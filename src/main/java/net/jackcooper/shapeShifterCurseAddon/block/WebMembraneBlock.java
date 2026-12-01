@@ -1,13 +1,17 @@
 package net.jackcooper.shapeShifterCurseAddon.block;
 
-import com.mojang.serialization.MapCodec;
-import net.jackcooper.shapeShifterCurseAddon.effect.RegAddonEffects;
-import net.minecraft.block.*;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.minecraft.block.AbstractBlock;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.ConnectingBlock;
+import net.minecraft.block.LichenGrower;
+import net.minecraft.block.MultifaceGrowthBlock;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.Tameable;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.mob.SpiderEntity;
+import net.minecraft.entity.passive.TameableEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -35,13 +39,7 @@ import java.util.UUID;
  */
 @SuppressWarnings("deprecation") // 本类覆写多个 vanilla 标注 @Deprecated 的 Block 方法（碰撞 / 邻居更新 / 放置），统一抑制
 public class WebMembraneBlock extends MultifaceGrowthBlock {
-	public static final MapCodec<WebMembraneBlock> CODEC = createCodec(WebMembraneBlock::new);
 	private final LichenGrower grower = new LichenGrower(this);
-
-	@Override
-	public MapCodec<WebMembraneBlock> getCodec() {
-		return CODEC;
-	}
 
 	/** 定时消失下限（tick）：60 秒。 */
 	public static final int LIFESPAN_MIN = 1200;
@@ -67,17 +65,33 @@ public class WebMembraneBlock extends MultifaceGrowthBlock {
 	@Override
 	public void onBlockAdded(BlockState state, World world, BlockPos pos, BlockState oldState, boolean notify) {
 		super.onBlockAdded(state, world, pos, oldState, notify);
-		if (!world.isClient()) {
+		if (world instanceof ServerWorld serverWorld) {
 			int life = LIFESPAN_MIN + world.getRandom().nextInt(LIFESPAN_MAX - LIFESPAN_MIN + 1);
+			WebMembraneLifetimes.placed(serverWorld, pos, life);
 			world.scheduleBlockTick(pos, this, life);
 		}
 	}
 
 	@Override
+	public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
+		if (!world.isClient && !newState.isOf(this)) {
+			WebMembraneOwners.remove(world, pos);
+			if (world instanceof ServerWorld serverWorld) WebMembraneLifetimes.removed(serverWorld, pos);
+		}
+		super.onStateReplaced(state, world, pos, newState, moved);
+	}
+
+	@Override
 	public void scheduledTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
 		if (state.isOf(this)) {
+			// 旧网留下的计划 tick 不能提前删除同坐标新铺的网。
+			long remaining = WebMembraneLifetimes.remaining(world, pos);
+			if (remaining > 0) {
+				world.scheduleBlockTick(pos, this, (int) Math.min(Integer.MAX_VALUE, remaining));
+				return;
+			}
 			world.setBlockState(pos, Blocks.AIR.getDefaultState());
-			WebMembraneOwners.remove(pos);
+			WebMembraneOwners.remove(world, pos);
 		}
 	}
 
@@ -124,7 +138,7 @@ public class WebMembraneBlock extends MultifaceGrowthBlock {
 					if (anchored) {
 						BlockPos placed = pos.toImmutable();
 						world.setBlockState(placed, st);
-						WebMembraneOwners.set(placed, ownerId);
+						WebMembraneOwners.set(world, placed, ownerId);
 					}
 				}
 			}
@@ -134,7 +148,7 @@ public class WebMembraneBlock extends MultifaceGrowthBlock {
 	// 接触到水就被冲毁（返回空气）；不掉落由 dropsNothing() 保证
 	@Override
 	public BlockState getStateForNeighborUpdate(BlockState state, Direction direction, BlockState neighborState,
-	                                            WorldAccess world, BlockPos pos, BlockPos neighborPos) {
+												WorldAccess world, BlockPos pos, BlockPos neighborPos) {
 		if (isTouchingWater(world, pos)) {
 			return Blocks.AIR.getDefaultState();
 		}
@@ -146,7 +160,7 @@ public class WebMembraneBlock extends MultifaceGrowthBlock {
 			return true;
 		}
 		for (Direction d : Direction.values()) {
-			if (world.getFluidState(pos.add(d.getVector())).isIn(FluidTags.WATER)) {
+			if (world.getFluidState(pos.offset(d)).isIn(FluidTags.WATER)) {
 				return true;
 			}
 		}
@@ -163,18 +177,18 @@ public class WebMembraneBlock extends MultifaceGrowthBlock {
 		if (!world.isClient && entity instanceof LivingEntity living) {
 			// 施加/刷新蛛网缠身（防牛奶、任何形态不免疫）；脚下蛛网粒子由效果自身逐 tick 生成
 			// 带网主（若在线）作 source，供食梦魔「入梦」debuff 拦截归因
-			UUID casterId0 = WebMembraneOwners.get(pos);
+			UUID casterId0 = WebMembraneOwners.get(world, pos);
 			ServerPlayerEntity webCaster = world instanceof ServerWorld sw0 && casterId0 != null
 					? sw0.getServer().getPlayerManager().getPlayer(casterId0) : null;
 			living.addStatusEffect(new StatusEffectInstance(RegAddonEffects.SPIDER_WEB_BOUND, WEB_BOUND_DURATION, 0, false, false, true), webCaster);
 			// 踩烂前先取施法者，用于「仅施法者可见」的蓝色高亮
-			UUID casterId = WebMembraneOwners.get(pos);
+			UUID casterId = WebMembraneOwners.get(world, pos);
 			// 踩烂脚下这块网：非免疫生物走过即毁
 			world.setBlockState(pos, Blocks.AIR.getDefaultState());
-			WebMembraneOwners.remove(pos);
+			WebMembraneOwners.remove(world, pos);
 			if (world instanceof ServerWorld sw) {
 				// 踩网音效
-				sw.playSound(null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+				AddonSoundRange.play(sw, null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
 						SoundEvents.BLOCK_WET_GRASS_BREAK, SoundCategory.BLOCKS, 0.5f, 1.1f);
 				// 蓝色高亮：仅通知施法者本机给受害者描蓝边
 				if (casterId != null) {
@@ -209,7 +223,7 @@ public class WebMembraneBlock extends MultifaceGrowthBlock {
 				|| FormUtils.isForm(player, FormIdentifiers.FALLEN_ALLAY_SP))) {
 			return true;
 		}
-		UUID ownerId = WebMembraneOwners.get(pos);
+		UUID ownerId = WebMembraneOwners.get(world, pos);
 		if (ownerId != null && world instanceof ServerWorld sw) {
 			ServerPlayerEntity owner = sw.getServer().getPlayerManager().getPlayer(ownerId);
 			if (owner != null) {
@@ -220,6 +234,6 @@ public class WebMembraneBlock extends MultifaceGrowthBlock {
 		if (living instanceof PlayerEntity) {
 			return true;
 		}
-		return living instanceof Tameable tameable && tameable.getOwnerUuid() != null;
+		return living instanceof TameableEntity tameable && tameable.getOwnerUuid() != null;
 	}
 }

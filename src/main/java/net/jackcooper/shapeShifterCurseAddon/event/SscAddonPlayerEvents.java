@@ -60,7 +60,11 @@ public final class SscAddonPlayerEvents {
 
 		// 玩家首次进入世界时发送欢迎消息（延迟3秒，等待客户端语言设置到达服务端后根据语言发送对应文本）
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager.get(handler.player.getServerWorld())
+                    .onPlayerJoined(handler.player.getUuid(), server.getOverworld().getTime());
 			var player = handler.player;
+			// balance 数据包数值（阶段 3）：登录即推送权威快照（未 ACK 前服务端就绪门控拒新施法）
+			server.execute(() -> net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.onPlayerReady(player));
 			// 重连/换维度回归后：强制把契灵标记 + 金沙岚侵蚀印记状态重新同步给客户端，
 			// 避免重连后客户端 HUD/渲染缓存为空，直到下一次状态变更才被动恢复。
 			server.execute(() -> {
@@ -155,20 +159,27 @@ public final class SscAddonPlayerEvents {
 
 
 		// 玩家断线时清理所有静态状态Map，防止内存泄漏和重连后状态错乱
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+		net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup.register((handler, server) ->
+                server.execute(() -> cleanupDisconnectedPlayer(handler, server)));
+    }
 
-			java.util.UUID uuid = handler.player.getUuid();
-			System.out.println("[SSC_ADDON] DISCONNECT event fired for player: " + handler.player.getName().getString());
+    /** Fabric can fire channelInactive on Netty; never clean world/UUID state from that thread. */
+    private static void cleanupDisconnectedPlayer(net.minecraft.server.network.ServerPlayNetworkHandler handler,
+                                                  net.minecraft.server.MinecraftServer server) {
+            java.util.UUID uuid = handler.player.getUuid();
+            var online = server.getPlayerManager().getPlayer(uuid);
+            // A respawn may replace the entity while retaining the handler. A reconnect replaces the handler.
+            if (online != null && online.networkHandler != handler) return;
 			// 食梦魔「恐惧」：梦魔断线结束其恐惧；目标断线清恐惧/免疫表
 			net.jackcooper.shapeShifterCurseAddon.ability.NightmareFearManager.onCasterRemoved(handler.player);
-			net.jackcooper.shapeShifterCurseAddon.ability.NightmareFearManager.onTargetDisconnect(uuid);
+			net.jackcooper.shapeShifterCurseAddon.ability.NightmareFearManager.onTargetDisconnect(handler.player);
 			SnowFoxSpMeleeAbility.clearPlayer(uuid);
 			SnowFoxSpTeleportAttack.clearPlayer(uuid);
 			SnowFoxSpFrostStorm.clearPlayer(uuid);
 			// 寒棘狐「寒棘护体」：攻击者断线清反刺层
 			net.jackcooper.shapeShifterCurseAddon.ability.FrostArmorManager.clearPlayer(uuid);
 			// 跳蛛「跳杀」：断线清蓄力/跳跃状态
-			net.jackcooper.shapeShifterCurseAddon.ability.JumpKillManager.clearPlayer(uuid);
+			net.jackcooper.shapeShifterCurseAddon.ability.JumpKillManager.cancel(handler.player);
 			// 跳蛛「毒液」：断线清冲刺状态
 			net.jackcooper.shapeShifterCurseAddon.ability.VenomSkillManager.clearPlayer(uuid);
 			net.jackcooper.shapeShifterCurseAddon.ability.WindSpiritClawManager.onPlayerDisconnect(handler.player);
@@ -178,7 +189,7 @@ public final class SscAddonPlayerEvents {
 			net.jackcooper.shapeShifterCurseAddon.ability.VortexGuideManager.onPlayerDisconnect(uuid);
 			net.jackcooper.shapeShifterCurseAddon.ability.AxolotlWaterSpurtHandler.onPlayerDisconnect(uuid);
 			net.jackcooper.shapeShifterCurseAddon.ability.NightmareDreamManager.onPlayerDisconnect(handler.player);
-			AnubisWolfSpDeathDomain.clearPlayer(handler.player);
+			AnubisWolfSpDeathDomain.restoreOnDisconnect(handler.player);
 			AnubisWolfSpSummonWolves.clearPlayer(uuid);
 			AllaySPTotem.clearPlayer(handler.player);
 			GoldenSandstormErosionBrand.clearPlayer(handler.player);
@@ -198,12 +209,22 @@ public final class SscAddonPlayerEvents {
 			// 野猫昼夜移速：断线摘修饰符（重连由 tick 重挂）
 			net.jackcooper.shapeShifterCurseAddon.ability.WildCatPaceManager.clearPlayer(handler.player);
 			// 海晶荧光坠增强激光：combo 中途断线时清理待机法阵实体 + 移速 modifier，防止残留
-			net.jackcooper.shapeShifterCurseAddon.ability.FluorescentLaserManager.onPlayerDisconnect(uuid);
+			net.jackcooper.shapeShifterCurseAddon.ability.FluorescentLaserManager.onPlayerDisconnect(handler.player);
 			// 荧光幼灵潮汐波动：断线清 session + 法球实体，防 orb 残留
 			net.jackcooper.shapeShifterCurseAddon.ability.FluorescentTidalManager.onPlayerDisconnect(uuid);
+			// 统一冷却服务：断线结算（on_end 未起算的效果立即结算 CD；蓄力中按 fail；修审查#4 防绕过）
+			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager castMgr =
+					net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager.instanceOrNull();
+			if (castMgr != null) {
+				net.minecraft.server.network.ServerPlayerEntity removed = handler.player;
+				castMgr.onPlayerRemoved(uuid,
+						removed != null && removed.getServer() != null && removed.getServer().getOverworld() != null
+								? removed.getServer().getOverworld().getTime() : 0L,
+						id -> removed);
+			}
 			// 美西螈漩涡蓄力：断线清蓄力状态
 			net.jackcooper.shapeShifterCurseAddon.ability.VortexChargeManager.onPlayerDisconnect(uuid);
-			System.out.println("[SSC_ADDON] DISCONNECT cleanup completed");
-		});
+			// balance 数据包数值（阶段 3）：清该连接的 ACK/就绪状态
+			net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.onPlayerLeft(handler.player);
 	}
 }

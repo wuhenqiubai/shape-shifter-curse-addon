@@ -13,18 +13,19 @@ import net.minecraft.network.PacketByteBuf;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Vec3d;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpellCastFeedback;
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpellNumbers;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpellCastingRules;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData;
-import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
-import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
 
 /**
  * 月尘魔法书施法客户端检测器（jackcooper）。仅在佩戴魔法书时生效。
- * <p>施法键 / 7 直达键：上升沿检测 → C2S 施法包（带槽 index）。切换键 + 滚轮：由
- * {@code SpellcastMouseScrollMixin} 调用 {@link #cycleSelected} 切换当前选中槽并同步服务端。</p>
+ * <p>施法键 / 7 直达键：上升沿检测 → C2S 施法包（带槽 index）。独立切换键和切换键 + 滚轮
+ * 共用 {@link #cycleSelected} 切换当前选中槽并同步服务端。</p>
  * <p><b>法力不足三连击降档（阶段 C §6.4 变体，用户 2026-09-18 定稿）</b>：选中槽为高阶卷轴且
  * 书法力不足时，1 秒内连按三次施法键 → 第三次改为发送「临时降档施放」包（服务端降到付得起的
  * 最高档，本次 CD ×1.2 惩罚）；不写卷轴 NBT、下次施法仍按原档。法力充足时第一次按键即正常施放。</p>
@@ -35,33 +36,51 @@ import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
 @Environment(EnvType.CLIENT)
 public final class SpellcastClient {
 	private static int selectedSlot = 0;
+	/** 上 tick 是否已装备书：无→有沿触发从书 NBT 恢复选中槽（重进游戏不丢选择，2026-09-24）。 */
+	private static boolean bookWasEquipped;
 	private static final boolean[] wasDirectPressed = new boolean[7];
 	private static boolean wasCastPressed = false;
 	private static int gestureToken;
 	private static int gestureKey = -1;
 	private static int gestureSlot = -1;
+	private static boolean selectingTarget;
+	private static net.minecraft.entity.LivingEntity lunarTarget;
+	private static boolean targetingDowngraded;
+	private static ItemStack targetingScroll = ItemStack.EMPTY;
+	private static int targetingLevel = 1;
+	private static net.minecraft.client.world.ClientWorld targetingWorld;
 	private static final net.jackcooper.shapeShifterCurseAddon.spell.SpellCastingRules.InputGuard inputGuard =
 			new net.jackcooper.shapeShifterCurseAddon.spell.SpellCastingRules.InputGuard();
 	private static int cancelToken = -1;
-	/** 三连击降档检测：上次按下时刻 + 连按计数（1 秒窗口内累计三次按下沿）。 */
-	private static long downgradePressAt = -1L;
-	private static int downgradePressCount = 0;
+	private static final SpellCastingRules.TriplePress downgradePresses = new SpellCastingRules.TriplePress();
+	private record DowngradeContext(int slot, int level, int cost, net.minecraft.nbt.NbtCompound book) {}
 
 	private SpellcastClient() {
 	}
 
 	public static void register() {
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
+				net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns.SYNC, (client, handler, buf, sender) -> {
+			var snapshot = buf.readNbt();
+			client.execute(() -> net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns.applyClientSnapshot(snapshot));
+		});
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.INIT.register((handler, client) ->
+				net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns.applyClientSnapshot(null));
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+				net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns.applyClientSnapshot(null));
 		net.jackcooper.shapeShifterCurseAddon.client.hud.SpellCastHud.register();
 		ClientTickEvents.END_CLIENT_TICK.register(SpellcastClient::onClientTick);
+        WrathAimPreview.register();
 	}
 
-	/** 客户端当前佩戴的魔法书（未装备返回 null）。 */
+	/** 客户端当前佩戴的魔法书（未装备返回 null；每 tick 缓存，tick 检测与 HUD 帧渲染共读）。 */
 	public static ItemStack getEquippedBook() {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.player == null) {
 			return null;
 		}
-		return TrinketUtils.findFirstEquipped(mc.player, s -> s.getItem() == SscAddon.MOON_DUST_SPELLBOOK);
+		// 每帧全饰品扫描 + Curios 反射兜底链收敛到 ClientTickCache 的每 tick 一次
+		return ClientTickCache.equippedBook();
 	}
 
 	public static boolean hasBookEquipped() {
@@ -77,14 +96,14 @@ public final class SpellcastClient {
 		return selectedSlot;
 	}
 
-	/** 滚轮切换当前选中槽（首尾相连）。dir=+1 下一个，-1 上一个。由滚轮 mixin 调用。 */
+	/** 切换当前选中槽（首尾相连）。dir=+1 下一个，-1 上一个。 */
 	public static void cycleSelected(int dir) {
 		ItemStack book = getEquippedBook();
 		if (book == null || book.isEmpty()) {
 			return;
 		}
 		// 只在已装备卷轴的槽之间循环（跳过空槽）；全空不动作
-		int next = SpellbookData.nextFilledSlot(book, selectedSlot, dir);
+		int next = ClientSpellbookSlots.forBook(book).nextFilledSlot(selectedSlot, dir);
 		if (next < 0 || next == selectedSlot) {
 			return;
 		}
@@ -116,36 +135,26 @@ public final class SpellcastClient {
 		sendSetCastLevel(slot, next);
 	}
 
-	/**
-	 * 法力不足时的三连击处理：返回 true = 已触发临时降档施放（本次按键不再走正常施法路径）。
-	 * 第三次按下沿发「降档施放」包（服务端自动降到付得起的最高档 + CD ×1.2 惩罚）；
-	 * 前两次仅计数并提示剩余次数。窗口 1 秒，超窗重置。
-	 */
-	private static boolean handleTriplePressDowngrade(ClientPlayerEntity player, ItemStack book, int slot) {
-		ItemStack scroll = SpellbookData.getScroll(book, slot);
-		if (ScrollData.getSpell(scroll) == null || ScrollData.getLevel(scroll) <= 1) {
-			return false; // 无魔法或一级卷轴：不提供降档
-		}
-		if (ScrollData.isOnCooldown(scroll, player.getWorld())) {
-			return false; // CD 中不计数
-		}
-		long now = System.currentTimeMillis();
-		if (now - downgradePressAt > 1000L) {
-			downgradePressCount = 0; // 超窗重置
-		}
-		downgradePressAt = now;
-		downgradePressCount++;
-		if (downgradePressCount >= 3) {
-			downgradePressCount = 0;
-			sendCastDowngraded(slot);
-			return true;
-		}
-		player.sendMessage(Text.translatable("message.ssc_addon.spell.downgrade_hint",
-				3 - downgradePressCount), true);
+	private static boolean handleTriplePressDowngrade(ClientPlayerEntity player, ItemStack book, int slot, int level, int cost,
+			Spell spell, ItemStack scroll, int payable) {
+		// 书蓝/经验的正常同步不打断连按；换槽、换卷轴、换法阵或手选等级则重新计数。
+		var source = book.getNbt() == null ? new net.minecraft.nbt.NbtCompound() : book.getNbt().copy();
+		source.remove(SpellbookData.NBT_MANA);
+		source.remove(SpellbookData.NBT_EXP);
+		source.remove("Exp");
+		source.remove(SpellbookData.NBT_SELECTED);
+		int remaining = downgradePresses.press(new DowngradeContext(slot, level, cost, source), net.minecraft.util.Util.getMeasuringTimeMs());
+		if (remaining == 0) return true;
+		int lowerCost = SpellNumbers.finalManaCost(spell, book, player, payable, scroll);
+		player.sendMessage(Text.translatable("message.ssc_addon.spell.downgrade_hint_details",
+				cost, SpellbookData.getMana(book), remaining, payable, lowerCost), true);
 		return false;
 	}
 
 	private static void onClientTick(MinecraftClient client) {
+		// 每 tick 取出按键事件，短点按也能识别，菜单或未装备书时的输入不会留到之后。
+		int selectionSteps = consumePresses(SpellcastKeybindings.KEY_NEXT)
+				- consumePresses(SpellcastKeybindings.KEY_PREVIOUS);
 		ClientPlayerEntity player = client.player;
 		if (player == null || client.world == null) {
 			resetKeys();
@@ -155,23 +164,47 @@ public final class SpellcastClient {
 		boolean castPressed = SpellcastKeybindings.KEY_CAST != null && SpellcastKeybindings.KEY_CAST.isPressed();
 		boolean anyPressed = castPressed;
 		for (KeyBinding key : SpellcastKeybindings.KEY_DIRECT) anyPressed |= key != null && key.isPressed();
-		if (client.currentScreen != null) {
-			if (gestureKey >= 0) sendRelease(gestureToken);
-			if (cancelToken >= 0) sendCancelHold(cancelToken, false);
-			cancelToken = -1;
+		if (net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard.blocked(player)) {
+			downgradePresses.reset();
+			clearTargetSelection();
 			gestureKey = -1;
+			cancelToken = -1;
 			inputGuard.block();
-		}
-		if (inputGuard.consume(anyPressed || client.currentScreen != null)) {
 			updatePressedKeys(castPressed);
 			return;
 		}
+		if (client.currentScreen != null) {
+			downgradePresses.reset();
+			if (gestureKey >= 0 && !selectingTarget) sendRelease(gestureToken);
+			clearTargetSelection();
+			if (cancelToken >= 0) sendCancelHold(cancelToken, false);
+			cancelToken = -1;
+			net.jackcooper.shapeShifterCurseAddon.client.hud.SpellCastHud.clearLocalCancelling();
+			gestureKey = -1;
+			inputGuard.block();
+		}
+		boolean screenOpen = client.currentScreen != null;
+		// 换槽后的施法松键保护只拦施法，连续点按切换键仍可逐次换槽。
+		if (inputGuard.consume(anyPressed || screenOpen) && (screenOpen || selectionSteps == 0)) {
+			updatePressedKeys(castPressed);
+			return;
+		}
+		// 松手拍：撤销取消包 + 立即撒销本地红字（取消显示跟随按键按住状态，不残留到读条结束）
 		if (cancelToken >= 0 && !castPressed) {
 			sendCancelHold(cancelToken, false);
 			cancelToken = -1;
+			net.jackcooper.shapeShifterCurseAddon.client.hud.SpellCastHud.clearLocalCancelling();
 		}
 		ItemStack book = getEquippedBook();
 		if (book == null || book.isEmpty()) {
+			downgradePresses.reset();
+			if (bookWasEquipped) net.jackcooper.shapeShifterCurseAddon.client.hud.SpellbookHudRenderer.clearSnapshot();
+			bookWasEquipped = false; // 卸书：下次重新装备时按 NBT 初始化选中槽
+			if (selectingTarget) {
+				clearTargetSelection();
+				gestureKey = -1;
+				inputGuard.block();
+			}
 			if (gestureKey >= 0 && !keyPressed(gestureKey)) {
 				sendRelease(gestureToken);
 				gestureKey = -1;
@@ -179,19 +212,43 @@ public final class SpellcastClient {
 			updatePressedKeys(castPressed);
 			return;
 		}
+		var contents = ClientSpellbookSlots.forBook(book);
+		if (!bookWasEquipped) {
+			// 重进游戏/新装备书：从书 NBT 恢复上次选中的槽（修复「选了第三个法术，重进变回第一个」——
+			// 服务端 Selected 一直有存，客户端静态字段却从 0 起步从未读过它）。
+			bookWasEquipped = true;
+			int saved = SpellbookData.getSelectedSlot(book);
+			selectedSlot = contents.hasScroll(saved) ? saved : Math.max(0, contents.firstFilledSlot());
+		}
 		int count = SpellbookData.getSlotCount(book);
 		if (selectedSlot >= count) {
 			selectedSlot = 0;
 		}
 		// 选中槽为空（被取走卷轴 / 换书 / 初始化）→ 归位到第一个非空槽，保证 HUD 与施法键始终指向有魔法的槽
-		if (!SpellbookData.hasScroll(book, selectedSlot)) {
-			int first = SpellbookData.firstFilledSlot(book);
+		if (!contents.hasScroll(selectedSlot)) {
+			int first = contents.firstFilledSlot();
 			if (first >= 0) {
 				selectedSlot = first;
 			}
 		}
 
+		if (selectionSteps != 0) {
+			int direction = Integer.signum(selectionSteps);
+			for (int i = 0; i < Math.abs(selectionSteps); i++) {
+				cycleSelected(direction);
+			}
+			updatePressedKeys(castPressed);
+			return;
+		}
+
 		var active = net.jackcooper.shapeShifterCurseAddon.client.hud.SpellCastHud.getState();
+		if (selectingTarget && (active != null || client.world != targetingWorld || selectedSlot != gestureSlot
+				|| !ItemStack.areEqual(SpellbookData.getScroll(book, gestureSlot), targetingScroll)
+				|| !player.isAlive() || player.isSpectator())) {
+			cancelInputForSelection();
+			updatePressedKeys(castPressed);
+			return;
+		}
 		boolean handled = false;
 		for (int index = 0; index < 7; index++) {
 			if (!keyPressed(index + 1) || wasDirectPressed[index] || index >= count) continue;
@@ -208,12 +265,21 @@ public final class SpellcastClient {
 			break;
 		}
 		if (gestureKey >= 0 && !keyPressed(gestureKey)) {
-			sendRelease(gestureToken);
+			if (selectingTarget) {
+				// First request to the server: it validates and locks its own raycast before charging.
+				if (targetingDowngraded) sendCastDowngraded(gestureSlot);
+				else sendCast(gestureSlot);
+				clearTargetSelection();
+			} else sendRelease(gestureToken);
 			gestureKey = -1;
 		}
 		if (!handled && castPressed && !wasCastPressed) {
 			if (active != null) {
-				if (!active.solo() && active.mode() == net.jackcooper.shapeShifterCurseAddon.spell.SpellCastingRules.Mode.AUTOMATIC) {
+				// 锁定态（领域壳扩张后/爆裂红白球生成后，2026-09-23）：不可取消，不发取消包、
+				// 不打本地取消标（避免「取消中」红字永驻），HUD 倒计时保持红显。
+				if (!active.solo() && !active.locked()
+						&& (active.mode() == net.jackcooper.shapeShifterCurseAddon.spell.SpellCastingRules.Mode.AUTOMATIC
+						|| active.mode() == net.jackcooper.shapeShifterCurseAddon.spell.SpellCastingRules.Mode.RELEASE)) {
 					cancelToken = active.token();
 					sendCancelHold(cancelToken, true);
 					// 本地即时红字反馈（服务端 cancelTicks 校准包最多 20t 后才到）
@@ -225,21 +291,62 @@ public final class SpellcastClient {
 				&& !active.released() && isAimSpell(book, gestureSlot)) {
 			updateAimPreview(client, player, book, gestureSlot);
 		}
+		updateLunarTarget(player);
 		updatePressedKeys(castPressed);
 	}
 
 	private static void startGesture(ClientPlayerEntity player, ItemStack book, int slot, int key) {
+		if (player.hasStatusEffect(net.jackcooper.shapeShifterCurseAddon.SscAddon.PURIFIED)) {
+			downgradePresses.reset();
+			player.sendMessage(net.minecraft.text.Text.translatable("message.ssc_addon.spell.purified_blocked"), true);
+			return;
+		}
+		ItemStack scroll = SpellbookData.getScroll(book, slot);
+		Spell spell = ScrollData.getSpell(scroll);
+		if (spell == null) {
+			downgradePresses.reset();
+			return;
+		}
+		long cooldown = net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns.getEffectiveCooldownEnd(player, scroll)
+				- player.getWorld().getTime();
+		if (cooldown > 0) {
+			downgradePresses.reset();
+			player.sendMessage(SpellCastFeedback.cooldown(cooldown).copy().formatted(net.minecraft.util.Formatting.RED), true);
+			return;
+		}
+		int level = ScrollData.getCastLevel(scroll);
+		int cost = SpellNumbers.finalManaCost(spell, book, player, level, scroll);
+		boolean downgraded = false;
+		downgradePresses.reset(); // Collapse has no mana affordability gate.
+
+		// 只有获准正常起手或完成三连按才建立手势；第三次仍须保留松手/持续施法链路。
 		gestureToken = (gestureToken + 1) & Integer.MAX_VALUE;
 		gestureKey = key;
 		gestureSlot = slot;
-		if (!hasSharedStyle(player) && SpellbookData.getMana(book) < computeManaCost(book, slot)
-				&& handleTriplePressDowngrade(player, book, slot)) return;
-		sendCast(slot);
+		if (spell.requiresTargetBeforeChannel()) {
+			selectingTarget = true;
+			targetingDowngraded = downgraded;
+			targetingScroll = scroll.copy();
+			targetingLevel = level;
+			targetingWorld = MinecraftClient.getInstance().world;
+			updateLunarTarget(player);
+			return;
+		}
+		if (downgraded) sendCastDowngraded(slot);
+		else sendCast(slot);
 	}
 
 	private static boolean keyPressed(int key) {
 		KeyBinding binding = key == 0 ? SpellcastKeybindings.KEY_CAST : SpellcastKeybindings.KEY_DIRECT[key - 1];
 		return binding != null && binding.isPressed();
+	}
+
+	private static int consumePresses(KeyBinding binding) {
+		int count = 0;
+		while (binding != null && binding.wasPressed()) {
+			count++;
+		}
+		return count;
 	}
 
 	private static void updatePressedKeys(boolean castPressed) {
@@ -248,85 +355,113 @@ public final class SpellcastClient {
 	}
 
 	private static void cancelInputForSelection() {
-		if (gestureKey >= 0) sendRelease(gestureToken);
-		if (cancelToken >= 0) sendCancelHold(cancelToken, false);
+		if (gestureKey >= 0 && !selectingTarget) sendRelease(gestureToken);
+		clearTargetSelection();
+		if (cancelToken >= 0) {
+			sendCancelHold(cancelToken, false);
+			net.jackcooper.shapeShifterCurseAddon.client.hud.SpellCastHud.clearLocalCancelling();
+		}
 		gestureKey = -1;
 		cancelToken = -1;
-		downgradePressCount = 0;
+		downgradePresses.reset();
 		inputGuard.block();
 	}
 
 	private static void resetKeys() {
+		clearTargetSelection();
 		gestureKey = -1;
 		gestureSlot = -1;
 		cancelToken = -1;
+		net.jackcooper.shapeShifterCurseAddon.client.hud.SpellCastHud.clearLocalCancelling();
 		inputGuard.reset();
-		downgradePressCount = 0;
+		downgradePresses.reset();
 		wasCastPressed = false;
 		for (int i = 0; i < 7; i++) {
 			wasDirectPressed[i] = false;
 		}
 	}
 
-	/** 分担型形态（雪狐/悦灵/使魔系）：书不足时不拦预检，由服务端权威判书+条合计。
-	 * 客户端无法读服务端 Apoli resource 时 has() 会安全返回 false → 预检退化为旧逻辑，不影响单机。 */
-	private static boolean hasSharedStyle(net.minecraft.client.network.ClientPlayerEntity player) {
-		try {
-			return net.jackcooper.shapeShifterCurseAddon.util.FormUtils.isForm(player,
-					net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.SNOW_FOX_SP)
-					|| net.jackcooper.shapeShifterCurseAddon.util.FormUtils.isForm(player,
-							net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.ALLAY_SP)
-					|| net.jackcooper.shapeShifterCurseAddon.util.FormUtils.isForm(player,
-							net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.FAMILIAR_FOX_SP)
-					|| net.jackcooper.shapeShifterCurseAddon.util.FormUtils.isForm(player,
-							net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.UPGRADE_FAMILIAR_FOX)
-					|| net.jackcooper.shapeShifterCurseAddon.util.FormUtils.isForm(player,
-							net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.FAMILIAR_FOX_RED)
-					|| net.jackcooper.shapeShifterCurseAddon.util.FormUtils.isForm(player,
-							net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.FAMILIAR_FOX_MANCIANIMA);
-		} catch (Exception e) {
-			return false;
-		}
+	private static void updateLunarTarget(ClientPlayerEntity player) {
+		lunarTarget = null;
+        if (selectingTarget && gestureKey>=0 && keyPressed(gestureKey)
+                && ScrollData.getSpell(targetingScroll) instanceof net.jackcooper.shapeShifterCurseAddon.spell.spells.LunarPhaseSpell) {
+            lunarTarget=RuneCastContext.with(RuneScheme.modifiers(player,targetingScroll,targetingLevel),
+                    ()->net.jackcooper.shapeShifterCurseAddon.spell.spells.LunarPhaseSpell.raycastEntity(player));
+        }
+	}
+
+    static ItemStack heldAimScroll(ClientPlayerEntity player) {
+        if (selectingTarget && gestureKey>=0 && keyPressed(gestureKey) && player.getWorld()==targetingWorld) return targetingScroll;
+        return player.isUsingItem() ? player.getActiveItem() : ItemStack.EMPTY;
+    }
+
+	/** Exact current selection, with immediate release/screen/world invalidation. */
+	public static boolean isLunarTarget(net.minecraft.entity.Entity entity) {
+		var client = MinecraftClient.getInstance();
+		return entity != null && entity == lunarTarget && selectingTarget
+				&& client.world == targetingWorld && client.currentScreen == null
+				&& client.player != null && client.player.isAlive() && entity.isAlive()
+				&& gestureKey >= 0 && keyPressed(gestureKey)
+				&& !net.jackcooper.shapeShifterCurseAddon.client.renderer.DomainRenderer.blocksTargetingClient(entity);
+	}
+
+	private static void clearTargetSelection() {
+		lunarTarget = null;
+		selectingTarget = false;
+		targetingDowngraded = false;
+		targetingScroll = ItemStack.EMPTY;
+		targetingLevel = 1;
+		targetingWorld = null;
+	}
+
+	/** Local-only preview; nothing about this aim stage is broadcast to observers. */
+	public static Vec3d targetSelectionPreview(float tickDelta) {
+		var entity = WrathAimPreview.target();
+		if (entity != null) return entity.getLerpedPos(tickDelta).add(0, entity.getHeight() + 0.12, 0);
+		var client = MinecraftClient.getInstance();
+		if (!selectingTarget || client.player == null || client.world == null || client.world != targetingWorld || client.currentScreen != null
+				|| gestureKey < 0 || !keyPressed(gestureKey)) return null;
+		ItemStack book = getEquippedBook();
+		if (book == null || book.isEmpty() || selectedSlot != gestureSlot
+				|| !ItemStack.areEqual(SpellbookData.getScroll(book, gestureSlot), targetingScroll)) return null;
+		Spell spell = ScrollData.getSpell(targetingScroll);
+		if (spell == null) return null;
+		return RuneCastContext.with(RuneScheme.modifiers(client.player, targetingScroll, targetingLevel), () -> {
+			double range = spell.getAimMaxRange(client.player, targetingLevel);
+			return range > 0 ? Spell.computeAimImpact(client.player, range) : null;
+		});
 	}
 
 	/** 当前槽是否为按住瞄准型法术（getAimMaxRange>0，如陨火术）。 */
-	private static boolean isAimSpell(MinecraftClient client, ItemStack book, int slot) {
-		Spell spell = ScrollData.getSpell(SpellbookData.getScroll(client.world.getRegistryManager(), book, slot));
+	private static boolean isAimSpell(ItemStack book, int slot) {
+		Spell spell = ScrollData.getSpell(SpellbookData.getScroll(book, slot));
 		return spell != null && spell.getAimMaxRange() > 0;
 	}
 
-	/** 使用服务端同一耗蓝公式，包含法阵、等级、形态亲和及潮汐条件；仅用于预览和预检。 */
-	private static int computeManaCost(ItemStack book, int slot) {
-		ItemStack scroll = SpellbookData.getScroll(book, slot);
-		Spell spell = ScrollData.getSpell(scroll);
-		if (spell == null) {
-			return Integer.MAX_VALUE;
-		}
-		ClientPlayerEntity player = MinecraftClient.getInstance().player;
-		return player == null ? Integer.MAX_VALUE
-				: net.jackcooper.shapeShifterCurseAddon.spell.SpellNumbers.finalManaCost(
-						spell, book, player, ScrollData.getCastLevel(scroll));
-	}
-
 	/**
-	 * 按住瞄准预览（纯客户端本地粒子，零网络开销）：每 2t 在准星落点撒一圈火焰粒子
+	 * 按住瞄准预览（纯客户端本地，零网络开销）：每 2t 在准星落点撒一圈火焰粒子
 	 * （与服务端陨火预警圈同视觉语言），随准星实时移动。
+	 * 月相（实体目标型）：不撒粒子圈，改为对准星射线命中的实体持续紫色描边
+	 * （本地高亮表短租约续约，松手停止续约后自然消失；与服务端 raycastEntity 同几何）。
 	 * 调用方已保证 CD/法力/落点均就绪（服务端施法时权威重验），此处无需重复校验。
 	 */
 	private static void updateAimPreview(MinecraftClient client, ClientPlayerEntity player, ItemStack book, int slot) {
-		if (client.world == null || client.world.getTime() % 2 != 0) {
-			return;
-		}
-		ItemStack scroll = SpellbookData.getScroll(client.world.getRegistryManager(), book, slot);
+		ItemStack scroll = SpellbookData.getScroll(book, slot);
 		Spell spell = ScrollData.getSpell(scroll);
 		if (spell == null) {
 			return;
 		}
-		double radius = spell.getAimRadius(ScrollData.getLevel(scroll));
+		if (client.world == null || client.world.getTime() % 2 != 0) {
+			return;
+		}
+		var active = net.jackcooper.shapeShifterCurseAddon.client.hud.SpellCastHud.getState();
+		int level = active != null && active.spell() == spell ? active.level() : ScrollData.getCastLevel(scroll);
+		var runeModifiers=RuneScheme.modifiers(player,scroll,level);
+        double radius = RuneCastContext.with(runeModifiers,net.jackcooper.shapeShifterCurseAddon.spell.FormationData.sumSpaceRangeMultiplier(book,spell.getElement()),()->spell.getAimRadius(level));
 		if (radius <= 0) {
 			return;
 		}
-		Vec3d impact = Spell.computeAimImpact(player, spell.getAimMaxRange());
+		Vec3d impact = RuneCastContext.with(runeModifiers,net.jackcooper.shapeShifterCurseAddon.spell.FormationData.sumSpaceRangeMultiplier(book,spell.getElement()),()->Spell.computeAimImpact(player, spell.getAimMaxRange(player,level)));
 		if (impact == null) {
 			return;
 		}
@@ -360,7 +495,7 @@ public final class SpellcastClient {
 	private static void sendSelect(int slot) {
 		PacketByteBuf buf = PacketByteBufs.create();
 		buf.writeVarInt(slot);
-		ClientPlayNetworking.send(new BytePayload(BytePayload.id(SscAddonNetworking.PACKET_SPELL_SELECT), buf));
+		ClientPlayNetworking.send(SscAddonNetworking.PACKET_SPELL_SELECT, buf);
 	}
 
 	private static void sendSetCastLevel(int slot, int castLevel) {

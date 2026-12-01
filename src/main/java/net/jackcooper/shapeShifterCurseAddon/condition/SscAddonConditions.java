@@ -14,6 +14,7 @@ import net.minecraft.registry.Registry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Pair;
+import net.onixary.shapeShifterCurseFabric.ShapeShifterCurseFabric;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.AnubisWolfSpDeathDomain;
@@ -24,7 +25,7 @@ import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkManager;
 import net.jackcooper.shapeShifterCurseAddon.util.SkillBlocker;
 import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
-import net.jackcooper.shapeShifterCurseAddon.evolution.RegEvolutionComponent;
+import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
 import net.jackcooper.shapeShifterCurseAddon.spell.UniversalFormationManager;
 
 public class SscAddonConditions {
@@ -34,22 +35,27 @@ public class SscAddonConditions {
 	}
 
 	public static void register() {
-		register(new ConditionFactory<>(Identifier.of("ssc_addon", "not_universal_formation_charging"),
+		// Gate intrinsic diets without granting the separate morph-scale food exemption.
+		register(new ConditionFactory<>(new Identifier("ssc_addon", "food_habit_enabled"),
+				new SerializableData(),
+				(data, entity) -> ShapeShifterCurseFabric.commonConfig.enableFoodHabitSystem));
+
+		register(new ConditionFactory<>(new Identifier("ssc_addon", "not_universal_formation_charging"),
 				new SerializableData(),
 				(data, entity) -> !(entity instanceof PlayerEntity player)
 						|| !UniversalFormationManager.isCharging(player)));
 
-		register(new ConditionFactory<>(Identifier.of("ssc_addon", "has_reverse_thermometer"),
+		register(new ConditionFactory<>(new Identifier("ssc_addon", "has_reverse_thermometer"),
 				new SerializableData(),
 				(data, entity) -> {
 					if (entity instanceof PlayerEntity player) {
 						return TrinketUtils.isWearing(player,
-								Registries.ITEM.get(Identifier.of("shape-shifter-curse", "charm_of_reverse_thermometer")));
+								Registries.ITEM.get(new Identifier("shape-shifter-curse", "charm_of_reverse_thermometer")));
 					}
 					return false;
 				}));
 
-		register(new ConditionFactory<>(Identifier.of("ssc_addon", "has_trinket"),
+		register(new ConditionFactory<>(new Identifier("ssc_addon", "has_trinket"),
 				new SerializableData()
 						.add("item", SerializableDataTypes.ITEM),
 				(data, entity) -> {
@@ -59,7 +65,7 @@ public class SscAddonConditions {
 					return false;
 				}));
 
-		register(new ConditionFactory<>(Identifier.of("ssc_addon", "item_on_cooldown"),
+		register(new ConditionFactory<>(new Identifier("ssc_addon", "item_on_cooldown"),
 				new SerializableData()
 						.add("item", SerializableDataTypes.ITEM),
 				(data, entity) -> {
@@ -69,7 +75,7 @@ public class SscAddonConditions {
 					return false;
 				}));
 
-		register(new ConditionFactory<>(Identifier.of("ssc_addon", "has_blue_fire_amulet"),
+		register(new ConditionFactory<>(new Identifier("ssc_addon", "has_blue_fire_amulet"),
 				new SerializableData(),
 				(data, entity) -> {
 					if (entity instanceof PlayerEntity player) {
@@ -78,7 +84,7 @@ public class SscAddonConditions {
 					return false;
 				}));
 
-		register(new ConditionFactory<>(Identifier.of("ssc_addon", "has_mana_percent_safe"),
+		register(new ConditionFactory<>(new Identifier("ssc_addon", "has_mana_percent_safe"),
 				new SerializableData()
 						.add("mana_percent", SerializableDataTypes.DOUBLE)
 						.add("comparison", ApoliDataTypes.COMPARISON),
@@ -95,7 +101,7 @@ public class SscAddonConditions {
 					return comparison.compare(current / max, requiredPercent);
 				}));
 
-		registerBiEntity(new ConditionFactory<>(Identifier.of("my_addon", "not_actor_whitelisted"),
+		registerBiEntity(new ConditionFactory<>(new Identifier("ssc_addon", "not_actor_whitelisted"),
 				new SerializableData(),
 				(data, pair) -> {
 					Entity actor = pair.getLeft();
@@ -107,7 +113,7 @@ public class SscAddonConditions {
 
 		// 食梦魔「入梦」门控（Apoli JSON 侧用）：actor（施加者）被 target（食梦魔）入梦 → false（效果不施加）。
 		// 用于 apply_effect 等无法带 source 的 JSON 动作，与服务端 addStatusEffect 拦截器同语义。
-		registerBiEntity(new ConditionFactory<>(Identifier.of("my_addon", "not_dream_blocked"),
+		registerBiEntity(new ConditionFactory<>(new Identifier("ssc_addon", "not_dream_blocked"),
 				new SerializableData(),
 				(data, pair) -> {
 					Entity actor = pair.getLeft();
@@ -122,7 +128,7 @@ public class SscAddonConditions {
 		// 侵蚀烙印颜色状态条件 - 用于entity_glow
 		// 参数 "color"：yellow / orange / red / green
 		// 服务端使用服务器HashMap，客户端使用S2C同步的缓存数据
-		registerBiEntity(new ConditionFactory<>(Identifier.of("ssc_addon", "erosion_brand_state"),
+		registerBiEntity(new ConditionFactory<>(new Identifier("ssc_addon", "erosion_brand_state"),
 				new SerializableData()
 						.add("color", SerializableDataTypes.STRING),
 				(data, pair) -> {
@@ -142,7 +148,7 @@ public class SscAddonConditions {
 
 		// 契灵标记颜色条件 - 用于 entity_glow（黄/橙/红三档）
 		// 服务端：从 MancianimaMarkManager 查询；客户端：从 MancianimaMarkClientState 查询
-		registerBiEntity(new ConditionFactory<>(Identifier.of("my_addon", "mancianima_mark_color"),
+		registerBiEntity(new ConditionFactory<>(new Identifier("ssc_addon", "mancianima_mark_color"),
 				new SerializableData()
 						.add("color", SerializableDataTypes.STRING),
 				(data, pair) -> {
@@ -160,7 +166,7 @@ public class SscAddonConditions {
 				}));
 
 		// 契灵准星目标条件（仅客户端有效）：用于绿色高亮覆盖
-		registerBiEntity(new ConditionFactory<>(Identifier.of("my_addon", "mancianima_crosshair_target"),
+		registerBiEntity(new ConditionFactory<>(new Identifier("ssc_addon", "mancianima_crosshair_target"),
 				new SerializableData(),
 				(data, pair) -> {
 					Entity actor = pair.getLeft();
@@ -175,7 +181,7 @@ public class SscAddonConditions {
 
 		// Skill blocking condition - returns true when skill is NOT blocked (normal behavior)
 		// Add this condition to action_over_time powers so they don't execute when disabled
-		register(new ConditionFactory<>(Identifier.of("ssc_addon", "skill_disabled"),
+		register(new ConditionFactory<>(new Identifier("ssc_addon", "skill_disabled"),
 				new SerializableData()
 						.add("form", SerializableDataTypes.STRING)
 						.add("skill", SerializableDataTypes.STRING),
@@ -188,8 +194,19 @@ public class SscAddonConditions {
 					return true; // Non-player entities not blocked
 				}));
 
-		// SP阿努比斯之狼 - 是否处于自己的死亡领域范围内（用于领域内免疫自身受击凋零）
-		register(new ConditionFactory<>(Identifier.of("ssc_addon", "in_own_death_domain"),
+		register(new ConditionFactory<>(new Identifier("ssc_addon", "not_empowered"),
+				new SerializableData().add("primary", SerializableDataTypes.BOOLEAN, false),
+				(data, entity) -> {
+					if (entity instanceof net.minecraft.entity.player.PlayerEntity player) {
+						io.github.apace100.apoli.power.PowerType<?> type = io.github.apace100.apoli.power.PowerTypeRegistry.get(net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.EMPOWER_STATE);
+						var power = io.github.apace100.apoli.component.PowerHolderComponent.KEY.get(player).getPower(type);
+						int state = power instanceof io.github.apace100.apoli.power.VariableIntPower resource ? resource.getValue() : 0;
+						return net.jackcooper.shapeShifterCurseAddon.ability.KillEmpowerState.allowsNormalSkill(state, data.getBoolean("primary"));
+					}
+					return true;
+				}));
+
+		register(new ConditionFactory<>(new Identifier("ssc_addon", "in_own_death_domain"),
 				new SerializableData(),
 				(data, entity) -> {
 					if (entity instanceof ServerPlayerEntity player) {
@@ -200,15 +217,22 @@ public class SscAddonConditions {
 
 		// SSCA 进化加点系统 - 天赋节点解锁条件
 		// 给「可解锁能力」的 power 挂在此条件后：未解锁则该 power 不生效（解锁后自动生效）
-		register(new ConditionFactory<>(Identifier.of("ssc_addon", "has_talent"),
+		register(new ConditionFactory<>(new Identifier("ssc_addon", "has_talent"),
 				new SerializableData()
 						.add("talent_id", SerializableDataTypes.STRING),
 				(data, entity) -> {
 					if (entity instanceof PlayerEntity player) {
-						return RegEvolutionComponent.EVOLUTION.get(player).isUnlocked(data.getString("talent_id"));
+						return EvolutionTalents.isActive(player, data.getString("talent_id"));
 					}
 					return false;
 				}));
+
+		// 技能就绪（未在施放且不在冷却）：仅服务端权威，客户端恒为 true
+		register(new ConditionFactory<>(new Identifier("ssc_addon", "skill_ready"),
+				new SerializableData()
+						.add("power", SerializableDataTypes.IDENTIFIER),
+				(data, entity) -> !(entity instanceof ServerPlayerEntity player)
+						|| net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ready(player, data.<Identifier>get("power").toString())));
 	}
 
 	private static void register(ConditionFactory<Entity> factory) {

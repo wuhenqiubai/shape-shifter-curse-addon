@@ -1,11 +1,10 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
 import net.fabricmc.api.EnvType;
-import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.fabricmc.fabric.api.loot.v2.LootTableEvents;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.client.item.TooltipContext;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.loot.LootPool;
 import net.minecraft.loot.entry.ItemEntry;
@@ -13,7 +12,8 @@ import net.minecraft.loot.provider.number.ConstantLootNumberProvider;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.minecraft.world.World;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -26,9 +26,9 @@ public class LifesavingCatTailItem extends AccessoryItem {
 	}
 
 	public static void registerLootTable() {
-		LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
+		LootTableEvents.MODIFY.register((resourceManager, lootManager, id, tableBuilder, source) -> {
 			// Add Lifesaving Cat Tail to Cat drops (1% chance)
-			if (key.getValue().equals(Identifier.of("minecraft", "entities/cat"))) {
+			if (id.equals(new Identifier("minecraft", "entities/cat"))) {
 				LootPool.Builder poolBuilder = LootPool.builder()
 						.rolls(ConstantLootNumberProvider.create(1.0f))
 						.conditionally(net.minecraft.loot.condition.RandomChanceLootCondition.builder(0.01f))
@@ -36,13 +36,6 @@ public class LifesavingCatTailItem extends AccessoryItem {
 				tableBuilder.pool(poolBuilder);
 			}
 		});
-	}
-
-	@Override
-	public boolean canEquip(ItemStack stack, LivingEntity entity, AccessoryItem.SlotData slotData) {
-		// 野猫（月光魅影）与食梦魔（Nightmare）均可佩戴保命猫尾（被动对齐）
-		return net.jackcooper.shapeShifterCurseAddon.item.AddonAccessoryGuard.canEquip(entity,
-				e -> FormUtils.isWildCatSP(e) || FormUtils.isForm(e, net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.WILD_CAT_NIGHTMARE));
 	}
 
 	/**
@@ -121,7 +114,7 @@ public class LifesavingCatTailItem extends AccessoryItem {
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, TooltipContext context, List<Text> tooltip, TooltipType type) {
+	public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
 		// "保命猫尾"
 		// 装备到腰带栏生效，无法修补、叠加、附魔、交易
 		// 在sp野猫受到致命伤害时免疫一次死亡...
@@ -140,6 +133,6 @@ public class LifesavingCatTailItem extends AccessoryItem {
 		}
 
 		tooltip.add(Text.translatable("item.ssc_addon.lifesaving_cat_tail.tooltip.exclusive").formatted(Formatting.LIGHT_PURPLE));
-		super.appendTooltip(stack, context, tooltip, type);
+		super.appendTooltip(stack, world, tooltip, context);
 	}
 }

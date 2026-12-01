@@ -1,0 +1,35 @@
+{
+  "display": {
+    "icon": {
+<<<<<<<< HEAD:src/main/resources/data/my_addon/advancement/on_transform_bat_parasitic_fruit.json
+      "id": "minecraft:sweet_berries"
+========
+      "item": "ssc_addon:humus_ring"
+>>>>>>>> refs/heads/main:src/main/resources/data/ssc_addon/advancements/on_transform_bat_parasitic_fruit.json
+    },
+    "title": {
+      "translate": "advancements.ssc_addon.on_transform_bat_parasitic_fruit.title"
+    },
+    "description": {
+      "translate": "advancements.ssc_addon.on_transform_bat_parasitic_fruit.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ssc_addon:player_form_shock",
+  "criteria": {
+    "on_transform_bat_parasitic_fruit": {
+      "trigger": "ssc_addon:on_transform_addon_form",
+      "conditions": {
+        "form_id": "ssc_addon:bat_parasitic_fruit"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "on_transform_bat_parasitic_fruit"
+    ]
+  ]
+}

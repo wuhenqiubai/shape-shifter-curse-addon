@@ -1,28 +1,31 @@
 package net.jackcooper.shapeShifterCurseAddon.evolution;
 
-import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
-import java.util.HashSet;
-import java.util.Set;
+import dev.onyxstudios.cca.api.v3.component.sync.AutoSyncedComponent;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.nbt.NbtString;
-import net.minecraft.registry.RegistryWrapper;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * SSCA 进化加点系统 - 玩家进化数据组件（服务端权威，自动同步到客户端）。
  *
- * 框架阶段：仅承载最小数据骨架（路线 / 分支 / EXP / 已解锁节点 / 全解锁标记），
- * 具体的天赋节点、解锁规则、EXP 消耗曲线等业务逻辑「待后续设计」，由 JSON 数据驱动填充。
+ * 保存进度、迁移版本和转职支付；规则由 EvolutionManager 与路线 JSON 解释。
  *
  * 设计依据：见 附属根目录 SSCA进化加点系统_设计文档.txt
  */
 public class EvolutionComponent implements AutoSyncedComponent {
     /** 玩家选择的进化路线 id（空字符串 = 未选择 / 走原版 SSC 路线）。 */
     private String route = "";
+    /** Remember the entered form independently of later datapack edits. */
+    private String routeStartForm = "";
     /** 已选择的 SP 分支 id（空字符串 = 未选择）。 */
     private String branch = "";
-    /** 累积的原版经验值（玩家在进化路线上获得经验时累加；进化 exp = 该值 / 2，见 {@link #getEvoLevel()}）。 */
+    /** 已投入的原版经验点数；旧存档累计的进度沿用同一单位。 */
     private int exp = 0;
     /** 已解锁的天赋节点 id 集合。 */
     private final Set<String> unlockedNodes = new HashSet<>();
@@ -34,19 +37,22 @@ public class EvolutionComponent implements AutoSyncedComponent {
     private final Set<Integer> grantedLevels = new HashSet<>();
     /** 是否已真正变身进入过进化形态（用于「进入后再离开则重置进度」判定，避免变身动画期间误重置）。 */
     private boolean started = false;
-    /**
-     * 转职（灵能宝珠）进行中标志：瞬态（不写 NBT、不同步），转职变身演出期间置 true，
-     * 让 {@code EvolutionManager.tickPlayer} 豁免「离开起点形态即重置」逻辑，避免动画期间清空进度。
-     * 断线后自动为 false（瞬态），此时走原重置逻辑，玩家白赚不扣点（对玩家有利，非死档）。
-     */
+    /** 转职事务跨存档保留；演出回调和超时计数只属于当前玩家实体。 */
+    private String jobChangeId = "";
+    private String jobChangeRoute = "";
+    private String jobChangeForm = "";
+    private int jobChangeLevel = 0;
+    private ItemStack jobChangePayment = ItemStack.EMPTY;
     private transient boolean jobChanging = false;
+    private transient int jobChangeTicks = 0;
     /** 是否已迁移到内置 exp 机制（旧存档首次打开加点界面时按点数定级并置 true，防重复迁移）。 */
     private boolean migrated = false;
-    /** 上次记录的原版总经验（按正增量累积进化 exp，只算获得、排除花费/死亡）。-1 = 未初始化。 */
-    private int lastTotalExp = -1;
+    /** 旧版 migrated=true 也可能跳过恢复，升级后按新版本再核对一次。 */
+    private int expMigrationVersion = 0;
 
     /** 进化等级上限。 */
     public static final int EVO_LEVEL_CAP = 50;
+    public static final int MAX_INVESTED_XP = levelToTotalExp(EVO_LEVEL_CAP) * 2;
 
     // ---------------- 路线 / 分支 ----------------
 
@@ -59,8 +65,13 @@ public class EvolutionComponent implements AutoSyncedComponent {
     }
 
     public void setRoute(String route) {
-        this.route = route == null ? "" : route;
+        String next = route == null ? "" : route;
+        if (!next.equals(getRoute())) routeStartForm = "";
+        this.route = next;
     }
+
+    public String getRouteStartForm() { return routeStartForm; }
+    public void setRouteStartForm(String id) { routeStartForm = id == null ? "" : id; }
 
     public String getBranch() {
         return branch == null ? "" : branch;
@@ -81,30 +92,31 @@ public class EvolutionComponent implements AutoSyncedComponent {
     }
 
     public void addExp(int delta) {
-        setExp(this.exp + delta);
+        setExp(saturatingAdd(this.exp, delta));
     }
 
     /**
      * 当前进化等级：由累积经验换算（每 2 点原版经验 = 1 点进化 exp，即用 exp/2 走原版经验曲线），封顶 {@link #EVO_LEVEL_CAP}。
      */
     public int getEvoLevel() {
-        return Math.min(EVO_LEVEL_CAP, expToLevel(this.exp / 2));
+        return exp >= MAX_INVESTED_XP ? EVO_LEVEL_CAP : expToLevel(this.exp / 2);
     }
 
     /** 原版经验曲线：从 level 升到 level+1 需要的经验（1.20.1，与 PlayerEntity#getNextLevelExperience 一致）。 */
-    private static int levelUpCost(int level) {
-        if (level >= 30) return 112 + (level - 30) * 9;
+    static long levelUpCost(int level) {
+        if (level >= 30) return 112 + (level - 30) * 9L;
         if (level >= 15) return 37 + (level - 15) * 5;
         return 7 + level * 2;
     }
 
     /** 达到 level 级所需的累积经验总量（levelUpCost 前缀和）。 */
     public static int levelToTotalExp(int level) {
-        int total = 0;
+        long total = 0;
         for (int i = 0; i < level; i++) {
             total += levelUpCost(i);
+            if (total >= Integer.MAX_VALUE) return Integer.MAX_VALUE;
         }
-        return total;
+        return (int) total;
     }
 
     /** 累积经验总量换算成等级（levelToTotalExp 的反函数）。 */
@@ -129,12 +141,17 @@ public class EvolutionComponent implements AutoSyncedComponent {
     }
 
     public void addPoints(int delta) {
-        setPoints(this.points + delta);
+        setPoints(saturatingAdd(this.points, delta));
+    }
+
+    private static int saturatingAdd(int value, int delta) {
+        return (int) Math.max(0, Math.min(Integer.MAX_VALUE, (long) value + delta));
     }
 
     /** 尝试消耗点数，足够则扣除返回 true。 */
     public boolean spendPoints(int cost) {
-        if (cost <= 0) return true;
+        if (cost < 0) return false;
+        if (cost == 0) return true;
         if (this.points < cost) return false;
         this.points -= cost;
         return true;
@@ -146,7 +163,7 @@ public class EvolutionComponent implements AutoSyncedComponent {
     }
 
     public void markGrantedLevel(int level) {
-        grantedLevels.add(level);
+        if (level > 0 && level <= EVO_LEVEL_CAP) grantedLevels.add(level);
     }
 
     // ---------------- 进化形态驻留标志 ----------------
@@ -167,7 +184,7 @@ public class EvolutionComponent implements AutoSyncedComponent {
         this.unlockAll = unlockAll;
     }
 
-    /** 节点是否已解锁（全解锁标记开启时恒为 true）。 */
+    /** 解锁资格记录，含管理全解锁；实际生效请查询 {@link EvolutionTalents#isActive}。 */
     public boolean isUnlocked(String nodeId) {
         return unlockAll || (nodeId != null && unlockedNodes.contains(nodeId));
     }
@@ -183,6 +200,11 @@ public class EvolutionComponent implements AutoSyncedComponent {
         unlockedNodes.clear();
     }
 
+    void clearLegacyBranches(EvolutionRoute route) {
+        unlockedNodes.removeAll(route.getBranchNodeIds());
+        setBranch("");
+    }
+
     /** 清空已发放里程碑记录（转职 / 迁移后按新进化等级重发用）。 */
     public void clearGrantedLevels() {
         grantedLevels.clear();
@@ -196,32 +218,68 @@ public class EvolutionComponent implements AutoSyncedComponent {
     // ---------------- 转职 / 迁移状态 ----------------
 
     public boolean isJobChanging() {
-        return jobChanging;
+        return !jobChangeRoute.isEmpty();
     }
 
-    public void setJobChanging(boolean jobChanging) {
-        this.jobChanging = jobChanging;
+    public String getJobChangeId() { return jobChangeId; }
+    public String getJobChangeRoute() { return jobChangeRoute; }
+    public String getJobChangeForm() { return jobChangeForm; }
+    public int getJobChangeLevel() { return jobChangeLevel; }
+    public ItemStack getJobChangePayment() { return jobChangePayment.copy(); }
+    public boolean isJobAnimationActive() { return jobChanging; }
+
+    public void beginJobChange(String targetRoute, int targetLevel, ItemStack payment) {
+        beginJobChange(targetRoute, "", targetLevel, payment);
+    }
+
+    public void beginJobChange(String targetRoute, String targetForm, int targetLevel, ItemStack payment) {
+        jobChangeId = UUID.randomUUID().toString();
+        jobChangeRoute = targetRoute;
+        jobChangeForm = targetForm;
+        jobChangeLevel = Math.max(0, Math.min(EVO_LEVEL_CAP, targetLevel));
+        jobChangePayment = payment.copy();
+        jobChanging = false;
+        jobChangeTicks = 0;
+    }
+
+    public void startJobAnimation(int duration) {
+        jobChanging = true;
+        jobChangeTicks = duration;
+    }
+
+    public void stopJobAnimation() {
+        jobChanging = false;
+        jobChangeTicks = 0;
+    }
+
+    /** 回调被其他变身替换时也不能永久卡在转职状态。 */
+    public boolean tickJobAnimation() {
+        return jobChanging && --jobChangeTicks > 0;
+    }
+
+    public void clearJobChange() {
+        jobChangeId = "";
+        jobChangeRoute = "";
+        jobChangeForm = "";
+        jobChangeLevel = 0;
+        jobChangePayment = ItemStack.EMPTY;
+        jobChanging = false;
+        jobChangeTicks = 0;
     }
 
     public boolean hasMigrated() {
-        return migrated;
+        return migrated && expMigrationVersion >= 1;
     }
 
     public void markMigrated() {
         this.migrated = true;
-    }
-
-    public int getLastTotalExp() {
-        return lastTotalExp;
-    }
-
-    public void setLastTotalExp(int lastTotalExp) {
-        this.lastTotalExp = lastTotalExp;
+        this.expMigrationVersion = 1;
     }
 
     /** 重置全部进化数据（/ssc_addon evolution reset）。 */
     public void reset() {
         this.route = "";
+        this.routeStartForm = "";
         this.branch = "";
         this.exp = 0;
         this.unlockAll = false;
@@ -229,20 +287,21 @@ public class EvolutionComponent implements AutoSyncedComponent {
         this.points = 0;
         this.grantedLevels.clear();
         this.started = false;
-        this.jobChanging = false;
-        this.lastTotalExp = -1;
+        clearJobChange();
         // migrated 保持：重置后仍是内置 exp 机制，无需再次迁移
     }
 
     // ---------------- 持久化 / 同步 ----------------
 
     @Override
-    public void readFromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
+    public void readFromNbt(NbtCompound nbt) {
         this.route = nbt.getString("route");
+        this.routeStartForm = net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration
+                .canonical(nbt.getString("routeStartForm"));
         this.branch = nbt.getString("branch");
-        this.exp = nbt.getInt("exp");
+        setExp(nbt.getInt("exp"));
         this.unlockAll = nbt.getBoolean("unlockAll");
-        this.points = nbt.getInt("points");
+        setPoints(nbt.getInt("points"));
         this.unlockedNodes.clear();
         NbtList list = nbt.getList("unlocked", NbtElement.STRING_TYPE);
         for (int i = 0; i < list.size(); i++) {
@@ -250,16 +309,25 @@ public class EvolutionComponent implements AutoSyncedComponent {
         }
         this.grantedLevels.clear();
         for (int g : nbt.getIntArray("grantedLevels")) {
-            this.grantedLevels.add(g);
+            markGrantedLevel(g);
         }
         this.started = nbt.getBoolean("started");
         this.migrated = nbt.getBoolean("migrated");
-        this.lastTotalExp = nbt.contains("lastTotalExp") ? nbt.getInt("lastTotalExp") : -1;
+        this.expMigrationVersion = nbt.getInt("expMigrationVersion");
+        this.jobChangeId = nbt.getString("jobChangeId");
+        this.jobChangeRoute = nbt.getString("jobChangeRoute");
+        this.jobChangeForm = net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration.canonical(nbt.getString("jobChangeForm"));
+        this.jobChangeLevel = Math.max(0, Math.min(EVO_LEVEL_CAP, nbt.getInt("jobChangeLevel")));
+        this.jobChangePayment = nbt.contains("jobChangePayment", NbtElement.COMPOUND_TYPE)
+                ? ItemStack.fromNbt(nbt.getCompound("jobChangePayment")) : ItemStack.EMPTY;
+        this.jobChanging = false;
+        this.jobChangeTicks = 0;
     }
 
     @Override
-    public void writeToNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
+    public void writeToNbt(NbtCompound nbt) {
         nbt.putString("route", getRoute());
+        nbt.putString("routeStartForm", routeStartForm);
         nbt.putString("branch", getBranch());
         nbt.putInt("exp", this.exp);
         nbt.putBoolean("unlockAll", this.unlockAll);
@@ -277,6 +345,23 @@ public class EvolutionComponent implements AutoSyncedComponent {
         nbt.putIntArray("grantedLevels", granted);
         nbt.putBoolean("started", this.started);
         nbt.putBoolean("migrated", this.migrated);
-        nbt.putInt("lastTotalExp", this.lastTotalExp);
+        nbt.putInt("expMigrationVersion", this.expMigrationVersion);
+        if (isJobChanging()) {
+            nbt.putString("jobChangeId", this.jobChangeId);
+            nbt.putString("jobChangeRoute", this.jobChangeRoute);
+            nbt.putString("jobChangeForm", this.jobChangeForm);
+            nbt.putInt("jobChangeLevel", this.jobChangeLevel);
+            if (!jobChangePayment.isEmpty()) {
+                nbt.put("jobChangePayment", jobChangePayment.writeNbt(new NbtCompound()));
+            } else {
+                nbt.remove("jobChangePayment");
+            }
+        } else {
+            nbt.remove("jobChangeId");
+            nbt.remove("jobChangeRoute");
+            nbt.remove("jobChangeForm");
+            nbt.remove("jobChangeLevel");
+            nbt.remove("jobChangePayment");
+        }
     }
 }

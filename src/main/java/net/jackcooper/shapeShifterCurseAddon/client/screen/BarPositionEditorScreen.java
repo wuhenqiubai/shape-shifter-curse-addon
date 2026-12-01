@@ -5,8 +5,8 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ConfirmScreen;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
@@ -20,30 +20,34 @@ import net.onixary.shapeShifterCurseFabric.util.UIPositionUtils;
 import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
 import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonConfig;
 import net.jackcooper.shapeShifterCurseAddon.client.hud.SkillCooldownBarRenderer;
+import net.jackcooper.shapeShifterCurseAddon.client.hud.NeoStabilityBar;
+import net.jackcooper.shapeShifterCurseAddon.client.hud.SpellbookHudRenderer;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.Arrays;
+import net.jackcooper.shapeShifterCurseAddon.client.hud.HudScaling;
 import java.util.function.IntConsumer;
 
 /**
- * 能量条 / 本能条 位置的可视化编辑界面。
+ * HUD 位置与显隐的可视化编辑界面。
  * <p>
  * 特性：
  * <ul>
  *   <li>背景显示实时游戏世界 + 原版 HUD 参照（快捷栏 / 血条 / 饥饿条），让玩家对照真实屏幕布局调整；</li>
- *   <li>屏幕中间是控制面板：每个条一组「锚点(1-9) + X 偏移滑条/数值框 + Y 偏移滑条/数值框」，三者实时联动；</li>
+ *   <li>点击某个HUD后显示其独立的锚点、偏移和显隐控制；点击画布空白收起面板；</li>
  *   <li>可直接用鼠标拖拽预览色条，滑条 / 数值框同步变动；</li>
- *   <li>退出时若有未保存改动，弹确认框（放弃 / 继续编辑）。</li>
+ *   <li>右上角叉号或 Esc 打开退出选择：保存并退出 / 撤销并退出 / 取消。</li>
  * </ul>
- * 编辑时用工作副本，仅在「保存」时写回原版 {@link ClientConfig} 并持久化，取消不影响真实配置。
+ * 编辑时实时预览工作副本；保存并退出时持久化，撤销并退出时还原进入时的快照，取消则继续编辑。
  * 纯客户端本地显示配置，不涉及服务端同步。
  */
 public class BarPositionEditorScreen extends Screen {
 
-    private static final Identifier VANILLA_WIDGETS = Identifier.of("minecraft", "textures/gui/widgets.png");
-    private static final Identifier VANILLA_ICONS = Identifier.of("minecraft", "textures/gui/icons.png");
+    private static final Identifier VANILLA_WIDGETS = new Identifier("minecraft", "textures/gui/widgets.png");
+    private static final Identifier VANILLA_ICONS = new Identifier("minecraft", "textures/gui/icons.png");
     /** 蓄力条贴图（编辑器预览示意用，与 SpellCastHud 同源；左/右双贴图）。 */
-    private static final Identifier CHARGE_TEX_EMPTY = Identifier.of("ssc_addon", "textures/gui/spell_charge_bar_right_empty.png");
-    private static final Identifier CHARGE_TEX_EMPTY_LEFT = Identifier.of("ssc_addon", "textures/gui/spell_charge_bar_left_empty.png");
+    private static final Identifier CHARGE_TEX_EMPTY = new Identifier("ssc_addon", "textures/gui/spell_charge_bar_right_empty.png");
+    private static final Identifier CHARGE_TEX_EMPTY_LEFT = new Identifier("ssc_addon", "textures/gui/spell_charge_bar_left_empty.png");
 
     private static final int BAR_W = 80;
     private static final int BAR_H = 5;
@@ -57,19 +61,28 @@ public class BarPositionEditorScreen extends Screen {
     private static final int DEF_CD_X = SSCAddonClientConfig.DEFAULT_CD_X;
     private static final int DEF_CD_Y = SSCAddonClientConfig.DEFAULT_CD_Y;
     private static final int CD_W = SkillCooldownBarRenderer.SLOT_WIDTH;
-    // 月尘魔法书 HUD 整体：默认锚点 7(左下)+偏移(16,-52)（与 SSCAddonClientConfig 默认一致）
-    private static final int DEF_SB_TYPE = 7, DEF_SB_X = 16, DEF_SB_Y = -52;
-    // 单元包围盒：相对锚点(baseX,baseY) 左上偏移(-7,-14)，尺寸 76×49（含法力条+三槽+魔法名区）
-    private static final int SB_W = 76, SB_H = 49, SB_ORIGIN_DX = -7, SB_ORIGIN_DY = -14;
+    // 新默认位置居于独立玻璃条下方；已有配置保留，重置才应用新默认值。
+    private static final int DEF_SB_TYPE = 7, DEF_SB_X = SpellbookHudRenderer.DEFAULT_X, DEF_SB_Y = SpellbookHudRenderer.DEFAULT_Y;
+    // 书栏只包括三槽和魔法名，稳定度条使用自己的独立包围盒。
+    private static final int SB_W = SpellbookHudRenderer.WIDTH, SB_H = SpellbookHudRenderer.HEIGHT,
+            SB_ORIGIN_DX = SpellbookHudRenderer.ORIGIN_X, SB_ORIGIN_DY = 0;
     // 法术蓄力条：默认锚点 4(左中)+偏移(0,-34)+贴右侧（与 SSCAddonClientConfig 默认一致，CD 条对侧同高）
     private static final int DEF_CH_TYPE = SSCAddonClientConfig.DEFAULT_CHARGE_TYPE;
     private static final int DEF_CH_X = SSCAddonClientConfig.DEFAULT_CHARGE_X;
     private static final int DEF_CH_Y = SSCAddonClientConfig.DEFAULT_CHARGE_Y;
     private static final int CH_W = 14, CH_H = 68; // 贴图尺寸
 
+    private static final int DEF_MG_TYPE = 8, DEF_MG_X = -200, DEF_MG_Y = -35;
+    // Actual SSC slot bounds relative to its layout origin.
+    private static final int MG_W = 52, MG_H = 24, MG_ORIGIN_DX = 6;
+
+    private static final int DRAG_MAGIC = 7;
+    private static final int DRAG_ITEM_STORE = 9;
+    private static final int DRAG_STABILITY = 8;
     private static final int DRAG_NONE = 0, DRAG_INSTINCT = 1, DRAG_MANA = 2, DRAG_CD = 3, DRAG_SPELLBOOK = 5, DRAG_CHARGE = 6;
 
     private final Screen parent;
+    private boolean exitMenuOpen;
 
     // 工作副本
     private int inType, inX, inY;   // 本能条
@@ -86,15 +99,29 @@ public class BarPositionEditorScreen extends Screen {
     private int sbType0, sbX0, sbY0;
     private int chType0, chX0, chY0;
     private boolean chRight0;
+    private int itType, itX, itY, itType0, itX0, itY0;
+    private ButtonWidget itTypeBtn;
+    private OffsetSlider itXSlider, itYSlider;
+    private TextFieldWidget itXField, itYField;
+    private int mgType, mgX, mgY, mgType0, mgX0, mgY0;
+    private int stType, stX, stY, stType0, stX0, stY0;
+    private ButtonWidget stTypeBtn;
+    private OffsetSlider stXSlider, stYSlider;
+    private TextFieldWidget stXField, stYField;
+    // 本能、能量、CD、书栏、蓄力、SSC法术栏、独立稳定度条。
+    private final boolean[] shown = new boolean[8];
+    private final boolean[] shown0 = new boolean[8];
+    private final ButtonWidget[] visibilityButtons = new ButtonWidget[8];
+    private ButtonWidget mgTypeBtn;
+    private OffsetSlider mgXSlider, mgYSlider;
+    private TextFieldWidget mgXField, mgYField;
+    private final int[] scales = new int[shown.length], scales0 = new int[shown.length];
+    private final ScaleSlider[] scaleSliders = new ScaleSlider[shown.length];
     private boolean snapshotTaken = false;
 
     // 防止联动回填时循环触发回调
     private boolean suppressCallbacks = false;
 
-    // ===== 滚动状态：同屏最多 3 个区块，滚轮上下切换（0..SECTION_COUNT-VISIBLE_SECTIONS） =====
-    private static final int SECTION_COUNT = 5;   // 0=本能 1=能量 2=CD 3=魔法书 4=蓄力条
-    private static final int VISIBLE_SECTIONS = 3;
-    private int scrollOffset = 0;
 
     // 控件引用
     private ButtonWidget inTypeBtn, maTypeBtn, cdTypeBtn, cdSideBtn, sbTypeBtn, chTypeBtn, chSideBtn;
@@ -118,8 +145,6 @@ public class BarPositionEditorScreen extends Screen {
 
     // 控制面板边界（init 时算好，render 背景复用，避免魔数重复不一致）
     private int panelLeft, panelRight, panelTop, panelBottom;
-    // 滚动指示器位置（render 画右缘小滑块用）
-    private int scrollHintY, scrollHintMax = 1;
 
     public BarPositionEditorScreen(Screen parent) {
         super(Text.translatable("text.ssc_addon.bar_editor.title"));
@@ -137,6 +162,12 @@ public class BarPositionEditorScreen extends Screen {
             maType = maType0 = cfg.manaBarPosType;
             maX = maX0 = cfg.manaBarPosOffsetX;
             maY = maY0 = cfg.manaBarPosOffsetY;
+            itType = itType0 = cfg.itemStorePowerPosType;
+            itX = itX0 = cfg.itemStorePowerPosOffsetX;
+            itY = itY0 = cfg.itemStorePowerPosOffsetY;
+            mgType = mgType0 = cfg.magicGUIPosType;
+            mgX = mgX0 = cfg.magicGUIPosOffsetX;
+            mgY = mgY0 = cfg.magicGUIPosOffsetY;
             // SSCA CD 条从附属自己的 client config 读取
             SSCAddonClientConfig sscCfg;
             try {
@@ -157,6 +188,9 @@ public class BarPositionEditorScreen extends Screen {
                 chX = chX0 = sscCfg.chargeBarPosOffsetX;
                 chY = chY0 = sscCfg.chargeBarPosOffsetY;
                 chRight = chRight0 = sscCfg.chargeMirrorRight;
+                stType = stType0 = sscCfg.neoStabilityBarPosType;
+                stX = stX0 = sscCfg.neoStabilityBarPosOffsetX;
+                stY = stY0 = sscCfg.neoStabilityBarPosOffsetY;
             } else {
                 cdType = cdType0 = DEF_CD_TYPE;
                 cdX = cdX0 = DEF_CD_X;
@@ -169,92 +203,154 @@ public class BarPositionEditorScreen extends Screen {
                 chX = chX0 = DEF_CH_X;
                 chY = chY0 = DEF_CH_Y;
                 chRight = chRight0 = true;
+                stType = stType0 = 7;
+                stX = stX0 = 16;
+                stY = stY0 = -88;
             }
+            if (sscCfg != null) {
+                shown[0] = sscCfg.showInstinctBar;
+                shown[1] = sscCfg.showManaBar;
+                shown[2] = sscCfg.showCdBar;
+                shown[3] = sscCfg.showSpellbookHud;
+                shown[4] = sscCfg.showChargeBar;
+                shown[5] = sscCfg.showSscMagicHud;
+                shown[7] = sscCfg.showSscItemStoreHud;
+                shown[6] = sscCfg.showNeoStabilityBar;
+            } else {
+                Arrays.fill(shown, true);
+            }
+            for(int i=0;i<scales.length;i++)scales[i]=sscCfg==null?100:HudScaling.get(sscCfg,i);
+            System.arraycopy(scales,0,scales0,0,scales.length);
+        System.arraycopy(shown, 0, shown0, 0, shown.length);
             snapshotTaken = true;
         }
 
-        // ====== 控制面板（屏幕中间，紧凑；区块可滚动：最多同屏 3 个区块，滚轮切换）======
-        final int panelW = 208;
-        final int panelX = (width - panelW) / 2;
+        // 每次重建只保留当前目标的控件，避免旧输入框继续接收焦点或回调。
+        Arrays.fill(scaleSliders,null);
+        Arrays.fill(visibilityButtons, null);
+        inTypeBtn = maTypeBtn = cdTypeBtn = cdSideBtn = sbTypeBtn = chTypeBtn = chSideBtn = mgTypeBtn = itTypeBtn = stTypeBtn = null;
+        inXSlider = inYSlider = maXSlider = maYSlider = cdXSlider = cdYSlider = sbXSlider = sbYSlider = chXSlider = chYSlider = mgXSlider = mgYSlider = itXSlider = itYSlider = stXSlider = stYSlider = null;
+        inXField = inYField = maXField = maYField = cdXField = cdYField = sbXField = sbYField = chXField = chYField = mgXField = mgYField = itXField = itYField = stXField = stYField = null;
+        if (exitMenuOpen) {
+            buildExitMenu();
+            return;
+        }
+        final int panelW = 200;
+        int panelX = (width - panelW) / 2;
         final int sliderW = 116;
         final int fieldW = 36;
         final int rowH = 13;
         final int ctrlH = 11;
-        final int typeBtnW = 100, typeBtnH = 13;
-        final int contentRight = panelX + sliderW + 4 + fieldW;
-
-        // 滚动可视区块：0=本能 1=能量 2=CD 3=魔法书 4=蓄力条（scrollOffset 由滚轮控制）
-        int sectionTop = Math.max(8, height / 2 - 110);
-        for (int s = 0; s < VISIBLE_SECTIONS; s++) {
-            buildSection(scrollOffset + s, sectionTop + s * (rowH * 3 + 6),
-                    panelX, sliderW, fieldW, rowH, ctrlH, typeBtnW, typeBtnH, contentRight);
+        final int typeBtnW = selectedSection() == 2 || selectedSection() == 4 ? 100 : 156, typeBtnH = 13;
+        int section = selectedSection();
+        int minimumTop = 38 + textRenderer.wrapLines(Text.translatable("text.ssc_addon.bar_editor.select_hint"), width - 56).size() * 10;
+        int sectionTop = Math.max(minimumTop, height / 2 - 25);
+        int[] target = selectedBounds();
+        if (target != null && panelX - 8 < target[0] + target[2] && panelX + panelW + 8 > target[0]
+                && sectionTop - 8 < target[1] + target[3] && sectionTop + 76 > target[1]) {
+            int above = target[1] - 93, below = target[1] + target[3] + 22;
+            if (above >= minimumTop) sectionTop = above;
+            else if (below + 76 <= height - 4) sectionTop = below;
+            else panelX = target[0] > width / 2 ? 8 : width - panelW - 8;
         }
-
-        // ====== 按钮：保存 + 全部重置 + 取消 ======
-        final int botBtnW = 50;
-        final int botBtnH = 14;
-        final int botGap = 3;
-        int botStartX = panelX;
-        int botY = sectionTop + VISIBLE_SECTIONS * (rowH * 3 + 6) + 2;
-        addDrawableChild(ButtonWidget.builder(Text.translatable("text.ssc_addon.bar_editor.save"), b -> doSave())
-                .dimensions(botStartX, botY, botBtnW, botBtnH).build());
-        addDrawableChild(ButtonWidget.builder(Text.translatable("text.ssc_addon.bar_editor.reset"), b -> doReset())
-                .dimensions(botStartX + botBtnW + botGap, botY, botBtnW, botBtnH).build());
-        addDrawableChild(ButtonWidget.builder(Text.translatable("text.ssc_addon.bar_editor.cancel"), b -> requestCancel())
-                .dimensions(botStartX + (botBtnW + botGap) * 2, botY, botBtnW, botBtnH).build());
-
-        // 独立重置按钮：仅重置「当前滚动到的首个可视区块」（滚动改造后替代 5 连按钮，省纵向空间）
-        final int rstBtnW = 66;
-        final int rstBtnH = 12;
-        int rstY = botY + botBtnH + 4;
-        int rstRowW = rstBtnW * 2 + 3;
-        int rstStartX = panelX + (contentRight - panelX - rstRowW) / 2;
-        addDrawableChild(ButtonWidget.builder(
-                        Text.translatable("text.ssc_addon.bar_editor.reset_current", sectionName(scrollOffset)), b -> doResetSection(scrollOffset))
-                .dimensions(rstStartX, rstY, rstBtnW, rstBtnH).build());
-        addDrawableChild(ButtonWidget.builder(
-                        Text.translatable("text.ssc_addon.bar_editor.reset_next", sectionName(Math.min(SECTION_COUNT - 1, scrollOffset + 1))),
-                        b -> doResetSection(Math.min(SECTION_COUNT - 1, scrollOffset + 1)))
-                .dimensions(rstStartX + rstBtnW + 3, rstY, rstBtnW, rstBtnH).build());
-
-        // 记录面板边界（背景绘制复用；右缘留 10px 给滚动指示条）
+        final int contentRight = panelX + panelW;
         panelLeft = panelX - 8;
         panelRight = contentRight + 8;
         panelTop = sectionTop - 8;
-        panelBottom = rstY + rstBtnH + 8;
-        // 滚动指示器几何（render 画右缘小滑块）
-        scrollHintY = sectionTop;
-        scrollHintMax = Math.max(1, SECTION_COUNT - VISIBLE_SECTIONS);
+        panelBottom = sectionTop + 76;
+        if (section >= 0) {
+            buildSection(section, sectionTop, panelX, sliderW, fieldW, rowH, ctrlH, typeBtnW, typeBtnH, contentRight);
+            addDrawableChild(ButtonWidget.builder(Text.translatable("text.ssc_addon.bar_editor.reset_current", sectionName(section)), b -> doResetSection(section))
+                    .dimensions(panelX, sectionTop + 56, panelW, 14).build());
+        }
+
+        // 公共操作只占右上角，避免覆盖快捷栏及底部 HUD。
+        addDrawableChild(ButtonWidget.builder(Text.translatable("text.ssc_addon.bar_editor.close"), b -> openExitMenu())
+                .dimensions(width - 24, 4, 20, 20)
+                .tooltip(Tooltip.of(Text.translatable("text.ssc_addon.bar_editor.exit.title"))).build());
 
         syncAllControls();
     }
 
-    /** 区块索引 → 名称 lang 键参（0=本能 1=能量 2=CD 3=魔法书 4=蓄力条）。 */
+    private int selectedSection() {
+        return switch (selected) {
+            case DRAG_INSTINCT -> 0;
+            case DRAG_MANA -> 1;
+            case DRAG_CD -> 2;
+            case DRAG_SPELLBOOK -> 3;
+            case DRAG_CHARGE -> 4;
+            case DRAG_MAGIC -> 5;
+            case DRAG_ITEM_STORE -> 7;
+            case DRAG_STABILITY -> 6;
+            default -> -1;
+        };
+    }
+
+    /** 区块索引 → 名称 lang 键参（0=本能 1=能量 2=CD 3=魔法书 4=蓄力条 5=SSC法术栏）。 */
     private String sectionName(int section) {
         return switch (section) {
             case 0 -> Text.translatable("text.ssc_addon.bar_editor.instinct").getString();
             case 1 -> Text.translatable("text.ssc_addon.bar_editor.mana").getString();
             case 2 -> Text.translatable("text.ssc_addon.bar_editor.cd").getString();
             case 3 -> Text.translatable("text.ssc_addon.bar_editor.spellbook").getString();
-            default -> Text.translatable("text.ssc_addon.bar_editor.charge").getString();
+            case 4 -> Text.translatable("text.ssc_addon.bar_editor.charge").getString();
+            case 6 -> Text.translatable("text.ssc_addon.bar_editor.stability").getString();
+            case 7 -> Text.translatable("text.ssc_addon.bar_editor.item_store").getString();
+            default -> Text.translatable("text.ssc_addon.bar_editor.ssc_magic").getString();
         };
     }
 
     /** 重置指定区块（独立重置按钮回调）。 */
     private void doResetSection(int section) {
+        scales[section]=100;
+        shown[section] = true;
         switch (section) {
             case 0 -> doResetInstinct();
             case 1 -> doResetMana();
             case 2 -> doResetCd();
             case 3 -> doResetSpellbook();
-            default -> doResetCharge();
+            case 4 -> doResetCharge();
+            case 6 -> { stType = 7; stX = 16; stY = -88; onWorkingChanged(); }
+            case 7 -> { itType = 8; itX = -120; itY = 1; onWorkingChanged(); }
+            default -> { mgType = DEF_MG_TYPE; mgX = DEF_MG_X; mgY = DEF_MG_Y; onWorkingChanged(); }
         }
     }
 
     /** 按索引构建一个区块的控件（滚动窗口内调用；不在窗口的区块控件不创建）。 */
     private void buildSection(int section, int top, int panelX, int sliderW, int fieldW,
             int rowH, int ctrlH, int typeBtnW, int typeBtnH, int contentRight) {
+        visibilityButtons[section] = addDrawableChild(ButtonWidget.builder(visibilityText(section), b -> {
+            shown[section] = !shown[section];
+            onWorkingChanged();
+        }).dimensions(panelX + 160, top, 40, typeBtnH).build());
         switch (section) {
+            case 6 -> {
+                stTypeBtn = addDrawableChild(ButtonWidget.builder(anchorBtnText("stability", stType), b -> { stType = stType % 9 + 1; onWorkingChanged(); }).dimensions(panelX, top, typeBtnW, typeBtnH).build());
+                stXSlider = addDrawableChild(new OffsetSlider(panelX, top + rowH, sliderW, ctrlH, "offset_x", stX, v -> { stX = v; onWorkingChanged(); }));
+                stXField = addDrawableChild(makeNumField(panelX + sliderW + 4, top + rowH, fieldW, ctrlH, v -> { stX = v; onWorkingChanged(); }));
+                stYSlider = addDrawableChild(new OffsetSlider(panelX, top + rowH * 2, sliderW, ctrlH, "offset_y", stY, v -> { stY = v; onWorkingChanged(); }));
+                stYField = addDrawableChild(makeNumField(panelX + sliderW + 4, top + rowH * 2, fieldW, ctrlH, v -> { stY = v; onWorkingChanged(); }));
+            }
+            case 7 -> {
+                itTypeBtn = addDrawableChild(ButtonWidget.builder(anchorBtnText("item_store", itType), b -> {
+                    itType = itType % 9 + 1;
+                    onWorkingChanged();
+                }).dimensions(panelX, top, typeBtnW, typeBtnH).build());
+                itXSlider = addDrawableChild(new OffsetSlider(panelX, top + rowH, sliderW, ctrlH, "offset_x", itX, v -> { itX = v; onWorkingChanged(); }));
+                itXField = addDrawableChild(makeNumField(panelX + sliderW + 4, top + rowH, fieldW, ctrlH, v -> { itX = v; onWorkingChanged(); }));
+                itYSlider = addDrawableChild(new OffsetSlider(panelX, top + rowH * 2, sliderW, ctrlH, "offset_y", itY, v -> { itY = v; onWorkingChanged(); }));
+                itYField = addDrawableChild(makeNumField(panelX + sliderW + 4, top + rowH * 2, fieldW, ctrlH, v -> { itY = v; onWorkingChanged(); }));
+            }
+            case 5 -> {
+                mgTypeBtn = addDrawableChild(ButtonWidget.builder(anchorBtnText("ssc_magic", mgType), b -> {
+                    mgType = mgType % 9 + 1;
+                    onWorkingChanged();
+                }).dimensions(panelX, top, typeBtnW, typeBtnH).build());
+                mgXSlider = addDrawableChild(new OffsetSlider(panelX, top + rowH, sliderW, ctrlH, "offset_x", mgX, v -> { mgX = v; onWorkingChanged(); }));
+                mgXField = addDrawableChild(makeNumField(panelX + sliderW + 4, top + rowH, fieldW, ctrlH, v -> { mgX = v; onWorkingChanged(); }));
+                mgYSlider = addDrawableChild(new OffsetSlider(panelX, top + rowH * 2, sliderW, ctrlH, "offset_y", mgY, v -> { mgY = v; onWorkingChanged(); }));
+                mgYField = addDrawableChild(makeNumField(panelX + sliderW + 4, top + rowH * 2, fieldW, ctrlH, v -> { mgY = v; onWorkingChanged(); }));
+            }
             case 0 -> {
                 inTypeBtn = ButtonWidget.builder(anchorBtnText("instinct", inType), b -> cycleType(true))
                         .dimensions(panelX, top, typeBtnW, typeBtnH).build();
@@ -286,7 +382,7 @@ public class BarPositionEditorScreen extends Screen {
                         .dimensions(panelX, top, typeBtnW, typeBtnH).build();
                 addDrawableChild(cdTypeBtn);
                 cdSideBtn = ButtonWidget.builder(cdSideText(), b -> toggleCdSide())
-                        .dimensions(panelX + typeBtnW + 4, top, Math.max(40, contentRight - (panelX + typeBtnW + 4)), typeBtnH).build();
+                        .dimensions(panelX + typeBtnW + 4, top, 52, typeBtnH).build();
                 addDrawableChild(cdSideBtn);
                 cdXSlider = new OffsetSlider(panelX, top + rowH, sliderW, ctrlH, "offset_x", cdX, v -> { cdX = v; onWorkingChanged(); });
                 addDrawableChild(cdXSlider);
@@ -315,7 +411,7 @@ public class BarPositionEditorScreen extends Screen {
                         .dimensions(panelX, top, typeBtnW, typeBtnH).build();
                 addDrawableChild(chTypeBtn);
                 chSideBtn = ButtonWidget.builder(chSideText(), b -> toggleChSide())
-                        .dimensions(panelX + typeBtnW + 4, top, Math.max(40, contentRight - (panelX + typeBtnW + 4)), typeBtnH).build();
+                        .dimensions(panelX + typeBtnW + 4, top, 52, typeBtnH).build();
                 addDrawableChild(chSideBtn);
                 chXSlider = new OffsetSlider(panelX, top + rowH, sliderW, ctrlH, "offset_x", chX, v -> { chX = v; onWorkingChanged(); });
                 addDrawableChild(chXSlider);
@@ -327,6 +423,11 @@ public class BarPositionEditorScreen extends Screen {
                 addDrawableChild(chYField);
             }
         }
+        scaleSliders[section]=addDrawableChild(new ScaleSlider(panelX,top+rowH*3,200,ctrlH,section));
+    }
+
+    private Text visibilityText(int section) {
+        return Text.translatable("text.ssc_addon.bar_editor." + (shown[section] ? "shown" : "hidden"));
     }
 
     // ====== 锚点循环 ======
@@ -339,19 +440,6 @@ public class BarPositionEditorScreen extends Screen {
         onWorkingChanged();
     }
 
-    /** 滚轮滚动区块窗口：clamp 后变化才重建（clearAndInit 复用 Screen 生命周期）。 */
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
-        if (Math.abs(amount) > 0.01) {
-            int next = Math.max(0, Math.min(SECTION_COUNT - VISIBLE_SECTIONS, scrollOffset - (int) Math.signum(amount)));
-            if (next != scrollOffset) {
-                scrollOffset = next;
-                clearAndInit(); // 重建可视区块控件
-                return true;
-            }
-        }
-        return super.mouseScrolled(mouseX, mouseY, amount);
-    }
     private void cycleTypeCd() {
         cdType = cdType % 9 + 1;
         onWorkingChanged();
@@ -403,8 +491,26 @@ public class BarPositionEditorScreen extends Screen {
         cfg.manaBarPosType = maType;
         cfg.manaBarPosOffsetX = maX;
         cfg.manaBarPosOffsetY = maY;
+        cfg.itemStorePowerPosType = itType;
+        cfg.itemStorePowerPosOffsetX = itX;
+        cfg.itemStorePowerPosOffsetY = itY;
+        cfg.magicGUIPosType = mgType;
+        cfg.magicGUIPosOffsetX = mgX;
+        cfg.magicGUIPosOffsetY = mgY;
         try {
             SSCAddonClientConfig sscCfg = SSCAddonConfig.client();
+            for(int i=0;i<scales.length;i++)HudScaling.set(sscCfg,i,scales[i]);
+            sscCfg.showInstinctBar = shown[0];
+            sscCfg.showManaBar = shown[1];
+            sscCfg.showCdBar = shown[2];
+            sscCfg.showSpellbookHud = shown[3];
+            sscCfg.showChargeBar = shown[4];
+            sscCfg.showSscMagicHud = shown[5];
+            sscCfg.showSscItemStoreHud = shown[7];
+            sscCfg.showNeoStabilityBar = shown[6];
+            sscCfg.neoStabilityBarPosType = stType;
+            sscCfg.neoStabilityBarPosOffsetX = stX;
+            sscCfg.neoStabilityBarPosOffsetY = stY;
             sscCfg.cdBarPosType = cdType;
             sscCfg.cdBarPosOffsetX = cdX;
             sscCfg.cdBarPosOffsetY = cdY;
@@ -422,6 +528,25 @@ public class BarPositionEditorScreen extends Screen {
     private void syncAllControls() {
         suppressCallbacks = true;
         try {
+            for(int i=0;i<scales.length;i++)if(scaleSliders[i]!=null)scaleSliders[i].setPercent(scales[i]);
+            for (int i = 0; i < shown.length; i++) {
+                if (visibilityButtons[i] != null) visibilityButtons[i].setMessage(visibilityText(i));
+            }
+            if (itTypeBtn != null) itTypeBtn.setMessage(anchorBtnText("item_store", itType));
+            if (itXSlider != null) itXSlider.setIntValue(itX);
+            if (itYSlider != null) itYSlider.setIntValue(itY);
+            if (itXField != null) itXField.setText(String.valueOf(itX));
+            if (itYField != null) itYField.setText(String.valueOf(itY));
+            if (mgTypeBtn != null) mgTypeBtn.setMessage(anchorBtnText("ssc_magic", mgType));
+            if (mgXSlider != null) mgXSlider.setIntValue(mgX);
+            if (mgYSlider != null) mgYSlider.setIntValue(mgY);
+            if (mgXField != null) mgXField.setText(String.valueOf(mgX));
+            if (mgYField != null) mgYField.setText(String.valueOf(mgY));
+            if (stTypeBtn != null) stTypeBtn.setMessage(anchorBtnText("stability", stType));
+            if (stXSlider != null) stXSlider.setIntValue(stX);
+            if (stYSlider != null) stYSlider.setIntValue(stY);
+            if (stXField != null) stXField.setText(String.valueOf(stX));
+            if (stYField != null) stYField.setText(String.valueOf(stY));
             if (inTypeBtn != null) inTypeBtn.setMessage(anchorBtnText("instinct", inType));
             if (maTypeBtn != null) maTypeBtn.setMessage(anchorBtnText("mana", maType));
             if (inXSlider != null) inXSlider.setIntValue(inX);
@@ -472,14 +597,6 @@ public class BarPositionEditorScreen extends Screen {
     }
 
     // ====== 保存 / 取消 / 重置 ======
-    private boolean isEdited() {
-        return inType != inType0 || inX != inX0 || inY != inY0
-                || maType != maType0 || maX != maX0 || maY != maY0
-                || cdType != cdType0 || cdX != cdX0 || cdY != cdY0 || cdRight != cdRight0
-                || sbType != sbType0 || sbX != sbX0 || sbY != sbY0
-                || chType != chType0 || chX != chX0 || chY != chY0 || chRight != chRight0;
-    }
-
     private void doSave() {
         applyToConfig();
         try {
@@ -489,6 +606,11 @@ public class BarPositionEditorScreen extends Screen {
         try {
             AutoConfig.getConfigHolder(SSCAddonClientConfig.class).save();
         } catch (Exception ignored) {}
+        System.arraycopy(scales,0,scales0,0,scales.length);
+        System.arraycopy(shown, 0, shown0, 0, shown.length);
+        itType0 = itType; itX0 = itX; itY0 = itY;
+        mgType0 = mgType; mgX0 = mgX; mgY0 = mgY;
+        stType0 = stType; stX0 = stX; stY0 = stY;
         // 更新快照，避免 close 时又弹确认
         inType0 = inType; inX0 = inX; inY0 = inY;
         maType0 = maType; maX0 = maX; maY0 = maY;
@@ -496,16 +618,6 @@ public class BarPositionEditorScreen extends Screen {
         sbType0 = sbType; sbX0 = sbX; sbY0 = sbY;
         chType0 = chType; chX0 = chX; chY0 = chY; chRight0 = chRight;
         MinecraftClient.getInstance().setScreen(parent);
-    }
-
-    private void doReset() {
-        inType = DEF_IN_TYPE; inX = DEF_IN_X; inY = DEF_IN_Y;
-        maType = DEF_MA_TYPE; maX = DEF_MA_X; maY = DEF_MA_Y;
-        cdType = DEF_CD_TYPE; cdX = DEF_CD_X; cdY = DEF_CD_Y; cdRight = false;
-        sbType = DEF_SB_TYPE; sbX = DEF_SB_X; sbY = DEF_SB_Y;
-        chType = DEF_CH_TYPE; chX = DEF_CH_X; chY = DEF_CH_Y; chRight = true;
-        syncAllControls();
-        applyToConfig();
     }
 
     /** 仅重置本能条（不影响能量条与 CD 条）。 */
@@ -531,6 +643,7 @@ public class BarPositionEditorScreen extends Screen {
 
     /** 仅重置月尘魔法书 HUD（不影响其它条）。 */
     private void doResetSpellbook() {
+        scales[3]=100;
         sbType = DEF_SB_TYPE; sbX = DEF_SB_X; sbY = DEF_SB_Y;
         syncAllControls();
         applyToConfig();
@@ -543,29 +656,41 @@ public class BarPositionEditorScreen extends Screen {
         applyToConfig();
     }
 
-    private void requestCancel() {
-        if (!isEdited()) {
+    private void openExitMenu() {
+        exitMenuOpen = true;
+        dragging = DRAG_NONE;
+        guideVX = guideHY = null;
+        setFocused(null);
+        clearAndInit();
+    }
+
+    private void continueEditing() {
+        exitMenuOpen = false;
+        setFocused(null);
+        clearAndInit();
+    }
+
+    /** 弹窗只创建三个选项，底层编辑控件不接收点击或键盘输入。 */
+    private void buildExitMenu() {
+        int buttonW = Math.min(200, width - 48);
+        int x = (width - buttonW) / 2, y = height / 2 - 30;
+        addDrawableChild(ButtonWidget.builder(Text.translatable("text.ssc_addon.bar_editor.exit.save"), b -> doSave())
+                .dimensions(x, y, buttonW, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.translatable("text.ssc_addon.bar_editor.exit.discard"), b -> {
             restoreConfigToSnapshot();
             MinecraftClient.getInstance().setScreen(parent);
-            return;
-        }
-        MinecraftClient.getInstance().setScreen(new ConfirmScreen(
-                confirmed -> {
-                    if (confirmed) {
-                        restoreConfigToSnapshot();
-                        MinecraftClient.getInstance().setScreen(parent);
-                    } else {
-                        MinecraftClient.getInstance().setScreen(this);
-                    }
-                },
-                Text.translatable("text.ssc_addon.bar_editor.confirm.title"),
-                Text.translatable("text.ssc_addon.bar_editor.confirm.body"),
-                Text.translatable("text.ssc_addon.bar_editor.confirm.discard"),
-                Text.translatable("text.ssc_addon.bar_editor.confirm.keep")));
+        }).dimensions(x, y + 24, buttonW, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.translatable("gui.cancel"), b -> continueEditing())
+                .dimensions(x, y + 48, buttonW, 20).build());
     }
 
     /** 取消时把工作值与配置都还原到进入编辑器时的快照。 */
     private void restoreConfigToSnapshot() {
+        System.arraycopy(scales0,0,scales,0,scales.length);
+        System.arraycopy(shown0, 0, shown, 0, shown.length);
+        itType = itType0; itX = itX0; itY = itY0;
+        mgType = mgType0; mgX = mgX0; mgY = mgY0;
+        stType = stType0; stX = stX0; stY = stY0;
         inType = inType0; inX = inX0; inY = inY0;
         maType = maType0; maX = maX0; maY = maY0;
         cdType = cdType0; cdX = cdX0; cdY = cdY0; cdRight = cdRight0;
@@ -576,136 +701,66 @@ public class BarPositionEditorScreen extends Screen {
 
     @Override
     public void close() {
-        requestCancel();
+        if (exitMenuOpen) continueEditing();
+        else openExitMenu();
     }
 
     // ====== 拖拽 / 选中预览条 ======
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        // 弹窗开启时，任何点击都不能穿透到背后的 HUD。
+        if (exitMenuOpen) {
+            super.mouseClicked(mouseX, mouseY, button);
+            return true;
+        }
+        // 面板控件和关闭按钮优先，面板内部留白不穿透到其后的 HUD。
+        if (super.mouseClicked(mouseX, mouseY, button)) return true;
+        if (selected != DRAG_NONE && mouseX >= panelLeft && mouseX <= panelRight && mouseY >= panelTop && mouseY <= panelBottom) return true;
         if (button == 0) {
-            // 本能条在上层，三条重叠时优先命中本能条 → 能量条 → CD 条
-            if (hitBar(mouseX, mouseY, false)) {
-                selected = dragging = DRAG_INSTINCT;
-                beginDrag(mouseX, mouseY, inX, inY);
-                return true;
-            }
-            if (hitBar(mouseX, mouseY, true)) {
-                selected = dragging = DRAG_MANA;
-                beginDrag(mouseX, mouseY, maX, maY);
-                return true;
-            }
-            if (hitCdBar(mouseX, mouseY)) {
-                selected = dragging = DRAG_CD;
-                beginDrag(mouseX, mouseY, cdX, cdY);
-                return true;
-            }
-            if (hitSpellbook(mouseX, mouseY)) {
-                selected = dragging = DRAG_SPELLBOOK;
-                beginDrag(mouseX, mouseY, sbX, sbY);
-                return true;
-            }
-            if (hitChargeBar(mouseX, mouseY)) {
-                selected = dragging = DRAG_CHARGE;
-                beginDrag(mouseX, mouseY, chX, chY);
+            int hit = hitStability(mouseX, mouseY) ? DRAG_STABILITY
+                    : HudScaling.hit(7,mouseX,mouseY) ? DRAG_ITEM_STORE
+                    : hitMagic(mouseX, mouseY) ? DRAG_MAGIC
+                    : hitChargeBar(mouseX, mouseY) ? DRAG_CHARGE
+                    : hitSpellbook(mouseX, mouseY) ? DRAG_SPELLBOOK
+                    : hitCdBar(mouseX, mouseY) ? DRAG_CD
+                    : hitBar(mouseX, mouseY, true) ? DRAG_MANA
+                    : hitBar(mouseX, mouseY, false) ? DRAG_INSTINCT : DRAG_NONE;
+            if (hit != DRAG_NONE) {
+                selected = dragging = hit;
+                int x = switch (hit) { case DRAG_STABILITY -> stX; case DRAG_ITEM_STORE -> itX; case DRAG_MAGIC -> mgX; case DRAG_CHARGE -> chX; case DRAG_SPELLBOOK -> sbX; case DRAG_CD -> cdX; case DRAG_MANA -> maX; default -> inX; };
+                int y = switch (hit) { case DRAG_STABILITY -> stY; case DRAG_ITEM_STORE -> itY; case DRAG_MAGIC -> mgY; case DRAG_CHARGE -> chY; case DRAG_SPELLBOOK -> sbY; case DRAG_CD -> cdY; case DRAG_MANA -> maY; default -> inY; };
+                beginDrag(mouseX, mouseY, x, y);
+                clearAndInit();
                 return true;
             }
         }
-        boolean handled = super.mouseClicked(mouseX, mouseY, button);
-        // 点在空白（非控件、非条）→ 取消选中
-        if (!handled && button == 0) {
+        // 点击画布空白时同时撤下控件，隐藏调整框但保留已编辑的工作值。
+        if (button == 0 && selected != DRAG_NONE) {
             selected = DRAG_NONE;
+            dragging = DRAG_NONE;
+            guideVX = guideHY = null;
+            clearAndInit();
         }
-        return handled;
+        return button == 0;
     }
 
     private void beginDrag(double mx, double my, int offX, int offY) {
-        if (dragging == DRAG_CD) {
-            var position = cdBarPos();
-            var anchor = UIPositionUtils.getCorrectPosition(cdType, 0, 0);
-            offX = position.getLeft() - anchor.getLeft();
-            offY = position.getRight() - anchor.getRight();
-        } else if (dragging == DRAG_CHARGE) {
-            var position = chargeBarPos();
-            var anchor = UIPositionUtils.getCorrectPosition(chType, 0, 0);
-            offX = position.getLeft() - anchor.getLeft();
-            offY = position.getRight() - anchor.getRight();
-        }
-        dragStartMouseX = mx;
-        dragStartMouseY = my;
-        dragStartOffX = offX;
-        dragStartOffY = offY;
+        dragStartMouseX=mx;dragStartMouseY=my;
+        var b=HudScaling.bounds(dragSection());dragBoxX=b.x();dragBoxY=b.y();
+        dragStartOffX=offX;dragStartOffY=offY;
     }
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-        if (dragging != DRAG_NONE) {
-            if (dragging == DRAG_SPELLBOOK || dragging == DRAG_CHARGE) {
-                boolean charge = dragging == DRAG_CHARGE;
-                int curType = charge ? chType : sbType;
-                int dx = (int) Math.round(mouseX - dragStartMouseX);
-                int dy = (int) Math.round(mouseY - dragStartMouseY);
-                Pair<Integer, Integer> a = UIPositionUtils.getCorrectPosition(curType, 0, 0);
-                int scrX = a.getLeft() + dragStartOffX + dx;
-                int scrY = a.getRight() + dragStartOffY + dy;
-                guideVX = null;
-                guideHY = null;
-                if (!hasShiftDown()) {
-                    scrX = Math.round(scrX / (float) GRID) * GRID;
-                    scrY = Math.round(scrY / (float) GRID) * GRID;
-                }
-                int barW = charge ? CH_W : SB_W;
-                int barH = charge ? CH_H : SB_H;
-                scrX = clampScreenX(scrX, barW);
-                scrY = clampScreenY(scrY, barH);
-                if (charge) {
-                    // 偏移语义与渲染器一致（CD 条同式）：左缘贴锚点；贴右侧时镜像换算（拖拽 x 即面板左上角 x）
-                    chX = chRight ? clampOffset(width - scrX - CH_W - a.getLeft())
-                            : clampOffset(scrX - a.getLeft());
-                    chY = clampOffset(scrY - a.getRight());
-                } else {
-                    sbX = clampOffset(scrX - a.getLeft());
-                    sbY = clampOffset(scrY - a.getRight());
-                }
-                syncAllControls();
-                applyToConfig();
-                return true;
-            }
-            boolean mana = dragging == DRAG_MANA;
-            boolean cd = dragging == DRAG_CD;
-            boolean cdLike = cd;
-            int curType = cdLike ? cdType : (mana ? maType : inType);
-            int dx = (int) Math.round(mouseX - dragStartMouseX);
-            int dy = (int) Math.round(mouseY - dragStartMouseY);
-            // 锚点屏幕坐标（offset=0 时）
-            Pair<Integer, Integer> anchor = UIPositionUtils.getCorrectPosition(curType, 0, 0);
-            int scrX = anchor.getLeft() + dragStartOffX + dx;
-            int scrY = anchor.getRight() + dragStartOffY + dy;
-            guideVX = null;
-            guideHY = null;
-            if (!hasShiftDown()) {
-                // 默认：对齐吸附（屏幕中线 / 边缘 / 另一条），失败则轻微网格吸附；按住 Shift 则完全自由
-                int[] sx = snapAxis(scrX, mana, cdLike, true);
-                scrX = sx[0];
-                if (sx[1] != Integer.MIN_VALUE) guideVX = sx[1];
-                int[] sy = snapAxis(scrY, mana, cdLike, false);
-                scrY = sy[0];
-                if (sy[1] != Integer.MIN_VALUE) guideHY = sy[1];
-            }
-            // 安全边界：条至少有一部分留在屏幕内
-            int barW = cdLike ? CD_W : BAR_W;
-            int barH = cdLike ? SkillCooldownBarRenderer.PANEL_HEIGHT : BAR_H;
-            scrX = cdLike ? Math.max(0, Math.min(Math.max(0, width - barW), scrX)) : clampScreenX(scrX, barW);
-            scrY = clampScreenY(scrY, barH);
-            int nx = clampOffset(scrX - anchor.getLeft());
-            int ny = clampOffset(scrY - anchor.getRight());
-            if (cd) { cdX = cdRight ? clampOffset(width - scrX - CD_W - anchor.getLeft()) : nx; cdY = ny; }
-            else if (mana) { maX = nx; maY = ny; }
-            else { inX = nx; inY = ny; }
-            syncAllControls();
-            applyToConfig();
-            return true;
-        }
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+        if(dragging==DRAG_NONE)return super.mouseDragged(mouseX,mouseY,button,deltaX,deltaY);
+        int section=dragSection();var bounds=HudScaling.bounds(section);
+        int x=dragBoxX+(int)Math.round(mouseX-dragStartMouseX),y=dragBoxY+(int)Math.round(mouseY-dragStartMouseY);
+        guideVX=guideHY=null;
+        if(!hasShiftDown()){x=snapScaled(x,bounds.width(),width,true,section);y=snapScaled(y,bounds.height(),height,false,section);}
+        x=Math.max(0,Math.min(x,width-bounds.width()));y=Math.max(0,Math.min(y,height-bounds.height()));
+        int[] offsets=HudScaling.offsets(section,x,y);int nx=clampOffset(offsets[0]),ny=clampOffset(offsets[1]);
+        switch(section){case 0->{inX=nx;inY=ny;}case 1->{maX=nx;maY=ny;}case 2->{cdX=nx;cdY=ny;}case 3->{sbX=nx;sbY=ny;}case 4->{chX=nx;chY=ny;}case 5->{mgX=nx;mgY=ny;}case 7->{itX=nx;itY=ny;}case 6->{stX=nx;stY=ny;}}
+        onWorkingChanged();return true;
     }
 
     @Override
@@ -714,6 +769,7 @@ public class BarPositionEditorScreen extends Screen {
             dragging = DRAG_NONE;
             guideVX = null;
             guideHY = null;
+            clearAndInit();
             return true;
         }
         return super.mouseReleased(mouseX, mouseY, button);
@@ -722,6 +778,7 @@ public class BarPositionEditorScreen extends Screen {
     // 方向键微调选中的条（未聚焦文本框时）；Shift 大步
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (exitMenuOpen) return super.keyPressed(keyCode, scanCode, modifiers);
         if (selected != DRAG_NONE && !(getFocused() instanceof TextFieldWidget)) {
             int step = hasShiftDown() ? 10 : 1;
             int dx = 0, dy = 0;
@@ -732,7 +789,10 @@ public class BarPositionEditorScreen extends Screen {
                 case GLFW.GLFW_KEY_DOWN -> dy = step;
                 default -> { return super.keyPressed(keyCode, scanCode, modifiers); }
             }
-            if (selected == DRAG_SPELLBOOK) { sbX = clampOffset(sbX + dx); sbY = clampOffset(sbY + dy); }
+            if (selected == DRAG_STABILITY) { stX = clampOffset(stX + dx); stY = clampOffset(stY + dy); }
+            else if (selected == DRAG_ITEM_STORE) { itX = clampOffset(itX + dx); itY = clampOffset(itY + dy); }
+            else if (selected == DRAG_MAGIC) { mgX = clampOffset(mgX + dx); mgY = clampOffset(mgY + dy); }
+            else if (selected == DRAG_SPELLBOOK) { sbX = clampOffset(sbX + dx); sbY = clampOffset(sbY + dy); }
             else if (selected == DRAG_CHARGE) { chX = clampOffset(chX + (chRight ? -dx : dx)); chY = clampOffset(chY + dy); }
             else if (selected == DRAG_CD) { cdX = clampOffset(cdX + (cdRight ? -dx : dx)); cdY = clampOffset(cdY + dy); }
             else if (selected == DRAG_MANA) { maX = clampOffset(maX + dx); maY = clampOffset(maY + dy); }
@@ -805,19 +865,12 @@ public class BarPositionEditorScreen extends Screen {
 
     /** 判断鼠标是否落在本能/能量条预览的热区（比条本体略大，便于点选）。 */
     private boolean hitBar(double mouseX, double mouseY, boolean mana) {
-        Pair<Integer, Integer> pos = barPos(mana);
-        int x = pos.getLeft();
-        int y = pos.getRight();
-        return mouseX >= x - 2 && mouseX <= x + BAR_W + 2 && mouseY >= y - 3 && mouseY <= y + BAR_H + 3;
+        return HudScaling.hit(mana?1:0,mouseX,mouseY);
     }
 
     /** 判断鼠标是否落在 CD 条预览的热区。 */
     private boolean hitCdBar(double mouseX, double mouseY) {
-        Pair<Integer, Integer> pos = cdBarPos();
-        int x = pos.getLeft();
-        int y = pos.getRight();
-        return mouseX >= x - 2 && mouseX <= x + CD_W + 2
-            && mouseY >= y - 2 && mouseY <= y + SkillCooldownBarRenderer.PANEL_HEIGHT + 2;
+        return HudScaling.hit(2,mouseX,mouseY);
     }
 
     /** 蓄力条屏幕坐标（与 SpellCastHud 同式：左缘贴锚点 + clamp 防出屏；贴右侧时镜像换算）。 */
@@ -831,11 +884,7 @@ public class BarPositionEditorScreen extends Screen {
 
     /** 判断鼠标是否落在蓄力条预览的热区。 */
     private boolean hitChargeBar(double mouseX, double mouseY) {
-        Pair<Integer, Integer> pos = chargeBarPos();
-        int x = pos.getLeft();
-        int y = pos.getRight();
-        return mouseX >= x - 2 && mouseX <= x + CH_W + 2
-            && mouseY >= y - 2 && mouseY <= y + CH_H + 2;
+        return HudScaling.hit(4,mouseX,mouseY);
     }
 
     private Pair<Integer, Integer> barPos(boolean mana) {
@@ -848,36 +897,51 @@ public class BarPositionEditorScreen extends Screen {
     /** CD 条（主技能左侧）屏幕坐标。 */
     private Pair<Integer, Integer> cdBarPos() {
         var layout = cdLayout();
-        return new Pair<>(layout.primaryX(), layout.primaryY());
+        var extent = net.jackcooper.shapeShifterCurseAddon.client.hud.SkillHudLayout.bounds(
+                SkillCooldownBarRenderer.currentExtraSkillCount(), cdRight);
+        return new Pair<>(layout.primaryX() + extent.x(), layout.primaryY() + extent.y());
     }
 
     private SkillCooldownBarRenderer.Layout cdLayout() {
         var anchor = UIPositionUtils.getCorrectPosition(cdType, 0, 0);
         return SkillCooldownBarRenderer.panelLayout(anchor.getLeft() + cdX, anchor.getRight() + cdY,
-                cdRight, width, height);
+                cdRight, width, height, SkillCooldownBarRenderer.currentExtraSkillCount());
     }
 
     // ====== 渲染 ======
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.world != null && mc.player != null) {
-            // 世界已由游戏主循环实时渲染到画面；这里叠加真实完整 HUD（含真实的能量条 / 本能条）
-            if (!mc.options.hudHidden) {
-                try {
-                    mc.inGameHud.render(ctx, MinecraftClient.getInstance().getRenderTickCounter());
-                } catch (Exception ignored) {
-                    drawHudReference(ctx);
-                }
-            }
-        } else {
+        if (mc.world == null || mc.player == null) {
             // 主菜单等无世界场景：暗背景 + HUD 参照兑底
-            this.renderBackground(ctx, mouseX, mouseY,  delta);
+            this.renderBackground(ctx);
             drawHudReference(ctx);
         }
 
-        // 控制面板半透明底（够暗以保证控件可读）
-        drawControlPanelBackground(ctx);
+        // 能量 / 本能条 / CD 条可拖拽手柄（半透明示意 + 边框 + 标签），确保任何形态都能看到并拖拽
+        drawBarHandle(ctx, mouseX, mouseY, false);
+        drawBarHandle(ctx, mouseX, mouseY, true);
+        drawCdBarHandle(ctx, mouseX, mouseY);
+        drawSpellbookHandle(ctx, mouseX, mouseY);
+        drawChargeBarHandle(ctx, mouseX, mouseY);
+
+        drawMagicHandle(ctx, mouseX, mouseY);
+        drawItemStoreHandle(ctx, mouseX, mouseY);
+        drawStabilityHandle(ctx, mouseX, mouseY);
+
+        if (exitMenuOpen) {
+            ctx.fill(0, 0, width, height, 0x99000000);
+            int buttonW = Math.min(200, width - 48), x = (width - buttonW) / 2;
+            int y = height / 2 - 62;
+            ctx.fill(x - 10, y, x + buttonW + 10, y + 110, 0xEE202020);
+            ctx.drawBorder(x - 10, y, buttonW + 20, 110, 0xFF777777);
+            ctx.drawCenteredTextWithShadow(textRenderer, Text.translatable("text.ssc_addon.bar_editor.exit.title"), width / 2, y + 12, 0xFFFFFF);
+            super.render(ctx, mouseX, mouseY, delta);
+            return;
+        }
+
+        // 未选中时不绘制调整框，也不存在中间输入控件。
+        if (selected != DRAG_NONE) drawControlPanelBackground(ctx);
 
         // 控件（滑条 / 数值框 / 按钮）
         super.render(ctx, mouseX, mouseY, delta);
@@ -888,27 +952,64 @@ public class BarPositionEditorScreen extends Screen {
             if (guideHY != null) ctx.fill(0, guideHY, this.width, guideHY + 1, 0x88FFEE00);
         }
 
-        // 能量 / 本能条 / CD 条可拖拽手柄（半透明示意 + 边框 + 标签），确保任何形态都能看到并拖拽
-        drawBarHandle(ctx, mouseX, mouseY, false);
-        drawBarHandle(ctx, mouseX, mouseY, true);
-        drawCdBarHandle(ctx, mouseX, mouseY);
-        drawSpellbookHandle(ctx, mouseX, mouseY);
-        drawChargeBarHandle(ctx, mouseX, mouseY);
-
         // 标题 + 提示
         ctx.drawCenteredTextWithShadow(this.textRenderer, this.title, width / 2, 12, 0xFFFFFF);
-        ctx.drawCenteredTextWithShadow(this.textRenderer,
-                Text.translatable("text.ssc_addon.bar_editor.hint"), width / 2, 26, 0xFFAAAAAA);
-        // 滚动指示条（右缘）：滑块位置随 scrollOffset 移动，提示还有未显示区块
-        int trackTop = scrollHintY - 4;
-        int trackBottom = panelBottom - 20;
-        if (trackBottom > trackTop + 8) {
-            ctx.fill(panelRight - 4, trackTop, panelRight - 2, trackBottom, 0x66000000);
-            int thumbH = Math.max(8, (trackBottom - trackTop) * VISIBLE_SECTIONS / SECTION_COUNT);
-            int travel = trackBottom - trackTop - thumbH;
-            int thumbY = trackTop + travel * scrollOffset / Math.max(1, scrollHintMax);
-            ctx.fill(panelRight - 4, thumbY, panelRight - 2, thumbY + thumbH, 0xFFAAAAAA);
+        int hintY = 26;
+        for (var line : textRenderer.wrapLines(Text.translatable("text.ssc_addon.bar_editor.select_hint"), width - 56)) {
+            ctx.drawTextWithShadow(textRenderer, line, (width - textRenderer.getWidth(line)) / 2, hintY, 0xFFAAAAAA);
+            hintY += 10;
         }
+    }
+
+    private Pair<Integer, Integer> stabilityPos() {
+        int[] pos = NeoStabilityBar.position(stType, stX, stY, width, height);
+        return new Pair<>(pos[0], pos[1]);
+    }
+
+    private boolean hitStability(double x, double y) {
+        return HudScaling.hit(6,x,y);
+    }
+
+    private int[] selectedBounds() {
+        int section=selectedSection();if(section<0)return null;var b=HudScaling.bounds(section);
+        return new int[]{b.x(),b.y(),b.width(),b.height()};
+    }
+
+    private void drawStabilityHandleUnscaled(DrawContext ctx, int mouseX, int mouseY) {
+        var p = stabilityPos(); int x = p.getLeft(), y = p.getRight();
+        var n = net.jackcooper.shapeShifterCurseAddon.client.NeoClient.hud;
+        if (!n.contains("S")) {
+            n = new net.minecraft.nbt.NbtCompound(); n.putDouble("C",70); n.putDouble("S",80); n.putDouble("Q",25); n.putInt("Age",-1); n.putInt("Recovery",40); n.putBoolean("HasSpell",true);
+        }
+        NeoStabilityBar.draw(ctx, n, x, y);
+        int border = dragging == DRAG_STABILITY ? 0xFFFFEE00 : selected == DRAG_STABILITY ? 0xFF00FF88 : hitStability(mouseX,mouseY) ? 0xFFFFFFAA : 0xFF536169;
+        ctx.drawBorder(x - 1, y - 1, NeoStabilityBar.WIDTH + 2, NeoStabilityBar.HEIGHT + 2, border);
+        Text label = Text.translatable("text.ssc_addon.bar_editor.stability");
+        if (!shown[6]) label = label.copy().append(" (").append(visibilityText(6)).append(")");
+        ctx.drawTextWithShadow(textRenderer, label, x, y - 11, 0xFF7CD4E5);
+    }
+
+    private Pair<Integer, Integer> magicPos() {
+        return UIPositionUtils.getCorrectPosition(mgType, mgX, mgY);
+    }
+
+    private boolean hitMagic(double mx, double my) {
+        return HudScaling.hit(5,mx,my);
+    }
+
+    private void drawMagicHandleUnscaled(DrawContext ctx, int mouseX, int mouseY) {
+        var p = magicPos();
+        int ax = p.getLeft(), y = p.getRight(), x = ax + MG_ORIGIN_DX;
+        ctx.fill(ax + 6, y + 4, ax + 22, y + 20, 0x8050C8EF);
+        ctx.fill(ax + 42, y + 4, ax + 58, y + 20, 0x8050C8EF);
+        ctx.fill(ax + 20, y, ax + 44, y + 24, 0xA050C8EF);
+        int color = dragging == DRAG_MAGIC ? 0xFFFFEE00 : selected == DRAG_MAGIC ? 0xFF00FF88
+                : hitMagic(mouseX, mouseY) ? 0xFFFFFFAA : 0xFF000000;
+        ctx.drawBorder(x - 1, y - 1, MG_W + 2, MG_H + 2, color);
+        Text label = Text.translatable("text.ssc_addon.bar_editor.ssc_magic");
+        if (!shown[5]) label = label.copy().append(" (").append(visibilityText(5)).append(")");
+        ctx.drawTextWithShadow(textRenderer, label, x, y - 11, 0xFF50C8EF);
+        if (selected == DRAG_MAGIC) ctx.drawTextWithShadow(textRenderer, Text.literal("(" + mgX + ", " + mgY + ")"), x, y + MG_H + 2, 0xFFFFFFFF);
     }
 
     private void drawControlPanelBackground(DrawContext ctx) {
@@ -920,7 +1021,7 @@ public class BarPositionEditorScreen extends Screen {
      * 能量 / 本能条的可拖拽手柄：半透明示意填充 + 边框 + 标签。
      * 真实 HUD 已把当前形态有的条画出；手柄叠在其上作为拖拽锚点，即便当前形态不显示某条也能看到位置。
      */
-    private void drawBarHandle(DrawContext ctx, int mouseX, int mouseY, boolean mana) {
+    private void drawBarHandleUnscaled(DrawContext ctx, int mouseX, int mouseY, boolean mana) {
         Pair<Integer, Integer> pos = barPos(mana);
         int x = pos.getLeft();
         int y = pos.getRight();
@@ -948,23 +1049,25 @@ public class BarPositionEditorScreen extends Screen {
         }
     }
 
-    private void drawCdBarHandle(DrawContext ctx, int mouseX, int mouseY) {
+    private void drawCdBarHandleUnscaled(DrawContext ctx, int mouseX, int mouseY) {
         Pair<Integer, Integer> pos = cdBarPos();
         int x = pos.getLeft();
         int y = pos.getRight();
-        int columnHeight = SkillCooldownBarRenderer.PANEL_HEIGHT;
+        var extent = net.jackcooper.shapeShifterCurseAddon.client.hud.SkillHudLayout.bounds(
+                SkillCooldownBarRenderer.currentExtraSkillCount(), cdRight);
+        int columnHeight = extent.height(), columnWidth = extent.width();
         if (client == null || client.world == null || client.player == null) {
             SkillCooldownBarRenderer.drawPanel(ctx, x, y, cdRight);
         }
         // 主条半透明绿色示意
-        ctx.fill(x, y, x + CD_W, y + columnHeight, 0x1800FF00);
+        ctx.fill(x, y, x + columnWidth, y + columnHeight, 0x1800FF00);
         boolean hovered = hitCdBar(mouseX, mouseY);
         boolean active = (dragging == DRAG_CD);
         boolean sel = (selected == DRAG_CD);
         int border = active ? 0xFFFFEE00 : (sel ? 0xFF00FF88 : (hovered ? 0xFFFFFFAA : 0xFF000000));
-        ctx.drawBorder(x - 1, y - 1, CD_W + 2, columnHeight + 2, border);
+        ctx.drawBorder(x - 1, y - 1, columnWidth + 2, columnHeight + 2, border);
         Text label = Text.translatable("text.ssc_addon.bar_editor.cd_panel");
-        if (hovered && !active) ctx.drawTooltip(this.textRenderer, label, mouseX, mouseY);
+        if (hovered && !active) HudScaling.tooltip(ctx,this.textRenderer, label, mouseX, mouseY);
         // 选中/拖拽时显示主条偏移坐标
         if (sel || active) {
             ctx.drawTextWithShadow(this.textRenderer, Text.literal("(" + cdX + ", " + cdY + ")"),
@@ -974,28 +1077,22 @@ public class BarPositionEditorScreen extends Screen {
 
     /** 月尘魔法书 HUD 整体锚点屏幕坐标（= 单元逻辑原点 baseX/baseY）。 */
     private Pair<Integer, Integer> spellbookPos() {
-        return UIPositionUtils.getCorrectPosition(sbType, sbX, sbY);
+        Pair<Integer, Integer> pos = UIPositionUtils.getCorrectPosition(sbType, sbX, sbY);
+        return new Pair<>(SpellbookHudRenderer.clampX(pos.getLeft(), width),
+                SpellbookHudRenderer.clampY(pos.getRight(), height));
     }
 
     /** 判断鼠标是否落在月尘魔法书 HUD 预览包围盒热区。 */
     private boolean hitSpellbook(double mouseX, double mouseY) {
-        Pair<Integer, Integer> pos = spellbookPos();
-        int x = pos.getLeft() + SB_ORIGIN_DX;
-        int y = pos.getRight() + SB_ORIGIN_DY;
-        return mouseX >= x - 2 && mouseX <= x + SB_W + 2 && mouseY >= y - 3 && mouseY <= y + SB_H + 3;
+        return HudScaling.hit(3,mouseX,mouseY);
     }
 
-    /** 月尘魔法书 HUD 整体可拖拽手柄：包围盒 + 内部法力条/三槽示意 + 边框 + 标签。 */
-    private void drawSpellbookHandle(DrawContext ctx, int mouseX, int mouseY) {
+    /** 三槽实图与名称共用拖动区域，稳定度条单独调整。 */
+    private void drawSpellbookHandleUnscaled(DrawContext ctx, int mouseX, int mouseY) {
         Pair<Integer, Integer> pos = spellbookPos();
         int ax = pos.getLeft(), ay = pos.getRight();       // 锚点(baseX,baseY)
         int x = ax + SB_ORIGIN_DX, y = ay + SB_ORIGIN_DY;  // 包围盒左上
-        ctx.fill(x, y, x + SB_W, y + SB_H, 0x6060308A);
-        // 内部示意：法力条 + 三槽（与真实 HUD 布局一致）
-        ctx.fill(ax - 7, ay - 14, ax - 7 + 76, ay - 14 + 10, 0x80C83C9E);
-        ctx.fill(ax - 1, ay + 2, ax - 1 + 18, ay + 2 + 18, 0x80CDAAFF);
-        ctx.fill(ax + 19, ay - 1, ax + 19 + 24, ay - 1 + 24, 0x80CDAAFF);
-        ctx.fill(ax + 45, ay + 2, ax + 45 + 18, ay + 2 + 18, 0x80CDAAFF);
+        SpellbookHudRenderer.drawPreview(ctx, ax, ay);
         boolean hovered = hitSpellbook(mouseX, mouseY);
         boolean active = (dragging == DRAG_SPELLBOOK);
         boolean sel = (selected == DRAG_SPELLBOOK);
@@ -1010,7 +1107,7 @@ public class BarPositionEditorScreen extends Screen {
     }
 
     /** 法术蓄力条可拖拽手柄：真实贴图示意 + 边框 + 标签（施法时才会弹出，编辑器常驻显示位置）。 */
-    private void drawChargeBarHandle(DrawContext ctx, int mouseX, int mouseY) {
+    private void drawChargeBarHandleUnscaled(DrawContext ctx, int mouseX, int mouseY) {
         Pair<Integer, Integer> pos = chargeBarPos();
         int x = pos.getLeft();
         int y = pos.getRight();
@@ -1022,7 +1119,7 @@ public class BarPositionEditorScreen extends Screen {
         int border = active ? 0xFFFFEE00 : (sel ? 0xFF00FF88 : (hovered ? 0xFFFFFFAA : 0xFF000000));
         ctx.drawBorder(x - 1, y - 1, CH_W + 2, CH_H + 2, border);
         Text label = Text.translatable("text.ssc_addon.bar_editor.charge");
-        if (hovered && !active) ctx.drawTooltip(this.textRenderer, label, mouseX, mouseY);
+        if (hovered && !active) HudScaling.tooltip(ctx,this.textRenderer, label, mouseX, mouseY);
         if (sel || active) {
             ctx.drawTextWithShadow(this.textRenderer, Text.literal("(" + chX + ", " + chY + ")"),
                     x, y + CH_H + 2, 0xFFFFFFFF);
@@ -1067,7 +1164,8 @@ public class BarPositionEditorScreen extends Screen {
             if (!"me.shedaniel.clothconfig2.gui.ClothConfigScreen".equals(screen.getClass().getName())) return;
             Text title = screen.getTitle();
             if (title == null || !(title.getContent() instanceof TranslatableTextContent ttc)) return;
-            if (!"text.autoconfig.shape-shifter-curse-client.title".equals(ttc.getKey())) return;
+            if (!"text.autoconfig.shape-shifter-curse-client.title".equals(ttc.getKey())
+                    && !"text.autoconfig.ssc_addon_client.title".equals(ttc.getKey())) return;
             final int btnW = 130;
             ButtonWidget btn = ButtonWidget.builder(
                             Text.translatable("text.ssc_addon.bar_editor.open"),
@@ -1110,9 +1208,69 @@ public class BarPositionEditorScreen extends Screen {
             onChange.accept(getIntValue());
         }
     }
+    private void drawHudPreview(DrawContext ctx,int section,Runnable preview) {
+        if(shown[section]) {
+            HudScaling.render(ctx,section,preview);
+            return;
+        }
+        var box=HudScaling.bounds(section);
+        ctx.drawBorder(box.x(),box.y(),box.width(),box.height(),0x66718088);
+        Text label=Text.literal(sectionName(section)).append(" (").append(visibilityText(section)).append(")");
+        ctx.drawTextWithShadow(textRenderer,label,box.x(),Math.max(0,box.y()-11),0xFF86959D);
+    }
 
-    @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
-        // No blur — book texture serves as the background
+    private void drawBarHandle(DrawContext ctx,int mouseX,int mouseY, boolean mana) {
+        drawHudPreview(ctx,mana?1:0,()->drawBarHandleUnscaled(ctx,mouseX,mouseY,mana));
+    }
+    private void drawCdBarHandle(DrawContext ctx,int mouseX,int mouseY) {
+        drawHudPreview(ctx,2,()->drawCdBarHandleUnscaled(ctx,mouseX,mouseY));
+    }
+    private void drawSpellbookHandle(DrawContext ctx,int mouseX,int mouseY) {
+        drawHudPreview(ctx,3,()->drawSpellbookHandleUnscaled(ctx,mouseX,mouseY));
+    }
+    private void drawChargeBarHandle(DrawContext ctx,int mouseX,int mouseY) {
+        drawHudPreview(ctx,4,()->drawChargeBarHandleUnscaled(ctx,mouseX,mouseY));
+    }
+    private void drawMagicHandle(DrawContext ctx,int mouseX,int mouseY) {
+        drawHudPreview(ctx,5,()->drawMagicHandleUnscaled(ctx,mouseX,mouseY));
+    }
+    private void drawStabilityHandle(DrawContext ctx,int mouseX,int mouseY) {
+        drawHudPreview(ctx,6,()->drawStabilityHandleUnscaled(ctx,mouseX,mouseY));
+    }
+
+
+    private void drawItemStoreHandle(DrawContext ctx,int mouseX,int mouseY) {
+        drawHudPreview(ctx,7,()->{
+            var b=HudScaling.raw(7);
+            for(int y=0;y<b.height()/20;y++)for(int x=0;x<b.width()/20;x++)
+                ctx.drawTexture(VANILLA_WIDGETS,b.x()+x*20,b.y()+y*20,24,22,29,24);
+            int color=selected==DRAG_ITEM_STORE?0xFF00FF88:HudScaling.hit(7,mouseX,mouseY)?0xFFFFFFAA:0xFF536169;
+            ctx.drawBorder(b.x()-1,b.y()-1,b.width()+2,b.height()+2,color);
+            Text label=Text.translatable("text.ssc_addon.bar_editor.item_store");
+            if(!shown[7])label=label.copy().append(" (").append(visibilityText(7)).append(")");
+            ctx.drawTextWithShadow(textRenderer,label,b.x(),b.y()-11,0xFF50C8EF);
+        });
+    }
+
+    private class ScaleSlider extends SliderWidget {
+        private final int section;
+        ScaleSlider(int x,int y,int w,int h,int section) {
+            super(x,y,w,h,Text.empty(),(scales[section]-50)/150.0);this.section=section;updateMessage();
+        }
+        int percent(){return (int)Math.round(50+value*150);}
+        void setPercent(int p){value=(p-50)/150.0;updateMessage();}
+        @Override protected void updateMessage(){setMessage(Text.translatable("text.ssc_addon.bar_editor.scale",percent()));}
+        @Override protected void applyValue(){if(!suppressCallbacks){scales[section]=percent();onWorkingChanged();}}
+    }
+    private int dragBoxX,dragBoxY;
+    private int dragSection(){return switch(dragging){case DRAG_INSTINCT->0;case DRAG_MANA->1;case DRAG_CD->2;case DRAG_SPELLBOOK->3;case DRAG_CHARGE->4;case DRAG_MAGIC->5;case DRAG_ITEM_STORE->7;case DRAG_STABILITY->6; default->-1;};}
+    private int snapScaled(int value,int extent,int screen,boolean xAxis,int section){
+        int best=value,distance=SNAP_DIST+1,guide=Integer.MIN_VALUE;
+        java.util.List<int[]> candidates=new java.util.ArrayList<>();
+        candidates.add(new int[]{0,0});candidates.add(new int[]{screen-extent,screen});candidates.add(new int[]{(screen-extent)/2,screen/2});
+        for(int i=0;i<scales.length;i++)if(i!=section){var b=HudScaling.bounds(i);int p=xAxis?b.x():b.y(),n=xAxis?b.width():b.height();candidates.add(new int[]{p,p});candidates.add(new int[]{p+n-extent,p+n});candidates.add(new int[]{p+(n-extent)/2,p+n/2});}
+        for(int[] c:candidates)if(Math.abs(value-c[0])<distance){distance=Math.abs(value-c[0]);best=c[0];guide=c[1];}
+        if(distance<=SNAP_DIST){if(xAxis)guideVX=guide;else guideHY=guide;return best;}
+        return Math.round(value/(float)GRID)*GRID;
     }
 }

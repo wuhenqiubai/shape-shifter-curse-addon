@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
@@ -10,7 +11,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.MinecraftServer;
@@ -20,8 +20,8 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
-import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
@@ -42,7 +42,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * 同一时间每个契灵玩家只能持有 1 个标记；上一个目标的副作用立刻清除。
  *
- * 颜色高亮：通过 S2C 同步包 + my_addon:mancianima_mark_color 条件 + 三个 entity_glow power 实现，
+ * 颜色高亮：通过 S2C 同步包 + ssc_addon:mancianima_mark_color 条件 + 三个 entity_glow power 实现，
  * 仅契灵本人客户端可见，不污染原版 GLOWING / scoreboard team。
  *
  * 红色标记锁定 15 秒：每个被红色标记过的目标，15 秒内不能被同一玩家再次红色标记。
@@ -60,8 +60,13 @@ public final class MancianimaMarkManager {
 	/** 阶段升级冷却：黄标→升红、红标→引爆都至少需要等待 3s */
 	public static final int STAGE_GATE_TICKS = 60;            // 3s
 
+	/** 阶段升级冷却（运行时快照读取，供 MancianimaPrimary 等服务端类共用；HUD 客户端仍读常量） */
+	public static int stageGateTicks() {
+		return BAL.i("stage_gate_ticks", STAGE_GATE_TICKS);
+	}
+
 	/** S2C 包：将本地玩家持有的标记同步到客户端，用于 entity_glow */
-	public static final Identifier PACKET_MARK_SYNC = Identifier.of("ssc_addon", "mancianima_mark_sync");
+	public static final Identifier PACKET_MARK_SYNC = new Identifier("ssc_addon", "mancianima_mark_sync");
 
 	public static final class Mark {
 		public final UUID targetUuid;
@@ -99,7 +104,10 @@ public final class MancianimaMarkManager {
 	public static final double UPGRADE_FOX_MANA_REGEN_AMOUNT = 1.0;
 	/** 进化使魔 mana 回复暂停计时器资源 id（常量复用，避免每 tick 现场构造 Identifier） */
 	private static final Identifier UPGRADE_FOX_MANA_REGEN_PAUSE_TIMER =
-			Identifier.of("my_addon", "form_upgrade_familiar_fox_mana_regen_pause_pause_timer");
+			new Identifier("ssc_addon", "form_upgrade_familiar_fox_mana_regen_pause_pause_timer");
+
+	// 阶段 5：运行时快照读取（abilities.mancianima_mark；快照未初始化回退默认常量）
+	private static final BalanceReader BAL = new BalanceReader("abilities.mancianima_mark");
 
 	/** 标记战斗发生（伤害进出契灵玩家时调用） */
 	public static void markCombat(UUID playerUuid, long now) {
@@ -111,6 +119,7 @@ public final class MancianimaMarkManager {
 		public final long endTick;
 		/** 1=主要技能真伤段(2s)，2=次要技能瞬移斩杀(1s) */
 		public final int type;
+        public long castId = -1;
 		public ChannelState(UUID target, long endTick, int type) {
 			this.targetUuid = target; this.endTick = endTick; this.type = type;
 		}
@@ -123,7 +132,7 @@ public final class MancianimaMarkManager {
 			LAST_COMBAT.clear(); LAST_REGEN.clear(); LAST_MANA_REGEN.clear();
 		});
 		ServerTickEvents.END_SERVER_TICK.register(MancianimaMarkManager::onTick);
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+		net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup.register((handler, server) -> {
 			UUID id = handler.player.getUuid();
 			clearMark(server, id);
 			CHANNELING.remove(id);
@@ -162,7 +171,7 @@ public final class MancianimaMarkManager {
 		}
 		if (target == null) { MARKS.remove(markerId); DIRTY.add(markerId); return; }
 		long now = ((ServerWorld) marker.getWorld()).getTime();
-		long expire = (old != null && old.targetUuid.equals(target.getUuid())) ? old.expireTick : (now + MARK_DURATION_TICKS);
+		long expire = (old != null && old.targetUuid.equals(target.getUuid())) ? old.expireTick : (now + BAL.i("mark_duration_ticks", MARK_DURATION_TICKS));
 		// 全新 YELLOW 标记 → 重置该 marker+target 的红标重锁 CD（允许立刻升红）
 		boolean isFreshYellow = color == MarkColor.YELLOW
 				&& (old == null || !old.targetUuid.equals(target.getUuid()));
@@ -181,12 +190,12 @@ public final class MancianimaMarkManager {
 		if (m == null || !m.targetUuid.equals(target.getUuid())) return false;
 		if (m.color != MarkColor.ORANGE) return false;
 		long now = ((ServerWorld) marker.getWorld()).getTime();
-		if (now - m.colorSetTick < STAGE_GATE_TICKS) return false;
+		if (now - m.colorSetTick < BAL.i("stage_gate_ticks", STAGE_GATE_TICKS)) return false;
 		if (!canRedRelock(marker.getUuid(), target.getUuid(), now)) return false;
 		m.color = MarkColor.RED;
-		m.expireTick = now + MARK_DURATION_TICKS;
+		m.expireTick = now + BAL.i("mark_duration_ticks", MARK_DURATION_TICKS);
 		m.colorSetTick = now; // 重置阶段计时，红标→引爆需再等 3s
-		RED_LOCKOUT.put(marker.getUuid() + ":" + target.getUuid(), now + RED_RELOCK_COOLDOWN_TICKS);
+		RED_LOCKOUT.put(marker.getUuid() + ":" + target.getUuid(), now + BAL.i("red_relock_cooldown_ticks", RED_RELOCK_COOLDOWN_TICKS));
 		DIRTY.add(marker.getUuid());
 		return true;
 	}
@@ -231,12 +240,13 @@ public final class MancianimaMarkManager {
 
 			double dist = marker.distanceTo(living);
 			MarkColor newColor = m.color;
+			int rangeOrange = BAL.i("range_orange", RANGE_ORANGE);
 			if (m.color == MarkColor.YELLOW) {
-				if (dist <= RANGE_ORANGE) newColor = MarkColor.ORANGE;
+				if (dist <= rangeOrange) newColor = MarkColor.ORANGE;
 			} else if (m.color == MarkColor.ORANGE) {
-				if (dist > RANGE_ORANGE) newColor = MarkColor.YELLOW;
+				if (dist > rangeOrange) newColor = MarkColor.YELLOW;
 			} else { // RED
-				if (dist > RANGE_RED_KEEP) newColor = MarkColor.YELLOW;
+				if (dist > BAL.i("range_red_keep", RANGE_RED_KEEP)) newColor = MarkColor.YELLOW;
 			}
 			if (newColor != m.color) {
 				m.color = newColor;
@@ -247,7 +257,8 @@ public final class MancianimaMarkManager {
 			}
 			// 持续辅助效果：仅 SLOWNESS（颜色高亮由 entity_glow 提供）；带标记者 source 供入梦拦截归因
 			if (now % 20 == 0) {
-				living.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 25, 0, false, false, false), marker);
+				net.jackcooper.shapeShifterCurseAddon.spell.DomainManager.runAttachedEffect(marker, living,
+						() -> living.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 25, 0, false, false, false), marker));
 			}
 		}
 
@@ -263,13 +274,12 @@ public final class MancianimaMarkManager {
 			boolean valid = m != null && m.color == MarkColor.RED && m.targetUuid.equals(cs.targetUuid);
 			Entity tgt = findEntity(server, cs.targetUuid);
 			boolean targetAlive = tgt instanceof LivingEntity le && le.isAlive();
-			if (!valid || !targetAlive) {
+			if (!valid || !targetAlive || net.jackcooper.shapeShifterCurseAddon.spell.DomainManager.blocksTargeting(marker, tgt)) {
 				cit.remove();
 				marker.sendMessage(net.minecraft.text.Text.translatable("message.ssc_addon.mancianima.channel_fail"), true);
 				// 引导中断 = 联动失败：次技能引导（type=2）进入 3.5s 失败 CD；主技能引导（type=1）维持原行为不设 CD
 				if (cs.type == 2) {
-					PowerUtils.setResourceValueAndSync(marker, FormIdentifiers.SP_SECONDARY_CD,
-							MancianimaTeleport.RED_FAIL_CD_TICKS);
+					net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.failed(marker, MancianimaTeleport.SKILL_ID, cs.castId);
 				}
 				continue;
 			}
@@ -309,7 +319,7 @@ public final class MancianimaMarkManager {
 				if (cs.type == 1) {
 					MancianimaPrimary.executeChannelComplete(marker, (LivingEntity) tgt);
 				} else if (cs.type == 2) {
-					MancianimaTeleport.executeRedMarkChannelComplete(marker, (LivingEntity) tgt);
+					MancianimaTeleport.executeRedMarkChannelComplete(marker, (LivingEntity) tgt, cs.castId);
 				}
 			}
 		}
@@ -330,12 +340,13 @@ public final class MancianimaMarkManager {
 			if (form == null) continue;
 			net.minecraft.util.Identifier formId = form.getFormID();
 			if (FormIdentifiers.FAMILIAR_FOX_MANCIANIMA.equals(formId)) {
-				// 抗伤回复：契灵玩家非战斗 5s 后，每 15s 回 1 抗伤
+				// 抗伤回复：15s 内未受到任何伤害后，每 15s 回 1 抗伤（主动攻击敌人不打断计时）
 				UUID id = sp.getUuid();
 				long lastCombat = LAST_COMBAT.getOrDefault(id, 0L);
-				if (now - lastCombat < OUT_OF_COMBAT_TICKS) continue;
+				long resistRegenInterval = BAL.i("resist_regen_interval_ticks", RESIST_REGEN_INTERVAL_TICKS);
+				if (now - lastCombat < resistRegenInterval) continue;
 				long lastRegen = LAST_REGEN.getOrDefault(id, 0L);
-				if (now - lastRegen < RESIST_REGEN_INTERVAL_TICKS) continue;
+				if (now - lastRegen < resistRegenInterval) continue;
 				int cur = PowerUtils.getResourceValue(sp, FormIdentifiers.MANCIANIMA_RESISTANCE);
 				int max = PowerUtils.getResourceMax(sp, FormIdentifiers.MANCIANIMA_RESISTANCE);
 				if (max <= 0) max = 2;
@@ -343,32 +354,31 @@ public final class MancianimaMarkManager {
 				PowerUtils.changeResourceValueAndSync(sp, FormIdentifiers.MANCIANIMA_RESISTANCE, 1);
 				LAST_REGEN.put(id, now);
 			} else if (FormIdentifiers.UPGRADE_FAMILIAR_FOX.equals(formId)) {
-				// 进化使魔脱战 mana 回复：脱战 5s 后每 1s 回 1 点 mana（需已解锁 mana_system 节点）
-				if (UniversalFormationManager.isCharging(sp)) continue;
-				// 仅在已解锁 mana_system 节点时生效（mana 条显示门控一致）
-				if (!net.jackcooper.shapeShifterCurseAddon.evolution.RegEvolutionComponent.EVOLUTION
-						.get(sp).isUnlocked(net.jackcooper.shapeShifterCurseAddon.evolution.FamiliarFoxTree.NODE_MANA)) continue;
+				// 进化使魔脱战 mana 回复：脱战 5s 后每 1s 回 1 点 mana（需 mana_system 当前有效）
+				// 时间门前置：脱战稳态下先被 20t 时间门拦下，免付「进化组件读 +
+				// 天赋生效查询 + 资源扫描」；两道门均为纯读取，调序不改变行为（对照契灵分支顺序）。
 				UUID id = sp.getUuid();
 				long lastCombat = LAST_COMBAT.getOrDefault(id, 0L);
-				if (now - lastCombat < OUT_OF_COMBAT_TICKS) continue;
+				if (now - lastCombat < BAL.i("out_of_combat_ticks", OUT_OF_COMBAT_TICKS)) continue;
+				long lastRegen = LAST_MANA_REGEN.getOrDefault(id, 0L);
+				if (now - lastRegen < BAL.i("upgrade_fox_mana_regen_interval_ticks", UPGRADE_FOX_MANA_REGEN_INTERVAL_TICKS)) continue;
+				if (UniversalFormationManager.isCharging(sp)) continue;
+				// 与 mana 条、JSON power 使用同一生效资格。
+				if (!net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents.isActive(sp, net.jackcooper.shapeShifterCurseAddon.evolution.FamiliarFoxTree.NODE_MANA)) continue;
 				// 消耗 mana 后 5s 内暂停自动回复（regen_pause_timer 资源 > 0 表示在暂停窗口）
-				// 性能：常量复用（原每 tick 每进化使魔现场 Identifier.of，构造含正则校验）
+				// 性能：常量复用（原每 tick 每进化使魔现场 new Identifier，构造含正则校验）
 				int pauseTimer = PowerUtils.getResourceValue(sp, UPGRADE_FOX_MANA_REGEN_PAUSE_TIMER);
 				if (pauseTimer > 0) continue;
-				long lastRegen = LAST_MANA_REGEN.getOrDefault(id, 0L);
-				if (now - lastRegen < UPGRADE_FOX_MANA_REGEN_INTERVAL_TICKS) continue;
 				double curMana = net.onixary.shapeShifterCurseFabric.mana.ManaUtils.getPlayerMana(sp);
 				double maxMana = net.onixary.shapeShifterCurseFabric.mana.ManaUtils.getPlayerMaxMana(sp);
 				if (maxMana <= 0 || curMana >= maxMana) { LAST_MANA_REGEN.put(id, now); continue; }
 				// 灵视节点：mana 自动回复速率 +10%
-				double regenAmount = UPGRADE_FOX_MANA_REGEN_AMOUNT;
-				net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionComponent svComp =
-							net.jackcooper.shapeShifterCurseAddon.evolution.RegEvolutionComponent.EVOLUTION.get(sp);
-				if (svComp.isUnlocked(net.jackcooper.shapeShifterCurseAddon.evolution.FamiliarFoxTree.NODE_SPIRIT_VISION)) {
+				double regenAmount = BAL.d("upgrade_fox_mana_regen_amount", UPGRADE_FOX_MANA_REGEN_AMOUNT);
+				if (net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents.isActive(sp, net.jackcooper.shapeShifterCurseAddon.evolution.FamiliarFoxTree.NODE_SPIRIT_VISION)) {
 					regenAmount *= 1.1;
 				}
 				// 火环节点：mana 自动回复速率 +20%
-				if (svComp.isUnlocked(net.jackcooper.shapeShifterCurseAddon.evolution.FamiliarFoxTree.NODE_FIRE_RING)) {
+				if (net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents.isActive(sp, net.jackcooper.shapeShifterCurseAddon.evolution.FamiliarFoxTree.NODE_FIRE_RING)) {
 					regenAmount *= 1.2;
 				}
 				net.onixary.shapeShifterCurseFabric.mana.ManaUtils.gainPlayerMana(sp, regenAmount);
@@ -411,9 +421,9 @@ public final class MancianimaMarkManager {
 			buf.writeString(colorString(m.color));
 		}
 		buf.writeInt(m == null ? 0 : (int) Math.max(0,
-				STAGE_GATE_TICKS - (player.getWorld().getTime() - m.colorSetTick)));
+				BAL.i("stage_gate_ticks", STAGE_GATE_TICKS) - (player.getWorld().getTime() - m.colorSetTick)));
 		try {
-			ServerPlayNetworking.send(player, new BytePayload(BytePayload.id(PACKET_MARK_SYNC), buf));
+			ServerPlayNetworking.send(player, PACKET_MARK_SYNC, buf);
 		} catch (Exception ignored) {}
 	}
 
@@ -424,13 +434,13 @@ public final class MancianimaMarkManager {
 
 	public static void playSoundToPlayer(ServerPlayerEntity player, SoundEvent sound, float volume, float pitch) {
 		RegistryEntry<SoundEvent> entry = Registries.SOUND_EVENT.getEntry(sound);
-		player.networkHandler.sendPacket(new PlaySoundS2CPacket(
+		player.networkHandler.sendPacket(AddonSoundRange.positionedPacket(
 				entry, SoundCategory.PLAYERS,
 				player.getX(), player.getY(), player.getZ(),
 				volume, pitch, player.getRandom().nextLong()));
 	}
 
 	public static void broadcastSoundAtEntity(ServerWorld world, Entity entity, SoundEvent sound, float volume, float pitch) {
-		world.playSound(null, entity.getX(), entity.getY(), entity.getZ(), sound, SoundCategory.PLAYERS, volume, pitch);
+		AddonSoundRange.play(world, null, entity.getX(), entity.getY(), entity.getZ(), sound, SoundCategory.PLAYERS, volume, pitch);
 	}
 }

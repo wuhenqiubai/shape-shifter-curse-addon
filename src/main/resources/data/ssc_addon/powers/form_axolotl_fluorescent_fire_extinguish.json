@@ -1,0 +1,10 @@
+{
+    "type": "apoli:simple",
+    "condition": {
+        "type": "ssc_addon:skill_disabled",
+        "form": "axolotl",
+        "skill": "fire_extinguish"
+    },
+    "name": "Moisture Extinguish",
+    "description": "After 3 ticks on fire, spend 10 moisture to extinguish yourself. If still burning, retry up to twice at 20-tick intervals."
+}

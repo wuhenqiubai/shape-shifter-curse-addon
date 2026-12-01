@@ -1,0 +1,29 @@
+{
+  "shape-shifter-curse:charm_of_reverse_thermometer_plus": {
+    "accessory_powers": [],
+    "all_form": {
+      "add": [],
+      "remove": []
+    },
+    "forms": {
+      "ssc_addon:snow_fox_frost_spirit": {
+        "add": [
+          "shape-shifter-curse:form_snow_fox_3_charm_of_reverse_thermometer_trinket_plus"
+        ],
+        "remove": [
+          "ssc_addon:form_snow_fox_sp_hot_weakness",
+          "ssc_addon:form_snow_fox_sp_cold_strength"
+        ]
+      },
+      "ssc_addon:snow_fox_frostspine": {
+        "add": [
+          "shape-shifter-curse:form_snow_fox_3_charm_of_reverse_thermometer_trinket_plus"
+        ],
+        "remove": [
+          "shape-shifter-curse:form_snow_fox_3_desert_health",
+          "shape-shifter-curse:form_snow_fox_3_plain_health"
+        ]
+      }
+    }
+  }
+}

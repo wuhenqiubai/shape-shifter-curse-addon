@@ -1,15 +1,14 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
@@ -21,15 +20,14 @@ import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.util.math.Vec3d;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.compat.GoldenSandstormPerks;
 import net.jackcooper.shapeShifterCurseAddon.item.ErosionSandPrismItem;
 import net.jackcooper.shapeShifterCurseAddon.item.WitheredSandRingItem;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
-import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -59,19 +57,21 @@ import java.util.concurrent.ConcurrentHashMap;
 public class GoldenSandstormErosionBrand {
 
 	// ==================== 常量 ====================
-	/** 烙印持续时间（tick），每次叠加刷新 */
+	// 带「默认」注释的常量已登记 balance（scope：abilities.golden_sandstorm_erosion_brand），运行时从快照读取；
+	// 其余（STACK_COOLDOWN* / BURST_DAMAGE_CAP_WITH_RING / PRISM_SPLASH_PERCENT）未登记，保持编译期常量。
+	/** 烙印持续时间（tick），每次叠加刷新。默认；运行时从 balance 快照读取 */
 	private static final int BRAND_DURATION = 200; // 10秒
-	/** 绿色状态持续时间（tick），仅用于视觉标记 */
+	/** 绿色状态持续时间（tick），仅用于视觉标记。默认；运行时从 balance 快照读取 */
 	private static final int GREEN_DURATION = 200; // 10秒
-	/** 爆发后叠层冷却时间（tick），冷却结束后可重新叠层 */
+	/** 爆发后叠层冷却时间（tick），冷却结束后可重新叠层。默认；运行时从 balance 快照读取 */
 	private static final int BRAND_STACK_COOLDOWN = 100; // 5秒
-	/** 最大叠加层数 */
+	/** 最大叠加层数。默认；运行时从 balance 快照读取 */
 	private static final int MAX_STACKS = 3;
-	/** 被动爆发生命百分比伤害 */
+	/** 被动爆发生命百分比伤害。默认；运行时从 balance 快照读取 */
 	private static final float BURST_HP_PERCENT = 0.20f;
-	/** 被动爆发伤害上限 */
+	/** 被动爆发伤害上限。默认；运行时从 balance 快照读取 */
 	private static final float BURST_DAMAGE_CAP = 20.0f;
-	/** 被动爆发自愈百分比 */
+	/** 被动爆发自愈百分比。默认；运行时从 balance 快照读取 */
 	private static final float BURST_HEAL_PERCENT = 0.10f;
 	/** 叠层冷却（tick），同一目标1秒内最多叠1层 */
 	private static final long STACK_COOLDOWN = 20L;
@@ -79,30 +79,34 @@ public class GoldenSandstormErosionBrand {
 	private static final long STACK_COOLDOWN_WITH_PRISM = 26L;
 	/** 枯沙指环装备时的被动爆发伤害上限（+30%） */
 	private static final float BURST_DAMAGE_CAP_WITH_RING = 26.0f;
-	/** 蚀沙棱晶扩散伤害范围（格） */
+	/** 蚀沙棱晶扩散伤害范围（格）。默认；运行时从 balance 快照读取 */
 	private static final double SPREAD_RANGE = 5.0;
-	/** 扩散叠标记半径（格） */
+	/** 扩散叠标记半径（格）。默认；运行时从 balance 快照读取 */
 	private static final double SPLASH_BRAND_RANGE = 4.0;
-	/** 引爆自愈：回复已损生命值的百分比 */
+	/** 引爆自愈：回复已损生命值的百分比。默认；运行时从 balance 快照读取 */
 	private static final float DETONATE_HEAL_LOST_PERCENT = 0.20f;
 	/** 蚀沙棱晶：扩散伤害占引爆伤害的比例（40%） */
 	private static final float PRISM_SPLASH_PERCENT = 0.40f;
 
 	// ==================== 自定义伤害类型 ====================
 	/** 被动爆发伤害类型（绕过近战攻击的伤害免疫帧） */
-	private static final RegistryKey<DamageType> CURSED_BURST_KEY = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.of("my_addon", "cursed_burst"));
+	private static final RegistryKey<DamageType> CURSED_BURST_KEY = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, new Identifier("ssc_addon", "cursed_burst"));
 	/** 引爆伤害类型（绕过被动爆发的伤害免疫帧） */
-	private static final RegistryKey<DamageType> CURSED_EROSION_KEY = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.of("my_addon", "cursed_erosion"));
+	private static final RegistryKey<DamageType> CURSED_EROSION_KEY = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, new Identifier("ssc_addon", "cursed_erosion"));
 
 	// ==================== 网络同步 ====================
 	/** S2C 包ID：同步烙印颜色数据到客户端 */
-	public static final Identifier PACKET_BRAND_SYNC = Identifier.of("ssc_addon", "erosion_brand_sync");
+	public static final Identifier PACKET_BRAND_SYNC = new Identifier("ssc_addon", "erosion_brand_sync");
 	/** 需要同步的玩家标记集合 */
 	private static final Set<UUID> DIRTY_PLAYERS = ConcurrentHashMap.newKeySet();
 
 	// ==================== 状态追踪 ====================
 	/** 玩家UUID -> { 目标UUID -> 烙印状态 } */
 	private static final ConcurrentHashMap<UUID, Map<UUID, BrandState>> ACTIVE_BRANDS = new ConcurrentHashMap<>();
+
+	// 阶段 5：服务端权威快照读取（快照未初始化回退默认常量）
+	private static final BalanceReader BAL = new BalanceReader("abilities.golden_sandstorm_erosion_brand");
+	private static final BalanceReader CAST_BAL = new BalanceReader("systems.form_casting");
 
 	private GoldenSandstormErosionBrand() {
 	}
@@ -130,7 +134,23 @@ public class GoldenSandstormErosionBrand {
 	 * 该方法由 SscAddonActions 的 erosion_brand_hit biEntity action 触发
 	 */
 	public static void onPlayerAttack(ServerPlayerEntity player, LivingEntity target) {
+		if (net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink.suppressLegacy()) return;
+		applyBrand(player, target, 1);
+	}
+	public static void onSpellHit(ServerPlayerEntity player, LivingEntity target) {
+		if (WhitelistUtils.isProtected(player,target)) return;
+		applyBrand(player,target,1);
+	}
+
+	/** A sandstorm adds its captured layer bonus in one operation, not two attacks. */
+	public static void onSandstormHit(ServerPlayerEntity player, LivingEntity target, int layers) {
+		applyBrand(player, target, Math.max(1, layers));
+	}
+
+	private static void applyBrand(ServerPlayerEntity player, LivingEntity target, int layers) {
+		if (!FormUtils.isGoldenSandstormSP(player) || !target.isAlive()) return;
 		if (!(player.getWorld() instanceof ServerWorld serverWorld)) return;
+		if (net.jackcooper.shapeShifterCurseAddon.spell.DomainManager.blocksTargeting(player, target)) return;
 		// 近战攻击不检查白名单（允许对白名单目标叠标记）
 		// 白名单仅限制扩散和引爆的叠标记
 
@@ -140,6 +160,13 @@ public class GoldenSandstormErosionBrand {
 
 		Map<UUID, BrandState> playerBrands = ACTIVE_BRANDS.computeIfAbsent(playerUuid, k -> new HashMap<>());
 		BrandState state = playerBrands.get(targetUuid);
+		if (state != null && currentTick >= state.expiryTick) {playerBrands.remove(targetUuid);state=null;}
+		long effectiveCooldown = (hasErosionPrism(player) ? STACK_COOLDOWN_WITH_PRISM : STACK_COOLDOWN)
+				* CAST_BAL.i("sandstorm_stack_cooldown_multiplier",2);
+		// One shared gate includes the hit that bursts a full stack; no rapid fourth-hit bypass.
+		if (state != null && !state.greenState && currentTick-state.lastStackTick<effectiveCooldown) {
+			state.expiryTick=currentTick+BAL.i("brand_duration",BRAND_DURATION);markDirty(playerUuid);updateTargetMarker(target,state,currentTick,player);return;
+		}
 
 		if (state != null && state.greenState) {
 			// 叠层冷却期间（前5秒）：不叠层，不触发被动爆发
@@ -153,12 +180,14 @@ public class GoldenSandstormErosionBrand {
 		// 标记需要同步
 		markDirty(playerUuid);
 
-		if (state != null && state.stacks >= MAX_STACKS) {
+		if (state != null && state.stacks >= BAL.i("max_stacks", MAX_STACKS)) {
 			// 已满3层，第4次攻击触发被动爆发
 			// !! 必须先重置状态再造成伤害，否则 target.damage() 会通过 Apoli action 递归调用 onPlayerAttack
 			state.stacks = 0;
 			state.greenState = true;
-			state.greenExpiryTick = currentTick + GREEN_DURATION;			state.stackCooldownExpiryTick = currentTick + BRAND_STACK_COOLDOWN;			state.expiryTick = currentTick + GREEN_DURATION;
+			int greenDuration = BAL.i("green_duration", GREEN_DURATION);
+			int stackCooldown = BAL.i("brand_stack_cooldown", BRAND_STACK_COOLDOWN);
+			state.greenExpiryTick = currentTick + greenDuration;			state.stackCooldownExpiryTick = currentTick + stackCooldown;			state.expiryTick = currentTick + greenDuration;
 
 			// 同步标记效果到客户端（放在伤害前确保即时生效）
 			updateTargetMarker(target, state, currentTick, player);
@@ -168,14 +197,14 @@ public class GoldenSandstormErosionBrand {
 
 			// 蚀沙棱晶：被动爆发也触发扩散（白名单目标不触发扩散）
 			if (hasErosionPrism(player) && !WhitelistUtils.isProtected(player, target)) {
-				float burstDmg = Math.min(target.getHealth() * BURST_HP_PERCENT, hasWitheredRing(player) ? BURST_DAMAGE_CAP_WITH_RING : BURST_DAMAGE_CAP);
+				float burstDmg = Math.min(target.getHealth() * damagePercent(player), damageCap(player, hasWitheredRing(player)));
 				if (burstDmg < 1.0f) burstDmg = 1.0f;
 				float splashDmg = burstDmg * PRISM_SPLASH_PERCENT;
 				splashDamageToNearby(player, serverWorld, target.getPos(), splashDmg, target);
 			}
 
 			// 爆发音效和粒子
-			serverWorld.playSound(null, target.getX(), target.getY(), target.getZ(),
+			AddonSoundRange.play(serverWorld, null, target.getX(), target.getY(), target.getZ(),
 					SoundEvents.ENTITY_WITHER_BREAK_BLOCK, SoundCategory.PLAYERS, 0.38f, 1.2f);
 			ParticleUtils.spawnParticles(serverWorld, ParticleTypes.SOUL_FIRE_FLAME,
 					target.getX(), target.getY() + target.getHeight() * 0.5, target.getZ(),
@@ -193,17 +222,16 @@ public class GoldenSandstormErosionBrand {
 		}
 
 		// 检查叠层冷却（蚀沙棱晶：1.3秒，默认：1秒）
-		long effectiveCooldown = hasErosionPrism(player) ? STACK_COOLDOWN_WITH_PRISM : STACK_COOLDOWN;
 		if (currentTick - state.lastStackTick < effectiveCooldown) {
 			// 冷却中，刷新持续时间但不叠层
-			state.expiryTick = currentTick + BRAND_DURATION;
+			state.expiryTick = currentTick + BAL.i("brand_duration", BRAND_DURATION);
 			updateTargetMarker(target, state, currentTick, player); // 刷新标记持续时间
 			return;
 		}
 
-		state.stacks = Math.min(state.stacks + 1, MAX_STACKS);
+		state.stacks = Math.min(state.stacks + layers, BAL.i("max_stacks", MAX_STACKS));
 		state.lastStackTick = currentTick;
-		state.expiryTick = currentTick + BRAND_DURATION;
+		state.expiryTick = currentTick + BAL.i("brand_duration", BRAND_DURATION);
 
 		// 同步标记效果到客户端
 		updateTargetMarker(target, state, currentTick, player);
@@ -214,7 +242,7 @@ public class GoldenSandstormErosionBrand {
 				5 * state.stacks, 0.2, 0.2, 0.2, 0.05);
 
 		// 叠加音效
-		serverWorld.playSound(null, target.getX(), target.getY(), target.getZ(),
+		AddonSoundRange.play(serverWorld, null, target.getX(), target.getY(), target.getZ(),
 				SoundEvents.BLOCK_ENCHANTMENT_TABLE_USE, SoundCategory.PLAYERS, 0.5f, 0.8f + state.stacks * 0.2f);
 	}
 
@@ -224,8 +252,8 @@ public class GoldenSandstormErosionBrand {
 	private static void triggerPassiveBurst(ServerPlayerEntity player, LivingEntity target, ServerWorld serverWorld) {
 		// 计算伤害：目标当前生命值的20%（枯沙指环：上限26，默认：上限20）
 		boolean hasRing = hasWitheredRing(player);
-		float cap = hasRing ? BURST_DAMAGE_CAP_WITH_RING : BURST_DAMAGE_CAP;
-		float rawDamage = target.getHealth() * BURST_HP_PERCENT;
+		float cap = damageCap(player, hasRing);
+		float rawDamage = target.getHealth() * damagePercent(player);
 		float damage = Math.min(rawDamage, cap);
 		if (damage < 1.0f) damage = 1.0f;
 
@@ -238,7 +266,7 @@ public class GoldenSandstormErosionBrand {
 		}
 
 		// 自我回复10%最大生命值
-		float healAmount = player.getMaxHealth() * BURST_HEAL_PERCENT;
+		float healAmount = player.getMaxHealth() * (float) BAL.d("burst_heal_percent", BURST_HEAL_PERCENT);
 		player.heal(healAmount);
 	}
 
@@ -248,6 +276,7 @@ public class GoldenSandstormErosionBrand {
 	 * @return 引爆信息：[引爆目标数, 总层数]
 	 */
 	public static int[] detonateAll(ServerPlayerEntity player) {
+		if (!FormUtils.isGoldenSandstormSP(player)) return new int[]{0, 0};
 		Map<UUID, BrandState> playerBrands = ACTIVE_BRANDS.get(player.getUuid());
 		if (playerBrands == null || playerBrands.isEmpty()) return new int[]{0, 0};
 
@@ -256,13 +285,13 @@ public class GoldenSandstormErosionBrand {
 		// 预先检查饰品状态（避免循环内重复检查）
 		boolean hasRing = hasWitheredRing(player);
 		boolean hasPrism = hasErosionPrism(player);
-		float cap = hasRing ? BURST_DAMAGE_CAP_WITH_RING : BURST_DAMAGE_CAP;
+		float cap = damageCap(player, hasRing);
 		int totalTargets = 0;
 		int totalStacks = 0;
 
-		Iterator<Map.Entry<UUID, BrandState>> it = playerBrands.entrySet().iterator();
-		while (it.hasNext()) {
-			Map.Entry<UUID, BrandState> entry = it.next();
+		// Prism splash can create more entries. Only detonate the accepted target snapshot.
+		for (Map.Entry<UUID, BrandState> entry : new ArrayList<>(playerBrands.entrySet())) {
+			if (playerBrands.get(entry.getKey()) != entry.getValue()) continue;
 			BrandState state = entry.getValue();
 
 			// 绿色状态的目标不参与引爆
@@ -272,12 +301,25 @@ public class GoldenSandstormErosionBrand {
 
 			LivingEntity target = findEntity(serverWorld, entry.getKey());
 			if (target == null || !target.isAlive()) {
-				it.remove();
+				playerBrands.remove(entry.getKey(), state);
 				continue;
 			}
+			// Recheck protection before either the full-stack burst or manual settlement.
+			if (WhitelistUtils.isProtected(player, target)) continue;
+			if (net.jackcooper.shapeShifterCurseAddon.spell.DomainManager.blocksTargeting(player, target)) continue;
 
-			// 如果目标有3层，先触发被动爆发（不消耗层数）
-			if (state.stacks >= MAX_STACKS) {
+			// Reserve the mark before damage can reenter through Apoli's hit action.
+			int stacks = state.stacks;
+			long currentTick = serverWorld.getTime();
+			int greenDuration = BAL.i("green_duration", GREEN_DURATION);
+			state.stacks = 0;
+			state.greenState = true;
+			state.greenExpiryTick = currentTick + greenDuration;
+			state.stackCooldownExpiryTick = currentTick + BAL.i("brand_stack_cooldown", BRAND_STACK_COOLDOWN);
+			state.expiryTick = currentTick + greenDuration;
+
+			// Full layers trigger one passive burst before the manual detonation.
+			if (stacks >= BAL.i("max_stacks", MAX_STACKS)) {
 				triggerPassiveBurst(player, target, serverWorld);
 				// 被动爆发的额外粒子
 				ParticleUtils.spawnParticles(serverWorld, ParticleTypes.FLASH,
@@ -286,10 +328,10 @@ public class GoldenSandstormErosionBrand {
 			}
 
 			totalTargets++;
-			totalStacks += state.stacks;
+			totalStacks += stacks;
 
 			// 引爆伤害 = 目标当前生命值20%（上限20/26）
-			float rawDetonateDmg = target.getHealth() * BURST_HP_PERCENT;
+			float rawDetonateDmg = target.getHealth() * damagePercent(player);
 			float detonateDamage = Math.min(rawDetonateDmg, cap);
 			if (detonateDamage < 1.0f) detonateDamage = 1.0f;
 
@@ -311,15 +353,7 @@ public class GoldenSandstormErosionBrand {
 			// 引爆粒子
 			ParticleUtils.spawnParticles(serverWorld, ParticleTypes.SOUL_FIRE_FLAME,
 					target.getX(), target.getY() + target.getHeight() * 0.5, target.getZ(),
-					20 * state.stacks, 0.5, 0.5, 0.5, 0.1);
-
-			// 进入绿色状态
-			long currentTick = serverWorld.getTime();
-			state.stacks = 0;
-			state.greenState = true;
-			state.greenExpiryTick = currentTick + GREEN_DURATION;
-			state.stackCooldownExpiryTick = currentTick + BRAND_STACK_COOLDOWN;
-			state.expiryTick = currentTick + GREEN_DURATION;
+					20 * stacks, 0.5, 0.5, 0.5, 0.1);
 
 			// 同步标记效果到客户端
 			updateTargetMarker(target, state, currentTick, player);
@@ -329,13 +363,77 @@ public class GoldenSandstormErosionBrand {
 		if (totalTargets > 0) {
 			float lostHealth = player.getMaxHealth() - player.getHealth();
 			if (lostHealth > 0) {
-				float healAmount = lostHealth * DETONATE_HEAL_LOST_PERCENT;
+				float healAmount = lostHealth * (float) BAL.d("detonate_heal_lost_percent", DETONATE_HEAL_LOST_PERCENT);
 				player.heal(healAmount);
 			}
 			markDirty(player.getUuid());
 		}
 
 		return new int[]{totalTargets, totalStacks};
+	}
+
+	private static float damagePercent(ServerPlayerEntity player) {
+		return GoldenSandstormPerks.damagePercent(player, (float) BAL.d("burst_hp_percent", BURST_HP_PERCENT));
+	}
+
+	private static float damageCap(ServerPlayerEntity player, boolean ring) {
+		return GoldenSandstormPerks.damageCap(player, ring ? BURST_DAMAGE_CAP_WITH_RING : (float) BAL.d("burst_damage_cap", BURST_DAMAGE_CAP));
+	}
+
+	/** Consume this player's valid, loaded, non-green layers without running any damage path. */
+	public static int recallAll(ServerPlayerEntity player) {
+		if (!FormUtils.isGoldenSandstormSP(player) || net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard.blocked(player)) return 0;
+		var brands = ACTIVE_BRANDS.get(player.getUuid());
+		if (brands == null || brands.isEmpty()) return 0;
+		var world = player.getServerWorld();
+		long now = world.getTime();
+		int layers = 0;
+		boolean changed = false;
+		for (var entry : new ArrayList<>(brands.entrySet())) {
+			var state = entry.getValue();
+			if (state.greenState || state.stacks <= 0) continue;
+			var target = findEntity(world, entry.getKey());
+			// An unloaded target or a target in another dimension cannot fund healing.
+			if (target == null) continue;
+			if (state.expiryTick <= now || !target.isAlive()) {
+				if (brands.remove(entry.getKey(), state)) {
+					refreshOtherMarkers(target, player.getUuid());
+					changed = true;
+				}
+				continue;
+			}
+			if (net.jackcooper.shapeShifterCurseAddon.spell.DomainManager.blocksTargeting(player, target)) continue;
+			if (brands.remove(entry.getKey(), state)) {
+				layers += state.stacks;
+				refreshOtherMarkers(target, player.getUuid());
+				changed = true;
+			}
+		}
+		if (changed) {
+			if (brands.isEmpty()) ACTIVE_BRANDS.remove(player.getUuid(), brands);
+			markDirty(player.getUuid());
+			syncIfDirty(player);
+		}
+		if (layers > 0) player.heal(GoldenSandstormPerks.recallHealing(player.getMaxHealth(), layers));
+		return layers;
+	}
+
+	/** Shared status icons must not disappear when another owner's layers are removed. */
+	private static void refreshOtherMarkers(LivingEntity target, UUID removedOwner) {
+		if (!(target.getWorld() instanceof ServerWorld world)) return;
+		BrandState selected = null;
+		ServerPlayerEntity owner = null;
+		long now = world.getTime();
+		for (var entry : ACTIVE_BRANDS.entrySet()) {
+			if (entry.getKey().equals(removedOwner)) continue;
+			var candidate = entry.getValue().get(target.getUuid());
+			if (candidate == null || candidate.greenState || candidate.stacks <= 0 || candidate.expiryTick <= now) continue;
+			var other = world.getPlayerByUuid(entry.getKey());
+			if (!(other instanceof ServerPlayerEntity player) || !FormUtils.isGoldenSandstormSP(player)) continue;
+			if (selected == null || candidate.lastStackTick > selected.lastStackTick) { selected = candidate; owner = player; }
+		}
+		if (selected == null) removeAllBrandMarkers(target);
+		else updateTargetMarker(target, selected, now, owner);
 	}
 
 	/**
@@ -350,7 +448,9 @@ public class GoldenSandstormErosionBrand {
 		if (damage < 1.0f) damage = 1.0f;
 
 		// 使用较大的范围搜索（取伤害范围和叠标记范围的较大值）
-		double maxRange = Math.max(SPREAD_RANGE, SPLASH_BRAND_RANGE);
+		double spreadRange = BAL.d("spread_range", SPREAD_RANGE);
+		double splashBrandRange = BAL.d("splash_brand_range", SPLASH_BRAND_RANGE);
+		double maxRange = Math.max(spreadRange, splashBrandRange);
 		Box searchBox = new Box(
 				center.x - maxRange, center.y - maxRange, center.z - maxRange,
 				center.x + maxRange, center.y + maxRange, center.z + maxRange
@@ -371,11 +471,12 @@ public class GoldenSandstormErosionBrand {
 			if (!living.isAlive()) continue;
 			if (living.getUuid().equals(playerUuid) || living.getUuid().equals(excludeUuid)) continue;
 			if (WhitelistUtils.isProtected(player, living)) continue;
+			if (net.jackcooper.shapeShifterCurseAddon.spell.DomainManager.blocksTargeting(player, living)) continue;
 
 			double distSq = living.squaredDistanceTo(center);
 
 			// 伤害范围检查（5格）
-			if (distSq <= SPREAD_RANGE * SPREAD_RANGE) {
+			if (distSq <= spreadRange * spreadRange) {
 				Vec3d oldVelocity = living.getVelocity();
 				living.timeUntilRegen = 0;
 				boolean damaged = living.damage(splashDamageSource, damage);
@@ -389,7 +490,7 @@ public class GoldenSandstormErosionBrand {
 			}
 
 			// 叠标记范围检查（4格半径）
-			if (distSq <= SPLASH_BRAND_RANGE * SPLASH_BRAND_RANGE) {
+			if (distSq <= splashBrandRange * splashBrandRange) {
 				UUID livingUuid = living.getUuid();
 				BrandState state = playerBrands.get(livingUuid);
 
@@ -408,17 +509,18 @@ public class GoldenSandstormErosionBrand {
 					playerBrands.put(livingUuid, state);
 				}
 
-				state.stacks = Math.min(state.stacks + 1, MAX_STACKS);
+				state.stacks = Math.min(state.stacks + 1, BAL.i("max_stacks", MAX_STACKS));
 				state.lastStackTick = currentTick;
-				state.expiryTick = currentTick + BRAND_DURATION;
+				state.expiryTick = currentTick + BAL.i("brand_duration", BRAND_DURATION);
 
 				// 满3层触发爆发
-				if (state.stacks >= MAX_STACKS) {
+				if (state.stacks >= BAL.i("max_stacks", MAX_STACKS)) {
 					state.stacks = 0;
 					state.greenState = true;
-					state.greenExpiryTick = currentTick + GREEN_DURATION;
-					state.stackCooldownExpiryTick = currentTick + BRAND_STACK_COOLDOWN;
-					state.expiryTick = currentTick + GREEN_DURATION;
+					int greenDuration = BAL.i("green_duration", GREEN_DURATION);
+					state.greenExpiryTick = currentTick + greenDuration;
+					state.stackCooldownExpiryTick = currentTick + BAL.i("brand_stack_cooldown", BRAND_STACK_COOLDOWN);
+					state.expiryTick = currentTick + greenDuration;
 					updateTargetMarker(living, state, currentTick, player);
 					burstTargets.add(living);
 				} else {
@@ -430,7 +532,7 @@ public class GoldenSandstormErosionBrand {
 		// 延迟处理满3层的爆发（避免遍历中修改状态冲突）
 		for (LivingEntity burstTarget : burstTargets) {
 			triggerPassiveBurst(player, burstTarget, serverWorld);
-			serverWorld.playSound(null, burstTarget.getX(), burstTarget.getY(), burstTarget.getZ(),
+			AddonSoundRange.play(serverWorld, null, burstTarget.getX(), burstTarget.getY(), burstTarget.getZ(),
 					SoundEvents.ENTITY_WITHER_BREAK_BLOCK, SoundCategory.PLAYERS, 0.38f, 1.2f);
 			ParticleUtils.spawnParticles(serverWorld, ParticleTypes.SOUL_FIRE_FLAME,
 					burstTarget.getX(), burstTarget.getY() + burstTarget.getHeight() * 0.5, burstTarget.getZ(),
@@ -443,7 +545,7 @@ public class GoldenSandstormErosionBrand {
 		markDirty(playerUuid);
 
 		if (hitCount > 0) {
-			serverWorld.playSound(null, center.x, center.y, center.z,
+			AddonSoundRange.play(serverWorld, null, center.x, center.y, center.z,
 					SoundEvents.BLOCK_SAND_BREAK, SoundCategory.PLAYERS, 0.6f, 0.6f);
 		}
 	}
@@ -480,7 +582,7 @@ public class GoldenSandstormErosionBrand {
 			if (player.getWorld() instanceof ServerWorld serverWorld) {
 				for (UUID targetUuid : playerBrands.keySet()) {
 					LivingEntity target = findEntity(serverWorld, targetUuid);
-					if (target != null) removeAllBrandMarkers(target);
+					if (target != null) refreshOtherMarkers(target, player.getUuid());
 				}
 			}
 			ACTIVE_BRANDS.remove(player.getUuid());
@@ -489,7 +591,7 @@ public class GoldenSandstormErosionBrand {
 			try {
 				PacketByteBuf buf = PacketByteBufs.create();
 				buf.writeInt(0);
-				ServerPlayNetworking.send(player, new BytePayload(BytePayload.id(PACKET_BRAND_SYNC), buf));
+				ServerPlayNetworking.send(player, PACKET_BRAND_SYNC, buf);
 			} catch (Exception ignored) {
 				// 发送失败时忽略
 			}
@@ -510,7 +612,7 @@ public class GoldenSandstormErosionBrand {
 				hadExpiry[0] = true;
 				// 移除目标的标记效果
 				LivingEntity target = findEntity(serverWorld, entry.getKey());
-				if (target != null) removeAllBrandMarkers(target);
+				if (target != null) refreshOtherMarkers(target, player.getUuid());
 			}
 			return expired;
 		});
@@ -535,7 +637,7 @@ public class GoldenSandstormErosionBrand {
 		if (playerBrands != null && player.getWorld() instanceof ServerWorld serverWorld) {
 			for (UUID targetUuid : playerBrands.keySet()) {
 				LivingEntity target = findEntity(serverWorld, targetUuid);
-				if (target != null) removeAllBrandMarkers(target);
+				if (target != null) refreshOtherMarkers(target, player.getUuid());
 			}
 		}
 		DIRTY_PLAYERS.remove(player.getUuid());
@@ -543,7 +645,7 @@ public class GoldenSandstormErosionBrand {
 		try {
 			PacketByteBuf buf = PacketByteBufs.create();
 			buf.writeInt(0);
-			ServerPlayNetworking.send(player, new BytePayload(BytePayload.id(PACKET_BRAND_SYNC), buf));
+			ServerPlayNetworking.send(player, PACKET_BRAND_SYNC, buf);
 		} catch (Exception ignored) {
 			// 玩家可能已断线，忽略发送失败
 		}
@@ -576,7 +678,7 @@ public class GoldenSandstormErosionBrand {
 			}
 		}
 		try {
-			ServerPlayNetworking.send(player, new BytePayload(BytePayload.id(PACKET_BRAND_SYNC), buf));
+			ServerPlayNetworking.send(player, PACKET_BRAND_SYNC, buf);
 		} catch (Exception ignored) {}
 		DIRTY_PLAYERS.remove(player.getUuid());
 	}
@@ -618,7 +720,7 @@ public class GoldenSandstormErosionBrand {
 			}
 		}
 
-		ServerPlayNetworking.send(player, new BytePayload(BytePayload.id(PACKET_BRAND_SYNC), buf));
+		ServerPlayNetworking.send(player, PACKET_BRAND_SYNC, buf);
 	}
 
 	/**
@@ -662,10 +764,10 @@ public class GoldenSandstormErosionBrand {
 		}
 		// 先移除所有旧标记，再施加当前层数对应的标记
 		removeAllBrandMarkers(target);
-		RegistryEntry<StatusEffect> markerEffect = switch (state.stacks) {
-			case 1 -> SscAddon.EROSION_BRAND_MARKER_1_ENTRY;
-			case 2 -> SscAddon.EROSION_BRAND_MARKER_2_ENTRY;
-			case 3 -> SscAddon.EROSION_BRAND_MARKER_3_ENTRY;
+		net.minecraft.entity.effect.StatusEffect markerEffect = switch (state.stacks) {
+			case 1 -> SscAddon.EROSION_BRAND_MARKER_1;
+			case 2 -> SscAddon.EROSION_BRAND_MARKER_2;
+			case 3 -> SscAddon.EROSION_BRAND_MARKER_3;
 			default -> null;
 		};
 		if (markerEffect != null) {
@@ -680,9 +782,9 @@ public class GoldenSandstormErosionBrand {
 	 * 移除目标上的所有烙印标记效果
 	 */
 	private static void removeAllBrandMarkers(LivingEntity target) {
-		target.removeStatusEffect(SscAddon.EROSION_BRAND_MARKER_1_ENTRY);
-		target.removeStatusEffect(SscAddon.EROSION_BRAND_MARKER_2_ENTRY);
-		target.removeStatusEffect(SscAddon.EROSION_BRAND_MARKER_3_ENTRY);
+		target.removeStatusEffect(SscAddon.EROSION_BRAND_MARKER_1);
+		target.removeStatusEffect(SscAddon.EROSION_BRAND_MARKER_2);
+		target.removeStatusEffect(SscAddon.EROSION_BRAND_MARKER_3);
 	}
 
 	/**

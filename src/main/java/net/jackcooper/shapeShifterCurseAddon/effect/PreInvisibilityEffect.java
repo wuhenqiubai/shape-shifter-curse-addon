@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.effect;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
@@ -37,6 +38,8 @@ public class PreInvisibilityEffect extends StatusEffect {
 	@Override
 	public boolean applyUpdateEffect(LivingEntity entity, int amplifier) {
 		if (!entity.getWorld().isClient()) {
+			// 未放出就被净化/死亡属于施放失败，不能先转成 ACTIVE。
+			if (entity.isDead() || entity.hasStatusEffect(SscAddon.PURIFIED)) return;
 			ServerWorld serverWorld = (ServerWorld) entity.getWorld();
 
 			// 1. Spawn Black Particles
@@ -45,7 +48,7 @@ public class PreInvisibilityEffect extends StatusEffect {
 					20, 0.5, 0.5, 0.5, 0.1);
 
 			// 2. Play Extinguish Sound
-			serverWorld.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
+			AddonSoundRange.play(serverWorld, null, entity.getX(), entity.getY(), entity.getZ(),
 					SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.PLAYERS, 1.0f, 1.0f);
 
 			// 3. Find Power to get duration
@@ -59,6 +62,9 @@ public class PreInvisibilityEffect extends StatusEffect {
 			entity.addStatusEffect(new StatusEffectInstance(SscAddon.TRUE_INVISIBILITY_ENTRY, duration, 0, false, false, true));
 			// 同步叠加原版隐身，确保服务器把“不可见”状态同步给其他客户端。
 			entity.addStatusEffect(new StatusEffectInstance(StatusEffects.INVISIBILITY, duration, 0, false, false, false));
+			if (entity.hasStatusEffect(SscAddon.TRUE_INVISIBILITY)) {
+				for (TrueInvisibilityAbilityPower power : powers) power.onInvisibilityReleased();
+			}
 
 			// 5. Notify Player
 			// 通知逻辑已移除，保留注释占位

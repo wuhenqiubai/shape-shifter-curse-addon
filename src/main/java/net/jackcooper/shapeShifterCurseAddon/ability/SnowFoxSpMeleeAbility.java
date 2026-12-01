@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
@@ -12,6 +13,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.power.FailAwareActiveSelfPower;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
@@ -30,11 +32,17 @@ import java.util.concurrent.ConcurrentHashMap;
 public class SnowFoxSpMeleeAbility {
 
 	private static final ConcurrentHashMap<UUID, DashingPlayerData> DASHING_PLAYERS = new ConcurrentHashMap<>();
-	private static final double DASH_DISTANCE = 8.0;
+	private static final double DASH_DISTANCE = 8.0;   // 默认；balance 可覆盖（abilities.snow_fox_sp_melee）
 	private static final double DASH_SPEED = 1.5;
 	private static final float DAMAGE = 8.0f;
 	private static final int FROST_FREEZE_DURATION = 60;
 	private static final int MANA_COST = 15;
+	private static final int MELEE_REGEN_LOCK_TICKS = 100; // 回能锁默认；balance regen_lock_ticks 可覆盖
+	private static final float DAMAGE_REDUCTION = 1.0f;    // 冲刺期间免伤（100%）；balance damage_reduction 可覆盖
+
+	// 阶段 5：服务端权威快照读取（快照未初始化回退默认常量）
+	private static final net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader BAL =
+			new net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader("abilities.snow_fox_sp_melee");
 	// ==== NEW CODE: 使用FormIdentifiers ====
 	private static final Identifier REGEN_COOLDOWN_ID = FormIdentifiers.SNOW_FOX_REGEN_COOLDOWN;
 
@@ -43,30 +51,41 @@ public class SnowFoxSpMeleeAbility {
 
 	/**
 	 * 执行雪刺冲刺
-	 * 注意：冷却由Apoli apoli:active_self power的cooldown字段管理
+	 * 门禁：power JSON（ssc_addon:fail_aware_active_self）原生 cooldown 字段管理，
+	 * 本方法只负责效果与失败标记：蓝不够/冲刺中 → markFail()（按 fail_cooldown 进 CD）。
 	 */
+	private static final String SKILL_ID = "ssc_addon:form_snow_fox_sp_melee_primary";
+
 	public static boolean execute(ServerPlayerEntity player) {
-		if (!net.jackcooper.shapeShifterCurseAddon.resource.ResourceBars.consume(player,
-				net.jackcooper.shapeShifterCurseAddon.resource.BarKeys.SNOW_FOX, MANA_COST)) {
+		if (net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard.blocked(player)) return false;
+		if (net.jackcooper.shapeShifterCurseAddon.resource.ResourceBars.get(player,
+                net.jackcooper.shapeShifterCurseAddon.resource.BarKeys.SNOW_FOX) < BAL.i("mana_cost", MANA_COST)) {
 			// 法力不足提示音仅施法者自己听（player.playSound 在服务端会排除自己，故改为定向发包）
 			net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkManager.playSoundToPlayer(
 					player, SoundEvents.BLOCK_FIRE_EXTINGUISH, 0.5f, 1.0f);
+			FailAwareActiveSelfPower.markFail();
 			return false;
 		}
 
 		if (DASHING_PLAYERS.containsKey(player.getUuid())) {
+			FailAwareActiveSelfPower.markFail();
 			return false;
 		}
 
-		PowerUtils.setResourceValueAndSync(player, REGEN_COOLDOWN_ID, 100);
-		PowerUtils.setResourceValueAndSync(player, FormIdentifiers.SNOW_FOX_MELEE_PRIMARY_CD, 120);
+        if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.begin(player, SKILL_ID)) return false;
+        net.jackcooper.shapeShifterCurseAddon.resource.ResourceBars.consume(player,
+                net.jackcooper.shapeShifterCurseAddon.resource.BarKeys.SNOW_FOX, BAL.i("mana_cost", MANA_COST));
+		PowerUtils.setResourceValueAndSync(player, REGEN_COOLDOWN_ID, BAL.i("regen_lock_ticks", MELEE_REGEN_LOCK_TICKS));
+
+		net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.released(player, SKILL_ID);
 
 		Vec3d lookDir = player.getRotationVector().normalize();
 
 		DashingPlayerData data = new DashingPlayerData(lookDir, 0);
+        data.castId = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID);
 		DASHING_PLAYERS.put(player.getUuid(), data);
 
-		player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
+		AddonSoundRange.play(player.getWorld(), null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.ITEM_TRIDENT_RIPTIDE_1, SoundCategory.PLAYERS, 1.0f, 1.2f);
 
 		return true;
@@ -78,19 +97,25 @@ public class SnowFoxSpMeleeAbility {
 	public static void tick(ServerPlayerEntity player) {
 		DashingPlayerData data = DASHING_PLAYERS.get(player.getUuid());
 		if (data == null) return;
+        if (!player.isAlive()) {
+            DASHING_PLAYERS.remove(player.getUuid());
+            net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(player, SKILL_ID, data.castId);
+            return;
+        }
 
-		double distanceMoved = data.ticksElapsed * DASH_SPEED;
+		double distanceMoved = data.ticksElapsed * BAL.d("dash_speed", DASH_SPEED);
 
 		// 不要检查 verticalCollision：踩在地面时 vanilla Entity.move 会基于"重力让 movement.y=-0.08
 		// 但被地面阻挡到 0，movement.y != vec3d.y"恒置 verticalCollision=true，导致站立触发的 dash
 		// 在第一 tick 就被这里 return 掉，setVelocity 一次都没执行，玩家原地不动也碰不到敌人。
 		// 水平撞墙才需要终止 dash，所以只看 horizontalCollision。
-		if (distanceMoved >= DASH_DISTANCE || player.horizontalCollision) {
+		if (distanceMoved >= BAL.d("dash_distance", DASH_DISTANCE) || player.horizontalCollision) {
 			DASHING_PLAYERS.remove(player.getUuid());
+			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ended(player, SKILL_ID, data.castId);
 			return;
 		}
 
-		Vec3d velocity = data.direction.multiply(DASH_SPEED);
+		Vec3d velocity = data.direction.multiply(BAL.d("dash_speed", DASH_SPEED));
 		player.setVelocity(velocity);
 		player.velocityModified = true;
 		// 关键（多人/客机修复）：玩家移动是客户端权威，单靠 velocityModified 不保证把"自身速度"
@@ -114,23 +139,24 @@ public class SnowFoxSpMeleeAbility {
 				data.hitEntities.add(entity.getUuid());
 
 				DamageSource source = player.getDamageSources().playerAttack(player);
-				target.damage(source, DAMAGE);
+				boolean damaged=target.damage(source, (float) BAL.d("damage", DAMAGE));
 
-				target.addStatusEffect(new StatusEffectInstance(
-						SscAddon.FROST_FREEZE_ENTRY,
-						FROST_FREEZE_DURATION,
+				boolean frozen=target.addStatusEffect(new StatusEffectInstance(
+						SscAddon.FROST_FREEZE,
+						BAL.i("freeze_ticks", FROST_FREEZE_DURATION),
 						0,
 						false,
 						true,
 						true
 				), player);
+				if(damaged||frozen)net.jackcooper.shapeShifterCurseAddon.spell.FrostSpellLink.onNativeHit(player,target);
 
 				// 使用ParticleUtils
 				if (player.getWorld() instanceof ServerWorld serverWorld) {
 					ParticleUtils.spawnHitParticles(serverWorld, new Vec3d(target.getX(), target.getY() + target.getHeight() / 2, target.getZ()));
 				}
 
-				player.getWorld().playSound(null, target.getX(), target.getY(), target.getZ(),
+				AddonSoundRange.play(player.getWorld(), null, target.getX(), target.getY(), target.getZ(),
 						SoundEvents.BLOCK_GLASS_BREAK, SoundCategory.PLAYERS, 0.8f, 1.5f);
 			}
 		}
@@ -158,9 +184,27 @@ public class SnowFoxSpMeleeAbility {
 	}
 
 	/**
+	 * 检查玩家是否正在雪刺冲刺（供 mixin 免伤查询）。
+	 */
+	public static boolean isDashing(ServerPlayerEntity player) {
+		return DASHING_PLAYERS.containsKey(player.getUuid());
+	}
+
+	/**
+	 * 雪刺冲刺期间的伤害减免系数（供 mixin；默认 1.0 = 100% 免伤，balance damage_reduction 可调）。
+	 */
+	public static float getDashDamageReduction(ServerPlayerEntity player) {
+		if (isDashing(player)) {
+			return (float) BAL.d("damage_reduction", DAMAGE_REDUCTION);
+		}
+		return 0.0f;
+	}
+
+	/**
 	 * 冲刺中玩家数据
 	 */
 	private static class DashingPlayerData {
+        long castId = -1;
 		final Vec3d direction;
 		final Set<UUID> hitEntities;
 		int ticksElapsed;

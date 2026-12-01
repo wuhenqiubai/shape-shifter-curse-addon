@@ -59,13 +59,7 @@ public class SpellResearchTableBlock extends BlockWithEntity {
 	);
 
 	/** 各朝向形状（与 blockstate 的 y 旋转约定一致，绕 Y 轴由基准形状生成）。 */
-	private static final EnumMap<Direction, VoxelShape> SHAPES = new EnumMap<>(Direction.class);
-
-	static {
-		for (Direction dir : Direction.Type.HORIZONTAL) {
-			SHAPES.put(dir, rotateShape(Direction.NORTH, dir, SHAPE_NORTH));
-		}
-	}
+	private static final EnumMap<Direction, VoxelShape> SHAPES = HorizontalBlockShapes.fromNorth(SHAPE_NORTH);
 
 	public SpellResearchTableBlock(Settings settings) {
 		super(settings);
@@ -81,20 +75,6 @@ public class SpellResearchTableBlock extends BlockWithEntity {
 	public BlockState getPlacementState(ItemPlacementContext ctx) {
 		// 背板朝向玩家对面：FACING 直接取玩家水平朝向（桌面/斜面书正对放置者）
 		return this.getDefaultState().with(FACING, ctx.getHorizontalPlayerFacing());
-	}
-
-	/** 绕 Y 轴把 VoxelShape 从 from 旋转到 to，单次旋转与 blockstate "y": 90 等价（社区通用实现，同 EnergyExtractorBlock）。 */
-	private static VoxelShape rotateShape(Direction from, Direction to, VoxelShape shape) {
-		VoxelShape[] buffer = new VoxelShape[]{shape, VoxelShapes.empty()};
-		int times = (to.getHorizontal() - from.getHorizontal() + 4) % 4;
-		for (int i = 0; i < times; i++) {
-			buffer[0].forEachBox((minX, minY, minZ, maxX, maxY, maxZ) ->
-					buffer[1] = VoxelShapes.union(buffer[1],
-							VoxelShapes.cuboid(1 - maxZ, minY, minX, 1 - minZ, maxY, maxX)));
-			buffer[0] = buffer[1];
-			buffer[1] = VoxelShapes.empty();
-		}
-		return buffer[0];
 	}
 
 	@Override
@@ -143,8 +123,11 @@ public class SpellResearchTableBlock extends BlockWithEntity {
 	@Nullable
 	@Override
 	public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-		// 无 tick 逻辑（抄写/学习全由按钮 C2S 驱动）
-		return null;
+		if (world.isClient || !type.equals(RegAddonBlockEntities.SPELL_RESEARCH_TABLE_BE)) return null;
+		return (serverWorld, pos, blockState, entity) -> {
+					if (entity instanceof SpellResearchTableBlockEntity table && (!table.getStack(SpellResearchTableBlockEntity.SLOT_ANALYSIS).isEmpty() || table.getAnalysisTicks() > 0))
+						table.advanceAnalysis(net.jackcooper.shapeShifterCurseAddon.spell.research.WorldRuneState.get(serverWorld.getServer()));
+				};
 	}
 
 	@Override

@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -11,6 +12,7 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.util.SkillBlocker;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
@@ -32,7 +34,11 @@ public class AllaySPGroupHeal {
 
 	public static final String WHITELIST_TAG_PREFIX = "ssc_allay_wl:";
 	private static final Identifier HEAL_EXECUTE_ID = FormIdentifiers.ALLAY_GROUP_HEAL_EXECUTE;
+	private static final Identifier CHARGING_STATE_ID = new Identifier("ssc_addon", "form_allay_sp_group_heal_charging_state");
+	private static final Identifier CHARGE_TIMER_ID = new Identifier("ssc_addon", "form_allay_sp_group_heal_charge_timer");
+	private static final String SKILL_ID = "ssc_addon:form_allay_sp_group_heal_key_activation";
 	private static final Identifier SOLO_DAMAGE_TIMER_ID = FormIdentifiers.ALLAY_GROUP_HEAL_SOLO_DAMAGE_TIMER;
+	// 群疗参数：默认与注释一致；运行时从 balance 快照读取（abilities.allay_sp_group_heal）
 	private static final double HEAL_RADIUS = 20.0;
 	private static final int RESISTANCE_TICKS = 200;
 	private static final int SOLO_BLESSING_TICKS = 400;
@@ -40,6 +46,10 @@ public class AllaySPGroupHeal {
 	private static final float HEAL_PERCENT = 0.75f;
 	private static final float ABSORPTION_PERCENT = 0.5f;
 	private static final int HEAL_ABSORPTION_TICKS = 600;
+
+	// 阶段 5：服务端权威快照读取（快照未初始化回退默认常量）
+	private static final net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader BAL =
+			new net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader("abilities.allay_sp_group_heal");
 
 	private AllaySPGroupHeal() {
 		throw new UnsupportedOperationException("This class cannot be instantiated.");
@@ -49,7 +59,16 @@ public class AllaySPGroupHeal {
 	 * 每tick检查是否需要执行治疗
 	 */
 	public static void tick(ServerPlayerEntity player) {
+		// 廉价形态门控前置：非 SP 悦灵玩家直接跳过，避免对全员每 tick 做 Apoli 资源查询
+		// （getResourceValue 每次都要遍历玩家全部 power 列表，非持有者 100% 浪费）
+		if (!net.jackcooper.shapeShifterCurseAddon.util.FormUtils.isForm(player, FormIdentifiers.ALLAY_SP)) {
+			return;
+		}
 		if (SkillBlocker.isSkillBlocked(player, "allay", "group_heal")) {
+			return;
+		}
+		if (player.hasStatusEffect(SscAddon.PURIFIED)) {
+			onPurified(player);
 			return;
 		}
 		int healExecute = getResourceValue(player, HEAL_EXECUTE_ID);
@@ -62,6 +81,30 @@ public class AllaySPGroupHeal {
 		executeWhitelistHeal(player);
 	}
 
+	/** 净化只中断群体治疗；不改变其它悦灵群体净化的蓄力资源。 */
+	public static void onPurified(ServerPlayerEntity player) {
+		long castId = stopCharge(player);
+		if (castId >= 0) net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.interruptedFull(player, SKILL_ID, castId);
+	}
+
+	public static void interruptControl(ServerPlayerEntity player) {
+		long castId = stopCharge(player);
+		if (castId >= 0) net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(player, SKILL_ID, castId);
+	}
+
+	private static long stopCharge(ServerPlayerEntity player) {
+		if (!net.jackcooper.shapeShifterCurseAddon.util.FormUtils.isForm(player, FormIdentifiers.ALLAY_SP)) return -1;
+		if (getResourceValue(player, CHARGING_STATE_ID) <= 0 && getResourceValue(player, HEAL_EXECUTE_ID) <= 0) return -1;
+		long castId = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID);
+		PowerUtils.setResourceValueAndSync(player, CHARGING_STATE_ID, 0);
+		PowerUtils.setResourceValueAndSync(player, CHARGE_TIMER_ID, 0);
+		PowerUtils.setResourceValueAndSync(player, HEAL_EXECUTE_ID, 0);
+		player.removeStatusEffect(StatusEffects.SLOWNESS);
+		AddonSoundRange.play(player.getWorld(), null, player.getX(), player.getY(), player.getZ(),
+				SoundEvents.BLOCK_BEACON_DEACTIVATE, SoundCategory.PLAYERS, 0.5f, 1.5f);
+		return castId;
+	}
+
 	/**
 	 * 执行白名单过滤的群体治疗
 	 * 白名单为空时治疗所有活体（原版行为）；有白名单时只治疗白名单内的玩家及其召唤物
@@ -69,61 +112,73 @@ public class AllaySPGroupHeal {
 	private static void executeWhitelistHeal(ServerPlayerEntity allayPlayer) {
 		ServerWorld world = (ServerWorld) allayPlayer.getWorld();
 		boolean soloHeal = !hasOtherHealablePlayer(allayPlayer, world);
+		// balance 运行时参数（同方法多次使用，先取局部变量）
+		double healRadius = BAL.d("heal_radius", HEAL_RADIUS);
+		double healRadiusSq = healRadius * healRadius;
+		int resistanceTicks = BAL.i("resistance_ticks", RESISTANCE_TICKS);
 
 		// 治疗自身
 		if (soloHeal) {
 			applySoloBlessing(allayPlayer);
 		} else {
 			healTarget(allayPlayer);
-			allayPlayer.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, RESISTANCE_TICKS, 0, false, true, true));
+			allayPlayer.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, resistanceTicks, 0, false, true, true));
 		}
 		spawnHealParticles(world, allayPlayer);
 		// 只有SP悦灵自己能听见
-		allayPlayer.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.0f);
+		AddonSoundRange.play(allayPlayer, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, SoundCategory.PLAYERS, 0.5f, 1.0f);
 
 		// 获取范围内所有活体
-		Box box = allayPlayer.getBoundingBox().expand(HEAL_RADIUS);
+		Box box = allayPlayer.getBoundingBox().expand(healRadius);
 		List<LivingEntity> entities = world.getEntitiesByClass(LivingEntity.class, box,
-				e -> e != allayPlayer && e.isAlive() && e.squaredDistanceTo(allayPlayer) <= HEAL_RADIUS * HEAL_RADIUS);
+					e -> e != allayPlayer && e.isAlive() && e.squaredDistanceTo(allayPlayer) <= healRadiusSq);
 
 		for (LivingEntity entity : entities) {
 			// 统一走 WhitelistUtils.isBuffTarget，同时遵从服务端 whitelistEnabled 总开关
 			if (WhitelistUtils.isBuffTarget(allayPlayer, entity)) {
 				healTarget(entity);
-				entity.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, RESISTANCE_TICKS, 0, false, true, true));
+				entity.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, resistanceTicks, 0, false, true, true));
 				spawnHealParticles(world, entity);
 				// 播放声音：治疗者听见私有声音，其他人听见空间声音
-				allayPlayer.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.0f);
-				world.playSound(allayPlayer, entity.getX(), entity.getY(), entity.getZ(),
+				AddonSoundRange.play(allayPlayer, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, SoundCategory.PLAYERS, 0.5f, 1.0f);
+				AddonSoundRange.play(world, allayPlayer, entity.getX(), entity.getY(), entity.getZ(),
 						SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, SoundCategory.PLAYERS, 0.5f, 1.0f);
 			}
 		}
 	}
 
 	private static boolean hasOtherHealablePlayer(ServerPlayerEntity allayPlayer, ServerWorld world) {
-		Box box = allayPlayer.getBoundingBox().expand(HEAL_RADIUS);
+		double healRadius = BAL.d("heal_radius", HEAL_RADIUS);
+		double healRadiusSq = healRadius * healRadius;
+		Box box = allayPlayer.getBoundingBox().expand(healRadius);
 		List<ServerPlayerEntity> players = world.getEntitiesByClass(ServerPlayerEntity.class, box,
 				player -> player != allayPlayer
 						&& player.isAlive()
 						&& !player.isSpectator()
-						&& player.squaredDistanceTo(allayPlayer) <= HEAL_RADIUS * HEAL_RADIUS
+						&& player.squaredDistanceTo(allayPlayer) <= healRadiusSq
 						&& WhitelistUtils.isBuffTarget(allayPlayer, player));
 		return !players.isEmpty();
 	}
 
 	private static void applySoloBlessing(ServerPlayerEntity allayPlayer) {
+		int soloBlessingTicks = BAL.i("solo_blessing_ticks", SOLO_BLESSING_TICKS);
 		healTarget(allayPlayer);
-		allayPlayer.addStatusEffect(new StatusEffectInstance(StatusEffects.STRENGTH, SOLO_BLESSING_TICKS, 1, false, true, true));
-		allayPlayer.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, SOLO_BLESSING_TICKS, 1, false, true, true));
-		setResourceValue(allayPlayer, SOLO_DAMAGE_TIMER_ID, SOLO_BLESSING_TICKS);
+		allayPlayer.addStatusEffect(new StatusEffectInstance(StatusEffects.STRENGTH, soloBlessingTicks, 1, false, true, true));
+		allayPlayer.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, soloBlessingTicks, 1, false, true, true));
+		setResourceValue(allayPlayer, SOLO_DAMAGE_TIMER_ID, soloBlessingTicks);
 	}
 
 	/** 治疗单个目标：回血=最大生命×75%，并给予 最大生命×50% 的黄心（持续30秒）。 */
 	private static void healTarget(LivingEntity entity) {
 		float maxHp = entity.getMaxHealth();
-		entity.heal(maxHp * HEAL_PERCENT);
-		int amplifier = Math.max(0, Math.round(maxHp * ABSORPTION_PERCENT / 2.0f) - 1);
-		entity.addStatusEffect(new StatusEffectInstance(StatusEffects.ABSORPTION, HEAL_ABSORPTION_TICKS, amplifier, false, true, true));
+		entity.heal(maxHp * (float) BAL.d("heal_percent", HEAL_PERCENT));
+        float absorption = maxHp * (float) BAL.d("absorption_percent", ABSORPTION_PERCENT);
+        if (absorption > 0) {
+            // Vanilla absorption grants 4 HP per amplifier level; round to its available granularity.
+            int amplifier = Math.max(0, Math.round(absorption / 4.0f) - 1);
+            entity.addStatusEffect(new StatusEffectInstance(StatusEffects.ABSORPTION,
+                    BAL.i("heal_absorption_ticks", HEAL_ABSORPTION_TICKS), amplifier, false, true, true));
+        }
 	}
 
 	/**

@@ -1,12 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
-import java.util.List;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.NbtComponent;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.minecraft.client.item.TooltipContext;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.item.MusicDiscItem;
+import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
@@ -15,6 +15,9 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.world.World;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * SP悦灵唱片机物品
@@ -34,35 +37,46 @@ public class AllayJukeboxItem extends Item {
 	public static final int MODE_HEAL = 1;
 	public static final int MODE_SWITCH_COOLDOWN = 20; // 1 second
 
-	public AllayJukeboxItem(net.minecraft.item.Item.Settings settings) {
+	public AllayJukeboxItem(Settings settings) {
 		super(settings);
 	}
 
-	// ===== Data component accessors =====
+	// ===== Resource accessors (replacing NBT) =====
 
 	public static int getCharge(ItemStack stack) {
-		return stack.getOrDefault(DataComponentTypes.CUSTOM_DATA, NbtComponent.DEFAULT).getNbt().getInt("Charge");
+		// For item-specific data, we still need to use NBT for now
+		if (!stack.hasNbt()) return 0;
+		NbtCompound nbt = stack.getNbt();
+		return nbt != null ? nbt.getInt("Charge") : 0;
 	}
 
 	public static void setCharge(ItemStack stack, int amount) {
-		int clamped = Math.max(0, Math.min(amount, MAX_CHARGE));
-		NbtComponent.set(DataComponentTypes.CUSTOM_DATA, stack, nbt -> nbt.putInt("Charge", clamped));
+		// For item-specific data, we still need to use NBT for now
+		stack.getOrCreateNbt().putInt("Charge", Math.max(0, Math.min(amount, MAX_CHARGE)));
 	}
 
 	public static boolean isActive(ItemStack stack) {
-		return stack.getOrDefault(DataComponentTypes.CUSTOM_DATA, NbtComponent.DEFAULT).getNbt().getBoolean("Active");
+		// For item-specific data, we still need to use NBT for now
+		if (!stack.hasNbt()) return false;
+		NbtCompound nbt = stack.getNbt();
+		return nbt != null && nbt.getBoolean("Active");
 	}
 
 	public static void setActive(ItemStack stack, boolean active) {
-		NbtComponent.set(DataComponentTypes.CUSTOM_DATA, stack, nbt -> nbt.putBoolean("Active", active));
+		// For item-specific data, we still need to use NBT for now
+		stack.getOrCreateNbt().putBoolean("Active", active);
 	}
 
 	public static int getMode(ItemStack stack) {
-		return stack.getOrDefault(DataComponentTypes.CUSTOM_DATA, NbtComponent.DEFAULT).getNbt().getInt("Mode");
+		// For item-specific data, we still need to use NBT for now
+		if (!stack.hasNbt()) return MODE_SPEED;
+		NbtCompound nbt = stack.getNbt();
+		return nbt != null ? nbt.getInt("Mode") : MODE_SPEED;
 	}
 
 	public static void setMode(ItemStack stack, int mode) {
-		NbtComponent.set(DataComponentTypes.CUSTOM_DATA, stack, nbt -> nbt.putInt("Mode", mode));
+		// For item-specific data, we still need to use NBT for now
+		stack.getOrCreateNbt().putInt("Mode", mode);
 	}
 
 	/**
@@ -71,7 +85,7 @@ public class AllayJukeboxItem extends Item {
 	 * @return true if charging succeeded
 	 */
 	public static boolean tryChargeWithDisc(ItemStack jukeboxStack, ItemStack discStack) {
-		if (!discStack.contains(DataComponentTypes.JUKEBOX_PLAYABLE)) return false;
+		if (!(discStack.getItem() instanceof MusicDiscItem)) return false;
 		int currentCharge = getCharge(jukeboxStack);
 		if (currentCharge >= MAX_CHARGE) return false;
 
@@ -98,12 +112,12 @@ public class AllayJukeboxItem extends Item {
 					// Default mode: speed (加速)
 					setMode(stack, MODE_SPEED);
 					serverPlayer.sendMessage(Text.translatable("item.ssc_addon.allay_jukebox.activated").formatted(Formatting.GREEN), true);
-					world.playSound(null, user.getX(), user.getY(), user.getZ(),
+					AddonSoundRange.play(world, null, user.getX(), user.getY(), user.getZ(),
 							SoundEvents.BLOCK_NOTE_BLOCK_CHIME.value(), SoundCategory.PLAYERS, 1.0f, 1.2f);
 				} else {
 					setActive(stack, false);
 					serverPlayer.sendMessage(Text.translatable("item.ssc_addon.allay_jukebox.deactivated").formatted(Formatting.YELLOW), true);
-					world.playSound(null, user.getX(), user.getY(), user.getZ(),
+					AddonSoundRange.play(world, null, user.getX(), user.getY(), user.getZ(),
 							SoundEvents.BLOCK_NOTE_BLOCK_BASS.value(), SoundCategory.PLAYERS, 1.0f, 0.8f);
 				}
 				return TypedActionResult.success(stack);
@@ -119,7 +133,7 @@ public class AllayJukeboxItem extends Item {
 
 					String modeKey = newMode == MODE_SPEED ? "item.ssc_addon.allay_jukebox.mode_speed" : "item.ssc_addon.allay_jukebox.mode_heal";
 					serverPlayer.sendMessage(Text.translatable(modeKey).formatted(Formatting.AQUA), true);
-					world.playSound(null, user.getX(), user.getY(), user.getZ(),
+					AddonSoundRange.play(world, null, user.getX(), user.getY(), user.getZ(),
 							SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), SoundCategory.PLAYERS, 1.0f, newMode == MODE_SPEED ? 1.2f : 0.8f);
 
 					user.getItemCooldownManager().set(this, MODE_SWITCH_COOLDOWN);
@@ -155,7 +169,7 @@ public class AllayJukeboxItem extends Item {
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType type) {
+	public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
 		tooltip.add(Text.translatable("tooltip.ssc_addon.allay_jukebox.desc").formatted(Formatting.AQUA));
 		tooltip.add(Text.translatable("tooltip.ssc_addon.allay_jukebox.charge", getCharge(stack), MAX_CHARGE).formatted(Formatting.GRAY));
 
@@ -168,6 +182,6 @@ public class AllayJukeboxItem extends Item {
 		}
 
 		tooltip.add(Text.translatable("tooltip.ssc_addon.allay_jukebox.usage").formatted(Formatting.GOLD));
-		super.appendTooltip(stack, context, tooltip, type);
+		super.appendTooltip(stack, world, tooltip, context);
 	}
 }

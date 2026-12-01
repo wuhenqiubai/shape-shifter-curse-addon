@@ -1,7 +1,5 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.NbtComponent;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.world.World;
@@ -22,6 +20,9 @@ public final class ScrollData {
 	public static final String NBT_LEVEL = "Level";
 	/** 低阶选档施放档位（阶段 C / 计划书 §6.4）：0 = 未设置（用卷轴等级）；1-5 须 ≤ Level。 */
 	public static final String NBT_CAST_LEVEL = "CastLevel";
+	// Older Wrath Mark scrolls used level 1 for green. White now occupies that slot.
+	private static final String NBT_WRATH_FIVE_TIERS = "WrathFiveTiers";
+	private static final String NBT_FIVE_TIERS = "FiveScrollTiers";
 
 	/** 魔法等级上限。 */
 	public static final int MAX_SPELL_LEVEL = 5;
@@ -29,15 +30,9 @@ public final class ScrollData {
 	private ScrollData() {
 	}
 
-	/** 读取卷轴/魔法书组件里的自定义 NBT（无组件返回 null）。 */
-	private static NbtCompound getNbt(ItemStack stack) {
-		NbtComponent component = stack.get(DataComponentTypes.CUSTOM_DATA);
-		return component == null ? null : component.copyNbt();
-	}
-
 	/** 读取卷轴绑定的魔法（无绑定或未注册返回 null）。 */
 	public static Spell getSpell(ItemStack stack) {
-		NbtCompound nbt = getNbt(stack);
+		NbtCompound nbt = stack.getNbt();
 		if (nbt == null || !nbt.contains(NBT_SPELL)) {
 			return null;
 		}
@@ -46,7 +41,7 @@ public final class ScrollData {
 
 	/** 剩余单独使用次数（未初始化时按等级对应品质的上限）。 */
 	public static int getUses(ItemStack stack) {
-		NbtCompound nbt = getNbt(stack);
+		NbtCompound nbt = stack.getNbt();
 		if (nbt != null && nbt.contains(NBT_USES)) {
 			return nbt.getInt(NBT_USES);
 		}
@@ -55,7 +50,7 @@ public final class ScrollData {
 	}
 
 	public static void setUses(ItemStack stack, int uses) {
-		NbtComponent.set(DataComponentTypes.CUSTOM_DATA, stack, nbt -> nbt.putInt(NBT_USES, Math.max(0, uses)));
+		stack.getOrCreateNbt().putInt(NBT_USES, Math.max(0, uses));
 	}
 
 	/** 该卷轴等级对应品质的单独使用次数上限。 */
@@ -87,35 +82,41 @@ public final class ScrollData {
 	// ---- 单独使用冷却（卷轴自身 NBT 时间戳，双端一致）----
 
 	public static long getCooldownEnd(ItemStack stack) {
-		NbtCompound nbt = getNbt(stack);
+		NbtCompound nbt = stack.getNbt();
 		return (nbt != null && nbt.contains(NBT_CD)) ? nbt.getLong(NBT_CD) : 0L;
 	}
 
 	public static void setCooldownEnd(ItemStack stack, long endTime) {
-		NbtComponent.set(DataComponentTypes.CUSTOM_DATA, stack, nbt -> nbt.putLong(NBT_CD, endTime));
+		stack.getOrCreateNbt().putLong(NBT_CD, endTime);
 	}
 
 	public static boolean isOnCooldown(ItemStack stack, World world) {
 		return world.getTime() < getCooldownEnd(stack);
 	}
 
-	/** 是否为魔法卷轴（绑定了有效魔法）。 */
+	/** Only actual scroll items may enter a spellbook; diagrams and schemes also carry Spell data. */
 	public static boolean isScroll(ItemStack stack) {
-		return getSpell(stack) != null;
+		return stack != null && stack.getItem() instanceof net.jackcooper.shapeShifterCurseAddon.item.MagicScrollItem
+				&& getSpell(stack) != null;
 	}
 
 	/** 魔法等级（1-5；无字段或缺省时为 1，与旧存档卷轴兼容）。 */
 	public static int getLevel(ItemStack stack) {
-		NbtCompound nbt = getNbt(stack);
-		if (nbt != null && nbt.contains(NBT_LEVEL)) {
-			return Math.max(1, Math.min(MAX_SPELL_LEVEL, nbt.getInt(NBT_LEVEL)));
+		Spell spell = getSpell(stack);
+		int maxLevel = spell == null ? MAX_SPELL_LEVEL : spell.getMaxLevel();
+		NbtCompound nbt = stack.getNbt();
+		int stored = nbt == null ? 1 : nbt.getInt(NBT_LEVEL);
+		if (usesOldFourTiers(nbt)) {
+			return 1 + Math.max(1, Math.min(4, stored));
 		}
-		return 1;
+		return Math.max(1, Math.min(maxLevel, stored));
 	}
 
 	/** 写入魔法等级（内部工具/战利品生成用；等级固定不可升级，正常游玩无升级途径）。 */
 	public static void setLevel(ItemStack stack, int level) {
-		NbtComponent.set(DataComponentTypes.CUSTOM_DATA, stack, nbt -> nbt.putInt(NBT_LEVEL, Math.max(1, Math.min(MAX_SPELL_LEVEL, level))));
+		Spell spell = getSpell(stack);
+		int maxLevel = spell == null ? MAX_SPELL_LEVEL : spell.getMaxLevel();
+		prepareLevelWrite(stack).putInt(NBT_LEVEL, Math.max(1, Math.min(maxLevel, level)));
 	}
 
 	// ---- 低阶选档施放（阶段 C / 计划书 §6.4） ----
@@ -125,8 +126,9 @@ public final class ScrollData {
 		NbtCompound nbt = stack.getNbt();
 		if (nbt != null && nbt.contains(NBT_CAST_LEVEL)) {
 			int cl = nbt.getInt(NBT_CAST_LEVEL);
-			if (cl >= 1 && cl <= getLevel(stack)) {
-				return cl;
+			int offset = usesOldFourTiers(nbt) ? 1 : 0;
+			if (cl >= 1 && cl <= getLevel(stack) - offset) {
+				return cl + offset;
 			}
 		}
 		return getLevel(stack);
@@ -134,26 +136,63 @@ public final class ScrollData {
 
 	/** 写入施放档位（0 = 重置为跟随卷轴等级；自动夹到 [0, Level]）。 */
 	public static void setCastLevel(ItemStack stack, int castLevel) {
-		int cl = Math.max(0, Math.min(getLevel(stack), castLevel));
-		if (cl == 0) {
-			stack.getOrCreateNbt().remove(NBT_CAST_LEVEL);
-		} else if (cl != getLevel(stack)) {
-			stack.getOrCreateNbt().putInt(NBT_CAST_LEVEL, cl);
+		NbtCompound nbt = prepareLevelWrite(stack);
+		int level = getLevel(stack);
+		if (castLevel > 0 && castLevel < level) {
+			nbt.putInt(NBT_CAST_LEVEL, castLevel);
 		} else {
-			stack.getOrCreateNbt().remove(NBT_CAST_LEVEL);
+			nbt.remove(NBT_CAST_LEVEL);
 		}
+	}
+
+	private static boolean usesOldFourTiers(NbtCompound nbt) {
+		if (nbt == null) return false;
+		return "wrath_mark".equals(nbt.getString(NBT_SPELL))
+				? !nbt.getBoolean(NBT_WRATH_FIVE_TIERS) : legacyPactOrWitchcraft(nbt);
+	}
+
+	private static boolean legacyPactOrWitchcraft(NbtCompound nbt) {
+		String spell = nbt.getString(NBT_SPELL);
+		return ("calamity_pact".equals(spell) || "false_witchcraft".equals(spell)) && !nbt.getBoolean(NBT_FIVE_TIERS);
+	}
+
+	/** Rune layouts retain their original slot count. Translate only the scroll tier required by old plans. */
+	public static int researchScrollLevel(NbtCompound plan) {
+		int level = plan.getInt(NBT_LEVEL);
+		return level >= 1 && level <= 4 && legacyPactOrWitchcraft(plan) ? level + 1 : level;
+	}
+
+	public static void writeNewSpellLevel(NbtCompound nbt, String spellPath, int level) {
+		nbt.putString(NBT_SPELL, spellPath);
+		nbt.putInt(NBT_LEVEL, level);
+		switch (spellPath) {
+			case "wrath_mark" -> nbt.putBoolean(NBT_WRATH_FIVE_TIERS, true);
+			case "calamity_pact", "false_witchcraft" -> nbt.putBoolean(NBT_FIVE_TIERS, true);
+		}
+	}
+
+	private static NbtCompound prepareLevelWrite(ItemStack stack) {
+		NbtCompound nbt = stack.getOrCreateNbt();
+		if (usesOldFourTiers(nbt)) {
+			int level = getLevel(stack);
+			int castLevel = getCastLevel(stack);
+			writeNewSpellLevel(nbt, nbt.getString(NBT_SPELL), level);
+			if (castLevel < level) {
+				nbt.putInt(NBT_CAST_LEVEL, castLevel);
+			} else {
+				nbt.remove(NBT_CAST_LEVEL);
+			}
+		}
+		return nbt;
 	}
 
 	/** 新建一张绑定指定魔法的卷轴（次数按品质上限；可选指定等级，0/缺省=1）。 */
 	public static ItemStack create(String spellPath, int level) {
 		ItemStack stack = new ItemStack(net.jackcooper.shapeShifterCurseAddon.SscAddon.MAGIC_SCROLL);
 		Spell spell = SpellRegistry.get(spellPath);
-		int lv = Math.max(1, Math.min(MAX_SPELL_LEVEL, level == 0 ? 1 : level));
-		NbtComponent.set(DataComponentTypes.CUSTOM_DATA, stack, nbt -> {
-			nbt.putString(NBT_SPELL, spellPath);
-			nbt.putInt(NBT_LEVEL, lv);
-			nbt.putInt(NBT_USES, spell == null ? 0 : spell.getRarity(lv).soloUses);
-		});
+		int lv = Math.max(1, Math.min(spell == null ? MAX_SPELL_LEVEL : spell.getMaxLevel(), level));
+		writeNewSpellLevel(stack.getOrCreateNbt(), spellPath, lv);
+		stack.getOrCreateNbt().putInt(NBT_USES, spell == null ? 0 : spell.getRarity(lv).soloUses);
 		return stack;
 	}
 

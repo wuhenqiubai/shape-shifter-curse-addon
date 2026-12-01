@@ -1,14 +1,15 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.EquipmentSlot;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.boss.BossBar;
 import net.minecraft.entity.boss.ServerBossBar;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.mob.EvokerEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.PathAwareEntity;
@@ -16,6 +17,10 @@ import net.minecraft.entity.mob.PillagerEntity;
 import net.minecraft.entity.mob.RavagerEntity;
 import net.minecraft.entity.mob.VindicatorEntity;
 import net.minecraft.entity.mob.WitchEntity;
+import net.minecraft.village.raid.Raid;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.poi.PointOfInterestStorage;
+import net.minecraft.world.poi.PointOfInterestTypes;
 import net.minecraft.entity.passive.IronGolemEntity;
 import net.minecraft.entity.passive.MerchantEntity;
 import net.minecraft.entity.passive.VillagerEntity;
@@ -24,20 +29,15 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.raid.RaiderEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.village.TradeOffer;
 import net.minecraft.village.TradeOfferList;
-import net.minecraft.village.raid.Raid;
-import net.minecraft.world.poi.PointOfInterestStorage;
-import net.minecraft.world.poi.PointOfInterestTypes;
+import net.minecraft.village.VillagerProfession;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
@@ -89,18 +89,24 @@ public final class MancianimaPassive {
 
 	// “被君临”还在生效的村民/商人 UUID + 上次刷新 tick
 	private static final Map<UUID, Long> FLEE_AFFECTED = new ConcurrentHashMap<>();
-	private static final Identifier MANCIANIMA_FEAR_SLOW_UUID = Identifier.of("7f3e2c4a-3b16-4ad2-9d4d-2bf1d8a5d111");
+	private static final UUID MANCIANIMA_FEAR_SLOW_UUID = UUID.fromString("7f3e2c4a-3b16-4ad2-9d4d-2bf1d8a5d111");
 	private static final double FLEE_RADIUS = 12.0;
 	private static final int FLEE_LINGER_TICKS = 60; // 离开后 3s 才清除 debuff
 
 	private static final Random RNG = new Random();
 
 	public static void tick(ServerPlayerEntity player) {
+		// 快速路径：袭击读条每 tick 推进（bossbar 百分比刷新需要），先用廉价 map 查询拦截活跃会话；
+		// 无活跃袭击时其余逻辑全为周期性（%10/%60），降频到 %10 再做 CCA 形态查询，
+		// 非契灵玩家每 tick 只花一次 isEmpty/取余（原每 tick 都过一次形态查询）
+		if (!ASSAULTS.isEmpty() && ASSAULTS.containsKey(player.getUuid())) {
+			tickAssaultPrepare(player);
+		}
+		if (player.age % 10 != 0) return;
 		if (!FormUtils.isForm(player, FormIdentifiers.FAMILIAR_FOX_MANCIANIMA)) return;
 		// 驱逃逻辑：每 10t 检一次，低开销
-		if (player.age % 10 == 0) tickFlee(player);
-		// 袭击读条推进（每 tick）
-		tickAssaultPrepare(player);
+		tickFlee(player);
+		// 袭击读条推进（每 tick，活跃会话已在上方快速路径处理）
 		// 袭击超出范围检查（每 20t）
 		if (player.age % 20 == 0) checkAssaultRange(player);
 		if (player.age % 60 != 0) return;
@@ -109,8 +115,6 @@ public final class MancianimaPassive {
 		if (raiderCount > 0) {
 			ManaUtils.gainPlayerMana(player, Math.min(raiderCount, 5));
 		}
-		// 2. 过期卸载驱逃修饰符
-		cleanupExpiredFlee(player.getWorld().getTime());
 	}
 
 	/** 敷鼎袭击触发入口：敷钟后调用。返回是否成功触发。 */
@@ -155,7 +159,7 @@ public final class MancianimaPassive {
 		// 注：冷却仅在 onAssaultTargetDeath 袭击成功完成后才记入，走远/下线/重启不扭冷却
 		player.sendMessage(Text.translatable("ssc_addon.mancianima.assault.preparing_msg", villagerTargets.size()), false);
 		if (player.getWorld() instanceof ServerWorld sw) {
-			sw.playSound(null, player.getX(), player.getY(), player.getZ(),
+			AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
 					SoundEvents.EVENT_RAID_HORN.value(), player.getSoundCategory(), 1.0f, 0.9f);
 		}
 		return true;
@@ -182,46 +186,36 @@ public final class MancianimaPassive {
 			// -25% 移速（乘法修饰，幂等衡）
 			EntityAttributeInstance attr = m.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
 			if (attr != null && attr.getModifier(MANCIANIMA_FEAR_SLOW_UUID) == null) {
-				attr.addPersistentModifier(new EntityAttributeModifier(MANCIANIMA_FEAR_SLOW_UUID,
-						-0.25,
-						EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+				attr.addTemporaryModifier(new EntityAttributeModifier(MANCIANIMA_FEAR_SLOW_UUID,
+						"Mancianima fear slow", -0.25,
+						EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
 			}
 			FLEE_AFFECTED.put(m.getUuid(), now);
 		}
 	}
 
-	/** 超过 linger 未刷新 → 移除修饰。 */
-	private static void cleanupExpiredFlee(long now) {
-		Iterator<Map.Entry<UUID, Long>> it = FLEE_AFFECTED.entrySet().iterator();
-		while (it.hasNext()) {
-			Map.Entry<UUID, Long> e = it.next();
-			if (now - e.getValue() <= FLEE_LINGER_TICKS) continue;
-			it.remove();
-		}
-		// 注意：attr modifier 的实际移除需要在 entity 存在时才能做，由 onMerchantTickRemove 处理不可行。
-		// 改为：下一轮 tickFlee 没有重新加入时，依靠下面的 maybeRemoveFleeModifier 反向扫描。
+	public static void removeFleeSlow(MerchantEntity merchant) {
+		EntityAttributeInstance speed = merchant.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
+		if (speed != null) speed.removeModifier(MANCIANIMA_FEAR_SLOW_UUID);
 	}
 
-	/** 外部调用（每驱逃 tick 后）：对不再被追踪的实体移除 modifier。这里由 SscAddon 每秒扫一次全世界不现实，
-	 * 	改为在 tickFlee 中在 +modifier 同时记录 last seen，手动在 LivingEntityTickEvent 中检查。
-	 * 	为避免额外 mixin，这里提供一个 static helper，由正在 tick 的商人自己调用。。。
-	 * 	简化：这里不主动卸载；改用 SscAddon 服务器 tick 中调用下面的方法。 */
 	public static void serverGlobalFleeCleanup(net.minecraft.server.MinecraftServer server) {
-		long now = server.getOverworld().getTime();
 		if (FLEE_AFFECTED.isEmpty()) return;
-		for (ServerWorld world : server.getWorlds()) {
-			for (UUID id : new ArrayList<>(FLEE_AFFECTED.keySet())) {
-				if (now - FLEE_AFFECTED.getOrDefault(id, 0L) <= FLEE_LINGER_TICKS) continue;
-				net.minecraft.entity.Entity ent = world.getEntity(id);
-				if (ent instanceof LivingEntity le) {
-					EntityAttributeInstance attr = le.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
-					if (attr != null && attr.getModifier(MANCIANIMA_FEAR_SLOW_UUID) != null) {
-						attr.removeModifier(MANCIANIMA_FEAR_SLOW_UUID);
-					}
-					FLEE_AFFECTED.remove(id);
+		long now = server.getOverworld().getTime();
+		FLEE_AFFECTED.entrySet().removeIf(entry -> {
+			if (now - entry.getValue() <= FLEE_LINGER_TICKS) return false;
+			for (ServerWorld world : server.getWorlds()) {
+				if (world.getEntity(entry.getKey()) instanceof MerchantEntity merchant) {
+					removeFleeSlow(merchant);
+					break;
 				}
 			}
-		}
+			return true;
+		});
+	}
+
+	public static void clearFleeTracking() {
+		FLEE_AFFECTED.clear();
 	}
 
 	private static int countNearbyRaiders(PlayerEntity player, double radius) {
@@ -274,7 +268,7 @@ public final class MancianimaPassive {
 		spawnRaiders(player);
 		player.sendMessage(Text.translatable("ssc_addon.mancianima.assault.start", data.targets.size()), false);
 		if (player.getWorld() instanceof ServerWorld sw) {
-			sw.playSound(null, player.getX(), player.getY(), player.getZ(),
+			AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
 					SoundEvents.EVENT_RAID_HORN.value(), player.getSoundCategory(), 1.5f, 0.85f);
 		}
 	}
@@ -302,13 +296,13 @@ public final class MancianimaPassive {
 			if (p == null) continue;
 			BlockPos pp = spawnPos.add(RNG.nextInt(3) - 1, 0, RNG.nextInt(3) - 1);
 			p.refreshPositionAndAngles(pp.getX() + 0.5, pp.getY(), pp.getZ() + 0.5, 0f, 0f);
-			p.initialize(world, world.getLocalDifficulty(pp), SpawnReason.EVENT, null);
+			p.initialize(world, world.getLocalDifficulty(pp), SpawnReason.EVENT, null, null);
 			p.setPersistent();
 			configureRaiderPatrol(p, villageCenter);
 			if (!leaderAssigned) {
 				// 首位 Pillager 带上不祥之旗作为队长
 				p.setPatrolLeader(true);
-				p.equipStack(EquipmentSlot.HEAD, Raid.getOminousBanner(world.getRegistryManager().getWrapperOrThrow(RegistryKeys.BANNER_PATTERN)));
+				p.equipStack(EquipmentSlot.HEAD, Raid.getOminousBanner());
 				leaderAssigned = true;
 			}
 			world.spawnEntity(p);
@@ -319,7 +313,7 @@ public final class MancianimaPassive {
 			if (v == null) continue;
 			BlockPos vp = spawnPos.add(RNG.nextInt(3) - 1, 0, RNG.nextInt(3) - 1);
 			v.refreshPositionAndAngles(vp.getX() + 0.5, vp.getY(), vp.getZ() + 0.5, 0f, 0f);
-			v.initialize(world, world.getLocalDifficulty(vp), SpawnReason.EVENT, null);
+			v.initialize(world, world.getLocalDifficulty(vp), SpawnReason.EVENT, null, null);
 			v.setPersistent();
 			configureRaiderPatrol(v, villageCenter);
 			world.spawnEntity(v);
@@ -330,7 +324,7 @@ public final class MancianimaPassive {
 			if (e == null) continue;
 			BlockPos ep = spawnPos.add(RNG.nextInt(3) - 1, 0, RNG.nextInt(3) - 1);
 			e.refreshPositionAndAngles(ep.getX() + 0.5, ep.getY(), ep.getZ() + 0.5, 0f, 0f);
-			e.initialize(world, world.getLocalDifficulty(ep), SpawnReason.EVENT, null);
+			e.initialize(world, world.getLocalDifficulty(ep), SpawnReason.EVENT, null, null);
 			e.setPersistent();
 			configureRaiderHome(e, villageCenter, 32);
 			world.spawnEntity(e);
@@ -341,7 +335,7 @@ public final class MancianimaPassive {
 			if (w == null) continue;
 			BlockPos wp = spawnPos.add(RNG.nextInt(3) - 1, 0, RNG.nextInt(3) - 1);
 			w.refreshPositionAndAngles(wp.getX() + 0.5, wp.getY(), wp.getZ() + 0.5, 0f, 0f);
-			w.initialize(world, world.getLocalDifficulty(wp), SpawnReason.EVENT, null);
+			w.initialize(world, world.getLocalDifficulty(wp), SpawnReason.EVENT, null, null);
 			w.setPersistent();
 			configureRaiderHome(w, villageCenter, 32);
 			world.spawnEntity(w);
@@ -352,7 +346,7 @@ public final class MancianimaPassive {
 			if (r == null) continue;
 			BlockPos rp = spawnPos.add(RNG.nextInt(3) - 1, 0, RNG.nextInt(3) - 1);
 			r.refreshPositionAndAngles(rp.getX() + 0.5, rp.getY(), rp.getZ() + 0.5, 0f, 0f);
-			r.initialize(world, world.getLocalDifficulty(rp), SpawnReason.EVENT, null);
+			r.initialize(world, world.getLocalDifficulty(rp), SpawnReason.EVENT, null, null);
 			r.setPersistent();
 			configureRaiderHome(r, villageCenter, 32);
 			world.spawnEntity(r);
@@ -376,9 +370,7 @@ public final class MancianimaPassive {
 		// 把活动范围放大到 64 格，覆盖整个村庄；PatrolEntity 内部 home 距离判定也据此
 		r.setPositionTarget(center, 64);
 		r.setPatrolTarget(center);
-		// 激活巡逻 AI（默认 patrolling=false，PatrolGoal 不会触发主动移动）
-		((net.jackcooper.shapeShifterCurseAddon.mixin.entity.PatrolEntityAccessor) r)
-				.invokeSetPatrolling(true);
+		// setPatrolTarget already enables patrolling in vanilla 1.20.1.
 	}
 
 	/** 非 PatrolEntity 的 raider（Witch / Evoker / Ravager）只需设 home。 */
@@ -517,7 +509,7 @@ public final class MancianimaPassive {
 					dropAssaultRewards(p);
 					p.sendMessage(Text.translatable("ssc_addon.mancianima.assault.complete"), false);
 					if (p.getWorld() instanceof ServerWorld sw) {
-						sw.playSound(null, p.getX(), p.getY(), p.getZ(),
+						AddonSoundRange.play(sw, null, p.getX(), p.getY(), p.getZ(),
 								SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, p.getSoundCategory(), 1.0f, 1.0f);
 					}
 				}
@@ -650,8 +642,13 @@ public final class MancianimaPassive {
 		TradeOfferList offers = merchant.getOffers();
 		boolean droppedSomething = false;
 		if (offers != null && !offers.isEmpty()) {
-			int picks = Math.min(2, offers.size());
 			List<TradeOffer> shuffled = new ArrayList<>(offers);
+			if (merchant instanceof WanderingTraderEntity || (merchant instanceof VillagerEntity villager
+					&& villager.getVillagerData().getProfession() == VillagerProfession.LIBRARIAN)) {
+				shuffled.removeIf(offer -> offer.isDisabled() && offer.getSellItem().isOf(
+						net.jackcooper.shapeShifterCurseAddon.SscAddon.MAGIC_SCROLL));
+			}
+			int picks = Math.min(2, shuffled.size());
 			Collections.shuffle(shuffled, RNG);
 			for (int i = 0; i < picks; i++) {
 				ItemStack sell = shuffled.get(i).getSellItem();

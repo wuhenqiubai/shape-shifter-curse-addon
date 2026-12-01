@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
@@ -11,16 +12,16 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.onixary.shapeShifterCurseFabric.minion.IPlayerEntityMinion;
 import net.onixary.shapeShifterCurseFabric.minion.MinionRegister;
 import net.onixary.shapeShifterCurseFabric.minion.mobs.AnubisWolfMinionEntity;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.compat.AnubisWolfSpPerks;
+import net.onixary.shapeShifterCurseFabric.additional_power.WolfMinionPower;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
 
 import java.util.*;
@@ -43,6 +44,7 @@ public class AnubisWolfSpSummonWolves {
 	private static final int HOWL_TICKS = 30; // 1.5秒
 
 	// ==================== 常量 ====================
+	// 以下常量均为默认值；运行时从 balance 快照读取（scope：abilities.anubis_summon_wolves）
 	/**
 	 * 嚎叫减速比例（保留50%速度）
 	 */
@@ -55,14 +57,7 @@ public class AnubisWolfSpSummonWolves {
 	 * 冥狼存活时间（tick）
 	 */
 	private static final int WOLF_DURATION = 600; // 30秒
-	/**
-	 * CD时间（tick）
-	 */
-	private static final int COOLDOWN_TICKS = 600; // 30秒
-	/**
-	 * 惩罚CD时间（tick）
-	 */
-	private static final int PENALTY_COOLDOWN_TICKS = 100; // 5秒
+	// CD（正常/惩罚）已由统一冷却服务 SkillCooldowns + power JSON 配置管理，原常量已删
 	/**
 	 * 最大同时存在冥狼数
 	 */
@@ -90,19 +85,19 @@ public class AnubisWolfSpSummonWolves {
 	/**
 	 * 嚎叫减速修饰符UUID
 	 */
-	private static final Identifier HOWL_SLOW_UUID = Identifier.of("c9d5e6f7-a8b9-4c0d-1e2f-3a4b5c6d7e8f");
+	private static final UUID HOWL_SLOW_UUID = UUID.fromString("c9d5e6f7-a8b9-4c0d-1e2f-3a4b5c6d7e8f");
 	/**
 	 * 领域增强攻击力修饰符UUID
 	 */
-	private static final Identifier DOMAIN_ATTACK_UUID = Identifier.of("d0e1f2a3-b4c5-4d6e-7f8a-9b0c1d2e3f4a");
+	private static final UUID DOMAIN_ATTACK_UUID = UUID.fromString("d0e1f2a3-b4c5-4d6e-7f8a-9b0c1d2e3f4a");
 	/**
 	 * 领域增强生命值修饰符UUID
 	 */
-	private static final Identifier DOMAIN_HEALTH_UUID = Identifier.of("e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b");
+	private static final UUID DOMAIN_HEALTH_UUID = UUID.fromString("e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b");
 	/**
 	 * 饰品攻击力削减修饰符UUID
 	 */
-	private static final Identifier TRINKET_DAMAGE_UUID = Identifier.of("f2a3b4c5-d6e7-4f8a-9b0c-1d2e3f4a5b6c");
+	private static final UUID TRINKET_DAMAGE_UUID = UUID.fromString("f2a3b4c5-d6e7-4f8a-9b0c-1d2e3f4a5b6c");
 	/**
 	 * 饰品攻击力削减比例（-25%）
 	 */
@@ -110,49 +105,41 @@ public class AnubisWolfSpSummonWolves {
 	/**
 	 * 饰品血量削减修饰符UUID
 	 */
-	private static final Identifier TRINKET_HEALTH_UUID = Identifier.of("a3b4c5d6-e7f8-4a9b-0c1d-2e3f4a5b6c7d");
+	private static final UUID TRINKET_HEALTH_UUID = UUID.fromString("a3b4c5d6-e7f8-4a9b-0c1d-2e3f4a5b6c7d");
 	/**
 	 * 饰品血量削减比例（-35%）
 	 */
 	private static final double TRINKET_HEALTH_REDUCTION = -0.35;
 	// ==================== 状态追踪 ====================
 	private static final ConcurrentHashMap<UUID, SummonData> ACTIVE_SUMMONS = new ConcurrentHashMap<>();
+	/** 统一冷却服务的稳定技能 ID（= power 注册路径）。 */
+	public static final String SKILL_ID = "ssc_addon:form_anubis_wolf_sp_summon_wolves";
+
+	// 阶段 5：服务端权威快照读取（快照未初始化回退默认常量）
+	private static final BalanceReader BAL = new BalanceReader("abilities.anubis_summon_wolves");
 
 	private AnubisWolfSpSummonWolves() {
-	}
-
-	/**
-	 * 获取召唤技能CD时间（tick），供增强死亡领域联动使用
-	 */
-	public static int getCooldownTicks() {
-		return COOLDOWN_TICKS;
 	}
 
 	/**
 	 * 玩家按下次要技能键触发
 	 */
 	public static boolean execute(ServerPlayerEntity player) {
-		// CD检查
-		int cdRemaining = PowerUtils.getResourceValue(player, FormIdentifiers.SP_SECONDARY_CD);
-		if (cdRemaining > 0) {
-			return false;
-		}
-
-		// 重复释放检查（正在嚎叫/召唤中）
+		// 重复释放检查（CD 门禁已由 power 层 begin 统一拦截，修 P1-1）
 		if (ACTIVE_SUMMONS.containsKey(player.getUuid())) {
 			return false;
 		}
 
 		// 检查饰品加成
 		boolean hasCrystal = hasTrinketEquipped(player);
-		int maxWolves = hasCrystal ? MAX_WOLVES + 2 : MAX_WOLVES;
+		int maxWolves = maximumWolves(player);
 
 		// 通过IPlayerEntityMinion系统检查当前冥狼数量
 		int aliveCount = getMinionCount(player);
 		if (aliveCount >= maxWolves) {
-			// 已达上限，给予惩罚CD，播放失败音效
-			PowerUtils.setResourceValueAndSync(player, FormIdentifiers.SP_SECONDARY_CD, PENALTY_COOLDOWN_TICKS);
-			player.getServerWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
+			// 已达上限：按 fail_cooldown 结算 + 失败音效
+			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.penalizeAttempt(player, SKILL_ID);
+			AddonSoundRange.play(player.getServerWorld(), null, player.getX(), player.getY(), player.getZ(),
 					SoundEvents.BLOCK_NOTE_BLOCK_BASS.value(), SoundCategory.PLAYERS, 0.8f, 0.5f);
 			return false;
 		}
@@ -161,18 +148,20 @@ public class AnubisWolfSpSummonWolves {
 		boolean domainActive = AnubisWolfSpDeathDomain.hasActiveDomain(player.getUuid());
 
 		// 计算可召唤数量（饰品增加1只常规召唤）
-		int baseSummon = hasCrystal ? BASE_SUMMON_COUNT + 1 : BASE_SUMMON_COUNT;
-		int domainSummon = hasCrystal ? DOMAIN_SUMMON_COUNT + 1 : DOMAIN_SUMMON_COUNT;
+		int baseSummon = hasCrystal ? BAL.i("base_summon_count", BASE_SUMMON_COUNT) + 1 : BAL.i("base_summon_count", BASE_SUMMON_COUNT);
+		int domainSummon = hasCrystal ? BAL.i("domain_summon_count", DOMAIN_SUMMON_COUNT) + 1 : BAL.i("domain_summon_count", DOMAIN_SUMMON_COUNT);
 		int targetCount = domainActive ? domainSummon : baseSummon;
 		int canSummon = Math.min(targetCount, maxWolves - aliveCount);
 
 		// 创建召唤数据并进入嚎叫阶段
+		if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.begin(player, SKILL_ID)) return false;
 		SummonData data = new SummonData(canSummon, domainActive);
+        data.castId = net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID);
 		ACTIVE_SUMMONS.put(player.getUuid(), data);
 
 		// 播放狼嚎叫声
 		ServerWorld world = player.getServerWorld();
-		world.playSound(null, player.getX(), player.getY(), player.getZ(),
+		AddonSoundRange.play(world, null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.ENTITY_WOLF_HOWL, SoundCategory.PLAYERS, 1.5f, 0.6f);
 
 		// 应用减速
@@ -187,14 +176,30 @@ public class AnubisWolfSpSummonWolves {
 	 * 每tick更新
 	 */
 	public static void tick(ServerPlayerEntity player) {
-		// 饰品伤害修饰符周期性更新（覆盖受击/攻击时由JSON触发召唤的冥狼）
-		if (FormUtils.isAnubisWolfSP(player) && player.getServerWorld().getTime() % 20 == 0) {
+		// 周期门控前置（先取余再查形态）：非阿努比斯狼玩家每 tick 只花一次取余，
+		// 避免 %20 判断之前先做 CCA 形态查询
+		if (player.getServerWorld().getTime() % 20 == 0 && FormUtils.isAnubisWolfSP(player)) {
 			tickTrinketModifiers(player);
 		}
 
 		UUID uuid = player.getUuid();
 		SummonData data = ACTIVE_SUMMONS.get(uuid);
-		if (data == null) return;
+		if (data == null) {
+			if (player.age % 20 == 0) removeHowlSlow(player);
+			return;
+		}
+		if (!player.isAlive() || !FormUtils.isAnubisWolfSP(player)) {
+			ACTIVE_SUMMONS.remove(uuid);
+			removeHowlSlow(player);
+			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(player, SKILL_ID, data.castId);
+			return;
+		}
+		if (data.phase != Phase.ACTIVE && !data.enhancedDomain
+				&& (net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard.fullyControlled(player)
+				|| net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.currentCastId(player, SKILL_ID) != data.castId)) {
+			interruptControl(player);
+			return;
+		}
 
 		data.ticksElapsed++;
 
@@ -219,11 +224,58 @@ public class AnubisWolfSpSummonWolves {
 		ACTIVE_SUMMONS.clear();
 	}
 
+	/** Stop the pending action while keeping wolves which have already become autonomous. */
+	public static void interruptControl(ServerPlayerEntity player) {
+		SummonData data = ACTIVE_SUMMONS.get(player.getUuid());
+		removeHowlSlow(player);
+		if (data == null || data.phase == Phase.ACTIVE || data.enhancedDomain) return;
+		if (data.summonedWolfUuids.isEmpty()) ACTIVE_SUMMONS.remove(player.getUuid());
+		data.wolvesToSummon = data.wolvesSummoned;
+		data.phase = Phase.ACTIVE;
+		data.ticksElapsed = 0;
+		net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(player, SKILL_ID, data.castId);
+	}
+
+	public static void clearAll(net.minecraft.server.MinecraftServer server) {
+		if (server.getPlayerManager() != null)
+			for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) removeHowlSlow(player);
+		clearAll();
+	}
+
+	/** Stop pending summons before killing owned wolves, so recall cannot spawn replacements. */
+	public static void recallAll(ServerPlayerEntity player) {
+		SummonData data = ACTIVE_SUMMONS.remove(player.getUuid());
+		removeHowlSlow(player);
+		if (data != null && data.phase != Phase.ACTIVE && data.castId >= 0) {
+			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(player, SKILL_ID, data.castId);
+		}
+		player.removeStatusEffect(StatusEffects.WITHER);
+		if (!(player instanceof IPlayerEntityMinion owner)) return;
+		var minions = owner.shape_shifter_curse$getMinionsByMinionID(AnubisWolfMinionEntity.MinionID);
+		if (minions == null) return;
+		for (UUID uuid : List.copyOf(minions)) {
+			for (ServerWorld world : player.getServer().getWorlds()) {
+				if (world.getEntity(uuid) instanceof AnubisWolfMinionEntity wolf && wolf.isAlive()
+						&& player.getUuid().equals(wolf.getOwnerUuid())) {
+					// Keep SSC's onDeath/death-heal path; discard would lose the recall heal.
+					wolf.kill();
+				}
+			}
+		}
+		owner.shape_shifter_curse$clearMinions(AnubisWolfMinionEntity.MinionID);
+	}
+
+	public static int maximumWolves(ServerPlayerEntity player) {
+		return AnubisWolfSpPerks.capacity(player,
+				BAL.i("max_wolves", MAX_WOLVES) + (hasTrinketEquipped(player) ? 2 : 0));
+	}
+
 	/**
 	 * 增强死亡领域自动召唤冥狼（跳过嚎叫阶段，直接生成）
 	 * 实际召唤数量 = min(requestCount, MAX_WOLVES - 已有数量)
 	 */
 	public static void autoSummonForEnhancedDomain(ServerPlayerEntity player, int requestCount) {
+		removeHowlSlow(player);
 		// 增强领域：先消散现有冥狼和召唤流程，确保能召满6只
 		SummonData oldData = ACTIVE_SUMMONS.remove(player.getUuid());
 		if (oldData != null) {
@@ -233,7 +285,7 @@ public class AnubisWolfSpSummonWolves {
 		dissipateAllMinions(player);
 
 		// 创建一个领域增强的SummonData，直接进入SUMMONING阶段
-		SummonData data = new SummonData(requestCount, true);
+		SummonData data = new SummonData(Math.min(requestCount, maximumWolves(player)), true);
 		data.enhancedDomain = true;
 		data.phase = Phase.SUMMONING;
 		data.ticksElapsed = 0;
@@ -250,11 +302,11 @@ public class AnubisWolfSpSummonWolves {
 			double radius = 1.5;
 			double px = player.getX() + Math.cos(angle) * radius;
 			double pz = player.getZ() + Math.sin(angle) * radius;
-			ParticleUtils.spawnParticles(world, ParticleTypes.SOUL,
+			ParticleUtils.spawnDecorationParticles(world, player, ParticleTypes.SOUL,
 					px, player.getY() + 0.5, pz, 2, 0.1, 0.3, 0.1, 0.02);
 		}
 
-		if (data.ticksElapsed >= HOWL_TICKS) {
+		if (data.ticksElapsed >= BAL.i("howl_ticks", HOWL_TICKS)) {
 			// 蓄力完成，移除减速
 			removeHowlSlow(player);
 
@@ -263,14 +315,14 @@ public class AnubisWolfSpSummonWolves {
 			data.ticksElapsed = 0;
 
 			// 播放召唤音效
-			world.playSound(null, player.getX(), player.getY(), player.getZ(),
+			AddonSoundRange.play(world, null, player.getX(), player.getY(), player.getZ(),
 					SoundEvents.ENTITY_WITHER_SPAWN, SoundCategory.PLAYERS, 0.5f, 1.5f);
 		}
 	}
 
 	private static void tickSummoning(ServerPlayerEntity player, SummonData data) {
 		// 每SUMMON_INTERVAL tick召唤一只
-		if (data.ticksElapsed % SUMMON_INTERVAL == 0 && data.wolvesSummoned < data.wolvesToSummon) {
+		if (data.ticksElapsed % BAL.i("summon_interval", SUMMON_INTERVAL) == 0 && data.wolvesSummoned < data.wolvesToSummon) {
 			spawnMinionWolf(player, data);
 			data.wolvesSummoned++;
 		}
@@ -280,8 +332,7 @@ public class AnubisWolfSpSummonWolves {
 			data.phase = Phase.ACTIVE;
 			data.ticksElapsed = 0;
 
-			// 设置CD
-			PowerUtils.setResourceValueAndSync(player, FormIdentifiers.SP_SECONDARY_CD, COOLDOWN_TICKS);
+			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.completed(player, SKILL_ID, data.castId);
 		}
 	}
 
@@ -289,6 +340,7 @@ public class AnubisWolfSpSummonWolves {
 
 	private static void tickActive(ServerPlayerEntity player, SummonData data) {
 		ServerWorld world = player.getServerWorld();
+		int wolfDuration = BAL.i("wolf_duration", WOLF_DURATION);
 
 		// 每20tick检查一次冥狼的灵魂沙免疫
 		if (data.ticksElapsed % 20 == 0) {
@@ -296,7 +348,7 @@ public class AnubisWolfSpSummonWolves {
 		}
 
 		// 冥狼持续时间到期
-		if (data.ticksElapsed >= WOLF_DURATION) {
+		if (data.ticksElapsed >= wolfDuration) {
 			// 消散所有本批次的狼
 			dissipateWolves(player, data, world);
 			ACTIVE_SUMMONS.remove(player.getUuid());
@@ -305,43 +357,51 @@ public class AnubisWolfSpSummonWolves {
 
 	private static void spawnMinionWolf(ServerPlayerEntity player, SummonData data) {
 		ServerWorld world = player.getServerWorld();
+		// Passive summons and accessory changes can fill the slots during the howl.
+		if (getMinionCount(player) >= maximumWolves(player)) return;
 
-		// 使用MinionRegister寻找合适的生成位置（与原版胡狼召唤逻辑一致）
-		BlockPos spawnPos = MinionRegister.getNearbyEmptySpace(
-				world, player.getRandom(), player.getBlockPos(), 3, 1, 1, 4);
-		if (spawnPos == null) {
-			spawnPos = player.getBlockPos();
-		}
+		BlockPos spawnPos = summonPosition(world, player, player);
+		AnubisWolfMinionEntity wolf = spawnSpellWolf(player, spawnPos, data.domainActive, data.enhancedDomain);
+		if (wolf != null) data.summonedWolfUuids.add(wolf.getUuid());
+	}
+
+	/** Shared construction keeps native minion registration, level, domain and accessories identical. */
+	public static AnubisWolfMinionEntity spawnSpellWolf(ServerPlayerEntity player, BlockPos spawnPos, boolean domainActive, boolean enhancedDomain) {
+		ServerWorld world = player.getServerWorld();
+		if (getMinionCount(player) >= maximumWolves(player)) return null;
 
 		// 使用MinionRegister.SpawnMinion生成（自动调用InitMinion注册到IPlayerEntityMinion系统）
 		AnubisWolfMinionEntity wolf = MinionRegister.SpawnMinion(
 				MinionRegister.ANUBIS_WOLF_MINION, world, spawnPos, player);
 
-		if (wolf == null) return;
+		if (wolf == null) return null;
+
+		int wolfDuration = BAL.i("wolf_duration", WOLF_DURATION);
 
 		// 设置等级（level 3: HP=20, Attack=4, 治愈主人2HP/hit）
-		wolf.setMinionLevel(MINION_LEVEL);
+		wolf.setMinionLevel(BAL.i("minion_level", MINION_LEVEL));
+		WolfMinionPower.onSpawn(player, wolf);
 
 		// 死亡领域联动增强
-		if (data.domainActive) {
+		if (domainActive) {
 			// 额外生命值
 			EntityAttributeInstance healthAttr = wolf.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
 			if (healthAttr != null) {
 				healthAttr.addPersistentModifier(new EntityAttributeModifier(
-						DOMAIN_HEALTH_UUID,
-                        DOMAIN_BONUS_HEALTH, EntityAttributeModifier.Operation.ADD_VALUE));
+						DOMAIN_HEALTH_UUID, "domain_bonus_health",
+						BAL.d("domain_bonus_health", DOMAIN_BONUS_HEALTH), EntityAttributeModifier.Operation.ADDITION));
 				wolf.setHealth((float) healthAttr.getValue());
 			}
 			// 额外攻击力
 			EntityAttributeInstance attackAttr = wolf.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE);
 			if (attackAttr != null) {
 				attackAttr.addPersistentModifier(new EntityAttributeModifier(
-						DOMAIN_ATTACK_UUID,
-                        DOMAIN_BONUS_ATTACK, EntityAttributeModifier.Operation.ADD_VALUE));
+						DOMAIN_ATTACK_UUID, "domain_bonus_attack",
+						BAL.d("domain_bonus_attack", DOMAIN_BONUS_ATTACK), EntityAttributeModifier.Operation.ADDITION));
 			}
 			// 速度I效果
 			wolf.addStatusEffect(new StatusEffectInstance(
-					StatusEffects.SPEED, WOLF_DURATION, 0, false, false, true));
+					StatusEffects.SPEED, wolfDuration, 0, false, false, true));
 		}
 
 		// 饰品效果：降低冥狼攻击力25%、血量35%
@@ -349,24 +409,21 @@ public class AnubisWolfSpSummonWolves {
 			EntityAttributeInstance atkAttr = wolf.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE);
 			if (atkAttr != null && atkAttr.getModifier(TRINKET_DAMAGE_UUID) == null) {
 				atkAttr.addPersistentModifier(new EntityAttributeModifier(
-						TRINKET_DAMAGE_UUID,
-                        TRINKET_DAMAGE_REDUCTION, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+						TRINKET_DAMAGE_UUID, "trinket_damage_reduction",
+						TRINKET_DAMAGE_REDUCTION, EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
 			}
 			EntityAttributeInstance hpAttr = wolf.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
 			if (hpAttr != null && hpAttr.getModifier(TRINKET_HEALTH_UUID) == null) {
 				hpAttr.addPersistentModifier(new EntityAttributeModifier(
-						TRINKET_HEALTH_UUID,
-                        TRINKET_HEALTH_REDUCTION, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+						TRINKET_HEALTH_UUID, "trinket_health_reduction",
+						TRINKET_HEALTH_REDUCTION, EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
 				// 同步当前血量到新上限
 				wolf.setHealth(Math.min(wolf.getHealth(), (float) hpAttr.getValue()));
 			}
 		}
 
-		// 追踪此批次的狼UUID（用于定时消散）
-		data.summonedWolfUuids.add(wolf.getUuid());
-
 		// 生成粒子效果（增强领域召唤的狼不显示灵魂冒出粒子）
-		if (!data.enhancedDomain) {
+		if (!enhancedDomain) {
 			ParticleUtils.spawnParticles(world, ParticleTypes.SOUL_FIRE_FLAME,
 					wolf.getX(), wolf.getY() + 0.5, wolf.getZ(), 15, 0.5, 0.5, 0.5, 0.05);
 			ParticleUtils.spawnParticles(world, ParticleTypes.SOUL,
@@ -374,9 +431,11 @@ public class AnubisWolfSpSummonWolves {
 		}
 
 		// 播放出现音效
-		world.playSound(null, wolf.getX(), wolf.getY(), wolf.getZ(),
+		AddonSoundRange.play(world, null, wolf.getX(), wolf.getY(), wolf.getZ(),
 				SoundEvents.ENTITY_WOLF_GROWL, SoundCategory.NEUTRAL, 1.0f, 0.7f);
+		return wolf;
 	}
+	public static int spellWolfDuration() { return BAL.i("wolf_duration", WOLF_DURATION); }
 
 	private static void refreshWolfBuffs(ServerWorld world, SummonData data) {
 		for (UUID wolfUuid : data.summonedWolfUuids) {
@@ -405,7 +464,7 @@ public class AnubisWolfSpSummonWolves {
 				ParticleUtils.spawnParticles(world, ParticleTypes.SMOKE,
 						wolf.getX(), wolf.getY() + 0.3, wolf.getZ(), 8, 0.3, 0.4, 0.3, 0.02);
 				// 播放消散音效
-				world.playSound(null, wolf.getX(), wolf.getY(), wolf.getZ(),
+				AddonSoundRange.play(world, null, wolf.getX(), wolf.getY(), wolf.getZ(),
 						SoundEvents.PARTICLE_SOUL_ESCAPE, SoundCategory.NEUTRAL, 0.8f, 0.8f);
 				// 从IPlayerEntityMinion系统移除并销毁
 				if (player instanceof IPlayerEntityMinion minionPlayer) {
@@ -449,15 +508,25 @@ public class AnubisWolfSpSummonWolves {
 		return TrinketUtils.isWearing(player, SscAddon.ANUBIS_CRYSTAL);
 	}
 
+	/** Soul sand lowers the anchor into its block; do not choose air below a thin floor. */
+	public static BlockPos summonPosition(ServerWorld world, ServerPlayerEntity owner, Entity anchor) {
+		BlockPos candidate = MinionRegister.getNearbyEmptySpace(world, owner.getRandom(), anchor.getBlockPos(), 3, 1, 1, 4);
+		if (candidate != null && (world.getFluidState(candidate).isIn(net.minecraft.registry.tag.FluidTags.WATER)
+				|| !world.getBlockState(candidate.down()).getCollisionShape(world, candidate.down()).isEmpty())) {
+			return candidate;
+		}
+		return BlockPos.ofFloored(anchor.getX(), Math.ceil(anchor.getY()), anchor.getZ());
+	}
+
 	// ==================== 辅助方法 ====================
 
 	private static void applyHowlSlow(ServerPlayerEntity player) {
 		EntityAttributeInstance speedAttr = player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
 		if (speedAttr != null && speedAttr.getModifier(HOWL_SLOW_UUID) == null) {
 			speedAttr.addTemporaryModifier(new EntityAttributeModifier(
-					HOWL_SLOW_UUID,
-                    HOWL_SLOW_FACTOR - 1.0, // -0.5 = 保留50%
-					EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+					HOWL_SLOW_UUID, "howl_slow",
+					BAL.d("howl_slow_factor", HOWL_SLOW_FACTOR) - 1.0, // -0.5 = 保留50%
+					EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
 		}
 	}
 
@@ -489,8 +558,8 @@ public class AnubisWolfSpSummonWolves {
 				EntityAttributeModifier dmgMod = attackAttr.getModifier(TRINKET_DAMAGE_UUID);
 				if (hasCrystal && dmgMod == null) {
 					attackAttr.addPersistentModifier(new EntityAttributeModifier(
-							TRINKET_DAMAGE_UUID,
-                            TRINKET_DAMAGE_REDUCTION, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+							TRINKET_DAMAGE_UUID, "trinket_damage_reduction",
+							TRINKET_DAMAGE_REDUCTION, EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
 				} else if (!hasCrystal && dmgMod != null) {
 					attackAttr.removeModifier(TRINKET_DAMAGE_UUID);
 				}
@@ -502,8 +571,8 @@ public class AnubisWolfSpSummonWolves {
 				EntityAttributeModifier hpMod = healthAttr.getModifier(TRINKET_HEALTH_UUID);
 				if (hasCrystal && hpMod == null) {
 					healthAttr.addPersistentModifier(new EntityAttributeModifier(
-							TRINKET_HEALTH_UUID,
-                            TRINKET_HEALTH_REDUCTION, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+							TRINKET_HEALTH_UUID, "trinket_health_reduction",
+							TRINKET_HEALTH_REDUCTION, EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
 					wolf.setHealth(Math.min(wolf.getHealth(), (float) healthAttr.getValue()));
 				} else if (!hasCrystal && hpMod != null) {
 					healthAttr.removeModifier(TRINKET_HEALTH_UUID);
@@ -521,6 +590,7 @@ public class AnubisWolfSpSummonWolves {
 
 	// ==================== 数据类 ====================
 	private static class SummonData {
+        long castId = -1;
 		Phase phase;
 		int ticksElapsed;
 		int wolvesToSummon;     // 本次需要召唤的总数

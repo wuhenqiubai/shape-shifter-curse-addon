@@ -1,16 +1,17 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
-import net.minecraft.component.type.AttributeModifierSlot;
-import net.minecraft.component.type.AttributeModifiersComponent;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import com.google.common.collect.ImmutableMultimap;
+import com.google.common.collect.Multimap;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.attribute.EntityAttribute;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.TridentItem;
 import net.minecraft.sound.SoundCategory;
@@ -29,14 +30,14 @@ import java.util.List;
 public class WaterSpearItem extends TridentItem {
 	private static final int TICKS_PER_DURABILITY = 20;
 
-	public WaterSpearItem(Item.Settings settings) {
+	public WaterSpearItem(Settings settings) {
 		super(settings);
 	}
 
 	@Override
 	public void onStoppedUsing(ItemStack stack, World world, LivingEntity user, int remainingUseTicks) {
 		if (user instanceof PlayerEntity playerEntity) {
-			int i = this.getMaxUseTime(stack, user) - remainingUseTicks;
+			int i = this.getMaxUseTime(stack) - remainingUseTicks;
 			if (i >= 10) {
 				float f = playerEntity.getYaw();
 				float g = playerEntity.getPitch();
@@ -54,8 +55,8 @@ public class WaterSpearItem extends TridentItem {
 					waterSpear.setVelocity(playerEntity, playerEntity.getPitch(), playerEntity.getYaw(), 0.0F, m, 1.0F);
 					stack.decrement(1);
 					world.spawnEntity(waterSpear);
-					world.playSound(null, playerEntity.getX(), playerEntity.getY(), playerEntity.getZ(), SoundEvents.ITEM_TRIDENT_THROW, SoundCategory.PLAYERS, 1.0F, 1.0F);
-					world.playSound(null, playerEntity.getX(), playerEntity.getY(), playerEntity.getZ(), SoundEvents.ENTITY_GENERIC_SPLASH, SoundCategory.PLAYERS, 0.5F, 1.2F);
+					AddonSoundRange.play(world, null, playerEntity.getX(), playerEntity.getY(), playerEntity.getZ(), SoundEvents.ITEM_TRIDENT_THROW, SoundCategory.PLAYERS, 1.0F, 1.0F);
+					AddonSoundRange.play(world, null, playerEntity.getX(), playerEntity.getY(), playerEntity.getZ(), SoundEvents.ENTITY_GENERIC_SPLASH, SoundCategory.PLAYERS, 0.5F, 1.2F);
 				}
 
 				playerEntity.incrementStat(Stats.USED.getOrCreateStat(this));
@@ -64,7 +65,7 @@ public class WaterSpearItem extends TridentItem {
 	}
 
 	@Override
-	public int getMaxUseTime(ItemStack stack, LivingEntity user) {
+	public int getMaxUseTime(ItemStack stack) {
 		return 72000;
 	}
 
@@ -103,10 +104,11 @@ public class WaterSpearItem extends TridentItem {
 				}
 			}
 
-			world.playSound(null, x, y, z, SoundEvents.ENTITY_GENERIC_SPLASH, SoundCategory.PLAYERS, 1.0F, 0.8F);
+			AddonSoundRange.play(world, null, x, y, z, SoundEvents.ENTITY_GENERIC_SPLASH, SoundCategory.PLAYERS, 1.0F, 0.8F);
 		}
 
-		stack.damage(1, attacker, EquipmentSlot.MAINHAND);
+		stack.damage(1, attacker, e -> e.sendToolBreakStatus(attacker.getActiveHand()));
+
 		return true;
 	}
 
@@ -130,7 +132,8 @@ public class WaterSpearItem extends TridentItem {
 		}
 
 		if (!world.isClient && entity instanceof LivingEntity livingEntity && world.getTime() % TICKS_PER_DURABILITY == 0) {
-			stack.damage(1, livingEntity, EquipmentSlot.MAINHAND);
+			stack.damage(1, livingEntity, e -> {
+			});
 		}
 	}
 
@@ -145,14 +148,13 @@ public class WaterSpearItem extends TridentItem {
 	}
 
 	@Override
-	public AttributeModifiersComponent getAttributeModifiers() {
-		AttributeModifiersComponent.Builder builder = AttributeModifiersComponent.builder();
-		builder.add(EntityAttributes.GENERIC_ATTACK_DAMAGE,
-				new EntityAttributeModifier(Item.BASE_ATTACK_DAMAGE_MODIFIER_ID, 8.0, EntityAttributeModifier.Operation.ADD_VALUE),
-				AttributeModifierSlot.MAINHAND);
-		builder.add(EntityAttributes.GENERIC_ATTACK_SPEED,
-				new EntityAttributeModifier(Item.BASE_ATTACK_SPEED_MODIFIER_ID, -3.0, EntityAttributeModifier.Operation.ADD_VALUE),
-				AttributeModifierSlot.MAINHAND);
-		return builder.build();
+	public Multimap<EntityAttribute, EntityAttributeModifier> getAttributeModifiers(EquipmentSlot slot) {
+		if (slot == EquipmentSlot.MAINHAND) {
+			ImmutableMultimap.Builder<EntityAttribute, EntityAttributeModifier> builder = ImmutableMultimap.builder();
+			builder.put(EntityAttributes.GENERIC_ATTACK_DAMAGE, new EntityAttributeModifier(ATTACK_DAMAGE_MODIFIER_ID, "Tool modifier", 8.0, EntityAttributeModifier.Operation.ADDITION));
+			builder.put(EntityAttributes.GENERIC_ATTACK_SPEED, new EntityAttributeModifier(ATTACK_SPEED_MODIFIER_ID, "Tool modifier", -3.0, EntityAttributeModifier.Operation.ADDITION));
+			return builder.build();
+		}
+		return super.getAttributeModifiers(slot);
 	}
 }

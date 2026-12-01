@@ -1,12 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.NbtComponent;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -20,6 +21,7 @@ import net.onixary.shapeShifterCurseFabric.cursed_moon.CursedMoon;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.TransformManager;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 
 import java.util.HashSet;
@@ -44,6 +46,19 @@ public final class RedFormTickManager {
 	private RedFormTickManager() {
 	}
 
+	// 阶段 5：服务端权威快照读取（快照未初始化回退默认值）
+	private static final BalanceReader BAL = new BalanceReader("abilities.red_form");
+
+	public static void init() {
+		net.onixary.shapeShifterCurseFabric.event.SSCEvent.FORM_CHANGE_END.register((player, previous, current) -> {
+			if (!player.getWorld().isClient && previous != null && current != null
+					&& previous.getFormID().equals(net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.FAMILIAR_FOX_RED)
+					&& !current.getFormID().equals(net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.FAMILIAR_FOX_RED)) {
+				player.getCommandTags().removeIf(tag -> tag.startsWith("ssc_addon_red_expire:"));
+			}
+		});
+	}
+
 	public static void tick(ServerPlayerEntity player) {
 		// 一秒门控（与原 per-player tick 注入一致）
 		if (player.age % 20 != 0) {
@@ -64,61 +79,43 @@ public final class RedFormTickManager {
 		// SP 形态 + 诅咒之月变身红使魔（5%）
 		if (currentForm != null && currentForm.getFormID().equals(net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.FAMILIAR_FOX_SP) && isCursedMoon && !player.getCommandTags().contains("ssc_addon_red_attempted")) {
 			player.addCommandTag("ssc_addon_red_attempted");
-			if (player.getRandom().nextFloat() < 0.05f) {
+			if (player.getRandom().nextFloat() < BAL.d("transform_chance", 0.05)) {
 				Identifier redFormId = net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.FAMILIAR_FOX_RED;
 				IForm redForm = RegPlayerForms.getPlayerForm(redFormId);
 				if (redForm != null) {
 					TransformManager.immediatelyTransform(player, redForm);
 
-					// 10 分钟 = 12000 tick
-					long expireTime = player.getWorld().getTime() + 12000;
+					// 10 分钟 = 12000 tick（默认；balance 可覆盖 duration_ticks）
+					long expireTime = player.getWorld().getTime() + BAL.i("duration_ticks", 12000);
 					player.addCommandTag("ssc_addon_red_expire:" + expireTime);
 
 					player.sendMessage(Text.translatable("message.ssc_addon.red_transformation_special").formatted(Formatting.GREEN), false);
-					player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ENTITY_WITHER_SPAWN, SoundCategory.PLAYERS, 1.0F, 1.0F);
+					AddonSoundRange.play(player.getWorld(), null, player.getX(), player.getY(), player.getZ(), SoundEvents.ENTITY_WITHER_SPAWN, SoundCategory.PLAYERS, 1.0F, 1.0F);
 					return; // 变身成功后直接返回
 				}
 			}
 		}
 
-		// SP 悦灵：自动发放治疗杖(0)与唱片机(1)；非该形态则回收
 		boolean isAllaySp = currentForm != null && currentForm.getFormID().equals(net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.ALLAY_SP);
 		if (isAllaySp) {
-			placeFormItemSafe(player, 0, net.jackcooper.shapeShifterCurseAddon.SscAddon.ALLAY_HEAL_WAND);
-			placeFormItemSafe(player, 1, net.jackcooper.shapeShifterCurseAddon.SscAddon.ALLAY_JUKEBOX);
-		} else {
-			for (int i = 0; i < player.getInventory().size(); ++i) {
-				ItemStack stack = player.getInventory().getStack(i);
-				if (stack.isOf(net.jackcooper.shapeShifterCurseAddon.SscAddon.ALLAY_HEAL_WAND)) {
-					player.getInventory().setStack(i, ItemStack.EMPTY);
-				} else if (stack.isOf(net.jackcooper.shapeShifterCurseAddon.SscAddon.ALLAY_JUKEBOX)) {
-					player.getInventory().setStack(i, ItemStack.EMPTY);
-				}
+			placeFormItemSafe(player, 0, SscAddon.ALLAY_HEAL_WAND);
+			placeFormItemSafe(player, 1, SscAddon.ALLAY_JUKEBOX);
+		}
+
+		PlayerInventory inventory = player.getInventory();
+		for (int slot = 0; slot < inventory.size(); ++slot) {
+			ItemStack stack = inventory.getStack(slot);
+			if (!isAllaySp && (stack.isOf(SscAddon.ALLAY_HEAL_WAND) || stack.isOf(SscAddon.ALLAY_JUKEBOX))) {
+				inventory.setStack(slot, ItemStack.EMPTY);
+			} else if (!isRedForm && stack.isOf(SscAddon.POTION_BAG)) {
+				dropBagContents(player, stack);
+				inventory.setStack(slot, ItemStack.EMPTY);
 			}
 		}
 
-		// 红使魔：自动发放药水袋(8)；非该形态则回收（倒出内容物后移除）
+		// 先回收悦灵物品，再给红使魔发袋；腾出的空位可接收原第九格物品。
 		if (isRedForm) {
-			placeFormItemSafe(player, 8, net.jackcooper.shapeShifterCurseAddon.SscAddon.POTION_BAG);
-		} else {
-			for (int i = 0; i < player.getInventory().size(); ++i) {
-				ItemStack stack = player.getInventory().getStack(i);
-				if (stack.isOf(net.jackcooper.shapeShifterCurseAddon.SscAddon.POTION_BAG)) {
-					NbtComponent component = stack.get(DataComponentTypes.CUSTOM_DATA);
-					NbtCompound nbt = component == null ? null : component.copyNbt();
-					if (nbt != null && nbt.contains("Items", 9)) {
-						NbtList list = nbt.getList("Items", 10);
-						for (int j = 0; j < list.size(); ++j) {
-							NbtCompound itemTag = list.getCompound(j);
-							ItemStack contentStack = ItemStack.fromNbtOrEmpty(player.getWorld().getRegistryManager(), itemTag);
-							if (!contentStack.isEmpty()) {
-								player.dropItem(contentStack, false, true);
-							}
-						}
-					}
-					player.getInventory().setStack(i, ItemStack.EMPTY);
-				}
-			}
+			placeFormItemSafe(player, 8, SscAddon.POTION_BAG);
 		}
 
 		// 红使魔超时回退
@@ -128,6 +125,13 @@ public final class RedFormTickManager {
 
 		for (String tag : player.getCommandTags()) {
 			if (tag.startsWith("ssc_addon_red_expire:")) {
+				var formState = net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent.PLAYER_FORM.get(player);
+				boolean pendingRed = formState.transformTargetForm != null
+						&& formState.transformTargetForm.getFormID().equals(net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.FAMILIAR_FOX_RED);
+				if (!isRedForm) {
+					if (!pendingRed) tagsToRemove.add(tag);
+					continue;
+				}
 				try {
 					long expireTime = Long.parseLong(tag.split(":")[1]);
 					if (currentTime >= expireTime) {
@@ -153,10 +157,10 @@ public final class RedFormTickManager {
 				// 用 immediatelyTransform 避免动画
 				TransformManager.immediatelyTransform(player, spForm);
 
-				// 白色粒子大量覆盖玩家
+				// 白色粒子大量覆盖玩家（owner 打标：仅本人第一人称避让，变身演出他人视角原样）
 				if (player.getWorld() instanceof ServerWorld serverWorld) {
-					net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils.spawnParticles(serverWorld, ParticleTypes.CLOUD, player.getX(), player.getY() + 1.0, player.getZ(), 100, 0.5, 1.0, 0.5, 0.1);
-					net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils.spawnParticles(serverWorld, ParticleTypes.POOF, player.getX(), player.getY() + 1.0, player.getZ(), 50, 0.5, 1.0, 0.5, 0.1);
+					net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.forced(serverWorld, player, ParticleTypes.CLOUD, player.getX(), player.getY() + 1.0, player.getZ(), 100, 0.5, 1.0, 0.5, 0.1, 512);
+					net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.forced(serverWorld, player, ParticleTypes.POOF, player.getX(), player.getY() + 1.0, player.getZ(), 50, 0.5, 1.0, 0.5, 0.1, 512);
 				}
 
 				player.removeStatusEffect(StatusEffects.SLOWNESS);
@@ -164,6 +168,16 @@ public final class RedFormTickManager {
 
 				player.sendMessage(Text.translatable("message.ssc_addon.red_revert_timeout").formatted(Formatting.GREEN), false);
 			}
+		}
+	}
+
+	private static void dropBagContents(ServerPlayerEntity player, ItemStack bag) {
+		NbtCompound nbt = bag.getNbt();
+		if (nbt == null) return;
+		NbtList contents = nbt.getList("Items", NbtElement.COMPOUND_TYPE);
+		for (int i = 0; i < contents.size(); ++i) {
+			ItemStack stack = ItemStack.fromNbt(contents.getCompound(i));
+			if (!stack.isEmpty()) player.dropItem(stack, false, true);
 		}
 	}
 
@@ -187,7 +201,7 @@ public final class RedFormTickManager {
 				if (i == targetSlot) continue;
 				ItemStack slotStack = inv.main.get(i);
 				if (slotStack.isEmpty()) continue;
-				if (!ItemStack.areItemsAndComponentsEqual(slotStack, moved)) continue;
+				if (!ItemStack.canCombine(slotStack, moved)) continue;
 				int room = slotStack.getMaxCount() - slotStack.getCount();
 				if (room <= 0) continue;
 				int merge = Math.min(room, moved.getCount());
@@ -205,7 +219,9 @@ public final class RedFormTickManager {
 			}
 
 			if (!moved.isEmpty()) {
-				player.dropItem(moved, false, true);
+				// 背包已满。整袋禁止丢弃，其他形态占位的旧袋必须在这里倒出。
+				if (moved.isOf(SscAddon.POTION_BAG)) dropBagContents(player, moved);
+				else player.dropItem(moved, false, true);
 			}
 		}
 

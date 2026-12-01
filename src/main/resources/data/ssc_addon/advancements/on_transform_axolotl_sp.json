@@ -1,0 +1,35 @@
+{
+  "display": {
+    "icon": {
+<<<<<<<< HEAD:src/main/resources/data/my_addon/advancement/on_transform_axolotl_sp.json
+      "id": "ssc_addon:portable_moisturizer"
+========
+      "item": "ssc_addon:active_coral_necklace"
+>>>>>>>> refs/heads/main:src/main/resources/data/ssc_addon/advancements/on_transform_axolotl_sp.json
+    },
+    "title": {
+      "translate": "advancements.ssc_addon.on_transform_axolotl_sp.title"
+    },
+    "description": {
+      "translate": "advancements.ssc_addon.on_transform_axolotl_sp.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ssc_addon:tonight_moon_beautiful",
+  "criteria": {
+    "on_transform_axolotl_sp": {
+      "trigger": "ssc_addon:on_transform_addon_form",
+      "conditions": {
+        "form_id": "ssc_addon:axolotl_abyssal_overlord"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "on_transform_axolotl_sp"
+    ]
+  ]
+}

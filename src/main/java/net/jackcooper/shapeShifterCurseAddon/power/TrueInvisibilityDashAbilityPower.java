@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.power;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.data.ApoliDataTypes;
 import io.github.apace100.apoli.power.Active;
@@ -25,7 +26,8 @@ import java.util.List;
 
 public class TrueInvisibilityDashAbilityPower extends ActiveCooldownPower {
 
-	private static final int COOLDOWN_TICKS = 240; // 12 seconds
+	private static final int COOLDOWN_TICKS = 240; // 12 seconds（power JSON 未写 cooldown 时的工厂默认）
+	private final int configuredCooldownTicks; // 实际生效：power JSON cooldown 参数（与主能力共享 CD 域同源）
 	private static final int STUN_DELAY_TICKS = 20; // 1 second
 	private int ticksSinceDash = 0;
 	private boolean isWaitingForStun = false;
@@ -35,12 +37,13 @@ public class TrueInvisibilityDashAbilityPower extends ActiveCooldownPower {
 	public TrueInvisibilityDashAbilityPower(PowerType<?> type, LivingEntity entity, int cooldownAfter, HudRender hudRender, Active.Key key) {
 		super(type, entity, cooldownAfter, hudRender, (e) -> {
 		});
+		this.configuredCooldownTicks = cooldownAfter;
 		this.setKey(key);
 		this.setTicking(true);
 	}
 
 	public static PowerFactory<Power> createFactory() {
-		return new PowerFactory<>(Identifier.of("my_addon", "true_invisibility_dash"),
+		return new PowerFactory<>(new Identifier("ssc_addon", "true_invisibility_dash"),
 				new SerializableData()
 						.add("cooldown", SerializableDataTypes.INT, COOLDOWN_TICKS)
 						.add("hud_render", ApoliDataTypes.HUD_RENDER, HudRender.DONT_RENDER)
@@ -68,17 +71,19 @@ public class TrueInvisibilityDashAbilityPower extends ActiveCooldownPower {
 	 * Apply internal cooldown (called from TrueInvisibilityAbilityPower)
 	 */
 	public void applyInternalCooldown() {
-		internalCooldownEndTime = entity.getWorld().getTime() + COOLDOWN_TICKS;
+		internalCooldownEndTime = entity.getWorld().getTime() + configuredCooldownTicks;
 	}
 
 	@Override
 	public boolean canUse() {
 		// Can only use when invisible
-		return entity.hasStatusEffect(SscAddon.TRUE_INVISIBILITY_ENTRY);
+		return entity.hasStatusEffect(SscAddon.TRUE_INVISIBILITY);
 	}
 
 	@Override
 	public void onUse() {
+        if (entity instanceof net.minecraft.server.network.ServerPlayerEntity syncPlayer
+                && !net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.isPlayerReady(syncPlayer)) return;
 		if (entity == null || entity.getWorld().isClient) return;
 
 		// Double check: MUST be invisible to use this
@@ -88,14 +93,14 @@ public class TrueInvisibilityDashAbilityPower extends ActiveCooldownPower {
 		}
 
 		// Remove invisibility immediately
-		entity.removeStatusEffect(SscAddon.TRUE_INVISIBILITY_ENTRY);
+		entity.removeStatusEffect(SscAddon.TRUE_INVISIBILITY);
 		entity.removeStatusEffect(StatusEffects.INVISIBILITY);
 
 		// Apply 50% slow (Slowness III = -45%, close enough) for 1 second
 		entity.addStatusEffect(new StatusEffectInstance(net.minecraft.entity.effect.StatusEffects.SLOWNESS, 20, 2, false, false, false));
 
 		// Play Cat Hiss Sound (周围人能听见)
-		entity.getWorld().playSound(null, entity.getX(), entity.getY(), entity.getZ(),
+		AddonSoundRange.play(entity.getWorld(), null, entity.getX(), entity.getY(), entity.getZ(),
 				SoundEvents.ENTITY_CAT_HISS, SoundCategory.PLAYERS, 1.0f, 1.0f);
 
 		// Dash forward 5 blocks
@@ -143,7 +148,7 @@ public class TrueInvisibilityDashAbilityPower extends ActiveCooldownPower {
 		world.getEntitiesByClass(LivingEntity.class, box, (e) -> {
 					// Filter Logic:
 					// 1. Not self
-					if (e == entity) return false;
+					if (e == entity || !e.isAlive() || e.isRemoved() || e.isSpectator()) return false;
 
 					// 2. Not other "Wild Cats" - check if they have the TrueInvisibility power
 					// This includes all wild cats, whether visible or not
@@ -161,7 +166,7 @@ public class TrueInvisibilityDashAbilityPower extends ActiveCooldownPower {
 						return;
 					}
 				// Apply Stun: 5s = 100 ticks
-				target.addStatusEffect(new StatusEffectInstance(SscAddon.STUN_ENTRY, 100, 0, false, false, true), entity);
+					net.jackcooper.shapeShifterCurseAddon.ability.NpcCombatEnhancements.applyWildCatStun(entity, target, 100);
 				});
 
 		// Particle effect
@@ -171,7 +176,7 @@ public class TrueInvisibilityDashAbilityPower extends ActiveCooldownPower {
 				entity.getX(), entity.getY(), entity.getZ(), 10, 0.5, 0.1, 0.5, 0.05);
 
 		// Play additional sound when stun triggers
-		world.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
+		AddonSoundRange.play(world, null, entity.getX(), entity.getY(), entity.getZ(),
 				SoundEvents.ENTITY_WARDEN_SONIC_BOOM, SoundCategory.PLAYERS, 0.5f, 1.5f);
 
 

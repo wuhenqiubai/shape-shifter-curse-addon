@@ -11,14 +11,37 @@ import me.shedaniel.autoconfig.annotation.ConfigEntry;
 @Config(name = "ssc_addon_client")
 public class SSCAddonClientConfig implements ConfigData {
 
+	@ConfigEntry.Gui.Excluded
+	public boolean showSscItemStoreHud = true;
+
+	@ConfigEntry.Gui.Excluded
+	public String evolutionCustomExperience = "";
+
+	/** Stable HUD IDs -> local percentage; missing old-config entries keep the current 100% design. */
+	@ConfigEntry.Gui.Excluded
+	public java.util.Map<String, Integer> hudScalePercent = new java.util.HashMap<>();
+
+	@ConfigEntry.Gui.Tooltip
+	@ConfigEntry.Gui.EnumHandler(option = ConfigEntry.Gui.EnumHandler.EnumDisplayOption.BUTTON)
+	public net.jackcooper.shapeShifterCurseAddon.client.particle.ParticleAvoidance.Strength firstPersonParticleAvoidance =
+			net.jackcooper.shapeShifterCurseAddon.client.particle.ParticleAvoidance.Strength.OFF;
+
+	@ConfigEntry.Gui.Excluded
 	public static final int DEFAULT_CD_TYPE = 4;
+	@ConfigEntry.Gui.Excluded
 	public static final int DEFAULT_CD_X = 0;
+	@ConfigEntry.Gui.Excluded
 	public static final int DEFAULT_CD_Y = -34;
+	@ConfigEntry.Gui.Excluded
 	public static final int DEFAULT_CD_SECONDARY_X = 0;
+	@ConfigEntry.Gui.Excluded
 	public static final int DEFAULT_CD_SECONDARY_Y = 0;
 	/** 蓄力条默认：锚点 4（左中）+ 偏移(0,-34)，与 CD 条同锚点同高；chargeMirrorRight=true → 贴屏幕右缘（CD 条对侧）。 */
+	@ConfigEntry.Gui.Excluded
 	public static final int DEFAULT_CHARGE_TYPE = 4;
+	@ConfigEntry.Gui.Excluded
 	public static final int DEFAULT_CHARGE_X = 0;
+	@ConfigEntry.Gui.Excluded
 	public static final int DEFAULT_CHARGE_Y = -34;
 
 	@ConfigEntry.Gui.Excluded
@@ -60,6 +83,36 @@ public class SSCAddonClientConfig implements ConfigData {
 
 	@ConfigEntry.Gui.Tooltip
 	public boolean showCdBar = true;
+
+	@ConfigEntry.Gui.Tooltip
+	public boolean showInstinctBar = true;
+
+	@ConfigEntry.Gui.Tooltip
+	public boolean showManaBar = true;
+
+	@ConfigEntry.Gui.Tooltip
+	public boolean showSscMagicHud = true;
+
+	@ConfigEntry.Gui.Tooltip
+	public boolean showSpellbookHud = true;
+
+	/** 新稳定度条使用独立位置，不读取形态蓝条或法术书位置。 */
+	@ConfigEntry.Gui.Tooltip
+	public boolean showNeoStabilityBar = true;
+
+	/** 可独立关闭的左上详细面板。 */
+	@ConfigEntry.Gui.Tooltip
+	public boolean showDisintegrationDebugBar = true;
+
+	@ConfigEntry.Gui.Excluded
+	public int neoStabilityBarPosType = 7;
+	@ConfigEntry.Gui.Excluded
+	public int neoStabilityBarPosOffsetX = 16;
+	@ConfigEntry.Gui.Excluded
+	public int neoStabilityBarPosOffsetY = -88;
+
+	@ConfigEntry.Gui.Tooltip
+	public boolean showChargeBar = true;
 
 	@ConfigEntry.Gui.Tooltip
 	public boolean showCdSeconds = true;
@@ -107,10 +160,10 @@ public class SSCAddonClientConfig implements ConfigData {
 	public int spellbookHudPosType = 7;
 	/** 月尘魔法书 HUD X 偏移：相对锚点的额外平移。 */
 	@ConfigEntry.Gui.Excluded
-	public int spellbookHudPosOffsetX = 16;
+	public int spellbookHudPosOffsetX = net.jackcooper.shapeShifterCurseAddon.client.hud.SpellbookHudRenderer.DEFAULT_X;
 	/** 月尘魔法书 HUD Y 偏移：相对锚点的额外平移。 */
 	@ConfigEntry.Gui.Excluded
-	public int spellbookHudPosOffsetY = -52;
+	public int spellbookHudPosOffsetY = net.jackcooper.shapeShifterCurseAddon.client.hud.SpellbookHudRenderer.DEFAULT_Y;
 
 	/**
 	 * 契灵 - 次要技能瞬移模式
@@ -137,12 +190,46 @@ public class SSCAddonClientConfig implements ConfigData {
 	public java.util.List<String> colorTutorialSeenSaves = new java.util.ArrayList<>();
 
 	/**
-	 * 按形态的「特殊键位」配置（key = 形态 ID 的 path，如 "snow_fox_sp"）。
+	 * 按形态的「特殊键位」配置（key = 形态 ID 的 path，如 "snow_fox_frost_spirit"）。
 	 * 由 SSCA 自定义的「特殊键位设置」二级菜单维护，不在 AutoConfig GUI 中展示。
 	 * 某形态启用后，其主/副技能触发键从「同步 SSC 的 G 键」改为自定义按键。
 	 */
 	@ConfigEntry.Gui.Excluded
 	public java.util.Map<String, FormKeybind> formKeybinds = new java.util.HashMap<>();
+
+	private transient java.util.Map<String, FormKeybind> migratedFormKeybinds;
+
+	@Override
+	public void validatePostLoad() {
+		migrateFormKeybinds();
+	}
+
+	/** 旧版形态键位沿用到新 ID；已有新键位优先，第三方配置原样保留。 */
+	public void migrateFormKeybinds() {
+		if (formKeybinds == null) {
+			formKeybinds = new java.util.HashMap<>();
+		}
+		for (String oldPath : new java.util.ArrayList<>(formKeybinds.keySet())) {
+			String newPath = net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration.canonicalPath(oldPath);
+			if (!java.util.Objects.equals(oldPath, newPath)) {
+				formKeybinds.putIfAbsent(newPath, formKeybinds.get(oldPath));
+				formKeybinds.remove(oldPath);
+			}
+		}
+		migratedFormKeybinds = formKeybinds;
+	}
+
+	public FormKeybind getFormKeybind(String formPath) {
+		if (migratedFormKeybinds != formKeybinds || formKeybinds == null) migrateFormKeybinds();
+		return formKeybinds.get(net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration.canonicalPath(formPath));
+	}
+
+	public FormKeybind getOrCreateFormKeybind(String formPath) {
+		if (migratedFormKeybinds != formKeybinds || formKeybinds == null) migrateFormKeybinds();
+		return formKeybinds.computeIfAbsent(
+				net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration.canonicalPath(formPath),
+				k -> new FormKeybind());
+	}
 
 	public enum MancianimaTeleportMode {
 		RAYCAST,

@@ -5,14 +5,17 @@
  */
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals;
+import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals.Kind;
+
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.damage.DamageTypes;
+import net.jackcooper.shapeShifterCurseAddon.effect.BatPoisonEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.network.packet.s2c.play.ParticleS2CPacket;
-import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.MinecraftServer;
@@ -21,8 +24,8 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
-import org.joml.Vector3f;
 
 import java.util.Iterator;
 import java.util.List;
@@ -45,16 +48,21 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public final class InfectionSporeManager {
 
+    // 以下均为默认值；运行时从 balance 快照读取（abilities.infection_spore）。
+    // 常量保留 public 供 pin 测试反射锁定默认值，运行时不要直接引用。
     /** 传染半径（格） */
     public static final double INFECT_SPREAD_RADIUS = 1.5;
     /** 传染扫描间隔（tick）：防群体感染场景每 tick N 次实体区间查询 */
     public static final int SPREAD_SCAN_INTERVAL = 10;
-    /** 他人视角粒子周期 */
+    /** 他人视角粒子周期（未登记，不开放） */
     public static final int PARTICLE_INTERVAL_OTHERS = 5;
-    /** 第一人称粒子周期（约 1/4 频率） */
+    /** 第一人称粒子周期（约 1/4 频率；未登记，不开放） */
     public static final int PARTICLE_INTERVAL_SELF = 20;
     /** 攻击者造成伤害减免比例 */
     public static final float DAMAGE_REDUCTION = 0.15f;
+
+    /** balance 快照读取（快照未初始化回退默认常量） */
+    private static final BalanceReader BAL = new BalanceReader("abilities.infection_spore");
 
     /** 被感染目标 UUID -> 感染数据 */
     private static final Map<UUID, InfectionData> ENTRIES = new ConcurrentHashMap<>();
@@ -72,6 +80,14 @@ public final class InfectionSporeManager {
 
     public static void init() {
         ServerTickEvents.END_WORLD_TICK.register(InfectionSporeManager::onWorldTick);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTING.register(server -> clearAll());
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> clearAll());
+    }
+
+    public static void clearAll() {
+        ENTRIES.clear();
+        HEAL_ENTRIES.clear();
+        CLOUDS.clear();
     }
 
     /** 施加感染。命中已感染目标时直接重置时长（保留 caster）。 */
@@ -80,19 +96,18 @@ public final class InfectionSporeManager {
         if (target == caster) return;
         // 施加专属「中毒」buff（图标 + 周期扣血，效果同中毒；扣血由 buff 负责，本管理器不再直接伤害）
         // 带 caster source 供食梦魔「入梦」debuff 拦截归因
-        target.addStatusEffect(new StatusEffectInstance(
-                SscAddon.BAT_POISON_ENTRY, Math.max(20, durationTicks), 0, false, true, true), caster);
         UUID targetUuid = target.getUuid();
         long now = serverWorld.getTime();
         long newEnd = now + Math.max(20, durationTicks);
         InfectionData existing = ENTRIES.get(targetUuid);
+        UUID owner = applyPoison(caster, target, durationTicks, existing == null ? caster.getUuid() : existing.casterUuid);
         if (existing != null) {
             // 命中已感染目标 → 仅刷新 endTick；保留原 caster
             existing.endTick = newEnd;
             return;
         }
         InfectionData data = new InfectionData(
-                caster.getUuid(),
+                owner,
                 serverWorld.getRegistryKey(),
                 newEnd
         );
@@ -102,6 +117,15 @@ public final class InfectionSporeManager {
     /** 用于 mixin 查询 */
     public static boolean isInfected(UUID uuid) {
         return ENTRIES.containsKey(uuid);
+    }
+
+    private static UUID applyPoison(ServerPlayerEntity caster, LivingEntity target, int ticks, UUID owner) {
+        var poison = net.jackcooper.shapeShifterCurseAddon.SscAddon.BAT_POISON;
+        var credit = (BatPoisonEffect.OwnerAccess) target;
+        if (target.hasStatusEffect(poison) && credit.ssca$getBatPoisonOwner() != null) owner = credit.ssca$getBatPoisonOwner();
+        target.addStatusEffect(new StatusEffectInstance(poison, Math.max(20, ticks), 0, false, true, true), caster);
+        if (target.hasStatusEffect(poison)) credit.ssca$setBatPoisonOwner(owner);
+        return owner;
     }
 
     /** 对友方目标施加治疗孢子。命中已在治疗中的目标时直接重置时长（保留 nextHealTick 节拍）。 */
@@ -118,7 +142,7 @@ public final class InfectionSporeManager {
         HealData data = new HealData(
                 serverWorld.getRegistryKey(),
                 newEnd,
-                now + HEAL_INTERVAL
+                now + BAL.i("heal_interval", HEAL_INTERVAL)
         );
         HEAL_ENTRIES.put(targetUuid, data);
     }
@@ -160,7 +184,7 @@ public final class InfectionSporeManager {
             // 2) 传染（仅当源施加者仍在线时启用，便于继承"剩余时间"语义）；
             // 节流：每 10t 扫一次（同文件毒雾云已有 30t 节流范例），传染延迟 ≤0.5s 无感知
             if (now >= data.nextScanTick) {
-                data.nextScanTick = now + SPREAD_SCAN_INTERVAL;
+                data.nextScanTick = now + BAL.i("spread_scan_interval", SPREAD_SCAN_INTERVAL);
                 spreadFrom(server, target, data, now);
             }
 
@@ -175,8 +199,9 @@ public final class InfectionSporeManager {
         if (caster == null) return; // 施加者掉线则不传染（保留现有感染计时）
 
         ServerWorld world = (ServerWorld) host.getWorld();
-        Box box = host.getBoundingBox().expand(INFECT_SPREAD_RADIUS);
-        double sqRadius = INFECT_SPREAD_RADIUS * INFECT_SPREAD_RADIUS;
+        double spreadRadius = BAL.d("infect_spread_radius", INFECT_SPREAD_RADIUS);
+        Box box = host.getBoundingBox().expand(spreadRadius);
+        double sqRadius = spreadRadius * spreadRadius;
         List<LivingEntity> candidates = world.getEntitiesByClass(LivingEntity.class, box,
                 e -> e != host && e.isAlive() && host.squaredDistanceTo(e) <= sqRadius
                         && !ENTRIES.containsKey(e.getUuid()));
@@ -186,14 +211,13 @@ public final class InfectionSporeManager {
         for (LivingEntity candidate : candidates) {
             if (WhitelistUtils.isProtected(caster, candidate)) continue;
             // 时间继承自当前宿主
+            UUID owner = applyPoison(caster, candidate, remaining, data.casterUuid);
             InfectionData child = new InfectionData(
-                    data.casterUuid,
+                    owner,
                     world.getRegistryKey(),
                     now + remaining
             );
             ENTRIES.put(candidate.getUuid(), child);
-            candidate.addStatusEffect(new StatusEffectInstance(
-                    SscAddon.BAT_POISON_ENTRY, Math.max(20, remaining), 0, false, true, true), caster);
         }
     }
 
@@ -226,7 +250,7 @@ public final class InfectionSporeManager {
     public static float reduceDamageIfInfected(LivingEntity attacker, float amount) {
         if (attacker == null) return amount;
         if (!ENTRIES.containsKey(attacker.getUuid())) return amount;
-        return amount * (1.0f - DAMAGE_REDUCTION);
+        return amount * (1.0f - (float) BAL.d("damage_reduction", DAMAGE_REDUCTION));
     }
 
     private static final class InfectionData {
@@ -260,8 +284,8 @@ public final class InfectionSporeManager {
                 continue;
             }
             if (now >= data.nextHealTick) {
-                data.nextHealTick = now + HEAL_INTERVAL;
-                target.heal(TICK_HEAL);
+                data.nextHealTick = now + BAL.i("heal_interval", HEAL_INTERVAL);
+                target.heal((float) BAL.d("tick_heal", TICK_HEAL));
                 // 视觉反馈：心心粒子
                 world.spawnParticles(ParticleTypes.HEART,
                         target.getX(), target.getY() + target.getHeight() * 0.8, target.getZ(),
@@ -283,16 +307,24 @@ public final class InfectionSporeManager {
     }
 
     // ============================ 滞留毒雾云子系统 ============================
-    /** 毒雾云半径（格）：直径 4 格 → 半径 2 格 */
+    /** 毒雾云半径（格）：直径 4 格 → 半径 2 格（默认值；运行时经 {@link #cloudRadius()} 读 balance） */
     public static final double CLOUD_RADIUS = 2.0;
     /** 毒雾云扫描生物的间隔（tick）：每 1.5s 一次范围内效果 */
     public static final int CLOUD_SCAN_INTERVAL = 30;
-    /** 毒雾云粒子间隔（tick） */
+    /** 毒雾云粒子间隔（tick；未登记，不开放） */
     public static final int CLOUD_PARTICLE_INTERVAL = 2;
-    /** 净化驱散毒雾云的判定半径（格）：被净化个体此范围内的云会被驱散 */
+    /** 净化驱散毒雾云的判定半径（格）：被净化个体此范围内的云会被驱散（默认值；运行时经 {@link #cloudPurifyReach()} 读 balance） */
     public static final double CLOUD_PURIFY_REACH = 8.0;
-    /** 墨绿色中毒粒子（与感染孢子弹视觉一致） */
-    private static final DustParticleEffect CLOUD_POISON_DUST = new DustParticleEffect(new Vector3f(0.30f, 0.50f, 0.10f), 1.2f);
+
+    /** 毒雾云半径（balance 快照读取，供孢子弹落地建云等外部调用）。 */
+    public static double cloudRadius() {
+        return BAL.d("cloud_radius", CLOUD_RADIUS);
+    }
+
+    /** 净化驱散判定半径（balance 快照读取，供悦灵净化等外部调用）。 */
+    public static double cloudPurifyReach() {
+        return BAL.d("cloud_purify_reach", CLOUD_PURIFY_REACH);
+    }
     /** 活跃的毒雾云列表（服务端权威） */
     private static final List<CloudData> CLOUDS = new CopyOnWriteArrayList<>();
 
@@ -321,8 +353,8 @@ public final class InfectionSporeManager {
                 world.getRegistryKey(),
                 center.x, center.y, center.z,
                 radius,
-                now + Math.max(20, durationTicks),
-                now + CLOUD_SCAN_INTERVAL
+                now, now + Math.max(20, durationTicks),
+                now + BAL.i("cloud_scan_interval", CLOUD_SCAN_INTERVAL)
         ));
     }
 
@@ -348,13 +380,13 @@ public final class InfectionSporeManager {
                 CLOUDS.remove(cloud);
                 continue;
             }
-            // 1) 粒子表现（服务端广播，多人一致）
-            if (now % CLOUD_PARTICLE_INTERVAL == 0) {
-                emitCloudParticles(world, cloud);
-            }
+            // Geometry and jitter run on clients; the server owns lifetime and target scans.
+            ParametricVisuals.touchWorld(world,cloud.visualId,Kind.SPORE_CLOUD,null,
+                    new Vec3d(cloud.x,cloud.y,cloud.z),cloud.startTick,
+                    (int)Math.min(1_000_000,cloud.endTick-cloud.startTick),cloud.radius,cloud.radius);
             // 2) 周期扫描：范围内每 1.5s 直接施加效果（站着才生效，离开即停）
             if (now >= cloud.nextScanTick) {
-                cloud.nextScanTick = now + CLOUD_SCAN_INTERVAL;
+                cloud.nextScanTick = now + BAL.i("cloud_scan_interval", CLOUD_SCAN_INTERVAL);
                 ServerPlayerEntity caster = server.getPlayerManager().getPlayer(cloud.casterUuid);
                 if (caster == null) continue; // 施放者掉线则仅留粒子，不生效（需其白名单判定）
                 Box box = new Box(
@@ -367,14 +399,14 @@ public final class InfectionSporeManager {
                 for (LivingEntity target : targets) {
                     if (WhitelistUtils.isProtected(caster, target)) {
                         // 友军：回 1 血 + 加速 I（短时，仅范围内维持）
-                        target.heal(TICK_HEAL);
+                        target.heal((float) BAL.d("tick_heal", TICK_HEAL));
                         target.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 40, 0, false, true, true));
                         world.spawnParticles(ParticleTypes.HEART,
                                 target.getX(), target.getY() + target.getHeight() * 0.8, target.getZ(),
                                 1, 0.3, 0.2, 0.3, 0.0);
                     } else {
                         // 敌人：掉 1 血 + 减速 I（短时，仅范围内维持）；带施放者 source 供入梦拦截归因
-                        target.damage(target.getDamageSources().magic(), TICK_DAMAGE);
+                        target.damage(world.getDamageSources().create(DamageTypes.MAGIC, null, caster), (float) BAL.d("tick_damage", TICK_DAMAGE));
                         target.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 40, 0, false, true, true), caster);
                     }
                 }
@@ -382,18 +414,9 @@ public final class InfectionSporeManager {
         }
     }
 
-    private static void emitCloudParticles(ServerWorld world, CloudData cloud) {
-        // 主体毒雾：贴地铺开的墨绿色中毒粒子
-        world.spawnParticles(CLOUD_POISON_DUST,
-                cloud.x, cloud.y + 0.5, cloud.z,
-                8, cloud.radius * 0.6, 0.45, cloud.radius * 0.6, 0.0);
-        // 低频飘散的孢子，增强"雾"的体积感
-        world.spawnParticles(ParticleTypes.SPORE_BLOSSOM_AIR,
-                cloud.x, cloud.y + 0.3, cloud.z,
-                2, cloud.radius * 0.5, 0.3, cloud.radius * 0.5, 0.0);
-    }
-
     private static final class CloudData {
+        final UUID visualId=UUID.randomUUID();
+        final long startTick;
         final UUID casterUuid;
         final RegistryKey<World> worldKey;
         final double x;
@@ -404,7 +427,8 @@ public final class InfectionSporeManager {
         long nextScanTick;
 
         CloudData(UUID casterUuid, RegistryKey<World> worldKey, double x, double y, double z,
-                  double radius, long endTick, long nextScanTick) {
+                  double radius, long startTick, long endTick, long nextScanTick) {
+            this.startTick = startTick;
             this.casterUuid = casterUuid;
             this.worldKey = worldKey;
             this.x = x;

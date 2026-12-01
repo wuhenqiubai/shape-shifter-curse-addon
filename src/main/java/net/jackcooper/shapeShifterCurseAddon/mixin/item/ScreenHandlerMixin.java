@@ -1,12 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.item;
 
 import io.github.apace100.apoli.component.PowerHolderComponent;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.PotionContentsComponent;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.MusicDiscItem;
 import net.minecraft.item.PotionItem;
+import net.minecraft.potion.PotionUtil;
 import net.minecraft.potion.Potions;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
@@ -18,11 +18,13 @@ import net.onixary.shapeShifterCurseFabric.additional_power.ModifyPotionStackPow
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.item.AllayJukeboxItem;
 import net.jackcooper.shapeShifterCurseAddon.item.PotionBagItem;
+import net.jackcooper.shapeShifterCurseAddon.item.PotionTestTubes;
 import net.jackcooper.shapeShifterCurseAddon.item.UniversalEnergyPotionItem;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import org.spongepowered.asm.mixin.injection.At;
@@ -41,25 +43,21 @@ public abstract class ScreenHandlerMixin {
 	@Shadow
 	public abstract ItemStack getCursorStack();
 
-	/** 当前点击处理链所属玩家（internalOnSlotClick HEAD 暂存、RETURN 清空；insertItem 无 player 参数，只能这样传）。 */
+	/** insertItem 没有玩家参数；仅在一次点击处理期间传入玩家，嵌套/异常退出均恢复上层。 */
 	@Unique
 	private PlayerEntity ssc_addon$clickPlayer;
 
-	@Inject(
-			method = "internalOnSlotClick(IILnet/minecraft/screen/slot/SlotActionType;Lnet/minecraft/entity/player/PlayerEntity;)V",
-			at = @At("HEAD")
-	)
-	private void ssc_addon$captureClickPlayer(int slotIndex, int button, SlotActionType actionType, PlayerEntity player, CallbackInfo ci) {
-		this.ssc_addon$clickPlayer = player;
-	}
-
-	@Inject(
-			method = "internalOnSlotClick(IILnet/minecraft/screen/slot/SlotActionType;Lnet/minecraft/entity/player/PlayerEntity;)V",
-			at = @At("RETURN")
-	)
-	private void ssc_addon$clearClickPlayer(int slotIndex, int button, SlotActionType actionType, PlayerEntity player, CallbackInfo ci) {
-		this.ssc_addon$clickPlayer = null;
-	}
+    @WrapMethod(method = "internalOnSlotClick(IILnet/minecraft/screen/slot/SlotActionType;Lnet/minecraft/entity/player/PlayerEntity;)V")
+    private void ssca$clickScope(int slotIndex, int button, SlotActionType actionType,
+                                PlayerEntity player, Operation<Void> original) {
+        PlayerEntity previous = this.ssc_addon$clickPlayer;
+        this.ssc_addon$clickPlayer = player;
+        try {
+            original.call(slotIndex, button, actionType, player);
+        } finally {
+            this.ssc_addon$clickPlayer = previous;
+        }
+    }
 
 	@Inject(method = "onSlotClick", at = @At("HEAD"), cancellable = true)
 	private void onSlotClick(int slotIndex, int button, SlotActionType actionType, PlayerEntity player, CallbackInfo ci) {
@@ -80,7 +78,7 @@ public abstract class ScreenHandlerMixin {
 					if (actionType == SlotActionType.PICKUP) {
 						ItemStack cursorStack = this.getCursorStack();
 						if (!cursorStack.isEmpty() && PotionBagItem.isStorable(cursorStack)
-								&& PotionBagItem.insertIntoBag(stack, cursorStack, player.getWorld().getRegistryManager()) > 0) {
+								&& PotionBagItem.insertIntoBag(stack, cursorStack, player) > 0) {
 							player.playSound(SoundEvents.ITEM_BUNDLE_INSERT, 0.8F,
 									0.8F + player.getWorld().getRandom().nextFloat() * 0.4F);
 							slot.markDirty();
@@ -101,7 +99,7 @@ public abstract class ScreenHandlerMixin {
 					// Check if cursor has a music disc - allow charging
 					ItemStack cursorStack = this.getCursorStack();
 					// Try to charge the jukebox with the disc
-					if (cursorStack != null && !cursorStack.isEmpty() && cursorStack.contains(net.minecraft.component.DataComponentTypes.JUKEBOX_PLAYABLE) &&
+					if (cursorStack != null && !cursorStack.isEmpty() && cursorStack.getItem() instanceof MusicDiscItem &&
 							AllayJukeboxItem.tryChargeWithDisc(stack, cursorStack)) {
 						// Play charge sound
 						player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -131,7 +129,9 @@ public abstract class ScreenHandlerMixin {
 			return false;
 		}
 		int maxStack;
-		if (cursor.getItem() instanceof PotionItem) {
+		if (PotionTestTubes.hasCustomStackLimit(cursor)) {
+			maxStack = PotionTestTubes.stackLimit(cursor, player);
+		} else if (cursor.getItem() instanceof PotionItem) {
 			int n = PowerHolderComponent.getPowers(player, ModifyPotionStackPower.class)
 					.stream().mapToInt(ModifyPotionStackPower::getCount).max().orElse(0);
 			if (n <= 0) {
@@ -170,7 +170,7 @@ public abstract class ScreenHandlerMixin {
 					continue;
 				}
 				ItemStack slotStack = slot.getStack();
-				if (!ItemStack.areItemsAndComponentsEqual(cursor, slotStack)) {
+				if (!ItemStack.canCombine(cursor, slotStack)) {
 					continue;
 				}
 				if (pass == 0 && slotStack.getCount() >= maxStack) {
@@ -183,8 +183,7 @@ public abstract class ScreenHandlerMixin {
 		return true;
 	}
 
-	// TODO(Ravel): target method internalOnSlotClick with the signature not found
-/**
+	/**
 	 * 让「药水可叠加」形态(持有 {@link ModifyPotionStackPower})的玩家在任意容器界面操作药水时，
 	 * 把 {@code internalOnSlotClick} 内用 {@link ItemStack#getMaxCount()}(药水原版=1)判定的上限改为 N。
 	 * 主要修复创造模式「物品栏」标签页 / 中键复制(CLONE) 等不走 {@code Slot.getMaxItemCount} 的路径，
@@ -193,9 +192,13 @@ public abstract class ScreenHandlerMixin {
 	 */
 	@WrapOperation(
 			method = "internalOnSlotClick(IILnet/minecraft/screen/slot/SlotActionType;Lnet/minecraft/entity/player/PlayerEntity;)V",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;getMaxCount()I"), require = 0
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;getMaxCount()I"),
+			require = 0
 	)
 	private int ssc_addon$potionStackLimit(ItemStack stack, Operation<Integer> original, @Local(argsOnly = true) PlayerEntity player) {
+		if (PotionTestTubes.hasCustomStackLimit(stack)) {
+			return PotionTestTubes.stackLimit(stack, player);
+		}
 		if (stack.getItem() instanceof net.jackcooper.shapeShifterCurseAddon.item.WitherPotionItem) {
 			return Math.max(net.jackcooper.shapeShifterCurseAddon.item.WitherPotionItem.getStackLimitFor(player), original.call(stack));
 		}
@@ -232,6 +235,9 @@ public abstract class ScreenHandlerMixin {
 	 */
 	@Unique
 	private int ssc_addon$potionInsertLimit(ItemStack stack, PlayerEntity player) {
+		if (PotionTestTubes.hasCustomStackLimit(stack)) {
+			return PotionTestTubes.stackLimit(stack, player);
+		}
 		if (stack.getItem() instanceof UniversalEnergyPotionItem) {
 			return Math.max(1, PowerHolderComponent.getPowers(player, ModifyPotionStackPower.class)
 					.stream()
@@ -241,8 +247,7 @@ public abstract class ScreenHandlerMixin {
 					.orElse(1));
 		}
 		if (stack.getItem() instanceof PotionItem) {
-			PotionContentsComponent contents = stack.get(DataComponentTypes.POTION_CONTENTS);
-			boolean isWater = contents != null && contents.potion().orElse(null) == Potions.WATER;
+			boolean isWater = PotionUtil.getPotion(stack).equals(Potions.WATER);
 			return Math.max(1, PowerHolderComponent.getPowers(player, ModifyPotionStackPower.class)
 					.stream()
 					.filter(power -> !power.isOnlyWaterPotion() || isWater)
@@ -258,27 +263,55 @@ public abstract class ScreenHandlerMixin {
 
 	/**
 	 * 修复 shift 快速移动（QUICK_MOVE → quickMove → insertItem）路径的药水叠放（覆盖全部药水）：
-	 * ① 合并循环上限——1.20.1 用 {@code stack.getMaxCount()}（药水=1），1.21.1 改为
-	 *    {@code slot.getMaxItemCount(ItemStack)}（Slot 决定上限），故原 {@code ItemStack.getMaxCount()}
-	 *    注入点在 1.21.1 的 insertItem 中已无对应调用，被本注入（Slot#getMaxItemCount）统一接管；
-	 * ② 空槽放置只走 {@code slot.getMaxItemCount(ItemStack)}（玩家背包=64）——不经过任何 power 门控，
-	 *    导致从存储箱等容器 shift 出的多瓶堆（&gt;1）会整堆落进无 power 形态的背包（越权叠放）。
-	 * 这里对「目标是玩家背包槽且移动堆是药水」的情形把放置/合并上限钳到该玩家的实际资格；
+	 * ① 合并循环只用 {@code stack.getMaxCount()}（药水=1）——有 power 形态抬到 N 恢复合并；
+	 * ② 空槽放置只用无参 {@code Slot.getMaxItemCount()}（玩家背包=64）——不经过任何 power 门控，
+	 * 导致从存储箱等容器 shift 出的多瓶堆（>1）会整堆落进无 power 形态的背包（越权叠放）。
+	 * 这里对「目标是玩家背包槽且移动堆是药水」的情形把空槽放置上限钳到该玩家的实际资格；
 	 * 非 PlayerInventory 槽（存储箱 / 装瓶器等自有容器）保持原值（容器叠放不论形态）。
 	 */
 	@WrapOperation(
 			method = "insertItem",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/screen/slot/Slot;getMaxItemCount(Lnet/minecraft/item/ItemStack;)I"),
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/screen/slot/Slot;getMaxItemCount()I"),
 			require = 0
 	)
-	private int ssc_addon$insertItemEmptySlotCap(Slot instance, ItemStack stack, Operation<Integer> original, @Local(argsOnly = true) ItemStack movingStack) {
+	private int ssc_addon$insertItemEmptySlotCap(Slot slot, Operation<Integer> original,
+			@Local(argsOnly = true) ItemStack movingStack) {
 		PlayerEntity player = this.ssc_addon$clickPlayer;
-		if (player != null && instance.inventory instanceof PlayerInventory) {
+		if (player != null && (slot.inventory instanceof PlayerInventory || PotionTestTubes.hasCustomStackLimit(movingStack))) {
 			int limit = ssc_addon$potionInsertLimit(movingStack, player);
 			if (limit > 0) {
-				return Math.min(limit, original.call(instance, stack));
+				if (PotionTestTubes.hasCustomStackLimit(movingStack)) {
+					return Math.min(Math.min(limit, slot.getMaxItemCount(movingStack)), original.call(slot));
+				}
+				return Math.min(limit, original.call(slot));
 			}
 		}
-		return original.call(instance, stack);
+		return original.call(slot);
+	}
+
+	/** 基础不叠放的月尘瓶装仅在玩家具备power时进入Shift合并流程。 */
+	@WrapOperation(method = "insertItem",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;isStackable()Z"))
+	private boolean ssc_addon$addonPotionShiftStackable(ItemStack stack, Operation<Boolean> original) {
+		PlayerEntity player = this.ssc_addon$clickPlayer;
+		return player != null && PotionTestTubes.hasCustomStackLimit(stack)
+				? PotionTestTubes.stackLimit(stack, player) > 1 : original.call(stack);
+	}
+
+	@WrapOperation(
+			method = "insertItem",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;getMaxCount()I"),
+			require = 0
+	)
+	private int ssc_addon$insertItemAddonPotionLimit(ItemStack stack, Operation<Integer> original, @Local Slot target) {
+		PlayerEntity player = this.ssc_addon$clickPlayer;
+		if (player != null) {
+			int limit = ssc_addon$potionInsertLimit(stack, player);
+			if (PotionTestTubes.hasCustomStackLimit(stack)) return Math.min(limit, target.getMaxItemCount(stack));
+			if (limit > 1) {
+				return Math.max(limit, original.call(stack));
+			}
+		}
+		return original.call(stack);
 	}
 }

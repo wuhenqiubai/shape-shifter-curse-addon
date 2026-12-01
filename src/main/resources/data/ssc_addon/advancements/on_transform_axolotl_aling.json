@@ -1,0 +1,35 @@
+{
+  "display": {
+    "icon": {
+<<<<<<<< HEAD:src/main/resources/data/my_addon/advancement/on_transform_axolotl_aling.json
+      "id": "minecraft:axolotl_bucket"
+========
+      "item": "ssc_addon:sea_crystal_pendant"
+>>>>>>>> refs/heads/main:src/main/resources/data/ssc_addon/advancements/on_transform_axolotl_aling.json
+    },
+    "title": {
+      "translate": "advancements.ssc_addon.on_transform_axolotl_aling.title"
+    },
+    "description": {
+      "translate": "advancements.ssc_addon.on_transform_axolotl_aling.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": true
+  },
+  "parent": "ssc_addon:tide_spirit_power",
+  "criteria": {
+    "on_transform_axolotl_aling": {
+      "trigger": "ssc_addon:on_transform_addon_form",
+      "conditions": {
+        "form_id": "ssc_addon:axolotl_aling"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "on_transform_axolotl_aling"
+    ]
+  ]
+}

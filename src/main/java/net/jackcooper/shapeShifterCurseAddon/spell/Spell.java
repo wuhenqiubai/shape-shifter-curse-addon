@@ -23,12 +23,14 @@ import net.minecraft.world.RaycastContext;
  */
 public abstract class Spell implements SpellRegistry.SpellConfigInjector {
 	private final Identifier id;
+	private final Identifier iconTexture;
 	private final SpellRarity rarity;
 	/** 数值配置（由 SpellRegistry reload 时注入；恒非 null——注入前为 fallback）。 */
 	private volatile SpellConfig config = SpellConfig.fallback();
 
 	protected Spell(Identifier id, SpellRarity rarity) {
 		this.id = id;
+		this.iconTexture = new Identifier("ssc_addon", "textures/gui/spell_icons/" + id.getPath() + ".png");
 		this.rarity = rarity;
 	}
 
@@ -40,9 +42,13 @@ public abstract class Spell implements SpellRegistry.SpellConfigInjector {
 		return rarity;
 	}
 
+	public int getMaxLevel() {
+		return rarity == SpellRarity.RED ? 1 : ScrollData.MAX_SPELL_LEVEL;
+	}
+
 	/** 数值配置（JSON 加载 / reload 后由注册表写入）。 */
 	public SpellConfig getConfig() {
-		return config;
+		return SpellRegistry.INSTANCE.configFor(id.getPath(), config);
 	}
 
 	/** 注册表专用注入桥（服务端 reload / 客户端 S2C 同步都会走这里）。 */
@@ -56,7 +62,7 @@ public abstract class Spell implements SpellRegistry.SpellConfigInjector {
 	 * 品质决定：单独使用次数上限、名称颜色、HUD 品质覆盖层颜色。
 	 */
 	public SpellRarity getRarity(int level) {
-		String fromJson = config.rarity(level);
+		String fromJson = getConfig().rarity(level);
 		if (fromJson != null) {
 			return SpellRarity.byId(fromJson);
 		}
@@ -65,22 +71,27 @@ public abstract class Spell implements SpellRegistry.SpellConfigInjector {
 
 	/** 基础伤害（装书内、卷轴满次数时）。无伤害类魔法为 0。 */
 	public float getBaseDamage() {
-		return config.baseDamage;
+		return getConfig().baseDamage;
 	}
+
+    /** Harmful payload of one normal hit, excluding healing, shields and successful-cast side effects. */
+    public SpellBacklash.Effects backlashEffects(ServerPlayerEntity caster, float power, boolean solo, int level) {
+        return SpellBacklash.Effects.NONE;
+    }
 
 	/** 基础冷却（tick）。 */
 	public int getBaseCooldownTicks() {
-		return config.baseCooldownTicks;
+		return getConfig().baseCooldownTicks;
 	}
 
 	/** 基础施法时间（tick），0 = 无前摇瞬发。 */
 	public int getBaseCastTimeTicks() {
-		return config.baseCastTimeTicks;
+		return getConfig().baseCastTimeTicks;
 	}
 
 	public SpellCastingRules.Profile getCastingProfile(ServerPlayerEntity caster, int level, boolean solo) {
-		return config.spellTier == SpellCastingRules.Tier.CUSTOM
-				? getCustomCastingProfile(caster, level, solo) : config.spellTier.profile;
+		return getConfig().spellTier == SpellCastingRules.Tier.CUSTOM
+				? getCustomCastingProfile(caster, level, solo) : getConfig().spellTier.profile;
 	}
 
 	protected SpellCastingRules.Profile getCustomCastingProfile(ServerPlayerEntity caster, int level, boolean solo) {
@@ -91,9 +102,17 @@ public abstract class Spell implements SpellRegistry.SpellConfigInjector {
 		return getAimMaxRange() > 0 ? SpellCastingRules.Mode.RELEASE : SpellCastingRules.Mode.AUTOMATIC;
 	}
 
+	/** Select locally first; the server captures the target before starting the paid channel. */
+	public boolean requiresTargetBeforeChannel() { return false; }
+
 	public Vec3d captureCastTarget(ServerPlayerEntity caster, int level) {
-		return getAimMaxRange() > 0 ? computeAimImpact(caster, getAimMaxRange()) : null;
+		return getAimMaxRange(caster,level) > 0 ? computeAimImpact(caster, getAimMaxRange(caster,level)) : null;
 	}
+
+	/** Called once in the accepted rune/formation context, before optional resources are spent. */
+	public double getCastingLockRange(ServerPlayerEntity caster,int level){return getAimMaxRange(caster,level);}
+	/** Native entity-target spells expose their already accepted lock without another search. */
+	public net.minecraft.entity.LivingEntity getCastingLockEntity(ServerPlayerEntity caster){return null;}
 
 	private Vec3d lockedCastTarget;
 
@@ -103,12 +122,17 @@ public abstract class Spell implements SpellRegistry.SpellConfigInjector {
 
 	public void castAtTarget(ServerPlayerEntity caster, float power, boolean solo, int level,
 				net.minecraft.item.ItemStack scroll, Vec3d target) {
+		if (target != null && DomainManager.blocksPath(caster.getWorld(), caster.getPos(), target, 0)) return;
 		Vec3d previousTarget = this.lockedCastTarget;
+		var previousSource = DomainManager.setEffectSource(caster);
 		this.lockedCastTarget = target;
 		try {
-			cast(caster, power, solo, level, scroll);
+			net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.with(
+					net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.create(caster, this, level),
+					() -> cast(caster, power, solo, level, scroll));
 		} finally {
 			this.lockedCastTarget = previousTarget;
+			DomainManager.setEffectSource(previousSource);
 		}
 	}
 
@@ -120,6 +144,40 @@ public abstract class Spell implements SpellRegistry.SpellConfigInjector {
 		return true;
 	}
 
+	public void onChannelStarted(ServerPlayerEntity caster) {}
+
+	public void onChannelStarted(ServerPlayerEntity caster, Vec3d target) { onChannelStarted(caster); }
+
+	public void onChannelEnded(ServerPlayerEntity caster, boolean interrupted) {}
+	/** Suppression retains cleanup while allowing spell-specific interruption sounds to stay quiet. */
+	public void onChannelEnded(ServerPlayerEntity caster,boolean interrupted,boolean suppressed){onChannelEnded(caster,interrupted);}
+
+	/** Called during preparation, before the effect starts (including release-mode spells). */
+	public void tickChannel(ServerPlayerEntity caster, int level, net.minecraft.item.ItemStack scroll, int ticks) {}
+
+	public int getInterruptedCooldown(int cooldown) {
+		return SpellCastingRules.interruptedCooldown(cooldown);
+	}
+
+	/** 施法锁定点（2026-09-23 用户定稿：领域壳开始扩张后不可打断，必须释放）：
+	 * 返回 true 时伤害/主动取消/长按取消/位移等一切「可放弃」打断均失效，读条必须走完释放。
+	 * 默认 false（无锁定点）；死亡/断线/停服/载体失效等强制终止不在此列，仍会安全结束。 */
+	public boolean isLockedIn(ServerPlayerEntity caster) {
+		return false;
+	}
+
+	/** 施法锁定转换 tick（2026-09-24 新增，客户端 HUD 本地预测用）：返回进入锁定态的读条 tick，
+	 * -1 = 无锁定点。服务端判定仍走 isLockedIn（玩家/世界状态），此值仅供客户端在
+	 * 校准包时滞/单点补发丢失时按本地推进 elapsed 兜底红显（如领域 200t、爆裂 682t）。 */
+	public int getLockInTick() {
+		return -1;
+	}
+    /** Direct curse delivery may chain; self auras opt out and directional waves override explicitly. */
+    public boolean supportsCurseChain(){return getConfig().projectile;}
+
+	/** 投射体实际最大射程；各投射法术复用其原有权威范围来源。 */
+	public double getProjectileRange(int level) { return getAimMaxRange(level); }
+
 	public boolean tickContinuousCast(ServerPlayerEntity caster, int level, net.minecraft.item.ItemStack scroll, int ticks) {
 		return false;
 	}
@@ -128,42 +186,42 @@ public abstract class Spell implements SpellRegistry.SpellConfigInjector {
 
 	/** 冷却绝对下限（tick；0 = 无绝对下限，仅受相对下限 0.2×C_L 约束。阶段 B / 计划书 §6.2）。 */
 	public int getCooldownFloorTicks() {
-		return config.cooldownFloorTicks;
+		return getConfig().cooldownFloorTicks;
 	}
 
 	/** 每次施法消耗的魔法书法力。 */
 	public int getManaCost() {
-		return config.manaCost;
+		return getConfig().manaCost;
 	}
 
 	/** 单独使用时的伤害倍率。 */
 	public float getSoloDamageMultiplier() {
-		return config.soloDamageMultiplier;
+		return getConfig().soloDamageMultiplier;
 	}
 
 	/** 单独使用时的冷却倍率。 */
 	public float getSoloCooldownMultiplier() {
-		return config.soloCooldownMultiplier;
+		return getConfig().soloCooldownMultiplier;
 	}
 
 	/** 单独使用时的施法时间倍率。 */
 	public float getSoloCastTimeMultiplier() {
-		return config.soloCastTimeMultiplier;
+		return getConfig().soloCastTimeMultiplier;
 	}
 
 	/** 指定等级的伤害倍率（相对基础值；JSON levels[].damage_multiplier，缺省 1.0）。 */
 	public float getDamageMultiplier(int level) {
-		return config.damageMultiplier(level);
+		return getConfig().damageMultiplier(level);
 	}
 
 	/** 指定等级的冷却倍率（相对基础值；JSON levels[].cooldown_multiplier，缺省 1.0）。 */
 	public float getCooldownMultiplier(int level) {
-		return config.cooldownMultiplier(level);
+		return getConfig().cooldownMultiplier(level);
 	}
 
 	/** 指定等级的飞行速度倍率（相对基础值；JSON levels[].speed_multiplier，缺省 1.0）。 */
 	public float getSpeedMultiplier(int level) {
-		return config.speedMultiplier(level);
+		return getConfig().speedMultiplier(level);
 	}
 
 	/**
@@ -173,6 +231,15 @@ public abstract class Spell implements SpellRegistry.SpellConfigInjector {
 	 */
 	public double getAimMaxRange() {
 		return 0.0;
+	}
+
+	/** 本次有效等级的瞄准射程；旧法术沿用无参覆写，等级缩放法术单独覆写此方法。 */
+	public double getAimMaxRange(int level) {
+		return getAimMaxRange();
+	}
+	/** 形态投射射程与符文射程相乘，预览和服务端目标捕获共用。 */
+	public double getAimMaxRange(net.minecraft.entity.player.PlayerEntity caster,int level) {
+		return getAimMaxRange(level)*(getConfig().projectile?FormSpellStyle.projectileRangeMultiplier(caster):1);
 	}
 
 	/**
@@ -194,7 +261,11 @@ public abstract class Spell implements SpellRegistry.SpellConfigInjector {
 		Vec3d end = eye.add(look.multiply(maxRange));
 		HitResult hit = caster.getWorld().raycast(new RaycastContext(eye, end,
 				RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, caster));
-		return hit.getType() == HitResult.Type.MISS ? null : hit.getPos();
+		if (hit.getType() == HitResult.Type.MISS) return null;
+		// 领域隔离：命中点与施法者分属任一领域壳内外（跨界）→ 视为无合法落点
+		// （与指天拒绝同语义：客户端不显示指针/预览，服务端拒施放不耗蓝不进 CD）
+		if (DomainManager.blocksAimBoundary(caster.getWorld(), caster.getPos(), hit.getPos())) return null;
+		return hit.getPos();
 	}
 
 	/**
@@ -204,6 +275,25 @@ public abstract class Spell implements SpellRegistry.SpellConfigInjector {
 	 */
 	public boolean canCast(ServerPlayerEntity caster) {
 		return true;
+	}
+
+	/**
+	 * 是否禁止在领域（完全体外沿内或扩张期壳内，含自己的领域）施放本红色法术。
+	 * 默认 false：未来新红色法术不受领域限制，需要禁时在法术子类覆写为 true
+	 * （2026-10-21 用户定稿：逐法术开关，不一刀切全红禁）。
+	 */
+	public boolean isForbiddenInsideDomain() {
+		return false;
+	}
+
+	/** 领域内禁放本红色法术的提示 key（覆写 isForbiddenInsideDomain 时配套使用）。 */
+	public net.minecraft.text.Text getDomainForbiddenMessage() {
+		return net.minecraft.text.Text.translatable("message.ssc_addon.spellbook.domain_forbidden_red");
+	}
+
+	/** Explains the same condition checked by canCast/captureCastTarget without changing casting rules. */
+	public net.minecraft.text.Text getCastFailureMessage(ServerPlayerEntity caster) {
+		return net.minecraft.text.Text.translatable("message.ssc_addon.spellbook.no_target");
 	}
 
 	public boolean prepareScroll(ServerPlayerEntity caster, net.minecraft.item.ItemStack scroll) {
@@ -243,22 +333,12 @@ public abstract class Spell implements SpellRegistry.SpellConfigInjector {
 		return "spell.ssc_addon." + id.getPath() + ".description";
 	}
 
-	/** 卷轴 tooltip「装书内」文案 key（默认伤害版；buff 型法术覆写为吸收版等）。 */
-	public String getInBookTooltipKey() {
-		return "item.ssc_addon.magic_scroll.tip_in_book";
-	}
-
-	/** 卷轴 tooltip「单独使用」文案 key（默认伤害版；buff 型法术覆写）。 */
-	public String getSoloTooltipKey() {
-		return "item.ssc_addon.magic_scroll.tip_solo";
-	}
-
 	/**
 	 * 魔法系别（来自 spells JSON {@code element} 字段，解析为 FormationElement）。
 	 * 2026-09 起支持 fire/ice/lunar/curse/summon/void/space 七系；无系别或非法 id 返回 null（结算安全降级）。
 	 */
 	public FormationElement getElement() {
-		return FormationElement.byId(config.element);
+		return FormationElement.byId(getConfig().element);
 	}
 
 	/**
@@ -266,7 +346,7 @@ public abstract class Spell implements SpellRegistry.SpellConfigInjector {
 	 * 数值化系别来自 JSON {@code element: "ice"}；本方法 = JSON 标记为 ice 时为 true。
 	 */
 	public boolean isIceSpell() {
-		return "ice".equals(config.element);
+		return "ice".equals(getConfig().element);
 	}
 
 	/**
@@ -275,7 +355,7 @@ public abstract class Spell implements SpellRegistry.SpellConfigInjector {
 	 * 返回 null 表示无专用图标（HUD 回落到绘制卷轴物品本身）。
 	 */
 	public Identifier getIconTexture() {
-		return Identifier.of("ssc_addon", "textures/gui/spell_icons/" + id.getPath() + ".png");
+		return iconTexture;
 	}
 
 	// ---- 经验机制桥（2026-09-15：exp_mode 0=释放即得 / 1=命中才得 / 2=释放 20%+命中补到 100%） ----
@@ -283,13 +363,13 @@ public abstract class Spell implements SpellRegistry.SpellConfigInjector {
 	/**
 	 * 本次施法待补发的经验（×10 整数）。服务端逻辑单线程：SpellCastManager 在调用
 	 * {@code cast()} 前设置、同一次调用栈内由法术实体/局部变量取走，调用返回后由施法管理器清零——
-	 * set→read 之间不会插入其它玩家的施法，无竞态。solo 使用不进本体系（恒 0）。
+	 * set→read 之间不会插入其它玩家的施法，无竞态。书内和独立卷轴共用这套经验预算。
 	 */
 	private int pendingExpTen = 0;
 
 	/** 经验机制模式（JSON {@code exp_mode}；缺省 0）。 */
 	public int getExpMode() {
-		return config.expMode;
+		return getConfig().expMode;
 	}
 
 	/** 施法管理器专用：设置本次施法的待补发经验（仅服务端调用栈内有效）。 */

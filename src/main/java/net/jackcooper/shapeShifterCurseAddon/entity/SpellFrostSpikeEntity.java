@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.FlyingItemEntity;
@@ -25,6 +26,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 
 /**
@@ -38,6 +40,11 @@ public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingIte
 
 	private static final double SPEED = 0.75;        // 15 格/秒
 	private static final double MAX_DISTANCE = 50.0; // 最大飞行距离
+
+	public static double maxDistance() { return BAL.d("max_distance", MAX_DISTANCE); }
+
+	// 阶段 5：服务端权威快照读取（快照未初始化回退默认常量）
+	private static final BalanceReader BAL = new BalanceReader("spells.frost_spike_entity");
 
 	/** 魔法等级（1-5），DataTracker 同步供渲染端切换 L4+ 3D 冰锥模型。 */
 	private static final TrackedData<Integer> LEVEL =
@@ -112,7 +119,7 @@ public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingIte
 
 	/** 设置飞行方向（朝准星），速度按等级倍率缩放。 */
 	public void setDirection(Vec3d direction, float speedMultiplier) {
-		Vec3d velocity = direction.normalize().multiply(SPEED * speedMultiplier);
+		Vec3d velocity = direction.normalize().multiply(BAL.d("speed", SPEED) * speedMultiplier);
 		this.setVelocity(velocity.x, velocity.y, velocity.z);
 		updateRotationFromVelocity(velocity);
 	}
@@ -129,14 +136,17 @@ public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingIte
 	@Override
 	public void tick() {
 		super.tick();
+        if(this.isRemoved())return;
 		ticksAlive++;
 
 		// 无重力匀速移动
 		Vec3d velocity = this.getVelocity();
-		this.setPosition(this.getX() + velocity.x, this.getY() + velocity.y, this.getZ() + velocity.z);
+		boolean limited=((net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle.HomingProjectile)this).ssca$hasRangeLimit();
+        if(!limited)this.setPosition(this.getPos().add(velocity));
 
 		// 碰撞检测
 		HitResult hitResult = ProjectileUtil.getCollision(this, this::canHit);
+		if(limited)this.setPosition(this.getPos().add(velocity));
 		if (hitResult.getType() != HitResult.Type.MISS) {
 			this.onCollision(hitResult);
 		}
@@ -148,7 +158,8 @@ public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingIte
 		// 若双端执行会在离原点 50 格外第一 tick 就误删客户端实体 → 模型永不显示（只剩服务端粒子）。
 		// 客户端实体的消失由服务端 discard 后的 tracker 移除包驱动，天然多人同步。
 		if (!this.getWorld().isClient) {
-			if (startPos != null && this.squaredDistanceTo(startPos) > MAX_DISTANCE * MAX_DISTANCE) {
+			double maxDistance = maxDistance();
+			if (!limited && startPos != null && this.squaredDistanceTo(startPos) > maxDistance * maxDistance) {
 				this.discard();
 				return;
 			}
@@ -178,7 +189,7 @@ public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingIte
 				}
 				return;
 			}
-			this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(),
+			AddonSoundRange.play(this.getWorld(), null, this.getX(), this.getY(), this.getZ(),
 					SoundEvents.BLOCK_GLASS_BREAK, SoundCategory.PLAYERS, 1.0f, 1.5f);
 			if (this.getWorld() instanceof ServerWorld serverWorld) {
 				ParticleUtils.spawnParticles(serverWorld, ParticleTypes.SNOWFLAKE,
@@ -196,15 +207,16 @@ public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingIte
 			// 公共命中结算（白名单豁免 → 法术伤害 → 经验补发 → 流派钩子）：见 SpellHitHelper
 			net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.HitResult hit =
 					net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.projectileHit(
-							this.getOwner(), livingTarget, damage,
+							this, livingTarget, damage,
 							net.jackcooper.shapeShifterCurseAddon.spell.FormationElement.ICE, refundCastId, expBountyTen);
 			if (hit == net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.HitResult.HIT) {
+				net.jackcooper.shapeShifterCurseAddon.spell.SpiderSpellLink.directHit(this,livingTarget);
 				expBountyTen = 0; // 经验已发放，清零防重复
 			}
 			if (hit == net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.HitResult.PROTECTED) {
 				return; // 白名单豁免：不结算穿刺
 			}
-			this.getWorld().playSound(null, target.getX(), target.getY(), target.getZ(),
+			AddonSoundRange.play(this.getWorld(), null, target.getX(), target.getY(), target.getZ(),
 					SoundEvents.ENTITY_PLAYER_HURT_FREEZE, SoundCategory.PLAYERS, 1.0f, 1.2f);
 			// 穿刺结算（齐射来源 pierceRemaining>0）：记入已命中表并递减；
 			// 递减后仍 >0 → 置旗穿过继续飞，否则本次为最后一次命中、照常碎裂。

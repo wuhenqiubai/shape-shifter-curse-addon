@@ -1,4 +1,6 @@
 {
+  "debuff": true,
+  "projectile": false,
   "spell_tier": "basic_2",
   "interrupt_mode": 0,
   "base_damage": 3.0,

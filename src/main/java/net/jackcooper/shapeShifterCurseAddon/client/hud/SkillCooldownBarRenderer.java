@@ -5,7 +5,6 @@ import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.entity.player.PlayerEntity;
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.power.CooldownPower;
@@ -17,22 +16,31 @@ import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
 import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
 import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonConfig;
-import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaPrimary;
+import net.jackcooper.shapeShifterCurseAddon.client.SkillCooldownClient;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownHolder;
+import net.jackcooper.shapeShifterCurseAddon.ability.KillEmpowerCast;
+import net.jackcooper.shapeShifterCurseAddon.ability.KillEmpowerManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.KillEmpowerState;
 import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkClientState;
 import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkManager;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @Environment(EnvType.CLIENT)
 public class SkillCooldownBarRenderer implements HudRenderCallback {
 	private static final MinecraftClient mc = MinecraftClient.getInstance();
 
-	private static final Identifier TEX_PANEL = Identifier.of("my_addon", "textures/gui/skill_cd_panel.png");
-	private static final Identifier TEX_PANEL_RIGHT = Identifier.of("my_addon", "textures/gui/skill_cd_panel_right.png");
-	private static final String SSCA_FORM_NAMESPACE = "my_addon";
+	private static final Identifier TEX_PANEL = new Identifier("ssc_addon", "textures/gui/skill_cd_panel.png");
+	private static final Identifier TEX_PANEL_RIGHT = new Identifier("ssc_addon", "textures/gui/skill_cd_panel_right.png");
+	// Complete authored variants include the small frames and the user's background edge edits.
+	private static final Identifier[] PANELS = {panelTexture("skill_cd_panel_2"), panelTexture("skill_cd_panel_3"), panelTexture("skill_cd_panel_4")};
+	private static final Identifier[] PANELS_RIGHT = {panelTexture("skill_cd_panel_2_right"), panelTexture("skill_cd_panel_3_right"), panelTexture("skill_cd_panel_4_right")};
+	private static Identifier panelTexture(String name) { return new Identifier("ssc_addon", "textures/gui/" + name + ".png"); }
+	private static final String SSCA_FORM_NAMESPACE = "ssc_addon";
 	public static final int ICON_SIZE = 20;
 	public static final int SLOT_WIDTH = 33;
 	public static final int SLOT_HEIGHT = 34;
@@ -40,12 +48,20 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 	public static final int PANEL_HEIGHT = 68;
 	private static final int INTERNAL_HEIGHT = 24;
 	private final Map<Identifier, Integer> trackedMaxValues = new HashMap<>();
+	/** 朔望蓄力锚：CHARGING 资源 0→1 跳变时刻（涨条分母用会话时长 balance）。 */
+	private long novaChargeAnchor = Long.MIN_VALUE;
+	/** readInternalReady 的按 tick 缓存（skillId → 0~1；同一 tick 内帧间直读，免每帧 getPower 扫描）。 */
+	private final Map<Identifier, Double> internalReadyCache = new HashMap<>();
+	private long internalCacheTick = Long.MIN_VALUE;
 	private Identifier lastFormId;
 	private PlayerEntity lastPlayer;
 	private Object lastWorld;
 
 	@Override
-	public void onHudRender(DrawContext context, RenderTickCounter tickDelta) {
+	public void onHudRender(DrawContext context, float tickDelta) {
+		SSCAddonClientConfig config = SSCAddonConfig.client();
+		if (!config.showCdBar) return;
+		config.migrateSkillHudLayout();
 		PlayerEntity player = mc.player;
 		if (player != lastPlayer || mc.world != lastWorld) {
 			trackedMaxValues.clear();
@@ -59,110 +75,314 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 		if (!java.util.Objects.equals(formId, lastFormId)) {
 			trackedMaxValues.clear();
 			lastFormId = formId;
+			novaChargeAnchor = Long.MIN_VALUE; // 换形态重置朔望蓄力锚（防残留锚跨形态误算）
 		}
-		if (formId == null || !SSCA_FORM_NAMESPACE.equals(formId.getNamespace())) return;
-		SSCAddonClientConfig config = SSCAddonConfig.client();
-		if (mc.options.hudHidden || !config.showCdBar) return;
-		config.migrateSkillHudLayout();
-		var skills = SkillHudCatalog.forHud(formId, player);
+		if (formId == null || !SSCA_FORM_NAMESPACE.equals(formId.getNamespace()) || mc.options.hudHidden) return;
+		var skills = SkillHudCatalog.entriesForHud(formId, player);
 		if (skills.isEmpty()) return;
+		HudScaling.render(context, 2, () -> drawSkills(context, player, formId, config, skills));
+	}
+
+	private void drawSkills(DrawContext context, PlayerEntity player, Identifier formId,
+	                        SSCAddonClientConfig config, List<SkillHudLayout.Entry<SkillHudCatalog.Skill>> skills) {
+		int extras = SkillHudLayout.extraCount(skills);
 		var anchor = net.onixary.shapeShifterCurseFabric.util.UIPositionUtils
 				.getCorrectPosition(config.cdBarPosType, 0, 0);
 		int width = mc.getWindow().getScaledWidth();
 		int height = mc.getWindow().getScaledHeight();
 		Layout layout = panelLayout(anchor.getLeft() + config.cdBarPosOffsetX,
 				anchor.getRight() + config.cdBarPosOffsetY,
-				config.cdMirrorRight, width, height);
-		drawPanel(context, layout.primaryX(), layout.primaryY(), config.cdMirrorRight);
-		for (var skill : skills) {
+				config.cdMirrorRight, width, height, extras);
+		drawPanel(context, layout.primaryX(), layout.primaryY(), config.cdMirrorRight, extras);
+		for (var entry : skills) {
+			var skill = entry.skill();
 			int x = skill.primary() ? layout.primaryX() : layout.secondaryX();
 			int y = skill.primary() ? layout.primaryY() : layout.secondaryY();
-			Cooldown cooldown = readCooldown(player, skill.cooldown());
-			double internalReady = readInternalReady(player, skill);
+			Cooldown cooldown = readCooldown(player, skill.resolveCooldown(player), skill.cooldownTotalTicks(), true);
 			// 释放条件未满足 → 半透明黑色遮罩；遮罩期间跳过 CD 渐变阴影，只保留倒计时数字
 			boolean conditionBlocked = skill.condition() != null && !skill.condition().test(player);
+			if (entry.slot().extra()) {
+				drawExtraSlot(context, skill.resolveIcon(player),
+						layout.primaryX() + SkillHudLayout.extraX(entry.slot(), config.cdMirrorRight),
+						layout.primaryY() + SkillHudLayout.extraY(entry.slot()), cooldown,
+						config.showCdSeconds, conditionBlocked);
+				continue;
+			}
+			double internalReady = readInternalReady(player, skill);
+            if (formId.equals(FormIdentifiers.BAT_PARASITIC_FRUIT) && skill.primary()) {
+                internalReady = net.jackcooper.shapeShifterCurseAddon.state.RegParasiticFruitStateComponent.STATE.maybeGet(player)
+                        .map(c -> c.chargeFraction()).orElse(-1.0);
+            }
 			if (formId.equals(FormIdentifiers.SNOW_FOX_FROSTSPINE) && !skill.primary()) {
-				// 凝棘（次技能）蓄力进度：读本地玩家法阵实体的 PROGRESS（服务端权威，0-100 tick）
-				// 扫不到法阵（未蓄力/已被强停）= -1，侧边条不显示
-				internalReady = frostForgeProgress(mc, player);
+				// 凝棘（次技能）蓄力进度：读每 tick 缓存的法阵实体 PROGRESS（服务端权威，0-100 tick）
+				// 无缓存值（未蓄力/已被强停）= -1，侧边条不显示
+				internalReady = net.jackcooper.shapeShifterCurseAddon.client.ClientTickCache.frostForgeProgress();
+			}
+			if (formId.equals(FormIdentifiers.SNOW_FOX_FROSTSPINE) && skill.primary()) {
+				// 寒棘狐主技能辅助栏：环绕冰锥数量（每根 +1/5，少一根少 1/5；无锥不显示）。
+				// countdown 保持默认 false（数量非时间，非倒数条）
+				int thorns = net.jackcooper.shapeShifterCurseAddon.client.ClientTickCache.hoverThornCount();
+				internalReady = thorns > 0 ? thorns / 5.0 : -1;
 			}
 			if (formId.equals(FormIdentifiers.AXOLOTL_FLUORESCENT) && skill.primary()
-					&& !net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils.isWearing(player,
-					net.jackcooper.shapeShifterCurseAddon.SscAddon.SEA_CRYSTAL_PENDANT)) {
+					// 海晶吊坠佩戴判定走每 tick 缓存（装备不逐帧变化）
+					&& !net.jackcooper.shapeShifterCurseAddon.client.ClientTickCache.isWearing(
+						net.jackcooper.shapeShifterCurseAddon.SscAddon.SEA_CRYSTAL_PENDANT)) {
 				internalReady = -1;
 			}
 			if (formId.equals(FormIdentifiers.FAMILIAR_FOX_MANCIANIMA) && skill.primary()) {
+				// 契灵主技能辅助栏：只显 3 秒烙印稳定门（黄标→升红、红标→引爆）；5s 标记 CD 由主图标数字/渐变显示
 				double locked = Math.max(0, MancianimaMarkClientState.getStageEndTick() - mc.world.getTime())
-						/ (double) MancianimaMarkManager.STAGE_GATE_TICKS;
-				if (PowerUtils.getClientResourceValue(player, MancianimaPrimary.HUD_LOCK_TYPE) == 1) {
-					locked = Math.max(locked, cooldown.remaining() / (double) MancianimaPrimary.FIRST_PRESS_CD);
-					cooldown = new Cooldown(0, 0);
-				}
+					/ (double) MancianimaMarkManager.STAGE_GATE_TICKS;
 				internalReady = 1 - Math.min(1, locked);
 			}
+			double cooldownShade = cooldown.fraction();
+			int cooldownSeconds = (int) Math.ceil(cooldown.remaining() / 20.0);
+			boolean countdown = false;
+			if (formId.equals(FormIdentifiers.OCELOT_SP) && skill.primary()) {
+				// 风灵主技能辅助栏：飞行期间显示悬浮剩余——RISE 满格，HOVER 自满格倒数 hover_ticks（balance 可调）
+				internalReady = net.jackcooper.shapeShifterCurseAddon.client.DashClientState.hoverRemainingFraction(
+						SkillHudCatalog.balanceInt("abilities.wind_dash", "hover_ticks", 60));
+				countdown = internalReady >= 0;
+			}
+			if (formId.equals(FormIdentifiers.SPIDER_SALTICIDAE) && skill.primary()) {
+				// 跳蛛主技能辅助栏：安全丝拉回窗口剩余倒数（丝用掉/断掉/超时即归零）
+				double silkFrac = net.jackcooper.shapeShifterCurseAddon.client.JumpKillSilkClient.recallWindowFraction();
+				if (silkFrac >= 0) {
+					internalReady = silkFrac;
+					countdown = true;
+				}
+			}
+			if (formId.equals(FormIdentifiers.OCELOT_NOVA) && !skill.primary()) {
+				// 朔望次技能辅助栏：第 1 段灵跃后自满格倒数 leap_window（服务端推送），显示第 2 段过期时间
+				internalReady = net.jackcooper.shapeShifterCurseAddon.client.NovaLeapClientState.remainingFraction(mc.world.getTime());
+				countdown = internalReady >= 0;
+			}
+			if (formId.equals(FormIdentifiers.OCELOT_NOVA) && skill.primary()) {
+				// 朔望主技能（舍身爆炸）辅助栏：蓄力期间自小到大涨条（0→1 = 蓄力进度，蓄满/中断即消）
+				double chargeFrac = novaChargeFraction(player);
+				if (chargeFrac >= 0) {
+					internalReady = chargeFrac;
+					countdown = false; // 涨条（非倒数）
+				}
+			}
+			if (formId.equals(FormIdentifiers.AXOLOTL_SP) && skill.primary()
+					&& "form_axolotl_sp_vortex_charge".equals(skill.cooldown().getPath())) {
+				// SP 美西螈主技能（涡流冲击）辅助栏：蓄力力度自小到大涨条（vortex_state=已蓄 tick / max_ticks）
+				int vortexTicks = PowerUtils.getClientResourceValue(player,
+						net.jackcooper.shapeShifterCurseAddon.ability.VortexChargeManager.VORTEX_STATE);
+				if (vortexTicks > 0) {
+					internalReady = Math.min(1.0, vortexTicks
+						/ (double) Math.max(1, net.jackcooper.shapeShifterCurseAddon.ability.VortexChargeManager.maxTicksForHud()));
+					countdown = false; // 涨条（蓄力力度）
+				}
+			}
+			if (formId.equals(FormIdentifiers.AXOLOTL_SP) && !skill.primary()
+					&& "form_axolotl_sp_play_dead_activate".equals(skill.cooldown().getPath())) {
+				// SP 美西螈次技能（假死）辅助栏：装死效果剩余时长倒数（自满格到零，6 秒）
+				var deadEffect = player.getStatusEffect(net.jackcooper.shapeShifterCurseAddon.SscAddon.PLAYING_DEAD);
+				if (deadEffect != null) {
+					internalReady = Math.min(1.0, Math.max(1, deadEffect.getDuration())
+						/ (double) net.jackcooper.shapeShifterCurseAddon.action.SscAddonActions.PLAY_DEAD_DURATION_TICKS);
+					countdown = true;
+				}
+			}
+			if ((formId.equals(FormIdentifiers.AXOLOTL_FLUORESCENT) || formId.equals(FormIdentifiers.AXOLOTL_ALING))
+					&& !skill.primary() && "form_axolotl_fluorescent_tidal".equals(skill.cooldown().getPath())) {
+				// 荧光幼灵/阿澪次技能（潮汐波动）辅助栏：拴人（潮汐束缚）阶段剩余倒数（只显拴人阶段；每 tick 缓存）
+				double tetherFrac = net.jackcooper.shapeShifterCurseAddon.client.ClientTickCache.tidalTetherFraction();
+				if (tetherFrac >= 0) {
+					internalReady = tetherFrac;
+					countdown = true;
+				}
+			}
+			if (formId.equals(FormIdentifiers.FALLEN_ALLAY_SP) && skill.primary()) {
+				// 堕落悦灵主技能（召唤恼鬼）辅助栏：召唤物存活倒数（自满格到零，提前全灭归零）
+				double vexFrac = net.jackcooper.shapeShifterCurseAddon.client.FallenAllayVexClientState
+						.remainingFraction(mc.world.getTime());
+				if (vexFrac >= 0) {
+					internalReady = vexFrac;
+					countdown = true;
+				}
+			}
+			if (formId.equals(FormIdentifiers.GOLDEN_SANDSTORM_SP) && !skill.primary()) {
+				// 金沙岚次技能（引爆标记）：场上没有任何可引爆烙印（黄/橙/红；绿色冷却不可引爆）→ 黑色遮罩
+				if (!net.jackcooper.shapeShifterCurseAddon.ability.ErosionBrandClientState.hasAnyDetonatable()) {
+					conditionBlocked = true;
+				}
+			}
+			boolean empowerForm = formId.equals(FormIdentifiers.FAMILIAR_FOX_SP) || formId.equals(FormIdentifiers.FAMILIAR_FOX_RED);
+			if (empowerForm) {
+				int empowerState = PowerUtils.getClientResourceValue(player, FormIdentifiers.EMPOWER_STATE);
+				boolean empowered = (empowerState & KillEmpowerManager.STATE_READY) != 0;
+				boolean empowerRing = (empowerState & KillEmpowerManager.STATE_RING) != 0;
+				boolean ringActive = skill.primary() && (KillEmpowerCast.isNormalRingActive(player)
+						|| empowerRing);
+				if (skill.primary()) {
+					Cooldown activation = readCooldown(player, skill.internalCooldown(), 0, false);
+					if (activation.remaining() > cooldown.remaining()) {
+						cooldownShade = activation.fraction();
+						cooldownSeconds = (int) Math.ceil(activation.remaining() / 20.0);
+					}
+				}
+				if (ringActive || empowered) {
+					conditionBlocked = false;
+				}
+				if (empowered) {
+					countdown = true;
+					int empowerTicks = PowerUtils.getClientResourceValue(player, FormIdentifiers.EMPOWER_TICKS);
+					cooldownShade = 0;
+					cooldownSeconds = 0;
+					internalReady = KillEmpowerState.countdownFraction(empowerTicks, KillEmpowerManager.EMPOWER_TICKS);
+				}
+				if (skill.primary() && empowerRing) {
+					countdown = true;
+					int ringTicks = PowerUtils.getClientResourceValue(player, FormIdentifiers.EMPOWER_RING_TICKS);
+					int ringMax = PowerUtils.getClientResourceValue(player, FormIdentifiers.EMPOWER_RING_DURATION);
+					internalReady = KillEmpowerState.countdownFraction(ringTicks, ringMax);
+				}
+				if (ringActive) {
+					cooldownShade = 1;
+					cooldownSeconds = 0;
+				}
+			}
 			drawSkillSlot(context, skill.resolveIcon(player), x, y,
-					conditionBlocked ? 0 : cooldown.fraction(),
-					(int) Math.ceil(cooldown.remaining() / 20.0), internalReady, skill.primary(), config.showCdSeconds,
-					config.cdMirrorRight, conditionBlocked);
+					conditionBlocked ? 0 : cooldownShade,
+					cooldownSeconds,
+					internalReady, skill.primary(), config.showCdSeconds,
+					config.cdMirrorRight, conditionBlocked, countdown);
 		}
+	}
+
+	/** 朔望蓄力进度（0→1）：CHARGING 资源为 1 时，锚 = 跳变时刻，分母读会话时长 balance；未蓄力 -1。 */
+	private double novaChargeFraction(PlayerEntity player) {
+		if (PowerUtils.getClientResourceValue(player, FormIdentifiers.OCELOT_NOVA_CHARGING) <= 0) {
+			novaChargeAnchor = Long.MIN_VALUE;
+			return -1;
+		}
+		long now = mc.world.getTime();
+		if (novaChargeAnchor == Long.MIN_VALUE) novaChargeAnchor = now;
+		int chargeTime = SkillHudCatalog.balanceInt("abilities.nova", "charge_time", 100);
+		return Math.min(1.0, (now - novaChargeAnchor) / (double) Math.max(1, chargeTime));
 	}
 
 	private double readInternalReady(PlayerEntity player, SkillHudCatalog.Skill skill) {
 		Identifier id = skill.internalCooldown();
 		if (id == null || skill.internalTicks() <= 0 || !PowerTypeRegistry.contains(id)) return -1;
 		io.github.apace100.apoli.power.PowerType<?> type = PowerTypeRegistry.get(id);
+		// getPower 的 O(power数) 扫描按 (skillId, tick) 缓存：进度每 tick 变化，帧间直读
+		long tick = player.getWorld().getTime();
+		if (tick != internalCacheTick) {
+			internalCacheTick = tick;
+			internalReadyCache.clear();
+		}
+		double hit = internalReadyCache.getOrDefault(id, Double.NaN);
+		if (!Double.isNaN(hit)) return hit;
 		Power power = PowerHolderComponent.KEY.get(player).getPower(type);
-		if (!(power instanceof CooldownPower) && !(power instanceof VariableIntPower)) return -1;
-		return 1.0 - readCooldown(player, id).remaining() / (double) skill.internalTicks();
-	}
-
-	/** 凝棘（次技能）蓄力进度：找本地玩家的法阵实体（PROGRESS 为 0-100 tick），换算 0~1。无实体返回 -1。 */
-	private double frostForgeProgress(MinecraftClient mc, PlayerEntity player) {
-		var arrays = mc.world.getEntitiesByClass(net.jackcooper.shapeShifterCurseAddon.entity.FrostArrayEntity.class,
-				player.getBoundingBox().expand(4.0),
-				a -> a.getTrackedOwnerId() == player.getId());
-		if (arrays.isEmpty()) return -1;
-		return Math.max(0, Math.min(1, arrays.get(0).getProgress() / 100.0));
+		double value;
+		if (!(power instanceof CooldownPower) && !(power instanceof VariableIntPower)) {
+			value = -1;
+		} else {
+			value = 1.0 - readCooldown(player, id, 0, false).remaining() / (double) skill.internalTicks();
+		}
+		internalReadyCache.put(id, value);
+		return value;
 	}
 
 	public record Layout(int primaryX, int primaryY, int secondaryX, int secondaryY) {}
 
 	public static Layout panelLayout(int x, int y, boolean mirrorRight, int width, int height) {
-		x = clampPosition(x, width, SLOT_WIDTH);
-		if (mirrorRight) x = Math.max(0, width - x - SLOT_WIDTH);
-		y = clampPosition(y, height, PANEL_HEIGHT);
-		return new Layout(x, y, x, y + SLOT_STEP);
+		return panelLayout(x, y, mirrorRight, width, height, 0);
 	}
 
-	private static int clampPosition(int position, int screenSize, int size) {
-		return Math.max(0, Math.min(Math.max(0, screenSize - size), position));
+	public static Layout panelLayout(int x, int y, boolean mirrorRight, int width, int height, int extras) {
+		var p = SkillHudLayout.place(x, y, mirrorRight, width, height, extras);
+		return new Layout(p.x(), p.y(), p.x(), p.y() + SLOT_STEP);
+	}
+
+	public static int currentExtraSkillCount() {
+		if (mc.player == null || mc.world == null) return 0;
+		IForm form = mc.player.getComponent(RegPlayerFormComponent.PLAYER_FORM).nowForm;
+		if (form == null || !SSCA_FORM_NAMESPACE.equals(form.getFormID().getNamespace())) return 0;
+		return SkillHudLayout.extraCount(SkillHudCatalog.entriesForHud(form.getFormID(), mc.player));
 	}
 
 	private record Cooldown(int remaining, double fraction) {}
 
-	private Cooldown readCooldown(PlayerEntity player, Identifier id) {
-		if (id == null || !PowerTypeRegistry.contains(id)) return new Cooldown(0, 0);
-		io.github.apace100.apoli.power.PowerType<?> type = PowerTypeRegistry.get(id);
-		Power power = PowerHolderComponent.KEY.get(player).getPower(type);
+	private Cooldown readCooldown(PlayerEntity player, Identifier id, int authoritativeTotal, boolean skillSlot) {
+		if (id == null) return new Cooldown(0, 0);
+		io.github.apace100.apoli.power.PowerType<?> type = PowerTypeRegistry.contains(id) ? PowerTypeRegistry.get(id) : null;
+		Power power = type == null ? null : PowerHolderComponent.KEY.get(player).getPower(type);
+		if (skillSlot) {
+			var state = SkillCooldownClient.get(id.toString(), power instanceof SkillCooldownHolder);
+			if (state != null) {
+				int remaining = state.remainingNow(SkillCooldownClient.now());
+				return new Cooldown(remaining, Math.min(1.0, remaining / (double) Math.max(1, state.total())));
+			}
+		}
 		if (power instanceof CooldownPower cooldown) {
 			int remaining = Math.max(0, cooldown.getRemainingTicks());
 			return new Cooldown(remaining, remaining / (double) Math.max(1, cooldown.cooldownDuration));
+		}
+		if (power instanceof ChargeCooldownHud charge) {
+			int remaining = charge.ssca$remainingCooldown();
+			return new Cooldown(remaining, remaining / (double) Math.max(1, Math.max(remaining, charge.ssca$totalCooldown())));
 		}
 		int remaining = power instanceof VariableIntPower resource ? Math.max(0, resource.getValue()) : 0;
 		if (remaining == 0) {
 			trackedMaxValues.remove(id);
 			return new Cooldown(0, 0);
 		}
-		int maximum = trackedMaxValues.merge(id, remaining, Math::max);
+		// 分母优先用服务端同步的配置总长（P1：CD 数据化字段）；未登记的技能回退观测最大值法。
+		// 剩余值本身由资源预测通道（CountdownSync）保持 tick 级正确，不受分母来源影响。
+		// 钳制：中途 reload 改短 CD 时旧 CD 剩余可能 > 新配置总长，取两者较大者保证分数 ≤1（与原观测法不变量一致）。
+		int maximum = authoritativeTotal > 0
+				? Math.max(authoritativeTotal, remaining)
+				: trackedMaxValues.merge(id, remaining, Math::max);
 		return new Cooldown(remaining, remaining / (double) maximum);
 	}
 
 	public static void drawPanel(DrawContext context, int x, int y, boolean mirrorRight) {
-		context.drawTexture(mirrorRight ? TEX_PANEL_RIGHT : TEX_PANEL, x, y, 0, 0,
-				SLOT_WIDTH, PANEL_HEIGHT, SLOT_WIDTH, PANEL_HEIGHT);
+		drawPanel(context, x, y, mirrorRight, 0);
+	}
+
+	public static void drawPanel(DrawContext context, int x, int y, boolean mirrorRight, int extras) {
+		var bounds = SkillHudLayout.bounds(extras, mirrorRight);
+		Identifier texture = (mirrorRight ? PANELS_RIGHT : PANELS)[Math.max(0, Math.min(2, extras))];
+		context.drawTexture(texture, x + bounds.x(), y + bounds.y(), 0, 0,
+				bounds.width(), bounds.height(), bounds.width(), bounds.height());
 		int barX = x + (mirrorRight ? 29 : 2);
 		context.fill(barX, y + 8, barX + 2, y + 32, 0xFF8B8B8B);
 		context.fill(barX, y + 36, barX + 2, y + 60, 0xFF8B8B8B);
+	}
+
+	private static void drawExtraSlot(DrawContext context, Identifier icon, int x, int y, Cooldown cooldown,
+	                                  boolean showSeconds, boolean blocked) {
+		int iconSize = SkillHudLayout.EXTRA_ICON_SIZE;
+		int ix = x + 2, iy = y + 2;
+		context.fill(ix, iy, ix + iconSize, iy + iconSize, 0xFF8B8B8B);
+		context.getMatrices().push();
+		context.getMatrices().translate(ix, iy, 0);
+		context.getMatrices().scale(iconSize / 32.0f, iconSize / 32.0f, 1);
+		context.drawTexture(icon, 0, 0, 0, 0, 32, 32, 32, 32);
+		context.getMatrices().pop();
+		if (blocked) context.fill(ix, iy, ix + iconSize, iy + iconSize, 0x99000000);
+		else {
+			int shade = (int) Math.ceil(iconSize * Math.max(0, Math.min(1, cooldown.fraction())));
+			if (shade > 0) context.fill(ix, iy, ix + iconSize, iy + shade, 0xB0000000);
+		}
+		int seconds = (int) Math.ceil(cooldown.remaining() / 20.0);
+		if (showSeconds && seconds > 0) {
+			String number = Integer.toString(seconds);
+			int width = mc.textRenderer.getWidth(number);
+			float scale = Math.min(1, (iconSize - 2.0f) / Math.max(1, width));
+			context.getMatrices().push();
+			context.getMatrices().translate(ix + (iconSize - width * scale) / 2,
+					iy + (iconSize - mc.textRenderer.fontHeight * scale) / 2, 0);
+			context.getMatrices().scale(scale, scale, 1);
+			context.drawText(mc.textRenderer, number, 0, 0, 0xFFFFFFFF, true);
+			context.getMatrices().pop();
+		}
 	}
 
 	public static void drawSkillSlot(DrawContext context, Identifier icon, int x, int y,
@@ -176,6 +396,14 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 	                                double cooldownFraction, int seconds, double internalReadyFraction,
 	                                boolean primary, boolean showSeconds, boolean mirrorRight,
 	                                boolean conditionBlocked) {
+		drawSkillSlot(context, icon, x, y, cooldownFraction, seconds, internalReadyFraction,
+				primary, showSeconds, mirrorRight, conditionBlocked, false);
+	}
+
+	private static void drawSkillSlot(DrawContext context, Identifier icon, int x, int y,
+	                                 double cooldownFraction, int seconds, double internalReadyFraction,
+	                                 boolean primary, boolean showSeconds, boolean mirrorRight,
+	                                 boolean conditionBlocked, boolean countdown) {
 		int iconX = x + (mirrorRight ? 3 : 10);
 		int iconY = y + (primary ? 10 : 4);
 		context.fill(iconX, iconY, iconX + ICON_SIZE, iconY + ICON_SIZE, 0xFF8B8B8B);
@@ -193,7 +421,8 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 			context.fill(iconX, iconY, iconX + ICON_SIZE, iconY + ICON_SIZE, 0x99000000);
 		}
 		if (internalReadyFraction >= 0) {
-			int readyHeight = (int) Math.floor(INTERNAL_HEIGHT * Math.max(0, Math.min(1, internalReadyFraction)));
+			int readyHeight = countdown ? KillEmpowerState.countdownHeight(internalReadyFraction, INTERNAL_HEIGHT)
+					: (int) Math.floor(INTERNAL_HEIGHT * Math.max(0, Math.min(1, internalReadyFraction)));
 			if (readyHeight > 0) {
 				int barBottom = primary ? 32 : 26;
 				int textureBottom = primary ? 32 : 60;

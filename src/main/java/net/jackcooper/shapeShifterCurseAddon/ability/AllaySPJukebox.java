@@ -1,21 +1,21 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.minecraft.entity.LivingEntity;
+
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.s2c.play.PlaySoundFromEntityS2CPacket;
 import net.minecraft.network.packet.s2c.play.StopSoundS2CPacket;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
@@ -38,25 +38,50 @@ public class AllaySPJukebox {
         // Utility class
     }
 
+    // 唱片机参数：默认与注释一致；运行时从 balance 快照读取（abilities.allay_sp_jukebox）
     public static final double RANGE = 20.0;
-    private static final Identifier SPEED_MODIFIER_UUID = Identifier.of("a3b4c5d6-e7f8-9012-3456-789abcdef012");
-    private static final Identifier SPEED_MODIFIER_NAME = Identifier.of("allay_jukebox_speed");
-    private static final double SPEED_BONUS = 0.10; // 10% speed
+    private static final UUID SPEED_MODIFIER_UUID = UUID.fromString("a3b4c5d6-e7f8-9012-3456-789abcdef012");
+    private static final String SPEED_MODIFIER_NAME = "allay_jukebox_speed";
+    private static final double SPEED_BONUS = 0.10; // 默认；10% speed
 
     // 增益 status effect 刷新时长（tick）：每 5 tick 补挂一次，20t 覆盖刷新间隔保证图标常亮不闪断；
     // 黄心(ABSORPTION)用此时长：退出回血模式后停止刷新，剩余 effect 会在 ≤20t 内过期，
     // AbsorptionStatusEffect.onRemoved 会自动扣除它施加的护盾，不误删玩家其它来源护盾。
     private static final int BUFF_REFRESH_DURATION = 20;
 
+    // 阶段 5：服务端权威快照读取（快照未初始化回退默认常量）
+    private static final net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader BAL =
+            new net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader("abilities.allay_sp_jukebox");
+
     // Track per-player: -1 = not playing, 0 = speed music, 1 = heal music
     private static final java.util.concurrent.ConcurrentHashMap<UUID, Integer> playerMusicState = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<net.minecraft.server.MinecraftServer, SourceLeaseBook<LivingEntity, UUID>> SPEED_LEASES = new java.util.IdentityHashMap<>();
+
+    public static void init() {
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+            var leases = SPEED_LEASES.get(server);
+            if (leases != null) leases.expire(server.getOverworld().getTime()).forEach(AllaySPJukebox::removeSpeedModifier);
+        });
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            var leases = SPEED_LEASES.remove(server);
+            if (leases != null) leases.clear().forEach(AllaySPJukebox::removeSpeedModifier);
+            playerMusicState.clear();
+        });
+    }
+
+    private static SourceLeaseBook<LivingEntity, UUID> leases(ServerPlayerEntity player) {
+        return SPEED_LEASES.computeIfAbsent(player.getServer(), ignored -> new SourceLeaseBook<>());
+    }
 
     /**
      * 玩家断线时清理音乐状态并移除速度加成，防止内存泄漏和其他玩家永久保留速度buff
      */
     public static void onPlayerDisconnect(ServerPlayerEntity player) {
+        removeSpeedFromAll(player);
         Integer currentState = playerMusicState.remove(player.getUuid());
         if (currentState != null && currentState != -1) {
+            stopAllMusic(player);
+            playerMusicState.remove(player.getUuid());
             removeSpeedFromAll(player);
         }
     }
@@ -80,8 +105,6 @@ public class AllaySPJukebox {
         for (ServerPlayerEntity audience : getAudience(player)) {
             audience.networkHandler.sendPacket(new StopSoundS2CPacket(SscAddon.ALLAY_HEAL_MUSIC_ID, SoundCategory.RECORDS));
             audience.networkHandler.sendPacket(new StopSoundS2CPacket(SscAddon.ALLAY_SPEED_MUSIC_ID, SoundCategory.RECORDS));
-            // 兜底：客机端按 ID 停止偶发不生效（流式音乐 SoundInstance 注册时序问题），再停整个 RECORDS 类别确保彻底停止（#1 关不掉）
-            audience.networkHandler.sendPacket(new StopSoundS2CPacket((Identifier) null, SoundCategory.RECORDS));
         }
         playerMusicState.put(player.getUuid(), -1);
     }
@@ -94,13 +117,12 @@ public class AllaySPJukebox {
         RegistryEntry<SoundEvent> entry = Registries.SOUND_EVENT.getEntry(newSound);
         // 所有听众用同一随机种子，保证范围内玩家听到的音乐起播一致
         long seed = player.getRandom().nextLong();
-        // 向持有者 + 附近所有玩家广播：先停旧音乐（含 RECORDS 兜底防叠加/关不掉 #1），再以持有者位置播放新音乐（带距离衰减）
+        // 向持有者和追踪者广播：只停止本功能两个明确的音乐 ID，再播放新模式。
         for (ServerPlayerEntity audience : getAudience(player)) {
             audience.networkHandler.sendPacket(new StopSoundS2CPacket(SscAddon.ALLAY_HEAL_MUSIC_ID, SoundCategory.RECORDS));
             audience.networkHandler.sendPacket(new StopSoundS2CPacket(SscAddon.ALLAY_SPEED_MUSIC_ID, SoundCategory.RECORDS));
-            audience.networkHandler.sendPacket(new StopSoundS2CPacket((Identifier) null, SoundCategory.RECORDS));
             // 音量 0.12（原 0.06 的 2 倍）；用实体跟踪音效包，让音乐声源跟随持有者移动（而非钉在释放位置）
-            audience.networkHandler.sendPacket(new PlaySoundFromEntityS2CPacket(entry, SoundCategory.RECORDS,
+            audience.networkHandler.sendPacket(AddonSoundRange.trackingPacket(entry, SoundCategory.RECORDS,
                     player, 0.25f, 1.0f, seed));
         }
 
@@ -112,20 +134,19 @@ public class AllaySPJukebox {
      * Called every tick for each allay_sp player from the server tick event
      */
     public static void tick(ServerPlayerEntity player) {
-        if (SkillBlocker.isSkillBlocked(player, "allay", "jukebox_charge")) {
-            return;
-        }
+        // 廉价形态门控前置：先判形态再查 SkillBlocker（字符串拼接 + commandTags 线性扫描），
+        // 非悦灵 SP 玩家每 tick 只花一次 CCA 查询（原还要先过 SkillBlocker 才判形态）
         IForm currentForm = FormUtils.getCurrentForm(player);
         boolean isAllaySp = currentForm != null && currentForm.getFormID().equals(net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.ALLAY_SP);
-
-        // Check if cleanup is needed (if form changed OR item is missing/inactive)
-        // Note: we check form first. If not Allay SP, we just cleanup and return.
         if (!isAllaySp) {
             Integer currentState = playerMusicState.getOrDefault(player.getUuid(), -1);
             if (currentState != -1) {
                 stopAllMusic(player);
                 removeSpeedFromAll(player);
             }
+            return;
+        }
+        if (SkillBlocker.isSkillBlocked(player, "allay", "jukebox_charge")) {
             return;
         }
 
@@ -193,18 +214,21 @@ public class AllaySPJukebox {
                 }
                 // 额外增益：抵抗 I（20% 减伤，短时刷新）+ 黄心（ABSORPTION，amplifier 0 = 4HP = 2 颗，同模式刷新）
                 // 退出回血模式后停止刷新，剩余 effect 在 ≤20t 内过期，onRemoved 自动扣除它施加的护盾，不误删玩家其它护盾
+                int buffRefreshDuration = BAL.i("buff_refresh_duration", BUFF_REFRESH_DURATION);
                 for (LivingEntity entity : nearbyEntities) {
-                    entity.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, BUFF_REFRESH_DURATION, 0, false, false, true));
-                    entity.addStatusEffect(new StatusEffectInstance(StatusEffects.ABSORPTION, BUFF_REFRESH_DURATION, 0, false, false, true));
+                    entity.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, buffRefreshDuration, 0, false, false, true));
+                    entity.addStatusEffect(new StatusEffectInstance(StatusEffects.ABSORPTION, buffRefreshDuration, 0, false, false, true));
                 }
                 // Remove speed modifier when in heal mode
                 removeSpeedFromAll(player);
             } else {
                 // Speed mode: apply 10% speed modifier
+                int buffRefreshDuration = BAL.i("buff_refresh_duration", BUFF_REFRESH_DURATION);
                 for (LivingEntity entity : nearbyEntities) {
+                    leases(player).renew(entity, player.getUuid(), player.getServer().getOverworld().getTime() + 20);
                     applySpeedModifier(entity);
                     // 额外增益：急迫 I（短时刷新，每 5 tick 补挂）
-                    entity.addStatusEffect(new StatusEffectInstance(StatusEffects.HASTE, BUFF_REFRESH_DURATION, 0, false, false, true));
+                    entity.addStatusEffect(new StatusEffectInstance(StatusEffects.HASTE, buffRefreshDuration, 0, false, false, true));
                 }
                 // Clean up speed modifiers from entities that moved out of range
                 cleanupOutOfRangeEntities(player, nearbyEntities);
@@ -213,14 +237,15 @@ public class AllaySPJukebox {
     }
 
     private static List<LivingEntity> getNearbyWhitelistEntities(ServerPlayerEntity player) {
+        double range = BAL.d("range", RANGE);
         Box box = new Box(
-                player.getX() - RANGE, player.getY() - RANGE, player.getZ() - RANGE,
-                player.getX() + RANGE, player.getY() + RANGE, player.getZ() + RANGE
+                player.getX() - range, player.getY() - range, player.getZ() - range,
+                player.getX() + range, player.getY() + range, player.getZ() + range
         );
 
         return player.getServerWorld().getEntitiesByClass(LivingEntity.class, box, entity -> {
             double dist = entity.squaredDistanceTo(player);
-            if (dist > RANGE * RANGE) return false;
+            if (dist > range * range) return false;
             if (entity == player) return true;
             // Use the allay whitelist
             return AllaySPGroupHeal.isInWhitelist(player, entity);
@@ -234,8 +259,8 @@ public class AllaySPJukebox {
         EntityAttributeModifier existing = speedAttr.getModifier(SPEED_MODIFIER_UUID);
         if (existing == null) {
             speedAttr.addTemporaryModifier(new EntityAttributeModifier(
-                    SPEED_MODIFIER_NAME,
-                    SPEED_BONUS, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL
+                    SPEED_MODIFIER_UUID, SPEED_MODIFIER_NAME,
+                    BAL.d("speed_bonus", SPEED_BONUS), EntityAttributeModifier.Operation.MULTIPLY_TOTAL
             ));
         }
     }
@@ -247,29 +272,12 @@ public class AllaySPJukebox {
     }
 
     private static void removeSpeedFromAll(ServerPlayerEntity player) {
-        Box box = new Box(
-                player.getX() - RANGE - 10, player.getY() - RANGE - 10, player.getZ() - RANGE - 10,
-                player.getX() + RANGE + 10, player.getY() + RANGE + 10, player.getZ() + RANGE + 10
-        );
-        List<LivingEntity> all = player.getServerWorld().getEntitiesByClass(LivingEntity.class, box, e -> true);
-        for (LivingEntity entity : all) {
-            removeSpeedModifier(entity);
-        }
+        var book = SPEED_LEASES.get(player.getServer());
+        if (book != null) book.release(player.getUuid()).forEach(AllaySPJukebox::removeSpeedModifier);
     }
 
     private static void cleanupOutOfRangeEntities(ServerPlayerEntity player, List<LivingEntity> inRange) {
-        // Every 2 seconds, clean up speed modifiers from entities that left range
-        if (player.age % 40 != 0) return;
-
-        Box bigBox = new Box(
-                player.getX() - RANGE - 20, player.getY() - RANGE - 20, player.getZ() - RANGE - 20,
-                player.getX() + RANGE + 20, player.getY() + RANGE + 20, player.getZ() + RANGE + 20
-        );
-        List<LivingEntity> allNearby = player.getServerWorld().getEntitiesByClass(LivingEntity.class, bigBox, e -> true);
-        for (LivingEntity entity : allNearby) {
-            if (!inRange.contains(entity)) {
-                removeSpeedModifier(entity);
-            }
-        }
+        leases(player).retain(player.getUuid(), new java.util.HashSet<>(inRange))
+                .forEach(AllaySPJukebox::removeSpeedModifier);
     }
 }

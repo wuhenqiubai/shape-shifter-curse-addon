@@ -1,6 +1,5 @@
 package net.jackcooper.shapeShifterCurseAddon.effect;
 
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.AttributeContainer;
@@ -9,18 +8,17 @@ import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectCategory;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
+
+import java.util.UUID;
 
 /**
  * 致盲效果 - 金沙岚SP的凋零金沙技能施加的debuff
  * 效果：
- * - 视野限制（通过同时施加原版失明效果实现）
+ * - 沙盲自身提供失明视野、禁起跑与禁暴击
  * - 移动速度 -20%
  * - 非玩家生物的警戒和攻击距离减少至5格（通过修改FOLLOW_RANGE属性实现）
  * - 头部周围生成沙尘和黑色粒子
@@ -28,10 +26,10 @@ import net.minecraft.util.Identifier;
  */
 public class SandBlindEffect extends StatusEffect {
 
-	private static final Identifier SPEED_MODIFIER_UUID = Identifier.of("a7b8c9d0-e1f2-4a3b-8c5d-6e7f89012345");
+	private static final UUID SPEED_MODIFIER_UUID = UUID.fromString("a7b8c9d0-e1f2-4a3b-8c5d-6e7f89012345");
 	private static final String SPEED_MODIFIER_NAME = "Sand Blind Speed Debuff";
 
-	private static final Identifier FOLLOW_RANGE_MODIFIER_UUID = Identifier.of("a7b8c9d0-e1f2-4a3b-8c5d-6e7f89012346");
+	private static final UUID FOLLOW_RANGE_MODIFIER_UUID = UUID.fromString("a7b8c9d0-e1f2-4a3b-8c5d-6e7f89012346");
 	private static final String FOLLOW_RANGE_MODIFIER_NAME = "Sand Blind Follow Range Reduction";
 
 	public SandBlindEffect() {
@@ -39,13 +37,8 @@ public class SandBlindEffect extends StatusEffect {
 	}
 
 	@Override
-	public void onApplied(LivingEntity entity, int amplifier) {
-		super.onApplied(entity, amplifier);
-
-		// 施加原版失明效果（视野限制）
-		StatusEffectInstance currentSandBlind = entity.getStatusEffect(SscAddon.SAND_BLIND_ENTRY);
-		int blindDuration = currentSandBlind != null ? currentSandBlind.getDuration() : 60;
-		entity.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, blindDuration, 0, false, false, false));
+	public void onApplied(LivingEntity entity, AttributeContainer attributes, int amplifier) {
+		super.onApplied(entity, attributes, amplifier);
 
 		// 移动速度 -20%
 		EntityAttributeInstance speedAttr = entity.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
@@ -53,8 +46,9 @@ public class SandBlindEffect extends StatusEffect {
 			speedAttr.removeModifier(SPEED_MODIFIER_UUID);
 			speedAttr.addTemporaryModifier(new EntityAttributeModifier(
 					SPEED_MODIFIER_UUID,
+					SPEED_MODIFIER_NAME,
 					-0.20,
-					EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL
+					EntityAttributeModifier.Operation.MULTIPLY_TOTAL
 			));
 		}
 
@@ -69,8 +63,9 @@ public class SandBlindEffect extends StatusEffect {
 				if (reduction < 0) {
 					followRange.addTemporaryModifier(new EntityAttributeModifier(
 							FOLLOW_RANGE_MODIFIER_UUID,
+							FOLLOW_RANGE_MODIFIER_NAME,
 							reduction,
-							EntityAttributeModifier.Operation.ADD_VALUE
+							EntityAttributeModifier.Operation.ADDITION
 					));
 				}
 			}
@@ -78,19 +73,21 @@ public class SandBlindEffect extends StatusEffect {
 	}
 
 	@Override
-	public void onRemoved(AttributeContainer attributes) {
-		super.onRemoved(attributes);
+	public void onRemoved(LivingEntity entity, AttributeContainer attributes, int amplifier) {
+		super.onRemoved(entity, attributes, amplifier);
 
 		// 移除速度修正
-		EntityAttributeInstance speedAttr = attributes.getCustomInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
+		EntityAttributeInstance speedAttr = entity.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
 		if (speedAttr != null) {
 			speedAttr.removeModifier(SPEED_MODIFIER_UUID);
 		}
 
-		// 移除跟踪距离修正（通过attributes无法区分生物类型，有条件地用getCustomInstance检查）
-		EntityAttributeInstance followRange = attributes.getCustomInstance(EntityAttributes.GENERIC_FOLLOW_RANGE);
-		if (followRange != null) {
-			followRange.removeModifier(FOLLOW_RANGE_MODIFIER_UUID);
+		// 移除跟踪距离修正
+		if (entity instanceof MobEntity mob) {
+			EntityAttributeInstance followRange = mob.getAttributeInstance(EntityAttributes.GENERIC_FOLLOW_RANGE);
+			if (followRange != null) {
+				followRange.removeModifier(FOLLOW_RANGE_MODIFIER_UUID);
+			}
 		}
 	}
 
@@ -101,8 +98,8 @@ public class SandBlindEffect extends StatusEffect {
 	}
 
 	@Override
-	public boolean applyUpdateEffect(LivingEntity entity, int amplifier) {
-		if (!(entity.getWorld() instanceof ServerWorld serverWorld)) return false;
+	public void applyUpdateEffect(LivingEntity entity, int amplifier) {
+		if (!(entity.getWorld() instanceof ServerWorld serverWorld)) return;
 
 		double headX = entity.getX();
 		double headY = entity.getEyeY() + 0.3;
@@ -119,6 +116,5 @@ public class SandBlindEffect extends StatusEffect {
 				ParticleTypes.SMOKE,
 				headX, headY, headZ,
 				3, 0.4, 0.2, 0.4, 0.008);
-		return false;
 	}
 }

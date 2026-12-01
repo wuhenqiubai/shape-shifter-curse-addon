@@ -1,6 +1,10 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpellBacklash;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -18,14 +22,24 @@ import net.minecraft.util.Identifier;
  */
 public class VoidDevourSpell extends Spell {
 
-	/** 最大施法距离（格），实际 = 基础 × speed_multiplier(level)——按住瞄准预览与施法共用。 */
+	/** 最大施法距离（格）默认，实际 = 基础 × speed_multiplier(level)——按住瞄准预览与施法共用；运行时从 balance 快照读取。 */
 	private static final double BASE_RANGE = 16.0;
-	/** 基础落点 AOE 半径（格）：实际 = 基础 + 0.75×(等级-1)（L1=2 → L5=5，2026-09-18 用户定稿）。 */
+	/** 基础落点 AOE 半径（格）：实际 = 基础 + 0.75×(等级-1)（L1=2 → L5=5，2026-09-18 用户定稿）。默认值；运行时从 balance 快照读取。 */
 	private static final double IMPACT_RADIUS = 2.0;
-	/** 每级 AOE 半径增量（格）。 */
+	/** 每级 AOE 半径增量（格）。默认值；运行时从 balance 快照读取。 */
 	private static final double RADIUS_PER_LEVEL = 0.75;
-	/** 基础失明时长（tick）：3s，每两级 +1s（L1/L2=3s、L3/L4=4s、L5=5s）。 */
+	/** 基础失明时长（tick）：3s，每两级 +1s（L1/L2=3s、L3/L4=4s、L5=5s）。默认值；运行时从 balance 快照读取。 */
 	private static final int BASE_BLINDNESS_TICKS = 60;
+
+	// 阶段 5：运行时快照读取（spells.void_devour；快照未初始化回退上方默认常量）
+	private static final BalanceReader BAL = new BalanceReader("spells.void_devour");
+
+    @Override
+    public SpellBacklash.Effects backlashEffects(ServerPlayerEntity caster, float power, boolean solo, int level) {
+        return SpellBacklash.Effects.debuffs(power, new net.minecraft.entity.effect.StatusEffectInstance(net.minecraft.entity.effect.StatusEffects.BLINDNESS, negativeDuration(level), 0));
+    }
+
+    private static int negativeDuration(int level) { return RuneCastContext.current().duration(BAL.i("base_blindness_ticks", BASE_BLINDNESS_TICKS) + ((level - 1) / 2) * 20,RuneModifiers.Stat.NEGATIVE); }
 
 	public VoidDevourSpell() {
 		super(new Identifier("ssc_addon", "void_devour"), SpellRarity.BLUE);
@@ -34,7 +48,12 @@ public class VoidDevourSpell extends Spell {
 	/** 按住瞄准型：最大施法距离（含等级缩放；客户端按住施法键显示落点预览圈，松开施放）。 */
 	@Override
 	public double getAimMaxRange() {
-		return BASE_RANGE; // 预览距离基准；等级缩放在 getBlinkRange 式调用点乘 speed_multiplier
+		return getAimMaxRange(1);
+	}
+
+	@Override
+	public double getAimMaxRange(int level) {
+		return effectiveRange(level);
 	}
 
 	/** 预览圈半径 = 落点 AOE 半径（含等级缩放，与服务端实际伤害范围一致）。 */
@@ -45,12 +64,13 @@ public class VoidDevourSpell extends Spell {
 
 	/** 实际有效射程（含等级缩放）。 */
 	private double effectiveRange(int level) {
-		return BASE_RANGE * getSpeedMultiplier(level);
+		return RuneCastContext.current().scale(BAL.d("base_range", BASE_RANGE) * getSpeedMultiplier(level),RuneModifiers.Stat.DISTANCE);
 	}
 
 	/** 实际 AOE 半径（含等级缩放：L1=2 → L5=5，每级 +0.75）。 */
 	private double effectiveRadius(int level) {
-		return IMPACT_RADIUS + RADIUS_PER_LEVEL * (Math.max(1, Math.min(5, level)) - 1);
+		return RuneCastContext.current().scale(BAL.d("impact_radius", IMPACT_RADIUS)
+                + BAL.d("radius_per_level", RADIUS_PER_LEVEL) * (Math.max(1, Math.min(5, level)) - 1),RuneModifiers.Stat.AREA);
 	}
 
 	/** 施法前置校验：落点必须命中方块（指天/超距 → 拒绝，不耗法力/CD）。 */
@@ -85,6 +105,7 @@ public class VoidDevourSpell extends Spell {
 				new net.minecraft.util.math.Box(impact, impact).expand(radius + 2),
 				e -> e != caster && e.isAlive());
 		int hitCount = 0;
+		int hitExpTen = ssc_addon$takePendingExp();
 		for (var target : entities) {
 			if (target.getPos().add(0, target.getHeight() / 2, 0).distanceTo(impact) > radius) {
 				continue;
@@ -92,29 +113,30 @@ public class VoidDevourSpell extends Spell {
 			// 公共命中结算（白名单豁免 → 法术伤害 → 经验补发 → 流派钩子逐目标；VOID 系无击杀分支）：见 SpellHitHelper
 			var hit = net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.projectileHit(
 					caster, target, power, net.jackcooper.shapeShifterCurseAddon.spell.FormationElement.VOID,
-					solo ? null : ssc_addon$getRefundCastId(), solo ? 0 : ssc_addon$takePendingExp());
+					solo ? null : ssc_addon$getRefundCastId(), hitExpTen);
 			if (hit != net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.HitResult.HIT) {
 				continue;
 			}
+			hitExpTen = 0; // Only the first successful hit consumes the cast budget.
 			target.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
 					net.minecraft.entity.effect.StatusEffects.BLINDNESS,
-					BASE_BLINDNESS_TICKS + ((level - 1) / 2) * 20, 0));
+					negativeDuration(level), 0));
 			hitCount++;
 			// 命中演出：虚空爆裂
 			serverWorld.spawnParticles(ParticleTypes.SMOKE,
 					target.getX(), target.getBodyY(0.5), target.getZ(), 12, 0.3, 0.3, 0.3, 0.05);
 		}
 		// 落点演出：暗紫灄灭圈（双圈 + 中心聚集，随等级缩放）
-		net.jackcooper.shapeShifterCurseAddon.util.SpellFxUtils.ring(serverWorld, ParticleTypes.PORTAL,
+		net.jackcooper.shapeShifterCurseAddon.util.SpellFxUtils.ring(serverWorld, caster, ParticleTypes.PORTAL,
 				impact.x, impact.y + 0.2, impact.z, radius * 0.6, 16);
-		net.jackcooper.shapeShifterCurseAddon.util.SpellFxUtils.ring(serverWorld, ParticleTypes.PORTAL,
+		net.jackcooper.shapeShifterCurseAddon.util.SpellFxUtils.ring(serverWorld, caster, ParticleTypes.PORTAL,
 				impact.x, impact.y + 0.4, impact.z, radius, 24);
 		serverWorld.spawnParticles(ParticleTypes.PORTAL,
 				impact.x, impact.y + 0.5, impact.z, 20, 0.3, 0.5, 0.3, 0.15);
-		serverWorld.playSound(null, impact.x, impact.y, impact.z,
+		AddonSoundRange.play(serverWorld, null, impact.x, impact.y, impact.z,
 				SoundEvents.ENTITY_PHANTOM_BITE, SoundCategory.PLAYERS, 0.8f, 0.7f);
 		if (hitCount > 0) {
-			serverWorld.playSound(null, impact.x, impact.y, impact.z,
+			AddonSoundRange.play(serverWorld, null, impact.x, impact.y, impact.z,
 					SoundEvents.ENTITY_WARDEN_SONIC_BOOM, SoundCategory.PLAYERS, 0.5f, 1.6f);
 		}
 	}

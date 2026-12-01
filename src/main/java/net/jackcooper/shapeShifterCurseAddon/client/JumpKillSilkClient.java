@@ -4,8 +4,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.OverlayTexture;
@@ -18,7 +16,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
@@ -37,40 +34,68 @@ import java.util.concurrent.ConcurrentHashMap;
 @Environment(EnvType.CLIENT)
 public final class JumpKillSilkClient {
 
-	private static final Identifier ROPE_TEXTURE = Identifier.of("my_addon", "textures/entity/web_swing_rope.png");
+	private static final Identifier ROPE_TEXTURE = new Identifier("ssc_addon", "textures/entity/web_swing_rope.png");
 	private static final float ROPE_HALF_WIDTH = 0.04f;
 
 	/** UUID → 锚点坐标（active 镜像；断丝即移除）。 */
 	private static final Map<UUID, Vec3d> ANCHORS = new ConcurrentHashMap<>();
+	/** UUID → 锚点拉回窗口到期 tick（HUD 辅助栏倒数用；断丝即移除）。 */
+	private static final Map<UUID, Long> ANCHOR_DEADLINES = new ConcurrentHashMap<>();
+	/** UUID → 锚点拉回窗口总长（HUD 辅助栏倒数分母）。 */
+	private static final Map<UUID, Integer> ANCHOR_WINDOWS = new ConcurrentHashMap<>();
 
 	private JumpKillSilkClient() {}
 
 	public static void register() {
 		ClientPlayNetworking.registerGlobalReceiver(
-				BytePayload.id(SscAddonNetworking.PACKET_JUMP_KILL_SILK_STATE),
-				(bp, ctx) -> {
-					UUID uuid = bp.data().readUuid();
-					boolean active = bp.data().readBoolean();
-					double ax = bp.data().readDouble(), ay = bp.data().readDouble(), az = bp.data().readDouble();
-					ctx.client().execute(() -> {
-						if (active) {
+				net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_JUMP_KILL_SILK_STATE,
+				(client, handler, buf, responseSender) -> {
+					UUID uuid = buf.readUuid();
+					boolean active = buf.readBoolean();
+					double ax = buf.readDouble(), ay = buf.readDouble(), az = buf.readDouble();
+					int windowTicks = buf.readVarInt();
+					long serverNowTick = buf.readLong();
+					client.execute(() -> {
+						if (active && windowTicks > 0) {
 							ANCHORS.put(uuid, new Vec3d(ax, ay, az));
+							ANCHOR_DEADLINES.put(uuid, serverNowTick + windowTicks);
+							ANCHOR_WINDOWS.put(uuid, windowTicks);
 						} else {
 							ANCHORS.remove(uuid);
+							ANCHOR_DEADLINES.remove(uuid);
+							ANCHOR_WINDOWS.remove(uuid);
 						}
 					});
 				});
 		// 换世界/断线清空镜像
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ANCHORS.clear());
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			ANCHORS.clear();
+			ANCHOR_DEADLINES.clear();
+			ANCHOR_WINDOWS.clear();
+		});
 	}
 
-	public static void render(WorldRenderContext ctx) {
+	/** HUD 辅助栏：本地玩家安全丝拉回窗口剩余占比（自满格倒数 1→0；无丝返回 -1）。
+	 *  服务端权威到期 tick 随锚点包同步，客户端按 world.getTime() 本地倒数。 */
+	public static double recallWindowFraction() {
+		net.minecraft.client.network.ClientPlayerEntity self = MinecraftClient.getInstance().player;
+		if (self == null) return -1.0;
+		Long deadline = ANCHOR_DEADLINES.get(self.getUuid());
+		Integer window = ANCHOR_WINDOWS.get(self.getUuid());
+		if (deadline == null || window == null || window <= 0) return -1.0;
+		World world = MinecraftClient.getInstance().world;
+		if (world == null) return -1.0;
+		double remain = Math.max(0, deadline - world.getTime());
+		return Math.min(1.0, remain / window);
+	}
+
+	public static void render(net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext ctx) {
 		VertexConsumerProvider vcp = ctx.consumers();
 		if (vcp == null) return;
 		World world = MinecraftClient.getInstance().world;
 		if (world == null || ANCHORS.isEmpty()) return;
 
-		float tickDelta = ctx.tickCounter().getTickDelta(true);
+		float tickDelta = ctx.tickDelta();
 		Camera cam = ctx.camera();
 		Vec3d camPos = cam.getPos();
 		MatrixStack ms = ctx.matrixStack();
@@ -131,6 +156,6 @@ public final class JumpKillSilkClient {
 							float x, float y, float z, float u, float v, float r, float g, float b, float a) {
 		vc.vertex(pose, x, y, z).color(r, g, b, a).texture(u, v)
 				.overlay(OverlayTexture.DEFAULT_UV).light(0xF000F0)
-				.normal(0f, 1f, 0f);
+				.normal(nrm, 0f, 1f, 0f).next();
 	}
 }

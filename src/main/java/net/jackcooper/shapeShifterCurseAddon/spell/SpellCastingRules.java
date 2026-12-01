@@ -5,10 +5,57 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+
 public final class SpellCastingRules {
 	private SpellCastingRules() {}
 
+	// 平衡迁移（systems.casting）：运行时从服务端权威快照读取；快照未初始化（测试环境）回退默认字面量
+	private static final BalanceReader BAL = new BalanceReader("systems.casting");
+
 	public enum Mode { AUTOMATIC, RELEASE, CONTINUOUS }
+	/** Every real preparation has one audible start cue, including short channels. */
+	public static boolean playsChargeStartSound(double durationTicks) {
+		return Double.isFinite(durationTicks) && durationTicks > 0;
+	}
+	/** Actual channel duration, after form/rune timing; exactly three seconds remains audible. */
+	public static boolean playsChargeSound(double durationTicks) {
+		return Double.isFinite(durationTicks) && durationTicks >= 60;
+	}
+
+	public static boolean canAfford(int cost, long available) {
+		return cost >= 0 && available >= cost;
+	}
+
+	public static int highestAffordableLevel(int maxLevel, long available, java.util.function.IntUnaryOperator costAtLevel) {
+		for (int level = maxLevel; level >= 1; level--) {
+			if (canAfford(costAtLevel.applyAsInt(level), available)) return level;
+		}
+		return 0;
+	}
+
+	/** 同一书/槽/档位在首按起 1 秒内三次按下沿；返回剩余次数，0 表示本次触发。 */
+	public static final class TriplePress {
+		private Object context;
+		private long startedAt;
+		private int presses;
+
+		public int press(Object context, long now) {
+			if (presses == 0 || !java.util.Objects.equals(this.context, context)
+					|| now < startedAt || now - startedAt > BAL.i("triple_press_window_ms", 1000)) {
+				this.context = context;
+				startedAt = now;
+				presses = 0;
+			}
+			if (++presses == 3) {
+				reset();
+				return 0;
+			}
+			return 3 - presses;
+		}
+
+		public void reset() { context = null; presses = 0; }
+	}
 
 	public static final class RefundBudget {
 		private final int manaCost;
@@ -16,7 +63,7 @@ public final class SpellCastingRules {
 
 		private RefundBudget(int manaCost) {
 			this.manaCost = Math.max(0, manaCost);
-			this.remaining = Math.round(this.manaCost * 0.5f);
+			this.remaining = Math.round(this.manaCost * (float) BAL.d("refund_budget_cap", 0.5));
 		}
 
 		public int grant(float fraction) {
@@ -111,7 +158,8 @@ public final class SpellCastingRules {
 		ADVANCED_2(120, 0.2, false),
 		SPECIAL_1(160, 0, true),
 		SPECIAL_2(240, 0, true),
-		CUSTOM(20, 0.8, false);
+		CUSTOM(20, 0.8, false),
+		SPECIAL(260, 0, true);
 
 		public final Profile profile;
 
@@ -146,11 +194,16 @@ public final class SpellCastingRules {
 	}
 
 	public static int interruptedCooldown(int fullCooldown) {
-		return Math.max(0, fullCooldown) - Math.round(Math.max(0, fullCooldown) * 0.2f);
+		return Math.max(0, fullCooldown) - Math.round(Math.max(0, fullCooldown) * (float) BAL.d("interrupt_cd_refund", 0.2));
+	}
+
+	public static int cooldownAfterStop(Spell spell, int fullCooldown, boolean interrupted, boolean purified) {
+		return interrupted && !purified ? spell.getInterruptedCooldown(fullCooldown) : fullCooldown;
 	}
 
 	public static int summonManaLevel(int selectedLevel, boolean affinity) {
-		return Math.max(1, Math.min(affinity ? 4 : 5, selectedLevel));
+		int cap = affinity ? BAL.i("summon_affinity_cap", 4) : BAL.i("summon_normal_cap", 5);
+		return Math.max(1, Math.min(cap, selectedLevel));
 	}
 
 	public static boolean naturalRegenAllowed(boolean casting, long elapsed, int delay) {

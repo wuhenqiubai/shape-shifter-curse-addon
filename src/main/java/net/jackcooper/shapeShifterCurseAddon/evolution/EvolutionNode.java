@@ -55,19 +55,19 @@ public class EvolutionNode {
         this.descKey = descKey;
         this.icon = icon;
         this.cost = cost;
-        this.prereqs = prereqs == null ? List.of() : prereqs;
+        this.prereqs = prereqs == null ? List.of() : List.copyOf(prereqs);
         this.col = col;
         this.row = row;
         this.autoUnlock = autoUnlock;
         this.branch = branch == null ? "" : branch;
-        this.grantsPowers = grantsPowers == null ? List.of() : grantsPowers;
+        this.grantsPowers = grantsPowers == null ? List.of() : List.copyOf(grantsPowers);
     }
 
     /**
      * 从 route JSON 的单个节点对象解析。
      *
      * <p>字段：{@code id}(必填)；{@code name}/{@code desc}(lang key，缺省自动按
-     * {@code evolution.my_addon.<route>.node.<id>.name/.desc} 生成)；{@code icon}(物品 id，缺省屏障)；
+     * {@code evolution.ssc_addon.<route>.node.<id>.name/.desc} 生成)；{@code icon}(物品 id，缺省屏障)；
      * {@code cost}(默认 1)；{@code prereqs}(默认空)；{@code col}/{@code row}(默认 0)；
      * {@code auto_unlock}(默认 false)；{@code branch}(默认空)；{@code grants_powers}(默认空)。</p>
      *
@@ -76,9 +76,9 @@ public class EvolutionNode {
     public static EvolutionNode fromJson(String routeId, JsonObject o) {
         String id = o.get("id").getAsString();
         String nameKey = o.has("name") ? o.get("name").getAsString()
-                : "evolution.my_addon." + routeId + ".node." + id + ".name";
+                : "evolution.ssc_addon." + routeId + ".node." + id + ".name";
         String descKey = o.has("desc") ? o.get("desc").getAsString()
-                : "evolution.my_addon." + routeId + ".node." + id + ".desc";
+                : "evolution.ssc_addon." + routeId + ".node." + id + ".desc";
         Item icon = Items.BARRIER;
         if (o.has("icon")) {
             Identifier iconId = Identifier.tryParse(o.get("icon").getAsString());
@@ -86,9 +86,9 @@ public class EvolutionNode {
                 icon = Registries.ITEM.get(iconId);
             }
         }
-        int cost = o.has("cost") ? o.get("cost").getAsInt() : 1;
-        int col = o.has("col") ? o.get("col").getAsInt() : 0;
-        int row = o.has("row") ? o.get("row").getAsInt() : 0;
+        int cost = o.has("cost") ? readInt(o.get("cost")) : 1;
+        int col = o.has("col") ? readInt(o.get("col")) : 0;
+        int row = o.has("row") ? readInt(o.get("row")) : 0;
         boolean autoUnlock = o.has("auto_unlock") && o.get("auto_unlock").getAsBoolean();
         String branch = o.has("branch") ? o.get("branch").getAsString() : "";
         List<String> prereqs = parseStringList(o, "prereqs");
@@ -96,8 +96,16 @@ public class EvolutionNode {
         return new EvolutionNode(id, nameKey, descKey, icon, cost, prereqs, col, row, autoUnlock, branch, grantsPowers);
     }
 
+    static int readInt(JsonElement value) {
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber())
+            throw new IllegalArgumentException("Expected an integer: " + value);
+        try { return value.getAsBigDecimal().intValueExact(); }
+        catch (ArithmeticException e) { throw new IllegalArgumentException("Integer out of range or fractional: " + value, e); }
+    }
+
     private static List<String> parseStringList(JsonObject o, String key) {
         List<String> list = new ArrayList<>();
+        if (o.has(key) && !o.get(key).isJsonArray()) throw new IllegalArgumentException(key + " must be an array");
         if (o.has(key) && o.get(key).isJsonArray()) {
             JsonArray arr = o.getAsJsonArray(key);
             for (JsonElement e : arr) {
