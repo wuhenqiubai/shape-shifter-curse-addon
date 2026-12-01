@@ -7,15 +7,12 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration;
-import net.jackcooper.shapeShifterCurseAddon.client.colorpicker.AdvancedColorBridge;
-import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionRegistry;
-import net.jackcooper.shapeShifterCurseAddon.network.ClientConfigurationSession;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceSchema;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceSnapshot;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceWire;
-import net.jackcooper.shapeShifterCurseAddon.network.JsonSnapshotSync;
-import net.jackcooper.shapeShifterCurseAddon.network.JsonSnapshotWire;
-import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
+import net.jackcooper.shapeShifterCurseAddon.client.colorpicker.AdvancedColorBridge;
+import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionRegistry;
+import net.jackcooper.shapeShifterCurseAddon.network.*;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRegistry;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
@@ -25,7 +22,6 @@ import net.onixary.shapeShifterCurseFabric.networking.ModPackets;
 import net.onixary.shapeShifterCurseFabric.networking.ModPacketsS2C;
 
 import java.util.Map;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Configuration completion is the authenticated point at which local appearance can be uploaded. */
 @Environment(EnvType.CLIENT)
@@ -43,11 +39,12 @@ public final class ClientConfigurationSync {
             if (completion.refreshAppearance()) { appearancePending = true; appearanceDelay = 0; }
             net.jackcooper.shapeShifterCurseAddon.util.ClientResourceCache.invalidate();
         });
-        ClientPlayConnectionEvents.INIT.register((handler, client) -> clear());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             if (client.getNetworkHandler() == null || client.getNetworkHandler() == handler) clear();
         });
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            // Freecam's camera constructs a play handler and fires INIT without joining a world.
+            clear();
             appearancePending = true;
             appearanceDelay = 20;
         });

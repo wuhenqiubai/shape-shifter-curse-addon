@@ -1,29 +1,25 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.fabricmc.api.EnvType;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
+import net.jackcooper.shapeShifterCurseAddon.spell.*;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneCastContext;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneScheme;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
-import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Vec3d;
-import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
-import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellCastFeedback;
-import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
-import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellNumbers;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellCastingRules;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 月尘魔法书施法客户端检测器（jackcooper）。仅在佩戴魔法书时生效。
@@ -62,15 +58,17 @@ public final class SpellcastClient {
 	}
 
 	public static void register() {
-		ChannelPackets.registerClientReceiver(
-				net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns.SYNC, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(SharedSpellCooldowns.SYNC, (client, handler, buf, sender) -> {
 			var snapshot = buf.readNbt();
-			client.execute(() -> net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns.applyClientSnapshot(snapshot));
+            client.execute(() -> {
+                if (client.getNetworkHandler() == handler) SharedSpellCooldowns.applyClientSnapshot(snapshot);
+            });
 		});
-		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.INIT.register((handler, client) ->
-				net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns.applyClientSnapshot(null));
-		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
-				net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns.applyClientSnapshot(null));
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> SharedSpellCooldowns.applyClientSnapshot(null));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            if (client.getNetworkHandler() == null || client.getNetworkHandler() == handler)
+                SharedSpellCooldowns.applyClientSnapshot(null);
+        });
 		net.jackcooper.shapeShifterCurseAddon.client.hud.SpellCastHud.register();
 		ClientTickEvents.END_CLIENT_TICK.register(SpellcastClient::onClientTick);
         WrathAimPreview.register();
@@ -310,7 +308,7 @@ public final class SpellcastClient {
 			downgradePresses.reset();
 			return;
 		}
-		long cooldown = net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns.getEffectiveCooldownEnd(player, scroll)
+        long cooldown = SharedSpellCooldowns.getEffectiveCooldownEnd(player, scroll)
 				- player.getWorld().getTime();
 		if (cooldown > 0) {
 			downgradePresses.reset();

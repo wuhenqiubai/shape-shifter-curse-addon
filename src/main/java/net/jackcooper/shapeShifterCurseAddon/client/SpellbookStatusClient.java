@@ -3,12 +3,11 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.network.SpellbookStatusSync;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellbookStatus;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 @Environment(EnvType.CLIENT)
 public final class SpellbookStatusClient {
@@ -33,8 +32,10 @@ public final class SpellbookStatusClient {
                 status = incoming.status();
             });
         });
-        ClientPlayConnectionEvents.INIT.register((handler, client) -> clear());
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> clear());
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> clear());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            if (client.getNetworkHandler() == null || client.getNetworkHandler() == handler) clear();
+        });
     }
 
     public static SpellbookStatus get() {
