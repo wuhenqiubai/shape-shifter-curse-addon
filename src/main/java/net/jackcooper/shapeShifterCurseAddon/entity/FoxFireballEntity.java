@@ -1,14 +1,19 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.KillEmpowerManager;
+import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals;
+import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals.Kind;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.damage.DamageType;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.damage.DamageType;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.nbt.NbtCompound;
@@ -30,12 +35,7 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.ability.KillEmpowerManager;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 
-import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals;
-import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals.Kind;
 import java.util.List;
 
 /**
@@ -49,6 +49,7 @@ public class FoxFireballEntity extends ProjectileEntity implements net.minecraft
     // 狐火火球参数：默认与注释一致；运行时从 balance 快照读取（abilities.fox_fireball）
     private static final double ARM_DISTANCE = 12.0;   // 默认；12 格后才进入杀伤（碰墙/生物爆炸）
     private static final double HIT_RADIUS = 2.5;      // 默认；命中/穿透判定半径（目标碰撞箱 expand，与视觉粒子范围匹配）
+    private static final double FLAME_RADIUS = 1.0;
     private static final double EXPLODE_RADIUS = 6.0;  // 默认；爆炸球半径
     private static final double CHAIN_RADIUS = 2.0;    // 默认；连锁半径
     private static final float PIERCE_DAMAGE = 8.0f;   // 默认；前 12 格穿透（魔法）
@@ -99,6 +100,18 @@ public class FoxFireballEntity extends ProjectileEntity implements net.minecraft
 
     public void setEmpowered(boolean empowered) {
         this.empowered = empowered;
+    }
+
+    public static Vec3d leadingEdge(Vec3d velocity) {
+        return velocity.normalize().multiply(FLAME_RADIUS);
+    }
+
+    public double hitRadius() {
+        return BAL.d("hit_radius", HIT_RADIUS);
+    }
+
+    public Vec3d flightStepAfter(double additionalDistance) {
+        return exploding || exploded ? Vec3d.ZERO : direction.multiply(speedPerTick(distanceTraveled + additionalDistance));
     }
 
     /** 速度曲线（格/tick = b/s ÷ 20）：0~12 格按距离 20→2 线性递减（约 1.5 秒走完），12 格后固定 2 格/s。arm 距离运行时从 balance 读取（客户端回退默认）。 */
@@ -195,7 +208,7 @@ public class FoxFireballEntity extends ProjectileEntity implements net.minecraft
     private LivingEntity findTarget(ServerWorld world) {
         // 判定基准 = 目标碰撞箱（而非脚底坐标点）：高大目标（铁蟹儡高 2.7 格）的脚底点
         // 与飞行中的火球中心垂直距离常 >1.5 格，旧脚底点判定会把这些“视觉命中”误判为未命中
-        double hitRadius = BAL.d("hit_radius", HIT_RADIUS);
+        double hitRadius = hitRadius();
         Box box = this.getBoundingBox().expand(hitRadius);
         Vec3d c = this.getPos();
         List<LivingEntity> list = world.getEntitiesByClass(LivingEntity.class, box,
@@ -210,7 +223,7 @@ public class FoxFireballEntity extends ProjectileEntity implements net.minecraft
 
     /** 前 12 格穿透：对判定球内每个非白名单生物造成一次 8 魔法穿透伤害（去重，火球不灭）。判定基于目标碰撞箱。 */
     private void pierceTargets(ServerWorld world) {
-        double hitRadius = BAL.d("hit_radius", HIT_RADIUS);
+        double hitRadius = hitRadius();
         Box box = this.getBoundingBox().expand(hitRadius);
         Vec3d c = this.getPos();
         LivingEntity owner = this.getOwner() instanceof LivingEntity le ? le : null;
@@ -267,12 +280,12 @@ public class FoxFireballEntity extends ProjectileEntity implements net.minecraft
             Random rnd = this.random;
             // 火焰球体 ×10（原版：count=1、偏移 0、speed=0.01 → 位置精确、微速上飘）
             for (int i = 0; i < 10; i++) {
-                Vec3d p = randomInSphere(1.0, rnd);
+                Vec3d p = randomInSphere(FLAME_RADIUS, rnd);
                 w.addParticle(ParticleTypes.FLAME, x + p.x, y + p.y, z + p.z, 0, 0.01, 0);
             }
             // 魂火球体 ×7
             for (int i = 0; i < 7; i++) {
-                Vec3d p = randomInSphere(1.0, rnd);
+                Vec3d p = randomInSphere(FLAME_RADIUS, rnd);
                 w.addParticle(ParticleTypes.SOUL_FIRE_FLAME, x + p.x, y + p.y, z + p.z, 0, 0.01, 0);
             }
             // 岩浆火星 30%（原版偏移 ±(0.003,0.008,0.003)≈0、速度 0）

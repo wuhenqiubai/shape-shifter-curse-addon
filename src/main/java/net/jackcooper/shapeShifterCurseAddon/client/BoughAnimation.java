@@ -19,9 +19,9 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Arm;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
 import net.onixary.shapeShifterCurseFabric.render.form_render.*;
 import net.onixary.shapeShifterCurseFabric.util.ClientUtils;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -131,9 +131,10 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         if (stroke.sampledTime != now || stroke.sampledPhase != stroke.phase(now) || animation.tailAim == null) {
             animation.pose(form, form.realModel, renderer, player, player.limbAnimator.getSpeed(dt), dt, null);
         }
-        if (animation.tailAim == null) return;
+        if (animation.tailAim == null || stroke.sampledTime != now) return;
         var matrices = ctx.matrixStack();
-        var pos = player.getLerpedPos(dt).subtract(ctx.camera().getPos());
+        // FirstPersonModel temporarily offsets the player while sampling the bones.
+        var pos = stroke.sampledFeet.subtract(ctx.camera().getPos());
         matrices.push();
         form.setPlayer(player, player.getSkinTextures().model() == net.minecraft.client.util.SkinTextures.Model.SLIM);
         try {
@@ -141,10 +142,8 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
             var texture = form.realModel.getTextureResource(form.realAnimatable);
             var buffer = ctx.consumers().getBuffer(net.minecraft.client.render.RenderLayer.getEntityTranslucent(texture));
             int overlay = net.minecraft.client.render.OverlayTexture.packUv(0, net.minecraft.client.render.OverlayTexture.getV(player.hurtTime > 0));
-            var camera = ctx.camera();
-            var forward = Vec3d.fromPolar(camera.getPitch(), camera.getYaw());
-            animation.tailAim.drawParry(motion.pose, stroke.root, pos.negate(), forward, form, matrices, buffer,
-                    renderer.getLight(player, dt), overlay);
+            animation.tailAim.drawTail(motion.pose, stroke.root, form, matrices, buffer,
+                renderer.getLight(player, dt), overlay, true);
         } finally {
             form.clearPlayer();
             matrices.pop();
@@ -174,7 +173,7 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         if (ownView) matrices.push();
         try {
             if (ownView) {
-                BoughFirstPersonTail.centerOnView(matrices);
+                BoughFirstPersonTail.translateToViewCenter(matrices, 1f);
                 BoughFirstPersonTail.setContactView(BoughFirstPersonTail.needsContactView(player, ctx.camera(), ctx.tickCounter().getTickDelta(true)));
                 if (striking && !player.isInvisible()) {
                     BoughFirstPersonTail.draw(ctx, player, (now - motion.attackStarted) / 20f, action, motion.sweepPitch);
@@ -303,6 +302,7 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
             return;
         }
         Motion motion = PLAYERS.computeIfAbsent(player, key -> new Motion());
+        if (attack.isTailStrike()) BoughParryVisual.end(player);
         motion.revision++;
         float now = player.age + MinecraftClient.getInstance().getRenderTickCounter().getTickDelta(true);
         motion.trail = null;
@@ -316,6 +316,8 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
 
     static void parry(PlayerEntity player, BoughAction action, BoughParryVisual stroke) {
         Motion motion = PLAYERS.computeIfAbsent(player, key -> new Motion());
+        if (motion.parry != null)
+            stroke.blendFromTail(motion.pose, player.age + MinecraftClient.getInstance().getTickDelta());
         motion.attack = null;
         motion.trail = null;
         motion.parry = stroke;
@@ -328,6 +330,17 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         Motion motion = PLAYERS.get(player);
         if (motion == null || motion.attack == null || !motion.attack.isTailStrike()) return;
         motion.trail = BoughBladeParticle.start(player, motion.attack, motion.attackStarted, motion.sweepPitch);
+    }
+
+    static void redirectParry(PlayerEntity player, BoughParryVisual stroke, BoughAction action) {
+        Motion motion = PLAYERS.get(player);
+        if (motion == null || motion.parry != stroke) return;
+        if (motion.block != action) {
+            stroke.blendFromTail(motion.pose, player.age + MinecraftClient.getInstance().getTickDelta());
+            motion.block = action;
+            motion.blockSequence++;
+        }
+        motion.revision++;
     }
 
     @Override public void loadConfig(JsonObject config) {}
@@ -349,7 +362,8 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
 
     private static String groundGait(PlayerEntity p, boolean feral, float distance) {
         boolean still = distance < 0.035f;
-        if (feral && still) return p.isOnGround() && p.isSneaking() ? "sit_ctrl" : "idle_ctrl";
+        if (still && p.isSneaking() && p.isOnGround()) return feral ? "sit_ctrl" : "sneak_idle";
+        if (feral && still) return "idle_ctrl";
         if (p.isSneaking()) return feral ? "sneak_2" : "sneak";
         if (still) return "idle";
         if (feral) return p.isSprinting() ? "run_ctrl" : "walk_ctrl";
@@ -412,6 +426,113 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         part.setAngles(wearableHeadAngles.x, -wearableHeadAngles.y, -wearableHeadAngles.z);
     }
 
+    static void readJointAngles(Quaternionf local, Matrix3f rotation, Vector3f out) {
+        // Matrix decomposition retains the inverted binding frames in the JOML shipped by 1.20.1.
+        local.normalize().get(rotation);
+        double horizontal = Math.hypot(rotation.m00(), rotation.m01());
+        double cosZ = horizontal > 1e-6 ? rotation.m00() / horizontal : 1;
+        double sinZ = horizontal > 1e-6 ? rotation.m01() / horizontal : 0;
+        // Undo Z first so extracting X still has unit-length inputs when Y approaches +/-90°.
+        out.set((float) Math.atan2(sinZ * rotation.m20() - cosZ * rotation.m21(),
+                cosZ * rotation.m11() - sinZ * rotation.m10()),
+            (float) Math.atan2(-rotation.m02(), horizontal), (float) Math.atan2(sinZ, cosZ));
+    }
+
+    private static void applyWeaponArms(FormModel model, PlayerEntityRenderer renderer) {
+        GeoBone shoulders = model.getCachedGeoBone("BipedArms");
+        if (shoulders != null) {
+            var parentInverse = FormRenderUtils.computeModelMatrixStack(shoulders).peek().getPositionMatrix().invert(new Matrix4f());
+            followVanillaArm(model, renderer, Arm.RIGHT, parentInverse);
+            followVanillaArm(model, renderer, Arm.LEFT, parentInverse);
+        }
+    }
+
+    static float playbackRate(String clip) {
+        return switch (clip) {
+            case "sneak_2" -> .45f;
+            case "walk_ctrl" -> 1.20f;
+            default -> 1f;
+        };
+    }
+
+    static void prepareUnrenderedTrail(PlayerEntity player, BoughStingerTrail trail, float delta) {
+        Motion motion = PLAYERS.get(player);
+        if (motion == null || motion.trail != trail) return;
+        float now = player.age + delta;
+        if (motion.visibleAction(now) != trail.action) trail.stop(now);
+        String base = locomotion(player, true, player.limbAnimator.getSpeed(delta), motion, now);
+        trail.setPose(null, CLIPS.get(base), base.equals("idle_ctrl") && !motion.jump.airborne(),
+            motion.started, playbackRate(base), motion.jump);
+    }
+
+    public static boolean usesVanillaWeaponArms(LivingEntity entity, EntityModel<?> model) {
+        if (!(entity instanceof PlayerEntity player) || !(model instanceof BipedEntityModel<?> biped)
+            || player.isSleeping() || !BoughForm.isStanding(player)) return false;
+        return usesVanillaWeaponArm(biped.rightArmPose, player) || usesVanillaWeaponArm(biped.leftArmPose, player);
+    }
+
+    private static boolean usesVanillaWeaponArm(ArmPose pose, PlayerEntity player) {
+        return switch (pose) {
+            case BOW_AND_ARROW ->
+                player.isOnGround() && !player.hasVehicle() && !player.isSwimming() && !player.getAbilities().flying;
+            case CROSSBOW_CHARGE, CROSSBOW_HOLD, THROW_SPEAR -> true;
+            default -> false;
+        };
+    }
+
+    public static void alignWeaponShoulders(MatrixStack matrices) {
+        // The upright rig's shoulders sit half a pixel lower and 8.5 pixels ahead of the player model.
+        matrices.translate(0, 0.5 / 16, -8.5 / 16);
+    }
+
+    private static void followVanillaArm(FormModel model, PlayerEntityRenderer renderer, Arm side, Matrix4f parentInverse) {
+        boolean right = side == Arm.RIGHT;
+        GeoBone arm = model.getCachedGeoBone(right ? "BipedRightArm" : "BipedLeftArm");
+        if (arm == null) return;
+        // Use the very same player-model transform that vanilla passes to its held-item renderer.
+        MatrixStack stack = new MatrixStack();
+        alignWeaponShoulders(stack);
+        renderer.getModel().setArmAngle(side, stack);
+        Matrix4f nativeArm = stack.peek().getPositionMatrix();
+        Vector3f pivot = parentInverse.transformPosition(new Vector3f(nativeArm.m30() * 16f,
+            24f - nativeArm.m31() * 16f, -nativeArm.m32() * 16f));
+        GeoBone parent = arm.getParent();
+        arm.updatePosition(arm.getPivotX() - parent.getPivotX() - pivot.x,
+            pivot.y - arm.getPivotY() + parent.getPivotY(), pivot.z - arm.getPivotZ() + parent.getPivotZ());
+        // Conjugate the vanilla rotation into GeckoLib's Y-up, Z-forward frame, then undo the shoulder parent.
+        Matrix4f local = new Matrix4f(parentInverse).scale(1, -1, -1).mul(nativeArm).scale(1, -1, -1);
+        float horizontal = (float) Math.hypot(local.m00(), local.m01());
+        boolean vertical = horizontal < 1.0e-6f;
+        arm.updateRotation((float) (vertical ? Math.atan2(-local.m21(), local.m11()) : Math.atan2(local.m12(), local.m22())),
+            (float) Math.atan2(-local.m02(), horizontal), vertical ? 0f : (float) Math.atan2(local.m01(), local.m00()));
+        GeoBone elbow = model.getCachedGeoBone(right ? "Arm_Left_Act" : "Arm_Right_Act");
+        GeoBone forearm = model.getCachedGeoBone(right ? "Arm_Left" : "Arm_Right");
+        if (elbow != null) elbow.updateRotation(0, 0, 0);
+        if (forearm != null) forearm.updateRotation(0, 0, 0);
+        GeoBone trim = model.getCachedGeoBone(right ? "Leg_Hand_Right_main" : "Leg_Hand_Left_main");
+        if (trim != null) {
+            var bind = trim.getInitialSnapshot();
+            trim.updateRotation(bind.getRotX(), bind.getRotY(), bind.getRotZ());
+        }
+    }
+
+    private static float smooth(float t) {
+        t = MathHelper.clamp(t, 0, 1);
+        return t * t * (3f - 2f * t);
+    }
+
+    private static void blendBone(float[] from, float[] target, float[] out, int offset, float weight) {
+        if (weight >= 1f) {
+            System.arraycopy(target, offset, out, offset, BoughClips.STRIDE);
+            return;
+        }
+        for (int channel = 0; channel < BoughClips.STRIDE; channel++) {
+            int i = offset + channel;
+            float difference = target[i] - from[i];
+            out[i] = from[i] + weight * (channel < 3 ? MathHelper.wrapDegrees(difference) : difference);
+        }
+    }
+
     private GeoBone pose(FormRenderer form, FormModel model, PlayerEntityRenderer renderer, PlayerEntity p,
                          float distance, float delta, String socketName) {
         currentForm = form;
@@ -449,6 +570,7 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
             motion.names = names;
             motion.pose = new float[names.length * BoughClips.STRIDE];
             motion.previous = motion.pose.clone();
+            if (motion.parry != null) motion.parry.previousTail = null;
             motion.baseClip = null;
             for (Transition layer : motion.layers) layer.target = null;
         }
@@ -491,13 +613,18 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         BoughClips.Clip gait = CLIPS.get(base);
         // The authored thrust stretches the trunk across the eyes. Keep the local body in its
         // locomotion pose throughout the stroke, just as it is during a moving attack.
-        boolean fullBody = strike != null && !blocking && !motion.jump.airborne() && (base.equals("idle_ctrl") || base.equals("idle"))
+        boolean fullBody = strike != null && !motion.jump.airborne() && (base.equals("idle_ctrl") || base.equals("idle"))
                 && !(action.isTailStrike() && firstPersonTail);
         int actionLayer = action == null ? -1 : action.isHand() ? ARMS : TAIL;
         float gaitBlend = base.equals("jump_fall") ? 8f : LOCOMOTION_BLEND_TICKS;
         for (int layer = BODY; layer <= TAIL; layer++) {
             motion.layers[layer].update(gait, strike, fullBody || layer == actionLayer,
                     blocking ? motion.blockSequence : motion.actionSequence, now, gaitBlend);
+            if (blocking && layer == TAIL && motion.parry.previousTail != null) {
+                // Blend the previously displayed tail after solving the new sector.
+                motion.layers[layer].duration = 0;
+                motion.layers[layer].blend = 1;
+            }
         }
 
         if (motion.trail != null) {
@@ -513,18 +640,20 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         }
         switch (base) {
             case "elytra_glide", "jump_up", "jump_fall", "idle", "idle_ctrl", "walk", "walk_ctrl",
-                    "run", "run_ctrl", "sneak", "sneak_2" -> {
+                 "run", "run_ctrl", "sneak", "sneak_idle", "sneak_2" -> {
                 motion.tailTurn.sample(p);
                 if (!motion.layers[TAIL].playingAction) tailAim.followTurn(motion.tailTurn, delta, basePose);
             }
             default -> motion.tailTurn.reset();
         }
         if (strike != null) strike.sample(attackTime, attackPose);
-        if (blocking) {
-            // Return to the live gait during recovery even when the player turns or starts running.
-            float hold = 1f - smooth((attackTime - .26f) / .19f);
+        if (blocking && strike != null && !fullBody) {
+            // Apply the planted V3 brace relative to the running, swimming or airborne gait.
+            float hold = 1f - smooth((attackTime - .78f) / .22f);
             for (int i = 0; i < bones.length; i++) {
-                if (boneLayers[i] == TAIL) blendBone(basePose, attackPose, attackPose, i * BoughClips.STRIDE, hold);
+                int offset = i * BoughClips.STRIDE;
+                if (boneLayers[i] == TAIL) blendBone(basePose, attackPose, attackPose, offset, hold);
+                else strike.overlayOnGait(basePose, attackPose, offset);
             }
         }
         if (action != null && action.isTailStrike()) {
@@ -545,10 +674,17 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
             motion.parry.prepare(p, delta);
             motion.parry.sampledTime = now;
             motion.parry.sampledPhase = motion.parry.phase(now);
-            tailAim.fitParry(motion.pose, motion.parry, motion.parry.sampledPhase);
+            tailAim.fitParry(motion.pose, strike, motion.parry, motion.parry.sampledPhase);
+            float blend = motion.parry.redirectBlend(now);
             for (int i = 0; i < bones.length; i++) {
-                if (boneLayers[i] == TAIL && bones[i] != null) applyPose(bones[i], motion.pose, i * BoughClips.STRIDE);
+                if (boneLayers[i] != TAIL || bones[i] == null) continue;
+                int offset = i * BoughClips.STRIDE;
+                if (motion.parry.previousTail != null && blend < 1)
+                    blendBone(motion.parry.previousTail, motion.pose, motion.pose, offset, blend);
+                applyPose(bones[i], motion.pose, offset);
             }
+            if (blend >= 1) motion.parry.previousTail = null;
+            motion.parry.recordBlade(tailAim, motion.parry.sampledPhase);
         }
         // These are render-only offsets. Keep both transition snapshots in their authored pose
         // so a stance change cannot apply the last frame's neck rotation twice.
@@ -578,100 +714,6 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         sampledFirstPersonTail = firstPersonTail;
         sampledInventory = ClientUtils.isOpenInventoryScreen;
         return socket;
-    }
-
-    private static void applyWeaponArms(FormModel model, PlayerEntityRenderer renderer) {
-        GeoBone shoulders = model.getCachedGeoBone("BipedArms");
-        if (shoulders != null) {
-            var parentInverse = FormRenderUtils.computeModelMatrixStack(shoulders).peek().getPositionMatrix().invert(new Matrix4f());
-            followVanillaArm(model, renderer, Arm.RIGHT, parentInverse);
-            followVanillaArm(model, renderer, Arm.LEFT, parentInverse);
-        }
-    }
-
-    static float playbackRate(String clip) {
-        return switch (clip) {
-            case "sneak_2" -> .45f;
-            case "walk_ctrl" -> 1.20f;
-            default -> 1f;
-        };
-    }
-
-    static void prepareUnrenderedTrail(PlayerEntity player, BoughStingerTrail trail, float delta) {
-        Motion motion = PLAYERS.get(player);
-        if (motion == null || motion.trail != trail) return;
-        float now = player.age + delta;
-        if (motion.visibleAction(now) != trail.action) trail.stop(now);
-        String base = locomotion(player, true, player.limbAnimator.getSpeed(delta), motion, now);
-        trail.setPose(null, CLIPS.get(base), base.equals("idle_ctrl") && !motion.jump.airborne(),
-                motion.started, playbackRate(base), motion.jump);
-    }
-
-    public static boolean usesVanillaWeaponArms(LivingEntity entity, EntityModel<?> model) {
-        if (!(entity instanceof PlayerEntity player) || !(model instanceof BipedEntityModel<?> biped)
-                || player.isSleeping() || !BoughForm.isStanding(player)) return false;
-        return usesVanillaWeaponArm(biped.rightArmPose, player) || usesVanillaWeaponArm(biped.leftArmPose, player);
-    }
-
-    private static boolean usesVanillaWeaponArm(ArmPose pose, PlayerEntity player) {
-        return switch (pose) {
-            case BOW_AND_ARROW -> player.isOnGround() && !player.hasVehicle() && !player.isSwimming() && !player.getAbilities().flying;
-            case CROSSBOW_CHARGE, CROSSBOW_HOLD, THROW_SPEAR -> true;
-            default -> false;
-        };
-    }
-
-    public static void alignWeaponShoulders(MatrixStack matrices) {
-        // The upright rig's shoulders sit half a pixel lower and 8.5 pixels ahead of the player model.
-        matrices.translate(0, 0.5 / 16, -8.5 / 16);
-    }
-
-    private static void followVanillaArm(FormModel model, PlayerEntityRenderer renderer, Arm side, Matrix4f parentInverse) {
-        boolean right = side == Arm.RIGHT;
-        GeoBone arm = model.getCachedGeoBone(right ? "BipedRightArm" : "BipedLeftArm");
-        if (arm == null) return;
-        // Use the very same player-model transform that vanilla passes to its held-item renderer.
-        MatrixStack stack = new MatrixStack();
-        alignWeaponShoulders(stack);
-        renderer.getModel().setArmAngle(side, stack);
-        Matrix4f nativeArm = stack.peek().getPositionMatrix();
-        Vector3f pivot = parentInverse.transformPosition(new Vector3f(nativeArm.m30() * 16f,
-                24f - nativeArm.m31() * 16f, -nativeArm.m32() * 16f));
-        GeoBone parent = arm.getParent();
-        arm.updatePosition(arm.getPivotX() - parent.getPivotX() - pivot.x,
-                pivot.y - arm.getPivotY() + parent.getPivotY(), pivot.z - arm.getPivotZ() + parent.getPivotZ());
-        // Conjugate the vanilla rotation into GeckoLib's Y-up, Z-forward frame, then undo the shoulder parent.
-        Matrix4f local = new Matrix4f(parentInverse).scale(1, -1, -1).mul(nativeArm).scale(1, -1, -1);
-        float horizontal = (float)Math.hypot(local.m00(), local.m01());
-        boolean vertical = horizontal < 1.0e-6f;
-        arm.updateRotation((float)(vertical ? Math.atan2(-local.m21(), local.m11()) : Math.atan2(local.m12(), local.m22())),
-                (float)Math.atan2(-local.m02(), horizontal), vertical ? 0f : (float)Math.atan2(local.m01(), local.m00()));
-        GeoBone elbow = model.getCachedGeoBone(right ? "Arm_Left_Act" : "Arm_Right_Act");
-        GeoBone forearm = model.getCachedGeoBone(right ? "Arm_Left" : "Arm_Right");
-        if (elbow != null) elbow.updateRotation(0, 0, 0);
-        if (forearm != null) forearm.updateRotation(0, 0, 0);
-        GeoBone trim = model.getCachedGeoBone(right ? "Leg_Hand_Right_main" : "Leg_Hand_Left_main");
-        if (trim != null) {
-            var bind = trim.getInitialSnapshot();
-            trim.updateRotation(bind.getRotX(), bind.getRotY(), bind.getRotZ());
-        }
-    }
-
-    private static float smooth(float t) {
-        t = MathHelper.clamp(t, 0, 1);
-        return t * t * (3f - 2f * t);
-    }
-
-    private static void blendBone(float[] from, float[] target, float[] out, int offset, float weight) {
-        if (weight >= 1f) {
-            System.arraycopy(target, offset, out, offset, BoughClips.STRIDE);
-            return;
-        }
-        for (int channel = 0; channel < BoughClips.STRIDE; channel++) {
-            int i = offset + channel;
-            float difference = target[i] - from[i];
-            out[i] = from[i] + weight * (channel < 3 ? MathHelper.wrapDegrees(difference) : difference);
-        }
     }
 
     private static void applyPose(GeoBone bone, float[] values, int offset) {
