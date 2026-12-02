@@ -1,9 +1,19 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
-import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
-
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.compat.SpiderSalticidaePerks;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
+import net.jackcooper.shapeShifterCurseAddon.item.VenomGlandItem;
+import net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles;
+import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import net.minecraft.util.Identifier;
+import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpiderSpellLink;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
+import net.minecraft.block.BlockState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
@@ -18,32 +28,22 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.compat.SpiderSalticidaePerks;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
-import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
-
-import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.Map;
-import java.util.ArrayList;
-
-import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
-import net.jackcooper.shapeShifterCurseAddon.item.VenomGlandItem;
-import net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles;
-import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpiderSpellLink;
-import net.minecraft.block.BlockState;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
 
 /**
  * 跳蛛「跳杀（Jump Kill）」主技能（sp_primary）—— 服务端状态机。
@@ -82,6 +82,7 @@ public final class JumpKillManager {
 	private static final double HIT_RADIUS = 1.3;    // 命中判定距离
 	private static final double SCAN_COS = 0.978;    // 锁定视锥半角 ≈ 12°（只锁准星附近目标）
 	private static final double GRAVITY_STEP = 0.08; // 跳跃期手动抛物：每 tick 竖直速度衰减（= 重力加速度）
+	private static final double MIN_FLIGHT_TICKS = 6;
 	private static final double TURN_LERP = 0.3;     // 水平转向平滑系数（防接近目标时左右摆动）
 	private static final int HIGHLIGHT_TICKS = 15;   // 描边时长（留刷新余量防闪烁）
 	private static final int CHARGE_CRY_COUNT = 5;   // 蓄力期蜘蛛嘶鸣总次数（仅自己听）
@@ -112,64 +113,6 @@ public final class JumpKillManager {
 		int stall = 0;          // 拉回期：距离未拉近连续 tick 数
 		SilkAnchor(Vec3d pos, long validUntil) { this.pos = pos; this.validUntil = validUntil; }
 	};
-
-	private static final class State {
-        long castId = -1;
-		int chargeMax = CHARGE_MAX;
-		float killHealing;
-		int strengthTicks;
-		int phase = 0;        // 0=蓄力 1=跳跃 2=拉回
-		int chargeTick = 0;
-		// 跳跃期
-		int leapTick = 0;
-		UUID lockTarget;      // 跳跃锁定目标（null=纯位移）
-		Vec3d lockPos0;       // 起跳时锁定目标位置（脱锁容差圆心）
-		double jumpDist;      // 起跳时到目标的距离（决定跳高 + 容差）
-		double flightTime;    // 预计飞行 tick（协调抛物线落点）
-		Vec3d lastDir = new Vec3d(0, 0, 1); // 水平拉力方向（单位向量，y=0；平滑插值追踪）
-		double vy0;           // 起跳竖直初速（协调抛物：flightTime 后竖直到目标高度）
-	}
-
-	private JumpKillManager() {}
-
-	private static boolean isSalticidae(ServerPlayerEntity player) {
-		return FormUtils.isForm(player, FormIdentifiers.SPIDER_SALTICIDAE);
-	}
-
-	/** 客户端按下 sp_primary：优先判「安全丝拉回」（8s 窗口内，绕过 CD——跳杀 CD 8~12s 必然覆盖窗口）；否则开始蓄力。 */
-	public static void startCharge(ServerPlayerEntity player) {
-		if (!isSalticidae(player)) return;
-		// 安全丝拉回：跳杀结束后 8s 内再按主键 → 快速拽回锚点（不进蓄力、不受 CD 阻挡）
-		SilkAnchor anchor = ANCHORS.get(player.getUuid());
-		if (anchor != null) {
-			if (player.getServerWorld().getTime() > anchor.validUntil
-					|| player.getPos().distanceTo(anchor.pos) > SILK_MAX) {
-				// 窗口超时 / 距锦点过远：丝已断（带断丝特效）
-				if (player.getWorld() instanceof ServerWorld sw0) snapSilk(player, sw0, anchor);
-				ANCHORS.remove(player.getUuid());
-				SscAddonNetworking.syncJumpKillSilk(player, false, 0, 0, 0);
-			} else {
-				startRecall(player, anchor);
-				return;
-			}
-		}
-        if (!SkillCooldowns.ready(player, SKILL_ID)) return; // CD 中
-		if (STATES.containsKey(player.getUuid())) return; // 施法中不可重入
-		if (!SpiderSalticidaePerks.beginSkill(player, SKILL_ID, false)) return;
-        State s = new State();
-        s.castId = SkillCooldowns.currentCastId(player, SKILL_ID);
-		s.chargeMax = SpiderSalticidaePerks.chargeTicks(player, BAL.i("charge_max", CHARGE_MAX));
-		s.killHealing = SpiderSalticidaePerks.killHealing(player);
-		s.strengthTicks = SpiderSalticidaePerks.strengthTicks(player);
-		STATES.put(player.getUuid(), s);
-		SpiderSalticidaePerks.setSensing(player, s.strengthTicks > 0);
-		applyChargeSlow(player);
-		if (player.getWorld() instanceof ServerWorld sw) {
-			// 蓄力起手：低沉蜘蛛嘶鸣（蓄势）
-			AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
-					SoundEvents.ENTITY_SPIDER_AMBIENT, SoundCategory.PLAYERS, 0.8f, 0.6f);
-		}
-	}
 
 	/** 客户端松开 sp_primary → 跳杀。 */
 	public static void release(ServerPlayerEntity player) {
@@ -219,12 +162,14 @@ public final class JumpKillManager {
 		Vec3d aim = (lock != null) ? bodyCenter(lock) : player.getEyePos().add(look.multiply(s.jumpDist));
 		Vec3d horiz = new Vec3d(aim.x - player.getX(), 0, aim.z - player.getZ());
 		double horizDist = horiz.length();
+		if (lock != null && horizDist > MIN_FLIGHT_TICKS * leapSpeed) s.launchCenter = bodyCenter(player);
 		if (horizDist < 1.0e-4) { horiz = new Vec3d(look.x, 0, look.z); horizDist = Math.max(1.0e-4, horiz.length()); }
 		horiz = horiz.normalize();
-		double dy = aim.y - player.getY();
-		double T = Math.max(6.0, horizDist / leapSpeed);
+		double dy = aim.y - (s.launchCenter == null ? player.getY() : s.launchCenter.y);
+		double T = Math.max(MIN_FLIGHT_TICKS, horizDist / leapSpeed);
 		s.flightTime = T;
-		s.vy0 = dy / T + 0.5 * GRAVITY_STEP * T; // T tick 后竖直到达 aim.y；T 越大（距离越远）起跳越高
+		s.vy0 = dy / T + 0.5 * GRAVITY_STEP * T;
+		s.verticalSpeed = s.vy0;
 		s.lastDir = horiz;
 		player.setVelocity(horiz.x * leapSpeed, s.vy0, horiz.z * leapSpeed);
 		player.velocityModified = true;
@@ -235,6 +180,109 @@ public final class JumpKillManager {
 				SoundEvents.ENTITY_SPIDER_AMBIENT, SoundCategory.PLAYERS, 1.0f, 1.5f);
 		AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, SoundCategory.PLAYERS, 0.7f, 0.8f);
+	}
+
+	private JumpKillManager() {}
+
+	private static boolean isSalticidae(ServerPlayerEntity player) {
+		return FormUtils.isForm(player, FormIdentifiers.SPIDER_SALTICIDAE);
+	}
+
+	/** 客户端按下 sp_primary：优先判「安全丝拉回」（8s 窗口内，绕过 CD——跳杀 CD 8~12s 必然覆盖窗口）；否则开始蓄力。 */
+	public static void startCharge(ServerPlayerEntity player) {
+		if (!isSalticidae(player)) return;
+		// 安全丝拉回：跳杀结束后 8s 内再按主键 → 快速拽回锚点（不进蓄力、不受 CD 阻挡）
+		SilkAnchor anchor = ANCHORS.get(player.getUuid());
+		if (anchor != null) {
+			if (player.getServerWorld().getTime() > anchor.validUntil
+					|| player.getPos().distanceTo(anchor.pos) > SILK_MAX) {
+				// 窗口超时 / 距锦点过远：丝已断（带断丝特效）
+				if (player.getWorld() instanceof ServerWorld sw0) snapSilk(player, sw0, anchor);
+				ANCHORS.remove(player.getUuid());
+				SscAddonNetworking.syncJumpKillSilk(player, false, 0, 0, 0);
+			} else {
+				startRecall(player, anchor);
+				return;
+			}
+		}
+        if (!SkillCooldowns.ready(player, SKILL_ID)) return; // CD 中
+		if (STATES.containsKey(player.getUuid())) return; // 施法中不可重入
+		if (!SpiderSalticidaePerks.beginSkill(player, SKILL_ID, false)) return;
+        State s = new State();
+        s.castId = SkillCooldowns.currentCastId(player, SKILL_ID);
+		s.chargeMax = SpiderSalticidaePerks.chargeTicks(player, BAL.i("charge_max", CHARGE_MAX));
+		s.killHealing = SpiderSalticidaePerks.killHealing(player);
+		s.strengthTicks = SpiderSalticidaePerks.strengthTicks(player);
+		STATES.put(player.getUuid(), s);
+		SpiderSalticidaePerks.setSensing(player, s.strengthTicks > 0);
+		applyChargeSlow(player);
+		if (player.getWorld() instanceof ServerWorld sw) {
+			// 蓄力起手：低沉蜘蛛嘶鸣（蓄势）
+			AddonSoundRange.play(sw, null, player.getX(), player.getY(), player.getZ(),
+					SoundEvents.ENTITY_SPIDER_AMBIENT, SoundCategory.PLAYERS, 0.8f, 0.6f);
+		}
+	}
+
+	private static void tickLeap(ServerPlayerEntity player, ServerWorld sw, State s) {
+		s.leapTick++;
+		// 超时和撞墙立即结束；落地前先核对命中，避免同 tick 的有效接触被判成扑空。
+		if (s.leapTick > s.flightTime + 15 || s.leapTick > BAL.i("max_leap_ticks", MAX_LEAP_TICKS)
+				|| (s.leapTick > 3 && player.horizontalCollision)) {
+			finish(player, false);
+			return;
+		}
+
+		Vec3d playerPos = bodyCenter(player);
+		Vec3d targetPoint;
+
+		LivingEntity target = (s.lockTarget != null) ? resolve(sw, s.lockTarget) : null;
+		if (target != null && target.isAlive()) {
+			// 脱锁判定：目标偏离起跳锁定位置超过容差（半径随跳跃距离线性）
+			double leash = LEASH_K * s.jumpDist;
+			if (bodyCenter(target).distanceTo(s.lockPos0) > leash) {
+				s.lockTarget = null; // 脱锁 → 沿最后方向直飞扑空
+				targetPoint = playerPos.add(s.lastDir.multiply(10));
+			} else {
+				// 提前量拦截点（第七条）：扑向 目标当前位置 + 速度 × LEAD_TICKS
+				targetPoint = bodyCenter(target).add(target.getVelocity().multiply(LEAD_TICKS));
+				// 命中判定
+				if (bodyCenter(target).distanceTo(playerPos) < BAL.d("hit_radius", HIT_RADIUS)) {
+					onHit(player, sw, target);
+					finish(player, true);
+					return;
+				}
+			}
+		} else {
+			s.lockTarget = null;
+			targetPoint = playerPos.add(s.lastDir.multiply(10));
+		}
+
+		// 只有未命中目标的落地才结算扑空；不延长落地后的追击时间。
+		if (s.leapTick > 5 && player.isOnGround()) {
+			finish(player, false);
+			return;
+		}
+
+		// 施力：水平方向平滑插值转向（防接近目标时左右摆动）+ 协调抛物竖直（流畅曲线）
+		Vec3d desired = new Vec3d(targetPoint.x - playerPos.x, 0, targetPoint.z - playerPos.z);
+		if (desired.lengthSquared() > 1.0e-4) {
+			desired = desired.normalize();
+			s.lastDir = s.lastDir.lerp(desired, TURN_LERP);
+			if (s.lastDir.lengthSquared() > 1.0e-4) s.lastDir = s.lastDir.normalize();
+		}
+		double leapSpeed = BAL.d("leap_speed", LEAP_SPEED);
+		double vy = nextVerticalSpeed(s, playerPos);
+		s.verticalSpeed = vy;
+		player.setVelocity(s.lastDir.x * leapSpeed, vy, s.lastDir.z * leapSpeed);
+		player.velocityModified = true;
+		player.fallDistance = 0.0f;
+		pushVelocity(player);
+
+		// 跳跃拖尾：蛛丝微粒（owner 打标：仅本人第一人称避让）
+		if (s.leapTick % 2 == 0) {
+            DecorationParticles.spawn(sw, player, ParticleTypes.CRIT, player.getX(), player.getBodyY(0.5), player.getZ(),
+					2, 0.1, 0.1, 0.1, 0.0);
+		}
 	}
 
 	/** 每服务端 tick 对每个在线玩家调用。 */
@@ -424,65 +472,43 @@ public final class JumpKillManager {
 		}
 	}
 
-	private static void tickLeap(ServerPlayerEntity player, ServerWorld sw, State s) {
-		s.leapTick++;
-		// 超时和撞墙立即结束；落地前先核对命中，避免同 tick 的有效接触被判成扑空。
-		if (s.leapTick > s.flightTime + 15 || s.leapTick > BAL.i("max_leap_ticks", MAX_LEAP_TICKS)
-				|| (s.leapTick > 3 && player.horizontalCollision)) {
-			finish(player, false);
-			return;
-		}
+	private static double nextVerticalSpeed(State s, Vec3d center) {
+		if (s.launchCenter == null) return s.vy0 - GRAVITY_STEP * s.leapTick;
+		if (s.lockTarget == null || s.arcProgress >= 1) return s.verticalSpeed - GRAVITY_STEP;
 
-		Vec3d playerPos = bodyCenter(player);
-		Vec3d targetPoint;
+		// 玩家位移从客户端回报。按起跳点到落点的实际水平进度取原抛物线上的高度；
+		// 重复收到同一位置时不会提前下落，慢回报造成的高度误差也不会逐 tick 累积。
+		double dx = s.lockPos0.x - s.launchCenter.x;
+		double dz = s.lockPos0.z - s.launchCenter.z;
+		double along = (center.x - s.launchCenter.x) * dx + (center.z - s.launchCenter.z) * dz;
+		s.arcProgress = MathHelper.clamp(along / (dx * dx + dz * dz), s.arcProgress, 1);
+		if (s.arcProgress >= 1) return s.verticalSpeed - GRAVITY_STEP;
 
-		LivingEntity target = (s.lockTarget != null) ? resolve(sw, s.lockTarget) : null;
-		if (target != null && target.isAlive()) {
-			// 脱锁判定：目标偏离起跳锁定位置超过容差（半径随跳跃距离线性）
-			double leash = LEASH_K * s.jumpDist;
-			if (bodyCenter(target).distanceTo(s.lockPos0) > leash) {
-				s.lockTarget = null; // 脱锁 → 沿最后方向直飞扑空
-				targetPoint = playerPos.add(s.lastDir.multiply(10));
-			} else {
-				// 提前量拦截点（第七条）：扑向 目标当前位置 + 速度 × LEAD_TICKS
-				targetPoint = bodyCenter(target).add(target.getVelocity().multiply(LEAD_TICKS));
-				// 命中判定
-				if (bodyCenter(target).distanceTo(playerPos) < BAL.d("hit_radius", HIT_RADIUS)) {
-					onHit(player, sw, target);
-					finish(player, true);
-					return;
-				}
-			}
-		} else {
-			s.lockTarget = null;
-			targetPoint = playerPos.add(s.lastDir.multiply(10));
-		}
+		double next = Math.min(1, s.arcProgress + 1 / s.flightTime);
+		double t = next * s.flightTime;
+		double height = MathHelper.lerp(next, s.launchCenter.y, s.lockPos0.y)
+				+ 0.5 * GRAVITY_STEP * t * (s.flightTime - t);
+		return MathHelper.clamp(height - center.y, s.vy0 - GRAVITY_STEP * s.flightTime, s.vy0);
+	}
 
-		// 只有未命中目标的落地才结算扑空；不延长落地后的追击时间。
-		if (s.leapTick > 5 && player.isOnGround()) {
-			finish(player, false);
-			return;
-		}
-
-		// 施力：水平方向平滑插值转向（防接近目标时左右摆动）+ 协调抛物竖直（流畅曲线）
-		Vec3d desired = new Vec3d(targetPoint.x - playerPos.x, 0, targetPoint.z - playerPos.z);
-		if (desired.lengthSquared() > 1.0e-4) {
-			desired = desired.normalize();
-			s.lastDir = s.lastDir.lerp(desired, TURN_LERP);
-			if (s.lastDir.lengthSquared() > 1.0e-4) s.lastDir = s.lastDir.normalize();
-		}
-		double leapSpeed = BAL.d("leap_speed", LEAP_SPEED);
-		double vy = s.vy0 - GRAVITY_STEP * s.leapTick; // 抛物竖直（不重算，保持平滑）
-		player.setVelocity(s.lastDir.x * leapSpeed, vy, s.lastDir.z * leapSpeed);
-		player.velocityModified = true;
-		player.fallDistance = 0.0f;
-		pushVelocity(player);
-
-		// 跳跃拖尾：蛛丝微粒（owner 打标：仅本人第一人称避让）
-		if (s.leapTick % 2 == 0) {
-            DecorationParticles.spawn(sw, player, ParticleTypes.CRIT, player.getX(), player.getBodyY(0.5), player.getZ(),
-					2, 0.1, 0.1, 0.1, 0.0);
-		}
+	private static final class State {
+        long castId = -1;
+		int chargeMax = CHARGE_MAX;
+		float killHealing;
+		int strengthTicks;
+		int phase = 0;        // 0=蓄力 1=跳跃 2=拉回
+		int chargeTick = 0;
+		// 跳跃期
+		int leapTick = 0;
+		UUID lockTarget;      // 跳跃锁定目标（null=纯位移）
+		Vec3d lockPos0;       // 起跳时锁定目标位置（脱锁容差圆心）
+		Vec3d launchCenter;   // 仅长程锁定跳扑使用，用身体中心对齐命中判定
+		double arcProgress;   // 向初始落点方向已经走过的比例
+		double verticalSpeed; // 上一次施加的竖速，供脱锁或越过落点后继续下落
+		double jumpDist;      // 起跳时到目标的距离（决定跳高 + 容差）
+		double flightTime;    // 预计飞行 tick（协调抛物线落点）
+		Vec3d lastDir = new Vec3d(0, 0, 1); // 水平拉力方向（单位向量，y=0；平滑插值追踪）
+		double vy0;           // 起跳竖直初速（协调抛物：flightTime 后竖直到目标高度）
 	}
 
 	/** 命中结算：8 物理 + 中毒 II 8s（毒液腺体：等级+1 / 时长×70%）+ 定身 0.35s + 音效粒子。 */

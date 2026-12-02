@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.compat.rei;
 
+import dev.architectury.event.EventResult;
 import me.shedaniel.rei.api.client.plugins.REIClientPlugin;
 import me.shedaniel.rei.api.client.registry.category.CategoryRegistry;
 import me.shedaniel.rei.api.client.registry.display.DisplayRegistry;
@@ -12,12 +13,14 @@ import me.shedaniel.rei.api.common.util.EntryIngredients;
 import me.shedaniel.rei.api.common.util.EntryStacks;
 import me.shedaniel.rei.plugin.common.displays.DefaultInformationDisplay;
 import me.shedaniel.rei.plugin.common.displays.brewing.DefaultBrewingDisplay;
+import me.shedaniel.rei.plugin.common.displays.crafting.DefaultCustomDisplay;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.block.RegAddonBlocks;
 import net.jackcooper.shapeShifterCurseAddon.client.screen.SlottedFormationScreen;
 import net.jackcooper.shapeShifterCurseAddon.compat.recipeviewer.SscViewerRecipes;
 import net.jackcooper.shapeShifterCurseAddon.item.PortableMoisturizerItem;
 import net.jackcooper.shapeShifterCurseAddon.item.PotionTestTubes;
+import net.jackcooper.shapeShifterCurseAddon.recipe.UpgradeMoisturizerRecipe;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
@@ -61,6 +64,12 @@ public class SSCA_REIPlugin implements REIClientPlugin {
 	}
 
     @Override public void registerDisplays(DisplayRegistry registry) {
+        // REI also generates a generic display for each recipe-book upgrade. Keep our level-aware transfer display.
+        registry.registerVisibilityPredicate((category, display) ->
+            display.getClass() == DefaultCustomDisplay.class
+                && registry.getDisplayOrigin(display) instanceof UpgradeMoisturizerRecipe upgrade
+                && !upgrade.isIgnoredInRecipeBook()
+                ? EventResult.interruptFalse() : EventResult.pass());
         for (var recipe : SscViewerRecipes.crafting(registry.getRecipeManager())) {
             registry.add(new SscSpecialCraftingDisplay(recipe));
             registry.add(DefaultInformationDisplay.createFromEntry(EntryStacks.of(recipe.output()), recipe.output().getName()).line(recipe.description()));

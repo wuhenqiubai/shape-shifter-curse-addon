@@ -6,6 +6,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -16,26 +17,29 @@ public class StunnedInputMixin {
 
 	@Shadow public ClientPlayerEntity player;
 
+    @Unique
+    private boolean ssca$blocksHandActions() {
+        return player != null && (player.hasStatusEffect(SscAddon.entry(SscAddon.STUN))
+            || FrozenControl.blocked(player) || player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM)));
+    }
+
 	@Inject(method = "doAttack", at = @At("HEAD"), cancellable = true)
 	private void onDoAttack(CallbackInfoReturnable<Boolean> cir) {
-		if (player != null && (player.hasStatusEffect(SscAddon.entry(SscAddon.STUN))
-            || FrozenControl.blocked(player))) {
+        if (ssca$blocksHandActions()) {
 			cir.setReturnValue(false);
 		}
 	}
 
 	@Inject(method = "doItemUse", at = @At("HEAD"), cancellable = true)
 	private void onDoItemUse(CallbackInfo ci) {
-		if (player != null && (player.hasStatusEffect(SscAddon.entry(SscAddon.STUN))
-            || FrozenControl.blocked(player))) {
+        if (ssca$blocksHandActions()) {
 			ci.cancel();
 		}
 	}
 
 	@Inject(method = "handleBlockBreaking", at = @At("HEAD"), cancellable = true)
 	private void onHandleBlockBreaking(boolean breaking, CallbackInfo ci) {
-		if (player != null && (player.hasStatusEffect(SscAddon.entry(SscAddon.STUN))
-            || FrozenControl.blocked(player)) && breaking) {
+        if (breaking && ssca$blocksHandActions()) {
 			ci.cancel();
 		}
 	}
