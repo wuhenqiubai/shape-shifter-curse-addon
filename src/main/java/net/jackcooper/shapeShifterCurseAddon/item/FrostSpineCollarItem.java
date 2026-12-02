@@ -1,26 +1,20 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.item.Item;
-import net.minecraft.item.Item.TooltipContext;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.loot.ChestLootPools;
+import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.loot.LootPool;
-import net.minecraft.loot.condition.RandomChanceLootCondition;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.loot.entry.ItemEntry;
-import net.minecraft.loot.provider.number.ConstantLootNumberProvider;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
-import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-
-import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
 
 /**
  * 寒棘项圈（寒棘狐专属，jackcooper）。
@@ -64,11 +58,7 @@ public class FrostSpineCollarItem extends AccessoryItem {
 			} else {
 				return;
 			}
-			LootPool.Builder poolBuilder = LootPool.builder()
-					.rolls(ConstantLootNumberProvider.create(1.0F))
-					.conditionally(RandomChanceLootCondition.builder(chance))
-					.with(ItemEntry.builder(SscAddon.FROST_SPINE_COLLAR));
-			tableBuilder.pool(poolBuilder);
+            tableBuilder.pool(ChestLootPools.singleItem(ItemEntry.builder(SscAddon.FROST_SPINE_COLLAR), chance));
 		});
 	}
 

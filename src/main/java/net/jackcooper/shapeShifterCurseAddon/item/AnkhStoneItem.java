@@ -1,29 +1,29 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
 import io.github.apace100.apoli.component.PowerHolderComponent;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.item.Item;
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
-import net.minecraft.item.Item.TooltipContext;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.loot.ChestLootPools;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.loot.LootPool;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.loot.condition.RandomChanceLootCondition;
 import net.minecraft.loot.entry.ItemEntry;
+import net.minecraft.loot.function.LimitCountLootFunction;
+import net.minecraft.loot.function.SetCountLootFunction;
+import net.minecraft.loot.operator.BoundedIntUnaryOperator;
 import net.minecraft.loot.provider.number.UniformLootNumberProvider;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
-import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.additional_power.VirtualTotemPower;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -76,11 +76,12 @@ public class AnkhStoneItem extends AccessoryItem {
 	public static void registerLootTable() {
 		LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
 			if (key.getValue().equals(Identifier.of("minecraft", "chests/desert_pyramid"))) {
-				LootPool.Builder poolBuilder = LootPool.builder()
-						.rolls(UniformLootNumberProvider.create(1.0f, 2.0f))
-						.conditionally(RandomChanceLootCondition.builder(0.15f))
-						.with(ItemEntry.builder(SscAddon.ANKH_STONE));
-				tableBuilder.pool(poolBuilder);
+                // JER 从 set_count 读取 1–2，但原版执行它时会截为堆叠上限 1。
+                // 命中后有一半几率把数量下限提到 2，装箱时原版会拆成两份。
+                tableBuilder.pool(ChestLootPools.singleItem(ItemEntry.builder(SscAddon.ANKH_STONE)
+                    .apply(SetCountLootFunction.builder(UniformLootNumberProvider.create(1, 2)))
+                    .apply(LimitCountLootFunction.builder(BoundedIntUnaryOperator.createMin(2))
+                        .conditionally(RandomChanceLootCondition.builder(0.5f))), 0.15f));
 			}
 		});
 	}

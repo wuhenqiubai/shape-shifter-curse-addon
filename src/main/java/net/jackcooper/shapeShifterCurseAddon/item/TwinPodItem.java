@@ -1,21 +1,16 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
-import net.minecraft.item.tooltip.TooltipType;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.loot.ChestLootPools;
 import net.minecraft.item.Item;
-import net.minecraft.item.Item.TooltipContext;
-import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
 import net.minecraft.item.ItemStack;
-import net.minecraft.loot.LootPool;
-import net.minecraft.loot.condition.RandomChanceLootCondition;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.loot.entry.ItemEntry;
-import net.minecraft.loot.provider.number.ConstantLootNumberProvider;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
-import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import org.jetbrains.annotations.Nullable;
+import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
 
 import java.util.List;
 
@@ -41,11 +36,7 @@ public class TwinPodItem extends AccessoryItem {
 	public static void registerLootTable() {
 		LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
 			if (!MINESHAFT_LOOT.equals(key.getValue())) return;
-			LootPool.Builder pool = LootPool.builder()
-					.rolls(ConstantLootNumberProvider.create(1.0F))
-					.conditionally(RandomChanceLootCondition.builder(0.20F))
-					.with(ItemEntry.builder(SscAddon.TWIN_POD));
-			tableBuilder.pool(pool);
+            tableBuilder.pool(ChestLootPools.singleItem(ItemEntry.builder(SscAddon.TWIN_POD), 0.20F));
 		});
 	}
 

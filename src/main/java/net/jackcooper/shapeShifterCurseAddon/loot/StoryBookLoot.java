@@ -11,15 +11,12 @@ import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonConfig;
 import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonServerConfig;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.loot.LootPool;
-import net.minecraft.loot.condition.RandomChanceLootCondition;
 import net.minecraft.loot.entry.ItemEntry;
-import net.minecraft.loot.function.SetCustomDataLootFunction;
-import net.minecraft.loot.provider.number.ConstantLootNumberProvider;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.nbt.NbtString;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.collection.DataPool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -239,15 +236,13 @@ public class StoryBookLoot implements ConfigChangeListener {
 			if (isTargetChest(key.getValue())) {
 				loadConfig();
 				loadBooks();
-				LootPool.Builder poolBuilder = LootPool.builder()
-						.rolls(ConstantLootNumberProvider.create(1.0f))
-                    .conditionally(RandomChanceLootCondition.builder(chance));
-
+                if (loadedBooks.isEmpty()) return;
+                DataPool.Builder<NbtCompound> chapters = DataPool.builder();
 				for (BookData book : loadedBooks) {
-					addBookToPool(poolBuilder, book);
+                    chapters.add(createBookNbt(book), 1);
 				}
-
-				tableBuilder.pool(poolBuilder);
+                tableBuilder.pool(ChestLootPools.singleItem(ItemEntry.builder(Items.WRITTEN_BOOK)
+                    .apply(WeightedNbtLootFunction.builder(chapters.build())), chance));
 			}
 		});
 	}
@@ -263,14 +258,6 @@ public class StoryBookLoot implements ConfigChangeListener {
 				path.startsWith("chests/shipwreck") ||
 				path.equals("chests/buried_treasure") ||
 				path.equals("chests/ruined_portal");
-	}
-
-	// 1.20.1 vanilla 中 SetCustomDataLootFunction.builder(NbtCompound) 是唯一可用重载，仍标记 @Deprecated 但无替代
-	@SuppressWarnings("deprecation")
-	private static void addBookToPool(LootPool.Builder pool, BookData book) {
-		pool.with(ItemEntry.builder(Items.WRITTEN_BOOK)
-				.apply(SetCustomDataLootFunction.builder(createBookNbt(book)))
-				.weight(1)); // Equal weight for each book
 	}
 
 	/**

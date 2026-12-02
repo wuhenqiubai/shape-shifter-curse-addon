@@ -1,12 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.loot;
 
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.minecraft.loot.LootPool;
-import net.minecraft.loot.condition.RandomChanceLootCondition;
+import net.minecraft.loot.entry.EmptyEntry;
 import net.minecraft.loot.entry.ItemEntry;
 import net.minecraft.loot.provider.number.ConstantLootNumberProvider;
 import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 
 import java.util.Set;
 
@@ -37,20 +37,17 @@ public final class EvolutionItemsLoot {
 			Identifier.of("minecraft", "chests/end_city_treasure")
 	);
 
-	/** 每个箱子生成月髓环 / 进化石（二选一）的总概率。 */
-	private static final float CHANCE = 0.03F;
-
 	public static void register() {
 		LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
 			if (!TARGET_CHESTS.contains(key.getValue())) {
 				return;
 			}
-			// 3% 概率触发；触发后在月髓环与进化石之间二选一（等权重各 50%）
+            // JER 按池内总权重显示概率。用空条目表示落空，两件道具各占 3/200。
 			tableBuilder.pool(LootPool.builder()
 					.rolls(ConstantLootNumberProvider.create(1.0F))
-					.conditionally(RandomChanceLootCondition.builder(CHANCE).build())
-					.with(ItemEntry.builder(SscAddon.SP_UPGRADE_THING).build())
-					.with(ItemEntry.builder(SscAddon.EVOLUTION_STONE).build()).build());
+                .with(ItemEntry.builder(SscAddon.SP_UPGRADE_THING).weight(3))
+                .with(ItemEntry.builder(SscAddon.EVOLUTION_STONE).weight(3))
+                .with(EmptyEntry.builder().weight(194)));
 		});
 	}
 }

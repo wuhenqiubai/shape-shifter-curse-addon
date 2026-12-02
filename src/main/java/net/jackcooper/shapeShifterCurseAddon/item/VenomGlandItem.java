@@ -2,15 +2,13 @@ package net.jackcooper.shapeShifterCurseAddon.item;
 
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.loot.ChestLootPools;
 import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.loot.LootPool;
-import net.minecraft.loot.condition.RandomChanceLootCondition;
 import net.minecraft.loot.entry.ItemEntry;
-import net.minecraft.loot.provider.number.ConstantLootNumberProvider;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
@@ -57,10 +55,7 @@ public class VenomGlandItem extends AccessoryItem {
 			} else {
 				return;
 			}
-			tableBuilder.pool(LootPool.builder()
-					.rolls(ConstantLootNumberProvider.create(1.0F))
-					.conditionally(RandomChanceLootCondition.builder(chance))
-					.with(ItemEntry.builder(SscAddon.VENOM_GLAND)));
+            tableBuilder.pool(ChestLootPools.singleItem(ItemEntry.builder(SscAddon.VENOM_GLAND), chance));
 		});
 	}
 

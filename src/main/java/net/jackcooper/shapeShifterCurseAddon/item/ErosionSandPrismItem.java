@@ -2,15 +2,13 @@ package net.jackcooper.shapeShifterCurseAddon.item;
 
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.loot.ChestLootPools;
 import net.jackcooper.shapeShifterCurseAddon.util.EquippedTracker;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.loot.LootPool;
-import net.minecraft.loot.condition.RandomChanceLootCondition;
 import net.minecraft.loot.entry.ItemEntry;
-import net.minecraft.loot.provider.number.ConstantLootNumberProvider;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
@@ -42,11 +40,7 @@ public class ErosionSandPrismItem extends AccessoryItem {
 	public static void registerLootTable() {
 		LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
 			if (key.getValue().equals(Identifier.of("minecraft", "chests/desert_pyramid"))) {
-				LootPool.Builder poolBuilder = LootPool.builder()
-						.rolls(ConstantLootNumberProvider.create(1.0F))
-						.conditionally(RandomChanceLootCondition.builder(0.15F))
-						.with(ItemEntry.builder(SscAddon.EROSION_SAND_PRISM));
-				tableBuilder.pool(poolBuilder);
+                tableBuilder.pool(ChestLootPools.singleItem(ItemEntry.builder(SscAddon.EROSION_SAND_PRISM), 0.15F));
 			}
 		});
 	}
