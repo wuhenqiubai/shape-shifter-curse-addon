@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.jackcooper.shapeShifterCurseAddon.ability.BoughParryRibbon;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughParryStroke;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughStance;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
@@ -25,13 +26,15 @@ final class BoughParryVisual {
     private static final RenderLayer RIBBON =
         RenderLayer.getEntityTranslucentEmissive(Identifier.of("ssc_addon", "textures/particle/bough_blade.png"));
     private static final int SAMPLES = 32;
-    final Vector3f referenceTip = new Vector3f();
     private final float[] phases = new float[SAMPLES];
     private final Vector3f[] tips = new Vector3f[SAMPLES], edges = new Vector3f[SAMPLES];
     BoughParryStroke path;
+    final Vector3f referenceTip = new Vector3f();
     float start;
     BoughParryRig referenceRig;
     BoughClips.Clip referenceClip;
+    private final Vector3f referenceTarget = new Vector3f();
+    private BoughParryRibbon ribbon;
     float referencePhase;
     Vec3d sampledFeet;
     float[] previousTail;
@@ -74,20 +77,26 @@ final class BoughParryVisual {
             int projectileId = buf.isReadable() ? buf.readVarInt() : -1;
             double announced = buf.isReadable() ? buf.readDouble() : serverStart;
             Vec3d target = buf.readableBytes() >= 24 ? new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble()) : null;
+            boolean sharedRibbon = buf.isReadable();
+            boolean redirect = sharedRibbon && buf.readBoolean();
             client.execute(() -> {
                 if (client.world == null || !(client.world.getEntityById(id) instanceof PlayerEntity p)) return;
                 BoughAction action = BoughAction.byId(direction);
                 if (action == null || !action.isBlock()) return;
                 float start = p.age + (float) (serverStart - client.world.getTime());
                 var active = ACTIVE.get(p);
-                if (target != null && active != null && active.impact != null && active.impact.projectileId == projectileId
+                if (target != null && (!sharedRibbon || redirect) && active != null && active.impact != null && active.impact.projectileId == projectileId
                     && active.confirmedPoint == null) {
                     float now = p.age + client.getRenderTickCounter().getTickDelta(true);
                     active.retarget(p, now, start, serverStart, new BoughParryStroke(anchor, direction), target);
+                    if (sharedRibbon) active.ribbon = new BoughParryRibbon(active.path, anchor, yaw, target,
+                        serverStart + BoughParryStroke.PACKET_CONTACT_OFFSET, announced, active.ribbon);
                     return;
                 }
                 var stroke = new BoughParryVisual(direction, start, yaw, anchor, serverStart, announced);
                 stroke.worldTarget = target;
+                if (sharedRibbon) stroke.ribbon = new BoughParryRibbon(stroke.path, anchor, yaw, target,
+                    serverStart + BoughParryStroke.PACKET_CONTACT_OFFSET, announced, null);
                 if (projectileId >= 0) stroke.impact = new BoughParryImpact(client.world, projectileId);
                 var previous = ACTIVE.put(p, stroke);
                 if (previous != null && previous.impact != null) previous.impact.finish(client.world, p.age);
@@ -117,7 +126,7 @@ final class BoughParryVisual {
                 stroke.referencePhase = stroke.keyframe((float) (serverHit - stroke.serverStart));
                 stroke.referenceRig = null;
                 stroke.impact.confirm(client.world, point, velocity, stroke.referencePhase,
-                        now, stroke.keyframe(now - stroke.start));
+                    now, stroke.keyframe(now - stroke.start), serverHit, stroke.ribbonTime(now));
             });
         });
         WorldRenderEvents.AFTER_ENTITIES.register(BoughParryVisual::render);
@@ -212,10 +221,38 @@ final class BoughParryVisual {
         BoughAnimation.redirectParry(player, this, BoughAction.forSector(next.sector));
     }
 
-    float redirectBlend(float now) {
-        if (confirmedPoint != null || blendDuration <= 0) return 1;
-        float t = MathHelper.clamp((now - blendStart) / blendDuration, 0f, 1f);
-        return t * t * (3 - 2 * t);
+    private static void render(WorldRenderContext ctx) {
+        if (ACTIVE.isEmpty() || ctx.consumers() == null) return;
+        var client = MinecraftClient.getInstance();
+        var it = ACTIVE.entrySet().iterator();
+        while (it.hasNext()) {
+            var row = it.next();
+            PlayerEntity p = row.getKey();
+            var stroke = row.getValue();
+            float dt = ctx.tickCounter().getTickDelta(true), now = p.age + dt, ticks = stroke.phase(now);
+            if (p.getWorld() != ctx.world() || ticks >= BoughParryStroke.END_TICK || !p.isAlive() || p.isSleeping()
+                || !BoughStance.isFeral(p)) {
+                if (p.getWorld() == ctx.world() && stroke.impact != null) stroke.impact.finish(ctx.world(), now);
+                it.remove();
+                continue;
+            }
+            if (p == client.player && ctx.camera().getFocusedEntity() == p && !ctx.camera().isThirdPerson()) {
+                var matrices = ctx.matrixStack();
+                matrices.push();
+                try {
+                    float scale = BoughFirstPersonTail.VIEW_SCALE;
+                    BoughFirstPersonTail.translateToViewCenter(matrices, 1f - scale);
+                    matrices.scale(scale, scale, scale);
+                    if (!p.isInvisible()) BoughAnimation.drawParryTail(ctx, client.player, stroke);
+                    stroke.draw(ctx, ticks, now);
+                } finally {
+                    matrices.pop();
+                }
+            } else {
+                stroke.draw(ctx, ticks, now);
+            }
+            if (stroke.impact != null) stroke.impact.render(ctx, now);
+        }
     }
 
     void blendFromTail(float[] pose, float now) {
@@ -264,7 +301,46 @@ final class BoughParryVisual {
         inverse.transformPosition(contact.set((float) contactOffset.x, (float) contactOffset.y, (float) contactOffset.z));
     }
 
+    private static void vertex(VertexConsumer out, MatrixStack.Entry view, Vec3d point, float u, float v, float alpha) {
+        out.vertex(view.getPositionMatrix(), (float) point.x, (float) point.y, (float) point.z)
+            .color(.22f, .53f, 1f, alpha)
+            .texture(u, v)
+            .overlay(OverlayTexture.DEFAULT_UV)
+            .light(0xF000F0)
+            .normal(view.getNormalMatrix(), 0, 1, 0)
+            .next();
+    }
+
+    float redirectBlend(float now) {
+        if (confirmedPoint != null || blendDuration <= 0) return 1;
+        float t = MathHelper.clamp((now - blendStart) / blendDuration, 0f, 1f);
+        return Math.max(t * t * (3 - 2 * t), ribbonWeight(ribbonTime(now)));
+    }
+
+    // The first-person mount and the third-person skeleton aim at the same physical tip during the cut.
+    float followRibbon(Vector3f target) {
+        double time = ribbonTime(sampledTime);
+        float weight = ribbonWeight(time);
+        if (weight == 0) return 0;
+        Vec3d tip = ribbon.tipAt(time).subtract(sampledFeet);
+        Vector3f point = inverse.transformPosition((float) tip.x, (float) tip.y, (float) tip.z, referenceTarget);
+        target.lerp(point, weight);
+        return weight;
+    }
+
+    private float ribbonWeight(double time) {
+        if (ribbon == null) return 0;
+        return (float) MathHelper.clamp(Math.min(time - ribbon.start(0) + 1,
+            ribbon.start(BoughParryRibbon.SEGMENTS) + 1 - time), 0, 1);
+    }
+
+    private double ribbonTime(float now) {
+        double time = serverStart + (now - start);
+        return impact == null ? time : impact.ribbonTime(now, time);
+    }
+
     void recordBlade(BoughTailAim tail, float phase) {
+        if (ribbon != null) return;
         if (phase < BoughParryStroke.CUT_START - 1f || phase > BoughParryStroke.CUT_END + 2f) return;
         // Multiple feature passes can render the same frame. A late hit confirmation can also
         // move the visible contact frame back; discard any samples ahead of that frame.
@@ -287,16 +363,11 @@ final class BoughParryVisual {
         if (edges[i].lengthSquared() > 1e-9f) edges[i].normalize((float) BoughParryStroke.EDGE_LENGTH);
     }
 
-    private static void vertex(VertexConsumer out, MatrixStack.Entry view, Vec3d point, float u, float v, float alpha) {
-        out.vertex(view.getPositionMatrix(), (float) point.x, (float) point.y, (float) point.z)
-                .color(.22f, .53f, 1f, alpha)
-                .texture(u, v)
-                .overlay(OverlayTexture.DEFAULT_UV)
-                .light(0xF000F0)
-            .normal(view, 0, 1, 0);
-    }
-
-    private void draw(WorldRenderContext ctx, PlayerEntity p, float ticks) {
+    private void draw(WorldRenderContext ctx, PlayerEntity p, float ticks, float now) {
+        if (ribbon != null) {
+            drawRibbon(ctx, ribbonTime(now));
+            return;
+        }
         float end = Math.min(BoughParryStroke.CUT_END, ticks), begin = Math.max(BoughParryStroke.CUT_START, ticks - 1.75f);
         if (begin >= end || count < 2) return;
         Vec3d origin = trailOrigin.subtract(ctx.camera().getPos());
@@ -316,6 +387,35 @@ final class BoughParryVisual {
             vertex(out, entry, t1, .85f * u1, .30f, alpha);
             vertex(out, entry, t1.add(e0.lerp(e1, f1).multiply(Math.min(1, 3 * u1))), .85f * u1, 1, alpha);
             vertex(out, entry, t0.add(e0.lerp(e1, f0).multiply(Math.min(1, 3 * u0))), .85f * u0, 1, alpha);
+        }
+    }
+
+    private void drawRibbon(WorldRenderContext ctx, double time) {
+        if (time <= ribbon.start(0) || time >= ribbon.end(BoughParryRibbon.SEGMENTS)) return;
+        var entry = ctx.matrixStack().peek();
+        var out = ctx.consumers().getBuffer(RIBBON);
+        Vec3d camera = ctx.camera().getPos();
+        for (int i = 0; i < BoughParryRibbon.SEGMENTS; i++) {
+            double lo = BoughParryRibbon.fraction(time, ribbon.end(i), ribbon.end(i + 1));
+            double hi = BoughParryRibbon.fraction(time, ribbon.start(i), ribbon.start(i + 1));
+            if (lo >= hi) continue;
+            Vec3d tip = ribbon.tip(i), nextTip = ribbon.tip(i + 1);
+            Vec3d edge = ribbon.edge(i), nextEdge = ribbon.edge(i + 1);
+            Vec3d t0 = tip.lerp(nextTip, lo).subtract(camera), t1 = tip.lerp(nextTip, hi).subtract(camera);
+            Vec3d d0 = tip.lerp(nextEdge, lo).subtract(camera), d1 = tip.lerp(nextEdge, hi).subtract(camera);
+            Vec3d e0 = edge.lerp(nextEdge, lo).subtract(camera), e1 = edge.lerp(nextEdge, hi).subtract(camera);
+            double life = ribbon.end(i) - ribbon.start(i);
+            float u0 = (float) MathHelper.clamp((MathHelper.lerp(lo, ribbon.end(i), ribbon.end(i + 1)) - time) / life, 0, 1);
+            float u1 = (float) MathHelper.clamp((MathHelper.lerp(hi, ribbon.end(i), ribbon.end(i + 1)) - time) / life, 0, 1);
+            float v0 = (float) MathHelper.lerp(lo, .30, 1), v1 = (float) MathHelper.lerp(hi, .30, 1);
+            vertex(out, entry, t0, .85f * u0, .30f, u0);
+            vertex(out, entry, t1, .85f * u1, .30f, u1);
+            vertex(out, entry, d1, .85f * u1, v1, u1);
+            vertex(out, entry, d0, .85f * u0, v0, u0);
+            vertex(out, entry, d0, .85f * u0, v0, u0);
+            vertex(out, entry, d1, .85f * u1, v1, u1);
+            vertex(out, entry, e1, .85f * u1, 1, u1);
+            vertex(out, entry, e0, .85f * u0, 1, u0);
         }
     }
 }
