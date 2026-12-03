@@ -250,38 +250,50 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
             if (heightChange > 0.005) return "climb";
             if (!p.isOnGround()) return "climb_idle";
         }
-        if (p.isTouchingWater() && !p.isOnGround()) return "float";
-        return null;
+        String[] names;
+        final BoughGait gait = new BoughGait();
+        int crouchSince = -1;
+        float[] pose, previous;
+        float attackStarted;
+        BoughParryVisual parry;
+        int actionSequence, blockSequence;
+        int revision;
+        BoughAction attack, block;
+        BoughStingerTrail trail;
+        float sweepPitch;
+        final BoughTailTurn tailTurn = new BoughTailTurn();
+        final Transition[] layers = {new Transition(), new Transition(), new Transition()};
+
+        BoughAction visibleAction ( float now){
+            if (attack != null) {
+                BoughClips.Clip swing = CLIPS.get(attack.clip);
+                if (swing != null && now - attackStarted < swing.length * 20f) return attack;
+                attack = null;
+            }
+            if (block != null) {
+                float elapsed = parry.phase(now);
+                if (elapsed >= 0 && elapsed < BoughParryStroke.END_TICK) return block;
+                if (elapsed >= BoughParryStroke.END_TICK) {
+                    block = null;
+                    parry = null;
+                }
+            }
+            return null;
+        }
     }
 
-    private static final class Transition {
-        BoughClips.Clip target;
-        int sequence;
-        float start, duration, blend;
-        boolean changed, playingAction, previousAction;
-
-        void update(BoughClips.Clip gait, BoughClips.Clip action, boolean useAction, int sequence, float now, float gaitBlend) {
-            changed = select(useAction ? action : gait, useAction ? sequence : 0, now,
-                    useAction ? ACTION_BLEND_TICKS : gaitBlend);
-            if (changed) previousAction = playingAction;
-            playingAction = useAction;
-            blend = weight(now);
+    private static String groundGait(PlayerEntity p, boolean feral, float distance) {
+        boolean still = distance < 0.035f;
+        if (p.isSneaking() && p.isOnGround()) {
+            double dx = p.getX() - p.prevX, dz = p.getZ() - p.prevZ;
+            if (dx * dx + dz * dz < 1.0e-8) return feral ? "sneak_2_idle" : "sneak_idle";
+            return feral ? "sneak_2" : "sneak";
         }
-
-        // Return true only when a visible pose needs capturing for this layer.
-        boolean select(BoughClips.Clip next, int playback, float now, float ticks) {
-            if (target == next && sequence == playback) return false;
-            boolean hasPose = target != null;
-            target = next;
-            sequence = playback;
-            start = now;
-            duration = hasPose ? ticks : 0;
-            return hasPose;
-        }
-
-        float weight(float now) {
-            return duration == 0 ? 1f : smooth((now - start) / duration);
-        }
+        if (feral && still) return "idle_ctrl";
+        if (p.isSneaking()) return feral ? "sneak_2" : "sneak";
+        if (still) return "idle";
+        if (feral) return p.isSprinting() ? "run_ctrl" : "walk_ctrl";
+        return p.isSprinting() ? "run" : "walk";
     }
 
     static void attack(PlayerEntity player, int id, float sweepPitch) {
@@ -335,33 +347,27 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
 
     @Override public void loadConfig(JsonObject config) {}
 
-    private static String groundGait(PlayerEntity p, boolean feral, float distance) {
-        boolean still = distance < 0.035f;
-        if (still && p.isSneaking() && p.isOnGround()) return feral ? "sneak_2_idle" : "sneak_idle";
-        if (feral && still) return "idle_ctrl";
-        if (p.isSneaking()) return feral ? "sneak_2" : "sneak";
-        if (still) return "idle";
-        if (feral) return p.isSprinting() ? "run_ctrl" : "walk_ctrl";
-        return p.isSprinting() ? "run" : "walk";
-    }
-
-    static void tickCrouch(ClientWorld world) {
-        // Count simulation ticks even when the player is outside the camera's view.
+    static void tickMotion(ClientWorld world) {
         for (PlayerEntity p : world.getPlayers()) {
-            if (p.isSneaking() && p.isOnGround() && p.isAlive() && !p.isSpectator()
-                && p.squaredDistanceTo(p.prevX, p.prevY, p.prevZ) < 1.0e-8
-                && !p.isTouchingWater() && !p.isInLava() && specialLocomotion(p) == null && BoughStance.isFeral(p)) {
-                Motion motion = PLAYERS.computeIfAbsent(p, key -> new Motion());
-                if (motion.crouchSince < 0) motion.crouchSince = p.age;
-            } else {
-                Motion motion = PLAYERS.get(p);
-                if (motion != null) motion.crouchSince = -1;
+            if (!BoughStance.isBough(p)) {
+                PLAYERS.remove(p);
+                continue;
             }
+            updateLocomotion(p, PLAYERS.computeIfAbsent(p, key -> new Motion()));
         }
     }
 
-    private static String locomotion(PlayerEntity p, boolean feral, float distance, Motion motion, float now) {
+    private static void updateLocomotion(PlayerEntity p, Motion motion) {
+        boolean feral = BoughStance.isFeral(p);
+        float now = p.age;
+        float distance = p.limbAnimator.getSpeed();
         String base = specialLocomotion(p);
+        if (feral && base == null && p.isSneaking() && p.isOnGround() && p.isAlive() && !p.isSpectator()
+            && !p.isTouchingWater() && !p.isInLava() && p.squaredDistanceTo(p.prevX, p.prevY, p.prevZ) < 1.0e-8) {
+                if (motion.crouchSince < 0) motion.crouchSince = p.age;
+        } else {
+            motion.crouchSince = -1;
+        }
         float clipAge = -1f;
         if (base != null || p.isTouchingWater() || p.isInLava()) {
             motion.jump.leave();
@@ -381,11 +387,188 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
             }
         }
         if (CLIPS.get(base) == null) base = feral ? "idle_ctrl" : "idle";
-        if (clipAge >= 0 || !base.equals(motion.baseClip)) {
-            motion.baseClip = base;
-            motion.started = motion.jump.clock(now) - Math.max(0f, clipAge);
+        motion.gait.select(base, now, motion.jump.clock(now), clipAge);
+    }
+
+    private GeoBone pose(FormRenderer form, FormModel model, PlayerEntityRenderer renderer, PlayerEntity p,
+                         float distance, float delta, String socketName) {
+        currentForm = form;
+        var current = model.getBakedModel(model.getModelResource(form.realAnimatable));
+        if (current != baked || names != CLIPS.bones) {
+            baked = current;
+            names = CLIPS.bones;
+            sampledPass = -1;
+            boneOffsets.clear();
+            model.geoBoneCache.clear();
+            bones = new GeoBone[names.length];
+            boneLayers = new int[names.length];
+            GeoBone shoulders = model.getCachedGeoBone("BipedArms");
+            for (int i = 0; i < names.length; i++) {
+                bones[i] = model.getCachedGeoBone(names[i]);
+                if (bones[i] != null) boneOffsets.put(bones[i], i * BoughClips.STRIDE);
+                if (names[i].matches("tail_[1-6]")) {
+                    boneLayers[i] = TAIL;
+                } else {
+                    for (GeoBone bone = bones[i]; bone != null; bone = bone.getParent()) {
+                        if (bone == shoulders) { boneLayers[i] = ARMS; break; }
+                    }
+                }
+            }
+            basePose = new float[names.length * BoughClips.STRIDE];
+            attackPose = new float[basePose.length];
+            tailAim = new BoughTailAim(model.getCachedGeoBone("tail_6"), names);
+            headLook = new BoughHeadLook(model.getCachedGeoBone("BipedHead"), model.getCachedGeoBone("Head"));
+            jumpPose = new BoughJumpPose(names);
         }
-        return base;
+        var socket = socketName == null ? null : model.getCachedGeoBone(socketName);
+        if (names.length == 0) return socket;
+        Motion motion = PLAYERS.computeIfAbsent(p, key -> new Motion());
+        if (motion.names != names) {
+            motion.names = names;
+            motion.pose = new float[names.length * BoughClips.STRIDE];
+            motion.previous = motion.pose.clone();
+            if (motion.parry != null) motion.parry.previousTail = null;
+            for (Transition layer : motion.layers) layer.target = null;
+        }
+        float now = p.age + delta;
+        boolean feral = BoughStance.isFeral(p);
+        if (motion.gait.name == null) updateLocomotion(p, motion);
+        String base = motion.gait.name;
+        boolean vanillaWeapon = usesVanillaWeaponArms(p, renderer.getModel());
+        boolean firstPersonTail = motion.attack != null && motion.attack.isTailStrike()
+                && LongNeckRenderUtils.isFirstPersonModelActiveForSelf(p);
+        if (inPlayerRender && sampledPass == renderPass && sampledMotion == motion && sampledAge == p.age
+                && sampledDelta == delta && sampledRevision == motion.revision && sampledBase.equals(base)
+                && sampledFeral == feral && sampledVanillaArms == vanillaWeapon && sampledFirstPersonTail == firstPersonTail
+                && sampledInventory == ClientUtils.isOpenInventoryScreen) {
+            // GeckoLib's baked bones are shared and can be changed by another feature. Restore precisely
+            // the chain being read; a body render needs all of its bones and the current vanilla arm pose.
+            if (socketName == null) {
+                for (int i = 0; i < bones.length; i++)
+                    if (bones[i] != null) applyPose(bones[i], motion.pose, i * BoughClips.STRIDE);
+            } else {
+                for (var bone = socket; bone != null; bone = bone.getParent()) {
+                    Integer offset = boneOffsets.get(bone);
+                    if (offset != null) applyPose(bone, motion.pose, offset);
+                }
+            }
+            headLook.restore(motion.currentLook());
+            if (vanillaWeapon) applyWeaponArms(model, renderer);
+            return socket;
+        }
+        if (p.isSleeping() || vanillaWeapon || motion.attack != null && (motion.attack.isHand() ? feral || !p.getMainHandStack().isEmpty() : !feral)) {
+            motion.attack = null;
+        }
+        if (p.isSleeping() || !feral) {
+            motion.block = null;
+            motion.parry = null;
+        }
+        BoughAction action = motion.visibleAction(now);
+        boolean blocking = action != null && action.isBlock();
+        float attackTime = Math.max(0, (blocking ? motion.parry.phase(now) : now - motion.attackStarted) / 20);
+        BoughClips.Clip strike = action == null ? null : CLIPS.get(action.clip);
+        // The authored thrust stretches the trunk across the eyes. Keep the local body in its
+        // locomotion pose throughout the stroke, just as it is during a moving attack.
+        boolean fullBody = strike != null && !motion.jump.airborne() && (base.equals("idle_ctrl") || base.equals("idle"))
+                && !(action.isTailStrike() && firstPersonTail);
+        int actionLayer = action == null ? -1 : action.isHand() ? ARMS : TAIL;
+        float gaitBlend = base.equals("jump_fall") ? 8f : LOCOMOTION_BLEND_TICKS;
+        for (int layer = BODY; layer <= TAIL; layer++) {
+            motion.layers[layer].update(motion.gait, strike, fullBody || layer == actionLayer,
+                    blocking ? motion.blockSequence : motion.actionSequence, now, gaitBlend);
+            if (blocking && layer == TAIL && motion.parry.previousTail != null) {
+                // Blend the previously displayed tail after solving the new sector.
+                motion.layers[layer].duration = 0;
+                motion.layers[layer].blend = 1;
+            }
+        }
+
+        if (motion.trail != null) {
+            if (action != motion.trail.action) motion.trail.stop(now);
+            if (motion.trail.finished(now) || !feral || p.isSleeping() || p.isRemoved()) motion.trail = null;
+            else
+                motion.trail.setPose(tailAim, motion.gait, base.equals("idle_ctrl") && !motion.jump.airborne(), motion.jump);
+        }
+        if (!fullBody) {
+            motion.gait.sample(motion.jump.clock(now), basePose, 0, basePose.length);
+            motion.jump.overlay(jumpPose, basePose, now, false);
+        }
+        switch (base) {
+            case "elytra_glide", "jump_up", "jump_fall", "idle", "idle_ctrl", "walk", "walk_ctrl",
+                 "run", "run_ctrl", "sneak", "sneak_idle", "sneak_2", "sneak_2_idle" -> {
+                motion.tailTurn.sample(p);
+                if (!motion.layers[TAIL].playingAction) tailAim.followTurn(motion.tailTurn, delta, basePose);
+            }
+            default -> motion.tailTurn.reset();
+        }
+        if (strike != null) strike.sample(attackTime, attackPose);
+        if (blocking && strike != null && !fullBody) {
+            // Apply the planted V3 brace relative to the running, swimming or airborne gait.
+            float hold = 1f - smooth((attackTime - .78f) / .22f);
+            for (int i = 0; i < bones.length; i++) {
+                int offset = i * BoughClips.STRIDE;
+                if (boneLayers[i] == TAIL) blendBone(basePose, attackPose, attackPose, offset, hold);
+                else strike.overlayOnGait(basePose, attackPose, offset);
+            }
+        }
+        if (action != null && action.isTailStrike()) {
+            tailAim.apply(p, delta, attackTime, action, motion.sweepPitch, fullBody ? attackPose : basePose, attackPose);
+        }
+        for (int i = 0; i < bones.length; i++) {
+            int offset = i * BoughClips.STRIDE;
+            Transition layer = motion.layers[boneLayers[i]];
+            if (layer.changed) {
+                // Snapshot the displayed result, including any interrupted transition.
+                System.arraycopy(motion.pose, offset, motion.previous, offset, BoughClips.STRIDE);
+            }
+            float[] target = layer.playingAction ? attackPose : basePose;
+            blendBone(motion.previous, target, motion.pose, offset, layer.blend);
+            if (bones[i] != null) applyPose(bones[i], motion.pose, offset);
+        }
+        if (blocking && motion.parry != null) {
+            motion.parry.prepare(p, delta);
+            motion.parry.sampledTime = now;
+            motion.parry.sampledPhase = motion.parry.phase(now);
+            tailAim.fitParry(motion.pose, strike, motion.parry, motion.parry.sampledPhase);
+            float blend = motion.parry.redirectBlend(now);
+            for (int i = 0; i < bones.length; i++) {
+                if (boneLayers[i] != TAIL || bones[i] == null) continue;
+                int offset = i * BoughClips.STRIDE;
+                if (motion.parry.previousTail != null && blend < 1)
+                    blendBone(motion.parry.previousTail, motion.pose, motion.pose, offset, blend);
+                applyPose(bones[i], motion.pose, offset);
+            }
+            if (blend >= 1) motion.parry.previousTail = null;
+            motion.parry.recordBlade(tailAim, motion.parry.sampledPhase);
+        }
+        // These are render-only offsets. Keep both transition snapshots in their authored pose
+        // so a stance change cannot apply the last frame's neck rotation twice.
+        Transition bodyLayer = motion.layers[BODY];
+        float lookWeight = bodyLayer.playingAction ? (bodyLayer.previousAction ? 0f : 1f - bodyLayer.blend)
+                : bodyLayer.previousAction ? bodyLayer.blend : 1f;
+        float pitchFraction = 1f;
+        if (p.isFallFlying()) {
+            float roll = p.getFallFlyingTicks() + delta;
+            pitchFraction -= MathHelper.clamp(roll * roll / 100f, 0f, 1f);
+        } else if (p.isSwimming()) {
+            pitchFraction -= p.getLeaningPitch(delta);
+        }
+        headLook.apply(motion.currentLook(), p, delta, base, feral,
+                pitchFraction, p.isSleeping() ? 0f : lookWeight);
+        if (vanillaWeapon) applyWeaponArms(model, renderer);
+        sampledPass = inPlayerRender ? renderPass : -1;
+        sampledMotion = motion;
+        sampledAge = p.age;
+        sampledDelta = delta;
+        sampledDistance = distance;
+        sampledHeadAttachment = null;
+        sampledRevision = motion.revision;
+        sampledBase = base;
+        sampledFeral = feral;
+        sampledVanillaArms = vanillaWeapon;
+        sampledFirstPersonTail = firstPersonTail;
+        sampledInventory = ClientUtils.isOpenInventoryScreen;
+        return socket;
     }
 
     private static final class Motion {
@@ -577,187 +760,38 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         }
     }
 
-    private GeoBone pose(FormRenderer form, FormModel model, PlayerEntityRenderer renderer, PlayerEntity p,
-                         float distance, float delta, String socketName) {
-        currentForm = form;
-        var current = model.getBakedModel(model.getModelResource(form.realAnimatable));
-        if (current != baked || names != CLIPS.bones) {
-            baked = current;
-            names = CLIPS.bones;
-            sampledPass = -1;
-            boneOffsets.clear();
-            model.geoBoneCache.clear();
-            bones = new GeoBone[names.length];
-            boneLayers = new int[names.length];
-            GeoBone shoulders = model.getCachedGeoBone("BipedArms");
-            for (int i = 0; i < names.length; i++) {
-                bones[i] = model.getCachedGeoBone(names[i]);
-                if (bones[i] != null) boneOffsets.put(bones[i], i * BoughClips.STRIDE);
-                if (names[i].matches("tail_[1-6]")) {
-                    boneLayers[i] = TAIL;
-                } else {
-                    for (GeoBone bone = bones[i]; bone != null; bone = bone.getParent()) {
-                        if (bone == shoulders) { boneLayers[i] = ARMS; break; }
-                    }
-                }
-            }
-            basePose = new float[names.length * BoughClips.STRIDE];
-            attackPose = new float[basePose.length];
-            tailAim = new BoughTailAim(model.getCachedGeoBone("tail_6"), names);
-            headLook = new BoughHeadLook(model.getCachedGeoBone("BipedHead"), model.getCachedGeoBone("Head"));
-            jumpPose = new BoughJumpPose(names);
-        }
-        var socket = socketName == null ? null : model.getCachedGeoBone(socketName);
-        if (names.length == 0) return socket;
-        Motion motion = PLAYERS.computeIfAbsent(p, key -> new Motion());
-        if (motion.names != names) {
-            motion.names = names;
-            motion.pose = new float[names.length * BoughClips.STRIDE];
-            motion.previous = motion.pose.clone();
-            if (motion.parry != null) motion.parry.previousTail = null;
-            motion.baseClip = null;
-            for (Transition layer : motion.layers) layer.target = null;
-        }
-        float now = p.age + delta;
-        boolean feral = BoughStance.isFeral(p);
-        String base = locomotion(p, feral, distance, motion, now);
-        boolean vanillaWeapon = usesVanillaWeaponArms(p, renderer.getModel());
-        boolean firstPersonTail = motion.attack != null && motion.attack.isTailStrike()
-                && LongNeckRenderUtils.isFirstPersonModelActiveForSelf(p);
-        if (inPlayerRender && sampledPass == renderPass && sampledMotion == motion && sampledAge == p.age
-                && sampledDelta == delta && sampledRevision == motion.revision && sampledBase.equals(base)
-                && sampledFeral == feral && sampledVanillaArms == vanillaWeapon && sampledFirstPersonTail == firstPersonTail
-                && sampledInventory == ClientUtils.isOpenInventoryScreen) {
-            // GeckoLib's baked bones are shared and can be changed by another feature. Restore precisely
-            // the chain being read; a body render needs all of its bones and the current vanilla arm pose.
-            if (socketName == null) {
-                for (int i = 0; i < bones.length; i++)
-                    if (bones[i] != null) applyPose(bones[i], motion.pose, i * BoughClips.STRIDE);
-            } else {
-                for (var bone = socket; bone != null; bone = bone.getParent()) {
-                    Integer offset = boneOffsets.get(bone);
-                    if (offset != null) applyPose(bone, motion.pose, offset);
-                }
-            }
-            headLook.restore(motion.currentLook());
-            if (vanillaWeapon) applyWeaponArms(model, renderer);
-            return socket;
-        }
-        if (p.isSleeping() || vanillaWeapon || motion.attack != null && (motion.attack.isHand() ? feral || !p.getMainHandStack().isEmpty() : !feral)) {
-            motion.attack = null;
-        }
-        if (p.isSleeping() || !feral) {
-            motion.block = null;
-            motion.parry = null;
-        }
-        BoughAction action = motion.visibleAction(now);
-        boolean blocking = action != null && action.isBlock();
-        float attackTime = Math.max(0, (blocking ? motion.parry.phase(now) : now - motion.attackStarted) / 20);
-        BoughClips.Clip strike = action == null ? null : CLIPS.get(action.clip);
-        BoughClips.Clip gait = CLIPS.get(base);
-        // The authored thrust stretches the trunk across the eyes. Keep the local body in its
-        // locomotion pose throughout the stroke, just as it is during a moving attack.
-        boolean fullBody = strike != null && !motion.jump.airborne() && (base.equals("idle_ctrl") || base.equals("idle"))
-                && !(action.isTailStrike() && firstPersonTail);
-        int actionLayer = action == null ? -1 : action.isHand() ? ARMS : TAIL;
-        float gaitBlend = base.equals("jump_fall") ? 8f : LOCOMOTION_BLEND_TICKS;
-        for (int layer = BODY; layer <= TAIL; layer++) {
-            motion.layers[layer].update(gait, strike, fullBody || layer == actionLayer,
-                    blocking ? motion.blockSequence : motion.actionSequence, now, gaitBlend);
-            if (blocking && layer == TAIL && motion.parry.previousTail != null) {
-                // Blend the previously displayed tail after solving the new sector.
-                motion.layers[layer].duration = 0;
-                motion.layers[layer].blend = 1;
-            }
+    private static final class Transition {
+        BoughClips.Clip target;
+        int sequence;
+        float start, duration, blend;
+        boolean changed, playingAction, previousAction;
+
+        void update(BoughGait gait, BoughClips.Clip action, boolean useAction, int sequence, float now, float gaitBlend) {
+            var clip = CLIPS.get(gait.name);
+            // Braking keeps sampling the same step, including any unfinished blend into it.
+            if (!playingAction && !useAction && target != null && target == gait.stoppedStride()) target = clip;
+            changed = select(useAction ? action : clip, useAction ? sequence : 0,
+                useAction || playingAction ? now : gait.changedAt,
+                    useAction ? ACTION_BLEND_TICKS : gaitBlend);
+            if (changed) previousAction = playingAction;
+            playingAction = useAction;
+            blend = weight(now);
         }
 
-        if (motion.trail != null) {
-            if (action != motion.trail.action) motion.trail.stop(now);
-            if (motion.trail.finished(now) || !feral || p.isSleeping() || p.isRemoved()) motion.trail = null;
-            else motion.trail.setPose(tailAim, gait, base.equals("idle_ctrl") && !motion.jump.airborne(),
-                    motion.started, playbackRate(base), motion.jump);
+        // Return true only when a visible pose needs capturing for this layer.
+        boolean select(BoughClips.Clip next, int playback, float now, float ticks) {
+            if (target == next && sequence == playback) return false;
+            boolean hasPose = target != null;
+            target = next;
+            sequence = playback;
+            start = now;
+            duration = hasPose ? ticks : 0;
+            return hasPose;
         }
-        if (!fullBody) {
-            float gaitSeconds = Math.max(0, motion.jump.clock(now) - motion.started) / 20f;
-            gait.sample(gaitSeconds * playbackRate(base), basePose);
-            motion.jump.overlay(jumpPose, basePose, now, false);
+
+        float weight(float now) {
+            return duration == 0 ? 1f : smooth((now - start) / duration);
         }
-        switch (base) {
-            case "elytra_glide", "jump_up", "jump_fall", "idle", "idle_ctrl", "walk", "walk_ctrl",
-                 "run", "run_ctrl", "sneak", "sneak_idle", "sneak_2" -> {
-                motion.tailTurn.sample(p);
-                if (!motion.layers[TAIL].playingAction) tailAim.followTurn(motion.tailTurn, delta, basePose);
-            }
-            default -> motion.tailTurn.reset();
-        }
-        if (strike != null) strike.sample(attackTime, attackPose);
-        if (blocking && strike != null && !fullBody) {
-            // Apply the planted V3 brace relative to the running, swimming or airborne gait.
-            float hold = 1f - smooth((attackTime - .78f) / .22f);
-            for (int i = 0; i < bones.length; i++) {
-                int offset = i * BoughClips.STRIDE;
-                if (boneLayers[i] == TAIL) blendBone(basePose, attackPose, attackPose, offset, hold);
-                else strike.overlayOnGait(basePose, attackPose, offset);
-            }
-        }
-        if (action != null && action.isTailStrike()) {
-            tailAim.apply(p, delta, attackTime, action, motion.sweepPitch, fullBody ? attackPose : basePose, attackPose);
-        }
-        for (int i = 0; i < bones.length; i++) {
-            int offset = i * BoughClips.STRIDE;
-            Transition layer = motion.layers[boneLayers[i]];
-            if (layer.changed) {
-                // Snapshot the displayed result, including any interrupted transition.
-                System.arraycopy(motion.pose, offset, motion.previous, offset, BoughClips.STRIDE);
-            }
-            float[] target = layer.playingAction ? attackPose : basePose;
-            blendBone(motion.previous, target, motion.pose, offset, layer.blend);
-            if (bones[i] != null) applyPose(bones[i], motion.pose, offset);
-        }
-        if (blocking && motion.parry != null) {
-            motion.parry.prepare(p, delta);
-            motion.parry.sampledTime = now;
-            motion.parry.sampledPhase = motion.parry.phase(now);
-            tailAim.fitParry(motion.pose, strike, motion.parry, motion.parry.sampledPhase);
-            float blend = motion.parry.redirectBlend(now);
-            for (int i = 0; i < bones.length; i++) {
-                if (boneLayers[i] != TAIL || bones[i] == null) continue;
-                int offset = i * BoughClips.STRIDE;
-                if (motion.parry.previousTail != null && blend < 1)
-                    blendBone(motion.parry.previousTail, motion.pose, motion.pose, offset, blend);
-                applyPose(bones[i], motion.pose, offset);
-            }
-            if (blend >= 1) motion.parry.previousTail = null;
-            motion.parry.recordBlade(tailAim, motion.parry.sampledPhase);
-        }
-        // These are render-only offsets. Keep both transition snapshots in their authored pose
-        // so a stance change cannot apply the last frame's neck rotation twice.
-        Transition bodyLayer = motion.layers[BODY];
-        float lookWeight = bodyLayer.playingAction ? (bodyLayer.previousAction ? 0f : 1f - bodyLayer.blend)
-                : bodyLayer.previousAction ? bodyLayer.blend : 1f;
-        float pitchFraction = 1f;
-        if (p.isFallFlying()) {
-            float roll = p.getFallFlyingTicks() + delta;
-            pitchFraction -= MathHelper.clamp(roll * roll / 100f, 0f, 1f);
-        } else if (p.isSwimming()) {
-            pitchFraction -= p.getLeaningPitch(delta);
-        }
-        headLook.apply(motion.currentLook(), p, delta, base, feral,
-                pitchFraction, p.isSleeping() ? 0f : lookWeight);
-        if (vanillaWeapon) applyWeaponArms(model, renderer);
-        sampledPass = inPlayerRender ? renderPass : -1;
-        sampledMotion = motion;
-        sampledAge = p.age;
-        sampledDelta = delta;
-        sampledDistance = distance;
-        sampledHeadAttachment = null;
-        sampledRevision = motion.revision;
-        sampledBase = base;
-        sampledFeral = feral;
-        sampledVanillaArms = vanillaWeapon;
-        sampledFirstPersonTail = firstPersonTail;
-        sampledInventory = ClientUtils.isOpenInventoryScreen;
-        return socket;
     }
 
     private static void applyPose(GeoBone bone, float[] values, int offset) {

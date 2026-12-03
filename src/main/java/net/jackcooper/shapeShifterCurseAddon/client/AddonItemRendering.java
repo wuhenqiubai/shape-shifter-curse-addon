@@ -16,6 +16,7 @@ import net.jackcooper.shapeShifterCurseAddon.util.PotionStacks;
 import net.jackcooper.shapeShifterCurseAddon.util.RenderContextTracker;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.item.ClampedModelPredicateProvider;
+import net.minecraft.client.item.CompassAnglePredicateProvider;
 import net.minecraft.client.item.ModelPredicateProviderRegistry;
 import net.minecraft.client.resource.language.I18n;
 import net.minecraft.item.SpawnEggItem;
@@ -72,6 +73,8 @@ final class AddonItemRendering {
     }
 
     static void registerModelsAndColors() {
+        ModelPredicateProviderRegistry.register(RegAddonItems.SOUL_COMPASS, new Identifier("angle"),
+            new CompassAnglePredicateProvider((world, stack, holder) -> SoulCompassItem.target(stack, holder)));
         ColorProviderRegistry.ITEM.register(
             (stack, tintIndex) -> ((SpawnEggItem) stack.getItem()).getColor(tintIndex),
             SscAddon.WITCH_FAMILIAR_SPAWN_EGG

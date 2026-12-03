@@ -21,7 +21,10 @@ public final class RegAddonSounds {
     private RegAddonSounds() {
     }
 
+    public static final SoundEvent FAMILIAR_SOUL_SIGNAL = SoundEvent.of(new Identifier("ssc_addon", "familiar_soul_signal"), 8.0F);
+
     public static void register() {
+        register(FAMILIAR_SOUL_SIGNAL);
         register(ALLAY_HEAL_MUSIC_EVENT);
         register(ALLAY_SPEED_MUSIC_EVENT);
         register(SHAPE_SHIFTERS_DREAM_EVENT);

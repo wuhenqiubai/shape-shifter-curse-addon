@@ -12,7 +12,16 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.Rarity;
 
 public final class RegAddonItems {
-    public static final Item POTION_BAG = new PotionBagItem(new Item.Settings().maxCount(1));
+    public static final Item FAMILIAR_SOUL = new Item(new Item.Settings().maxCount(1));
+    public static final Item SOUL_COMPASS = new SoulCompassItem(new Item.Settings().maxCount(1));
+    public static final Item FAMILIAR_SOUL_BOTTLE = new FamiliarSoulBottleItem(new Item.Settings().maxCount(1));
+    public static final Item FAMILIAR_MEATBALL = new Item(new Item.Settings().maxCount(1));
+
+    public static final ItemPOTION_BAG =new
+
+    PotionBagItem(new Item.Settings().
+
+    maxCount(1));
     // 月尘魔法书（自建 Trinkets 饰品槽 moonlit/spellbook；潜行右键开配置界面）
     public static final Item MOON_DUST_SPELLBOOK = new MoonDustSpellbookItem(new Item.Settings().maxCount(1));
     // 魔法卷轴（通用物品，NBT 绑定具体魔法与稀有度）
@@ -179,6 +188,10 @@ public final class RegAddonItems {
         registerItem("allay_jukebox", ALLAY_JUKEBOX);
         registerItem("friend_marker", FRIEND_MARKER);
         registerItem("clear_friend_marker", CLEAR_FRIEND_MARKER);
+        registerItem("familiar_soul", FAMILIAR_SOUL);
+        registerItem("soul_compass", SOUL_COMPASS);
+        registerItem("familiar_soul_bottle", FAMILIAR_SOUL_BOTTLE);
+        registerItem("familiar_meatball", FAMILIAR_MEATBALL);
         registerItem("witch_familiar_spawn_egg", SscAddon.WITCH_FAMILIAR_SPAWN_EGG);
         registerItem("axolotl_shifter_spawn_egg", SscAddon.AXOLOTL_SHIFTER_SPAWN_EGG);
         registerItem("orcafis_spawn_egg", SscAddon.ORCAFIS_SPAWN_EGG);

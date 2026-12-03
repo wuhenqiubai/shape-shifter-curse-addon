@@ -29,6 +29,7 @@ import net.jackcooper.shapeShifterCurseAddon.client.sound.OrcafisWallSound;
 import net.jackcooper.shapeShifterCurseAddon.client.tutorial.FormTutorialClient;
 import net.jackcooper.shapeShifterCurseAddon.compat.DualAccessoryEquipment;
 import net.jackcooper.shapeShifterCurseAddon.compat.OptionalAccessoryBridges;
+import net.jackcooper.shapeShifterCurseAddon.particle.client.FamiliarSpiritMote;
 import net.jackcooper.shapeShifterCurseAddon.particle.client.InwardIceParticle;
 import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
 import net.minecraft.client.gui.screen.ingame.HandledScreens;
@@ -87,6 +88,7 @@ public class SscAddonClient implements ClientModInitializer {
         DomainManager.clientBoundaryCheck = DomainRenderer::blocksCrossBoundaryClient;
 
         ParticleFactoryRegistry.getInstance().register(SscAddon.INWARD_ICE_PARTICLE, InwardIceParticle.Factory::new);
+        FamiliarSpiritMote.register();
 
         registerPowerKeys();
 
@@ -112,6 +114,8 @@ public class SscAddonClient implements ClientModInitializer {
         AbilityVisualLifecycle.register();
 
         AddonClientPackets.registerScreenAndDebugPackets();
+        FamiliarClient.register();
+        FamiliarSoulSound.register();
 
         AddonItemRendering.registerTooltips();
         AddonEntityRenderers.register();
