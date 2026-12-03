@@ -22,7 +22,7 @@ import java.util.Set;
 
 public final class BoughAttachments implements SimpleSynchronousResourceReloadListener {
     public static final BoughAttachments INSTANCE = new BoughAttachments();
-    private static final Identifier FILE = new Identifier("ssc_addon", "bough_attachments.json");
+    private static final Identifier FILE = Identifier.of("ssc_addon", "bough_attachments.json");
     private static final Set<String> SLOTS = Set.of("mainhand", "offhand", "head", "chest", "legs", "feet");
     private Map<String, Map<String, Map<String, Transform>>> poses = Map.of();
     public Identifier getFabricId() { return FILE; }

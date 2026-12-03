@@ -2,12 +2,12 @@ package net.jackcooper.shapeShifterCurseAddon.entity;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.Animation;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.Animation;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 import net.minecraft.entity.EntityGroup;
 import net.minecraft.entity.EntityType;
@@ -67,14 +67,14 @@ public class WitchFamiliarEntity extends HostileEntity implements GeoEntity {
 	private static final float FIRE_RING_EFFECT_RADIUS = FIRE_RING_POWER * 2.0f; // 实际影响半径=6.0格
 	// 自定义伤害类型：effects=hurt（普通），受护甲/盾牌减伤，与 on_fire（火焰、穿透盔甲）区分
 private static final Identifier FIRE_RING_DAMAGE_TYPE =
-		new Identifier("ssc_addon", "witch_familiar_fire_ring");
+		Identifier.of("ssc_addon", "witch_familiar_fire_ring");
 private static final float FIRE_RING_DAMAGE = 6.0f;     // 瞬间伤害（受护甲减伤；原 on_fire 为 8，现降为 6）
 	private static final int FIRE_RING_IGNITE_SECONDS = 3; // 着火3秒（2026-10-20 由10秒砍短，减少穿甲灼烧总量）
 	private static final float PARTICLE_OUTER_RADIUS = 4.0f; // 粒子外圈半径4格
 	private static final float PARTICLE_INNER_RADIUS = 1.5f; // 粒子内圈半径1.5格
 	// 原版使魔形态ID（用于友军判定）
 	// 注意：PlayerFormBase.FormID 不带 "form_" 前缀，getOriginID() 才会拼接
-	private static final Identifier VANILLA_FAMILIAR_FOX_3 = new Identifier("shape-shifter-curse", "familiar_fox_3");
+	private static final Identifier VANILLA_FAMILIAR_FOX_3 = Identifier.of("shape-shifter-curse", "familiar_fox_3");
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 	private int fireRingCooldown = 0;
 	// 主人（女巫）UUID，用于跟随和攻击同步

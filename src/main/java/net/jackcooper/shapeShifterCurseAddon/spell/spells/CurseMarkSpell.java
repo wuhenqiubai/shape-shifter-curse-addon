@@ -35,7 +35,7 @@ public class CurseMarkSpell extends Spell {
     }
 
 	public CurseMarkSpell() {
-		super(new Identifier("ssc_addon", "curse_mark"), SpellRarity.GREEN);
+		super(Identifier.of("ssc_addon", "curse_mark"), SpellRarity.GREEN);
 	}
 
 	@Override

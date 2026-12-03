@@ -1,0 +1,3 @@
+tiny	2	0	intermediary	named
+c	net/onixary/shapeShifterCurseFabric/minion/IMinion	net/onixary/shapeShifterCurseFabric/minion/IMinion
+	m	(Lnet/minecraft/class_1657;)V	setOwner	ssca$setOwner

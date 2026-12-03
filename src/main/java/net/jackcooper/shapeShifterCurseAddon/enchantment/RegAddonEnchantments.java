@@ -30,6 +30,6 @@ public final class RegAddonEnchantments {
 	}
 
 	public static void init() {
-		Registry.register(Registries.ENCHANTMENT, new Identifier("ssc_addon", "spell_resistance"), SPELL_RESISTANCE);
+		Registry.register(Registries.ENCHANTMENT, Identifier.of("ssc_addon", "spell_resistance"), SPELL_RESISTANCE);
 	}
 }

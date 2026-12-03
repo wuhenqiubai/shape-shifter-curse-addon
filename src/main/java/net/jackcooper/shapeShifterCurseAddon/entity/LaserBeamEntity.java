@@ -459,7 +459,7 @@ public class LaserBeamEntity extends Entity {
 		List<LivingEntity> targets = sw.getEntitiesByClass(LivingEntity.class, box,
 				e -> e.isAlive() && !e.isSpectator() && !e.getUuid().equals(ownerUuid));
 		RegistryKey<net.minecraft.entity.damage.DamageType> key =
-				RegistryKey.of(RegistryKeys.DAMAGE_TYPE, new Identifier("minecraft", "magic"));
+				RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.of("minecraft", "magic"));
 		for (LivingEntity t : targets) {
 			// 默认白名单豁免
 			if (WhitelistUtils.isProtected(owner, t)) continue;
@@ -531,7 +531,7 @@ public class LaserBeamEntity extends Entity {
 
 	/** laser_state 资源 id（0 空闲 /1 蓄力 /2 释放 /3 消退）。 */
 	public static final Identifier LASER_STATE =
-			new Identifier("ssc_addon", "form_axolotl_fluorescent_laser_state");
+			Identifier.of("ssc_addon", "form_axolotl_fluorescent_laser_state");
 
 	/** Find the owner's normal laser; enhanced arrays have independent aiming. */
 	@net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)

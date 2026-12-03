@@ -41,8 +41,8 @@ public final class BoughTailStrike {
     private BoughTailStrike() {}
 
     static void registerParticles() {
-        Registry.register(Registries.PARTICLE_TYPE, new Identifier("ssc_addon", "bough_thrust"), THRUST_BLADE);
-        Registry.register(Registries.PARTICLE_TYPE, new Identifier("ssc_addon", "bough_sweep"), SWEEP_BLADE);
+        Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "bough_thrust"), THRUST_BLADE);
+        Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "bough_sweep"), SWEEP_BLADE);
     }
 
     /** Clamp the entire look vector to a 60-degree cone, including diagonal and vertical aim. */

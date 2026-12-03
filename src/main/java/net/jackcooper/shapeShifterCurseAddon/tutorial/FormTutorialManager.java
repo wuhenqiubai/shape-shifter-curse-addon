@@ -16,9 +16,9 @@ import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormCompon
 
 /** Only explicit requests from the book offer a tutorial; a display or browser handoff records it. */
 public final class FormTutorialManager {
-    public static final Identifier REQUEST = new Identifier("ssc_addon", "form_tutorial_request");
-    public static final Identifier OFFER = new Identifier("ssc_addon", "form_tutorial_offer");
-    public static final Identifier ACTION = new Identifier("ssc_addon", "form_tutorial_action");
+    public static final Identifier REQUEST = Identifier.of("ssc_addon", "form_tutorial_request");
+    public static final Identifier OFFER = Identifier.of("ssc_addon", "form_tutorial_offer");
+    public static final Identifier ACTION = Identifier.of("ssc_addon", "form_tutorial_action");
     private record Pending(ServerPlayerEntity player, UUID nonce, Identifier form) { }
     private record RequestKey(UUID player, boolean manual) { }
     private record Request(ServerPlayerEntity player, Identifier form, int tick) { }

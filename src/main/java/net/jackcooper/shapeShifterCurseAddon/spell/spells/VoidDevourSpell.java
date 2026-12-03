@@ -42,7 +42,7 @@ public class VoidDevourSpell extends Spell {
     private static int negativeDuration(int level) { return RuneCastContext.current().duration(BAL.i("base_blindness_ticks", BASE_BLINDNESS_TICKS) + ((level - 1) / 2) * 20,RuneModifiers.Stat.NEGATIVE); }
 
 	public VoidDevourSpell() {
-		super(new Identifier("ssc_addon", "void_devour"), SpellRarity.BLUE);
+		super(Identifier.of("ssc_addon", "void_devour"), SpellRarity.BLUE);
 	}
 
 	/** 按住瞄准型：最大施法距离（含等级缩放；客户端按住施法键显示落点预览圈，松开施放）。 */

@@ -28,7 +28,7 @@ import java.util.WeakHashMap;
 
 public final class BoughWoodFood {
     public static final float MAX_WOOD_HEARTS = 24;
-    private static final Identifier DIET = new Identifier("ssc_addon", "bough_diet");
+    private static final Identifier DIET = Identifier.of("ssc_addon", "bough_diet");
     private static final Map<RecipeManager, Map<Item, Double>> MENUS = new WeakHashMap<>();
 
     private BoughWoodFood() {}

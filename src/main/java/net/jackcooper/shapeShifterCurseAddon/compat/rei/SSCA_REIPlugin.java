@@ -19,7 +19,7 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
 
 public class SSCA_REIPlugin implements REIClientPlugin {
-    public Identifier getIdentifier() { return new Identifier("ssc_addon", "rei_plugin"); }
+    public Identifier getIdentifier() { return Identifier.of("ssc_addon", "rei_plugin"); }
     @Override public void registerItemComparators(ItemComparatorRegistry registry) {
         var nbt = EntryComparator.nbt();
         registry.register((context, stack) -> nbt.hash(context, PotionTestTubes.subtypeData(stack)), PotionTestTubes.FILLED);

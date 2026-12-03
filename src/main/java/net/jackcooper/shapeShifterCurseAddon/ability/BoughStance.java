@@ -29,13 +29,13 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 public final class BoughStance {
-    public static final Identifier UPRIGHT = new Identifier("ssc_addon", "bough");
-    public static final Identifier FERAL = new Identifier("ssc_addon", "bough_feral");
-    public static final Identifier TOGGLE = new Identifier("ssc_addon", "bough_toggle");
-    public static final Identifier MISS = new Identifier("ssc_addon", "bough_tail_miss");
-    public static final Identifier ANIMATE = new Identifier("ssc_addon", "bough_tail_attack");
+    public static final Identifier UPRIGHT = Identifier.of("ssc_addon", "bough");
+    public static final Identifier FERAL = Identifier.of("ssc_addon", "bough_feral");
+    public static final Identifier TOGGLE = Identifier.of("ssc_addon", "bough_toggle");
+    public static final Identifier MISS = Identifier.of("ssc_addon", "bough_tail_miss");
+    public static final Identifier ANIMATE = Identifier.of("ssc_addon", "bough_tail_attack");
 
-    public static final Identifier HAND_SWING = new Identifier("ssc_addon", "bough_hand_swing");
+    public static final Identifier HAND_SWING = Identifier.of("ssc_addon", "bough_hand_swing");
     public static final int HAND_1 = 8, HAND_2 = 9, HAND_3 = 10;
     private static final int RAPID_CLICK_GAP = 2;
     private static final int RAPID_HAND_ANIMATION_TICKS = 14;

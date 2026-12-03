@@ -33,10 +33,10 @@ import net.minecraft.util.Identifier;
 public final class SpellCastHud {
 	/** 面板贴图（14×68 窄条，2026-09-19 用户重绘）：满=蓄力填充层，空=框体层；
 	 * 左/右两版镜像贴图，仿 CD 条 TEX_PANEL / TEX_PANEL_RIGHT 双贴图选图显示。 */
-	private static final Identifier TEX_FULL = new Identifier("ssc_addon", "textures/gui/spell_charge_bar_right.png");
-	private static final Identifier TEX_EMPTY = new Identifier("ssc_addon", "textures/gui/spell_charge_bar_right_empty.png");
-	private static final Identifier TEX_FULL_LEFT = new Identifier("ssc_addon", "textures/gui/spell_charge_bar_left.png");
-	private static final Identifier TEX_EMPTY_LEFT = new Identifier("ssc_addon", "textures/gui/spell_charge_bar_left_empty.png");
+	private static final Identifier TEX_FULL = Identifier.of("ssc_addon", "textures/gui/spell_charge_bar_right.png");
+	private static final Identifier TEX_EMPTY = Identifier.of("ssc_addon", "textures/gui/spell_charge_bar_right_empty.png");
+	private static final Identifier TEX_FULL_LEFT = Identifier.of("ssc_addon", "textures/gui/spell_charge_bar_left.png");
+	private static final Identifier TEX_EMPTY_LEFT = Identifier.of("ssc_addon", "textures/gui/spell_charge_bar_left_empty.png");
 	private static final int TEX_W = 14, TEX_H = 68;
 	/** 滑入动画时长（tick，0.3 秒=6t）。 */
 	private static final float SLIDE_IN_TICKS = 6.0F;

@@ -2,7 +2,7 @@ package net.jackcooper.shapeShifterCurseAddon.mixin.client;
 
 import net.jackcooper.shapeShifterCurseAddon.client.FrozenAnimationDrivers;
 import org.spongepowered.asm.mixin.Mixin;
-import dev.kosmx.playerAnim.api.layered.AnimationStack;
+import com.zigythebird.playeranimcore.animation.layered.AnimationStack;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;

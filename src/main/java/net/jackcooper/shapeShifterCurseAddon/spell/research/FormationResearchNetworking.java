@@ -11,7 +11,7 @@ import net.minecraft.util.Identifier;
 import java.util.*;
 
 public final class FormationResearchNetworking {
-    public static final Identifier ACTION = new Identifier("ssc_addon", "formation_research_action"), STATE = new Identifier("ssc_addon", "formation_research_state");
+    public static final Identifier ACTION = Identifier.of("ssc_addon", "formation_research_action"), STATE = Identifier.of("ssc_addon", "formation_research_state");
     private static final Map<UUID, Long> LAST = new HashMap<>();
     public static void register() {
         ServerPlayNetworking.registerGlobalReceiver(ACTION, (server, player, handler, buf, sender) -> {

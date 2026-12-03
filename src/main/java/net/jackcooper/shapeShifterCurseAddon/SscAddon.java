@@ -207,7 +207,7 @@ public class SscAddon implements ModInitializer {
 			registerEntity("frost_array", SpawnGroup.MISC, net.jackcooper.shapeShifterCurseAddon.entity.FrostArrayEntity::new, 0.3f, 0.3f, 64, 1);
 	// 寒棘狐蓄力「汇聚冰晶」粒子：匀速直线飞向中心、抵达即消失（自定义粒子保证精确几何）
 	public static final net.minecraft.particle.DefaultParticleType INWARD_ICE_PARTICLE =
-			Registry.register(Registries.PARTICLE_TYPE, new Identifier("ssc_addon", "inward_ice"),
+			Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "inward_ice"),
 					net.fabricmc.fabric.api.particle.v1.FabricParticleTypes.simple(true));
 	// red 狐火火球投射物
 	public static final EntityType<FoxFireballEntity> FOX_FIREBALL_ENTITY =
@@ -340,12 +340,12 @@ public class SscAddon implements ModInitializer {
 	// 毒液腺体合成（8蜘蛛眼夹剧毒药水，特殊配方按药水 NBT 匹配三级剧毒）
 	public static final RecipeSerializer<net.jackcooper.shapeShifterCurseAddon.recipe.VenomGlandRecipe> VENOM_GLAND_SERIALIZER = new SpecialRecipeSerializer<>(net.jackcooper.shapeShifterCurseAddon.recipe.VenomGlandRecipe::new);
 	// 幻形之梦 音乐唱片（Shape Shifter's Dream）：流式音效 + vanilla 唱片物品，145 秒
-	public static final Identifier SHAPE_SHIFTERS_DREAM_ID = new Identifier("ssc_addon", "shape_shifters_dream");
+	public static final Identifier SHAPE_SHIFTERS_DREAM_ID = Identifier.of("ssc_addon", "shape_shifters_dream");
 	public static final SoundEvent SHAPE_SHIFTERS_DREAM_EVENT = SoundEvent.of(SHAPE_SHIFTERS_DREAM_ID);
 	public static final Item MUSIC_DISC_SHAPE_SHIFTERS_DREAM = new MusicDiscItem(
 			15, SHAPE_SHIFTERS_DREAM_EVENT, new Item.Settings().maxCount(1).rarity(Rarity.RARE), 145);
 	public static final ItemGroup SSC_ADDON_GROUP = Registry.register(Registries.ITEM_GROUP,
-			new Identifier("ssc_addon", "group"),
+			Identifier.of("ssc_addon", "group"),
 			FabricItemGroup.builder()
 					.displayName(Text.translatable("itemGroup.ssc_addon.group"))
 					.icon(() -> new ItemStack(SP_UPGRADE_THING))
@@ -410,7 +410,7 @@ public class SscAddon implements ModInitializer {
 	// 法术专属创造页（jackcooper）：所有魔法卷轴（各法术 1-5 级全套）+ 增强法阵（火/冰×5 级全套），
 	// 图标用空白法阵纸；材料（墨/纸/书）留在主物品栏，主物品栏不再重复卷轴/法阵。
 	public static final ItemGroup SSC_SPELL_GROUP = Registry.register(Registries.ITEM_GROUP,
-			new Identifier("ssc_addon", "spells"),
+			Identifier.of("ssc_addon", "spells"),
 			FabricItemGroup.builder()
 					.displayName(Text.translatable("itemGroup.ssc_addon.spells"))
 					.icon(() -> new ItemStack(BLANK_FORMATION_PAPER))
@@ -444,14 +444,14 @@ public class SscAddon implements ModInitializer {
 					})
 					.build());
 	// SP Allay sound events
-	public static final Identifier ALLAY_HEAL_MUSIC_ID = new Identifier("ssc_addon", "allay_heal_music");
-	public static final Identifier ALLAY_SPEED_MUSIC_ID = new Identifier("ssc_addon", "allay_speed_music");
+	public static final Identifier ALLAY_HEAL_MUSIC_ID = Identifier.of("ssc_addon", "allay_heal_music");
+	public static final Identifier ALLAY_SPEED_MUSIC_ID = Identifier.of("ssc_addon", "allay_speed_music");
 	public static final SoundEvent ALLAY_HEAL_MUSIC_EVENT = SoundEvent.of(ALLAY_HEAL_MUSIC_ID);
 	public static final SoundEvent ALLAY_SPEED_MUSIC_EVENT = SoundEvent.of(ALLAY_SPEED_MUSIC_ID);
 	// 爆裂魔法主题音（21 秒，T-8s 起播、3 秒渐入、8 秒处爆炸音；唯一音源）
-	public static final Identifier EXPLOSION_THEME_ID = new Identifier("ssc_addon", "explosion_theme");
+	public static final Identifier EXPLOSION_THEME_ID = Identifier.of("ssc_addon", "explosion_theme");
 	public static final SoundEvent EXPLOSION_THEME_EVENT = SoundEvent.of(EXPLOSION_THEME_ID);
-	public static final SoundEvent FALSE_WITCHCRAFT_REFRESH_EVENT = SoundEvent.of(new Identifier("ssc_addon", "false_witchcraft_refresh"));
+	public static final SoundEvent FALSE_WITCHCRAFT_REFRESH_EVENT = SoundEvent.of(Identifier.of("ssc_addon", "false_witchcraft_refresh"));
 
 	// 附属形态切换成就触发器（统一一个 Criterion，不同 advancement JSON 用 form_id 条件区分）
 	public static final OnTransformAddonForm ON_TRANSFORM_ADDON_FORM =
@@ -478,8 +478,10 @@ public class SscAddon implements ModInitializer {
 			// 附属实体注册（月织蛛蓄力蛛丝弹，jackcooper）
 		net.jackcooper.shapeShifterCurseAddon.entity.RegAddonEntities.init();
 		// 附属状态效果注册（蜘网缠身，jackcooper）
-		net.jackcooper.shapeShifterCurseAddon.effect.RegAddonEffects.init();		// 附属附魔注册（法术抗性，jackcooper）
-		net.jackcooper.shapeShifterCurseAddon.enchantment.RegAddonEnchantments.init();		registerRecipeSerializers();
+		net.jackcooper.shapeShifterCurseAddon.effect.RegAddonEffects.init();
+		// 附属附魔注册（法术抗性，jackcooper）
+		net.jackcooper.shapeShifterCurseAddon.enchantment.RegAddonEnchantments.init();
+		registerRecipeSerializers();
 		registerSoundEvents();
 		registerEntityAttributes();
 		registerApoliSystems();
@@ -521,7 +523,7 @@ public class SscAddon implements ModInitializer {
 		// SSCA 纯否决型伤害分支（跳蛛跳杀腾空免疫 / 朔望复活无敌与闪避；由 SscAddonLivingEntityMixin 迁出）
 		net.jackcooper.shapeShifterCurseAddon.event.SscaDamageVetoHandler.register();
 		net.jackcooper.shapeShifterCurseAddon.spell.CalamityPact.register();
-        net.jackcooper.shapeShifterCurseAddon.spell.spells.LockedTargetSpell.registerAimCheck();
+		net.jackcooper.shapeShifterCurseAddon.spell.spells.LockedTargetSpell.registerAimCheck();
 		StorySleepTimeGuardHandler.register();
 		// SSCA 进化路线数据驱动加载器（datapack reload，扫描 data/<ns>/ssca_evolution/routes/*.json）
 		ResourceManagerHelper.get(ResourceType.SERVER_DATA)
@@ -530,7 +532,7 @@ public class SscAddon implements ModInitializer {
 		// 仿铁魔法「行为类 + JSON 数值」分离；缺文件回退 Java fallback 数值）
 		ResourceManagerHelper.get(ResourceType.SERVER_DATA)
 				.registerReloadListener(net.jackcooper.shapeShifterCurseAddon.spell.SpellRegistry.INSTANCE);
-        net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSync.init();
+		net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSync.init();
 	}
 
 
@@ -590,7 +592,7 @@ public class SscAddon implements ModInitializer {
 		registerItem("water_spear", WATER_SPEAR);
 		registerItem("frost_thorn", FROST_THORN);
 		registerItem("potion_bag", POTION_BAG);
-		Registry.register(Registries.SCREEN_HANDLER, new Identifier("ssc_addon", "potion_bag"), POTION_BAG_SCREEN_HANDLER);
+		Registry.register(Registries.SCREEN_HANDLER, Identifier.of("ssc_addon", "potion_bag"), POTION_BAG_SCREEN_HANDLER);
 		registerItem("moon_dust_spellbook", MOON_DUST_SPELLBOOK);
 		registerItem("magic_scroll", MAGIC_SCROLL);
 		registerItem("moonlight_arrow_render", MOONLIGHT_ARROW_RENDER);
@@ -607,7 +609,7 @@ public class SscAddon implements ModInitializer {
 		registerItem("formation_ink_summon", FORMATION_INK_SUMMON);
 		registerItem("formation_ink_void", FORMATION_INK_VOID);
 		registerItem("formation_ink_space", FORMATION_INK_SPACE);
-		Registry.register(Registries.SCREEN_HANDLER, new Identifier("ssc_addon", "spellbook"), SPELLBOOK_SCREEN_HANDLER);
+		Registry.register(Registries.SCREEN_HANDLER, Identifier.of("ssc_addon", "spellbook"), SPELLBOOK_SCREEN_HANDLER);
 		registerItem("evolution_stone", EVOLUTION_STONE);
 		registerItem("psionic_orb", PSIONIC_ORB);
 		registerItem("coral_ball", CORAL_BALL);
@@ -648,15 +650,15 @@ public class SscAddon implements ModInitializer {
 	}
 
 	private void registerRecipeSerializers() {
-		Registry.register(Registries.RECIPE_SERIALIZER, new Identifier("ssc_addon", "refill_moisturizer"), REFILL_MOISTURIZER_SERIALIZER);
-		Registry.register(Registries.RECIPE_SERIALIZER, new Identifier("ssc_addon", "upgrade_moisturizer"), UPGRADE_MOISTURIZER_SERIALIZER);
-		Registry.register(Registries.RECIPE_SERIALIZER, new Identifier("ssc_addon", "upgrade_moisturizer_to_2"), MOISTURIZER_TO_2);
-		Registry.register(Registries.RECIPE_SERIALIZER, new Identifier("ssc_addon", "upgrade_moisturizer_to_3"), MOISTURIZER_TO_3);
-		Registry.register(Registries.RECIPE_SERIALIZER, new Identifier("ssc_addon", "reload_snowball_launcher"), RELOAD_SNOWBALL_LAUNCHER_SERIALIZER);
-		Registry.register(Registries.RECIPE_SERIALIZER, new Identifier("ssc_addon", "blizzard_tank_recharge"), BLIZZARD_TANK_RECHARGE_SERIALIZER);
-		Registry.register(Registries.RECIPE_SERIALIZER, new Identifier("ssc_addon", "sp_upgrade_crafting"), SP_UPGRADE_SERIALIZER);
-		Registry.register(Registries.RECIPE_SERIALIZER, new Identifier("ssc_addon", "infinite_energy_potion_crafting"), INFINITE_ENERGY_POTION_SERIALIZER);
-		Registry.register(Registries.RECIPE_SERIALIZER, new Identifier("ssc_addon", "venom_gland_crafting"), VENOM_GLAND_SERIALIZER);
+		Registry.register(Registries.RECIPE_SERIALIZER, Identifier.of("ssc_addon", "refill_moisturizer"), REFILL_MOISTURIZER_SERIALIZER);
+		Registry.register(Registries.RECIPE_SERIALIZER, Identifier.of("ssc_addon", "upgrade_moisturizer"), UPGRADE_MOISTURIZER_SERIALIZER);
+		Registry.register(Registries.RECIPE_SERIALIZER, Identifier.of("ssc_addon", "upgrade_moisturizer_to_2"), MOISTURIZER_TO_2);
+		Registry.register(Registries.RECIPE_SERIALIZER, Identifier.of("ssc_addon", "upgrade_moisturizer_to_3"), MOISTURIZER_TO_3);
+		Registry.register(Registries.RECIPE_SERIALIZER, Identifier.of("ssc_addon", "reload_snowball_launcher"), RELOAD_SNOWBALL_LAUNCHER_SERIALIZER);
+		Registry.register(Registries.RECIPE_SERIALIZER, Identifier.of("ssc_addon", "blizzard_tank_recharge"), BLIZZARD_TANK_RECHARGE_SERIALIZER);
+		Registry.register(Registries.RECIPE_SERIALIZER, Identifier.of("ssc_addon", "sp_upgrade_crafting"), SP_UPGRADE_SERIALIZER);
+		Registry.register(Registries.RECIPE_SERIALIZER, Identifier.of("ssc_addon", "infinite_energy_potion_crafting"), INFINITE_ENERGY_POTION_SERIALIZER);
+		Registry.register(Registries.RECIPE_SERIALIZER, Identifier.of("ssc_addon", "venom_gland_crafting"), VENOM_GLAND_SERIALIZER);
 	}
 
 	// 拆分的私有方法
@@ -679,7 +681,7 @@ public class SscAddon implements ModInitializer {
 	// 注册辅助方法（消除重复的 Registry.register 样板）
 	private static <T extends Entity> EntityType<T> registerEntity(String id, SpawnGroup group,
 			EntityType.EntityFactory<T> factory, float width, float height, int trackRange, int updateRate) {
-		return Registry.register(Registries.ENTITY_TYPE, new Identifier("ssc_addon", id),
+		return Registry.register(Registries.ENTITY_TYPE, Identifier.of("ssc_addon", id),
 				FabricEntityTypeBuilder.<T>create(group, factory)
 						.dimensions(EntityDimensions.fixed(width, height))
 						.trackRangeBlocks(trackRange).trackedUpdateRate(updateRate)
@@ -687,11 +689,11 @@ public class SscAddon implements ModInitializer {
 	}
 
 	private static void registerItem(String id, Item item) {
-		Registry.register(Registries.ITEM, new Identifier("ssc_addon", id), item);
+		Registry.register(Registries.ITEM, Identifier.of("ssc_addon", id), item);
 	}
 
 	private static void registerEffect(String id, StatusEffect effect) {
-		Registry.register(Registries.STATUS_EFFECT, new Identifier("ssc_addon", id), effect);
+		Registry.register(Registries.STATUS_EFFECT, Identifier.of("ssc_addon", id), effect);
 	}
 
 	private void registerApoliSystems() {

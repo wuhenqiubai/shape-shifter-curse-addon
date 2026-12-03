@@ -60,9 +60,9 @@ public final class AnomalyEffects {
     public static final StatusEffect SUMMON_WEAKNESS = new AnomalyMarkerEffect(0xA48FBC);
     public static final StatusEffect FIRE_ZONE = new AnomalyMarkerEffect(0xE57F46);
     public static final RegistryKey<DamageType> FIRE_DAMAGE = RegistryKey.of(RegistryKeys.DAMAGE_TYPE,
-            new Identifier("ssc_addon", "anomaly_fire"));
+            Identifier.of("ssc_addon", "anomaly_fire"));
     public static final RegistryKey<DamageType> MAGIC_DAMAGE = RegistryKey.of(RegistryKeys.DAMAGE_TYPE,
-            new Identifier("ssc_addon", "anomaly_magic"));
+            Identifier.of("ssc_addon", "anomaly_magic"));
 
     @FunctionalInterface public interface BaseExecutor { void apply(LivingEntity target, SpellAnomalyContext context); }
     @FunctionalInterface public interface ReactionExecutor { void apply(LivingEntity target, SpellAnomalyContext context); }
@@ -146,7 +146,7 @@ public final class AnomalyEffects {
         if (initialized) return;
         initialized = true;
         EFFECTS.forEach((id, effect) -> Registry.register(Registries.STATUS_EFFECT,
-                new Identifier("ssc_addon", "anomaly_" + id), effect));
+                Identifier.of("ssc_addon", "anomaly_" + id), effect));
         ServerTickEvents.END_SERVER_TICK.register(server -> { drain(); tickZones(); });
         ServerLivingEntityEvents.AFTER_DEATH.register((target, source) -> clear(target));
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, world) -> {

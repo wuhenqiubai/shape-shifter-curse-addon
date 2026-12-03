@@ -21,8 +21,8 @@ import net.minecraft.util.Identifier;
 import java.util.List;
 
 public final class SSCA_EMIPlugin implements EmiPlugin {
-    public static final EmiRecipeCategory SPECIAL_CRAFTING = new EmiRecipeCategory(new Identifier("ssc_addon", "special_crafting"), EmiStack.of(net.minecraft.item.Items.CRAFTING_TABLE));
-    public static final EmiRecipeCategory PROCESSING = new EmiRecipeCategory(new Identifier("ssc_addon", "processing"), EmiStack.of(RegAddonBlocks.ENERGY_BOTTLER));
+    public static final EmiRecipeCategory SPECIAL_CRAFTING = new EmiRecipeCategory(Identifier.of("ssc_addon", "special_crafting"), EmiStack.of(net.minecraft.item.Items.CRAFTING_TABLE));
+    public static final EmiRecipeCategory PROCESSING = new EmiRecipeCategory(Identifier.of("ssc_addon", "processing"), EmiStack.of(RegAddonBlocks.ENERGY_BOTTLER));
     @Override public void register(EmiRegistry registry) {
         registry.setDefaultComparison(net.jackcooper.shapeShifterCurseAddon.item.PotionTestTubes.FILLED,
             Comparison.compareData(s -> net.jackcooper.shapeShifterCurseAddon.item.PotionTestTubes.subtypeData(s.getItemStack())));
@@ -37,7 +37,7 @@ public final class SSCA_EMIPlugin implements EmiPlugin {
         for (var recipe : SscViewerRecipes.processes()) registry.addRecipe(new ProcessingRecipe(recipe));
         int index = 0;
         for (var info : SscViewerRecipes.information()) registry.addRecipe(new EmiInfoRecipe(
-            info.stacks().stream().map(stack -> (EmiIngredient) EmiStack.of(stack)).toList(), List.of(info.description()), new Identifier("ssc_addon", "info/" + index++)));
+            info.stacks().stream().map(stack -> (EmiIngredient) EmiStack.of(stack)).toList(), List.of(info.description()), Identifier.of("ssc_addon", "info/" + index++)));
         registry.addRecipeHandler(ScreenHandlerType.CRAFTING, new CraftingHandler<>(false));
         // EMI 1.1 uses the null type key for vanilla's player menu (verified against the bundled API).
         registry.addRecipeHandler(null, new CraftingHandler<PlayerScreenHandler>(true));

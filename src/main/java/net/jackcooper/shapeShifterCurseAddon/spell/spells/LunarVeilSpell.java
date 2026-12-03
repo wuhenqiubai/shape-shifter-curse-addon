@@ -38,7 +38,7 @@ public class LunarVeilSpell extends Spell {
 	private static final BalanceReader BAL = new BalanceReader("spells.lunar_veil");
 
 	public LunarVeilSpell() {
-		super(new Identifier("ssc_addon", "lunar_veil"), SpellRarity.GREEN);
+		super(Identifier.of("ssc_addon", "lunar_veil"), SpellRarity.GREEN);
 	}
 
 	@Override

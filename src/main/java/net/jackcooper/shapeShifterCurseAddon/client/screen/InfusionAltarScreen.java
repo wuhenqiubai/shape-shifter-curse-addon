@@ -61,7 +61,7 @@ public class InfusionAltarScreen extends HandledScreen<InfusionAltarScreenHandle
 	}
 
 	private static Identifier texture(String path) {
-		return new Identifier("ssc_addon", "textures/" + path + ".png");
+		return Identifier.of("ssc_addon", "textures/" + path + ".png");
 	}
 
 	private static Text label(String key, Object... args) {

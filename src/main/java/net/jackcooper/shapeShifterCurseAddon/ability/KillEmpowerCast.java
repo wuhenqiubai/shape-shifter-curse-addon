@@ -57,7 +57,7 @@ public final class KillEmpowerCast {
 		if (redForm) base = amulet ? 9.0f : 5.0f; else base = amulet ? 8.0f : 4.0f;	// Red 环基伤 5→9；SP 环基伤 4→8（护符 +4）
 		final double ringRadius = amulet ? 3.6 : 6.0;
 		Box box = player.getBoundingBox().expand(ringRadius);
-		RegistryKey<DamageType> genericKey = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, new Identifier("minecraft", "generic"));
+		RegistryKey<DamageType> genericKey = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.of("minecraft", "generic"));
 		world.getEntitiesByClass(LivingEntity.class, box, e -> e != player && e.isAlive() && !e.isSpectator()).forEach(e -> {
 			if (WhitelistUtils.isProtected(player, e)) return;
 			if (player.squaredDistanceTo(e) > ringRadius * ringRadius) return;
@@ -83,11 +83,11 @@ public final class KillEmpowerCast {
 				|| PowerUtils.getClientResourceValue(player, amuletToggleId) == 1;
 	}
 
-	/** 火环 toggle 资源 id 常量（红/SP × 普通/护符，避免 HUD 每帧 new Identifier）。 */
-	private static final Identifier TOGGLE_SP = new Identifier("ssc_addon", "form_familiar_fox_sp_blue_fire_ring_toggle_state");
-	private static final Identifier TOGGLE_RED = new Identifier("ssc_addon", "form_familiar_fox_red_blue_fire_ring_toggle_state");
-	private static final Identifier AMULET_TOGGLE_SP = new Identifier("ssc_addon", "form_familiar_fox_sp_blue_fire_ring_amulet_toggle_state");
-	private static final Identifier AMULET_TOGGLE_RED = new Identifier("ssc_addon", "form_familiar_fox_red_blue_fire_ring_amulet_toggle_state");
+	/** 火环 toggle 资源 id 常量（红/SP × 普通/护符，避免 HUD 每帧 Identifier.of）。 */
+	private static final Identifier TOGGLE_SP = Identifier.of("ssc_addon", "form_familiar_fox_sp_blue_fire_ring_toggle_state");
+	private static final Identifier TOGGLE_RED = Identifier.of("ssc_addon", "form_familiar_fox_red_blue_fire_ring_toggle_state");
+	private static final Identifier AMULET_TOGGLE_SP = Identifier.of("ssc_addon", "form_familiar_fox_sp_blue_fire_ring_amulet_toggle_state");
+	private static final Identifier AMULET_TOGGLE_RED = Identifier.of("ssc_addon", "form_familiar_fox_red_blue_fire_ring_amulet_toggle_state");
 
 	/** 客户端按主技能键（赋能态）。返回 true 表示已处理。 */
 	public static boolean tryCastRing(ServerPlayerEntity player) {
@@ -111,9 +111,9 @@ public final class KillEmpowerCast {
 		if (normalRingOn) {
 			player.removeStatusEffect(SscAddon.BLUE_FIRE_RING);
 			String ringPrefix = (redForm ? "form_familiar_fox_red" : "form_familiar_fox_sp") + "_blue_fire_ring";
-			boolean amuletRingOn = PowerUtils.getResourceValue(player, new Identifier("ssc_addon", ringPrefix + "_amulet_toggle_state")) == 1;
+			boolean amuletRingOn = PowerUtils.getResourceValue(player, Identifier.of("ssc_addon", ringPrefix + "_amulet_toggle_state")) == 1;
 			String ringPower = ringPrefix + (amuletRingOn ? "_amulet" : "");
-			PowerUtils.setResourceValueAndSync(player, new Identifier("ssc_addon", ringPower + "_toggle_state"), 0);
+			PowerUtils.setResourceValueAndSync(player, Identifier.of("ssc_addon", ringPower + "_toggle_state"), 0);
 			// 关哪套环就按该火环 JSON 的 cooldown 起算
 			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.completed(player, "ssc_addon:" + ringPower + "_key_activation");
 			AddonSoundRange.play(world, null, player.getX(), player.getY(), player.getZ(),
@@ -167,7 +167,7 @@ public final class KillEmpowerCast {
 		// 免费释放：不扣 mana、不检查 CD/mana 条件；原 CD 若在走不受影响（不重置）
 		Vec3d eye = player.getEyePos();
 		Vec3d look = player.getRotationVec(1.0f);
-		RegistryKey<DamageType> magicKey = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, new Identifier("minecraft", "magic"));
+		RegistryKey<DamageType> magicKey = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.of("minecraft", "magic"));
 		Box box = player.getBoundingBox().expand(breathDist).stretch(look.multiply(breathDist));
 		world.getEntitiesByClass(LivingEntity.class, box, t -> t != player && t.isAlive() && !t.isSpectator()).forEach(t -> {
 			if (WhitelistUtils.isProtected(player, t)) return;

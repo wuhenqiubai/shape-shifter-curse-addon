@@ -16,7 +16,7 @@ import net.onixary.shapeShifterCurseFabric.render.tech.EntityOverlayRenderSystem
 public final class FrozenShellRenderer extends EntityOverlayRenderSystem.OverlayData {
     // Vanilla ice already has 190/255 texture alpha; avoid washing its markings out twice.
     public static final float OPACITY = 0.80f;
-    public static final Identifier ICE_TEXTURE = new Identifier("ssc_addon","textures/entity/frozen_ice.png");
+    public static final Identifier ICE_TEXTURE = Identifier.of("ssc_addon","textures/entity/frozen_ice.png");
     private static final Direction[] NORMALS = Direction.values();
     // Same six faces as vanilla cube_all, independent of block-model/resource-pack replacements.
     private static final float[][][] FACES = {

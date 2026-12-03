@@ -36,8 +36,8 @@ import java.util.Map;
 
 public class SpUpgradeItem extends Item {
 
-	public static final RegistryKey<DamageType> CURSED_EROSION = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, new Identifier("ssc_addon", "cursed_erosion"));
-	public static final RegistryKey<DamageType> CURSED_BURST = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, new Identifier("ssc_addon", "cursed_burst"));
+	public static final RegistryKey<DamageType> CURSED_EROSION = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.of("ssc_addon", "cursed_erosion"));
+	public static final RegistryKey<DamageType> CURSED_BURST = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.of("ssc_addon", "cursed_burst"));
 	/**
 	 * Map storing the mapping from Base Form ID to Target SP Form ID
 	 * Key: Current Origin ID (Identifier), Value: Target Origin ID (Identifier)
@@ -74,8 +74,8 @@ public class SpUpgradeItem extends Item {
 	}
 
 	public static void registerUpgrade(String fromNamespace, String fromPath, String toNamespace, String toPath) {
-		UPGRADE_MAP.put(FormIdMigration.canonical(new Identifier(fromNamespace, fromPath)),
-				FormIdMigration.canonical(new Identifier(toNamespace, toPath)));
+		UPGRADE_MAP.put(FormIdMigration.canonical(Identifier.of(fromNamespace, fromPath)),
+				FormIdMigration.canonical(Identifier.of(toNamespace, toPath)));
 	}
 
 	@Override
@@ -127,7 +127,7 @@ public class SpUpgradeItem extends Item {
 					stack.decrement(1);
 				}
 				// 成就：Boom Boom Boom! - 错误使用月髓环导致爆炸
-				AdvancementUtils.grant(player, new Identifier("ssc_addon", "boom_boom_boom"));
+				AdvancementUtils.grant(player, Identifier.of("ssc_addon", "boom_boom_boom"));
 			} else if (isValidForm && isCursedMoon) {
 				// Success: Base Form + Cursed Moon
 
@@ -135,7 +135,7 @@ public class SpUpgradeItem extends Item {
 				IForm formBase = RegPlayerForms.getPlayerForm(targetFormId);
 				boolean temporaryRed = false;
 				if (targetFormId.equals(net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.FAMILIAR_FOX_SP)
-						&& new Identifier("shape-shifter-curse", "familiar_fox_3").equals(getPlayerFormID(player))
+						&& Identifier.of("shape-shifter-curse", "familiar_fox_3").equals(getPlayerFormID(player))
 						&& world.random.nextFloat() < 0.05f) {
 					IForm redForm = RegPlayerForms.getPlayerForm(net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.FAMILIAR_FOX_RED);
 					if (redForm != null) {
@@ -164,7 +164,7 @@ public class SpUpgradeItem extends Item {
 						stack.decrement(1);
 					}
 					// 成就：今晚月色真美 - 首次使用月髓环成功变形
-					AdvancementUtils.grant(player, new Identifier("ssc_addon", "tonight_moon_beautiful"));
+					AdvancementUtils.grant(player, Identifier.of("ssc_addon", "tonight_moon_beautiful"));
 					// 成就（可选）：每种目标形态对应的子成就，未注册时静默跳过
 					Identifier subAdv = MoonMarrowFormAdvancements.get(targetFormId);
 					if (subAdv != null) {

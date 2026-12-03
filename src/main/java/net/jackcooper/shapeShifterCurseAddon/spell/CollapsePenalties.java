@@ -23,7 +23,7 @@ public final class CollapsePenalties {
     private static final UUID SLOW = UUID.fromString("587f5108-6c90-464f-9226-937f876c195b");
     private static final double[] SLOWS = {0, .15, .30, .40, .60, .80};
     private static final RegistryKey<DamageType> DAMAGE = RegistryKey.of(RegistryKeys.DAMAGE_TYPE,
-            new Identifier("ssc_addon", "collapse"));
+            Identifier.of("ssc_addon", "collapse"));
     private static final Map<UUID, State> PLAYERS = new HashMap<>();
     private static final class State {
         final ServerPlayerEntity player;

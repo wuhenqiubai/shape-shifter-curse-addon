@@ -10,7 +10,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 
 public final class DomainSpell extends Spell {
-	public DomainSpell() { super(new Identifier("ssc_addon", "domain"), SpellRarity.RED); }
+	public DomainSpell() { super(Identifier.of("ssc_addon", "domain"), SpellRarity.RED); }
 	@Override
 	protected SpellCastingRules.Profile getCustomCastingProfile(ServerPlayerEntity caster, int level, boolean solo) {
 		return new SpellCastingRules.Profile(DomainRules.chargeTicks(), 0, true);

@@ -40,7 +40,7 @@ public final class FamiliarSkillPower extends FailAwareActiveSelfPower {
 	}
 
 	public static PowerFactory<Power> createFactory() {
-		return new PowerFactory<>(new Identifier("ssc_addon", "familiar_skill"),
+		return new PowerFactory<>(Identifier.of("ssc_addon", "familiar_skill"),
 				FailAwareActiveSelfPower.fields().add("primary", SerializableDataTypes.BOOLEAN, false),
 				data -> {
 					SkillCooldownSpec spec = SkillCooldownSpec.read(data);

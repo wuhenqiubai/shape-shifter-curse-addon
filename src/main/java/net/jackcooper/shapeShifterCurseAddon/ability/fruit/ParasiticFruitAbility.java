@@ -22,10 +22,10 @@ import java.util.function.Consumer;
 
 /** Empty gesture packets; elapsed time, costs and selection are owned by the server. */
 public final class ParasiticFruitAbility {
-    public static final Identifier START = new Identifier("ssc_addon", "fruit_charge_start");
-    public static final Identifier RELEASE = new Identifier("ssc_addon", "fruit_charge_release");
-    public static final Identifier CANCEL = new Identifier("ssc_addon", "fruit_charge_cancel");
-    public static final Identifier CYCLE = new Identifier("ssc_addon", "fruit_cycle");
+    public static final Identifier START = Identifier.of("ssc_addon", "fruit_charge_start");
+    public static final Identifier RELEASE = Identifier.of("ssc_addon", "fruit_charge_release");
+    public static final Identifier CANCEL = Identifier.of("ssc_addon", "fruit_charge_cancel");
+    public static final Identifier CYCLE = Identifier.of("ssc_addon", "fruit_cycle");
     public static final String SKILL_ID = "ssc_addon:form_bat_parasitic_fruit_parasitic_seed";
     private record Charge(ServerPlayerEntity player, ServerWorld world, long start) { }
     private static final Map<UUID, Charge> CHARGES = new HashMap<>();

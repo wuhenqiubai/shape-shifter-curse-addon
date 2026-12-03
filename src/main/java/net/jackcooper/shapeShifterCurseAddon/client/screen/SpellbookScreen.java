@@ -18,9 +18,9 @@ import net.minecraft.util.Language;
  */
 public class SpellbookScreen extends HandledScreen<SpellbookScreenHandler> {
 
-	private static final Identifier TEXTURE = new Identifier("ssc_addon", "textures/gui/moon_dust_spellbook.png");
-	private static final Identifier PLAYER_INFORMATION = new Identifier("ssc_addon", "textures/gui/spellbook_player_information.png");
-	private static final Identifier SLOT_CELL = new Identifier("ssc_addon", "textures/gui/spellbook_slot.png");
+	private static final Identifier TEXTURE = Identifier.of("ssc_addon", "textures/gui/moon_dust_spellbook.png");
+	private static final Identifier PLAYER_INFORMATION = Identifier.of("ssc_addon", "textures/gui/spellbook_player_information.png");
+	private static final Identifier SLOT_CELL = Identifier.of("ssc_addon", "textures/gui/spellbook_slot.png");
 	private static final int BOOK_WIDTH=176, SIDE_X=182, SIDE_WIDTH=136;
 
 	private final Text contents;

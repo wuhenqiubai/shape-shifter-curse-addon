@@ -62,7 +62,7 @@ public class ExplosionSpell extends Spell {
     }
 
 	public ExplosionSpell() {
-		super(new Identifier("ssc_addon", "explosion"), SpellRarity.RED);
+		super(Identifier.of("ssc_addon", "explosion"), SpellRarity.RED);
 	}
 
 	/** 按住选点，最远 128 格；该阶段不创建施法会话。 */

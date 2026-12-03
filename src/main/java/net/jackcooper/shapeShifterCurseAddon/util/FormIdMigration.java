@@ -55,9 +55,9 @@ public final class FormIdMigration {
                 FormIdentifiers.OCELOT_NOVA, FormIdentifiers.ANUBIS_WOLF_SP, FormIdentifiers.GOLDEN_SANDSTORM_SP,
                 FormIdentifiers.BAT_DESMODUS, FormIdentifiers.BAT_PARASITIC_FRUIT, FormIdentifiers.SPIDER_MOON_WEAVER,
                 FormIdentifiers.SPIDER_SALTICIDAE)) {
-            saved.put(new Identifier("my_addon", id.getPath()), id);
+            saved.put(Identifier.of("my_addon", id.getPath()), id);
         }
-        aliases.forEach((oldId, newId) -> saved.put(new Identifier("my_addon", oldId.getPath()), newId));
+        aliases.forEach((oldId, newId) -> saved.put(Identifier.of("my_addon", oldId.getPath()), newId));
         SAVED_ALIASES = Collections.unmodifiableMap(saved);
         saved.forEach((oldId, newId) -> strings.put(oldId.toString(), newId.toString()));
         LEGACY = Map.copyOf(legacy);
@@ -68,7 +68,7 @@ public final class FormIdMigration {
     private FormIdMigration() { }
 
     private static void alias(Map<Identifier, Identifier> aliases, String oldPath, String newPath) {
-        aliases.put(new Identifier("ssc_addon", oldPath), new Identifier("ssc_addon", newPath));
+        aliases.put(Identifier.of("ssc_addon", oldPath), Identifier.of("ssc_addon", newPath));
     }
 
     public static Map<Identifier, Identifier> aliases() {
@@ -102,8 +102,8 @@ public final class FormIdMigration {
     /** SSCA-owned forms keep their existing Origin even when their display/registry ID changes. */
     public static Pair<Identifier, Identifier> originLayer(Identifier formId) {
         Identifier resource = legacy(formId);
-        return new Pair<>(new Identifier("origins", "origin"),
-                new Identifier(resource.getNamespace(), "form_" + resource.getPath()));
+        return new Pair<>(Identifier.of("origins", "origin"),
+                Identifier.of(resource.getNamespace(), "form_" + resource.getPath()));
     }
 
     /** Copy on change: callers may also retain the original save or packet for another consumer. */

@@ -74,7 +74,7 @@ public final class AddonSoundRange {
     public static SoundEvent extend(SoundEvent event, float callVolume) {
         if (isExtended(event, callVolume)) return event;
         Identifier id = event.getId();
-        Identifier marker = new Identifier("ssc_addon", PREFIX + id.getNamespace() + "/" + id.getPath());
+        Identifier marker = Identifier.of("ssc_addon", PREFIX + id.getNamespace() + "/" + id.getPath());
         return SoundEvent.of(marker, (float) SoundRangeRules.distance(event.getDistanceToTravel(callVolume)));
     }
 

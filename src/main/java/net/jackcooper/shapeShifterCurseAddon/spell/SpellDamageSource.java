@@ -34,7 +34,7 @@ public final class SpellDamageSource {
 
 	/** 法术伤害类型 key（data/ssc_addon/damage_type/spell_damage.json）。 */
 	public static final RegistryKey<DamageType> SPELL_DAMAGE =
-			RegistryKey.of(RegistryKeys.DAMAGE_TYPE, new Identifier("ssc_addon", "spell_damage"));
+			RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.of("ssc_addon", "spell_damage"));
 
 	private SpellDamageSource() {
 	}

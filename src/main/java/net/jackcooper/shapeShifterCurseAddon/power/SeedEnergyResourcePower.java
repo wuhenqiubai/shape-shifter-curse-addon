@@ -16,7 +16,7 @@ import net.minecraft.util.math.MathHelper;
 /** The ten pips on the fruit bat's seed bar are its fixed capacity. */
 public final class SeedEnergyResourcePower extends ResourcePower {
     public static final int CAPACITY = 10;
-    private static final Identifier FACTORY_ID = new Identifier("ssc_addon", "seed_energy_resource");
+    private static final Identifier FACTORY_ID = Identifier.of("ssc_addon", "seed_energy_resource");
 
     private SeedEnergyResourcePower(PowerType<?> type, LivingEntity owner, SerializableData.Instance data) {
         super(type, owner, data.get("hud_render"), data.getInt("start_value"),

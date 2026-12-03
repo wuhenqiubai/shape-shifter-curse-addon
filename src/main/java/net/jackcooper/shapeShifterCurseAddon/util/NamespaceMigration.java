@@ -23,7 +23,7 @@ public final class NamespaceMigration {
         if (!saved.startsWith("my_addon:") && !saved.startsWith("ssca_neomagic:")) return saved;
         Identifier original = Identifier.tryParse(saved);
         if (original == null || registered.test(original)) return saved;
-        Identifier target = new Identifier("ssc_addon", original.getPath());
+        Identifier target = Identifier.of("ssc_addon", original.getPath());
         return registered.test(target) ? target.toString() : saved;
     }
 
@@ -32,7 +32,7 @@ public final class NamespaceMigration {
     }
 
     private static String sourceId(String saved) {
-        if (saved.equals("my_addon:snow_fox_talents") && !OriginRegistry.contains(new Identifier(saved))) {
+        if (saved.equals("my_addon:snow_fox_talents") && !OriginRegistry.contains(Identifier.of(saved))) {
             return "ssc_addon:snow_fox_talents";
         }
         return registeredId(saved, OriginRegistry::contains);

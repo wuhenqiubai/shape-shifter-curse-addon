@@ -32,10 +32,10 @@ import java.util.List;
 public class FrostSpineCollarItem extends AccessoryItem {
 
 	/** 雪屋（igloo 楼上chest）战利品表 id。 */
-	private static final Identifier IGLOO_LOOT = new Identifier("minecraft", "chests/igloo_chest");
+	private static final Identifier IGLOO_LOOT = Identifier.of("minecraft", "chests/igloo_chest");
 
 	/** 地牢（怪物房间）战利品表 id。 */
-	private static final Identifier DUNGEON_LOOT = new Identifier("minecraft", "chests/simple_dungeon");
+	private static final Identifier DUNGEON_LOOT = Identifier.of("minecraft", "chests/simple_dungeon");
 
 	/** 凝聚间隔倍率（×1.75）：1.2s → 2.1s。 */
 	public static final float CHARGE_INTERVAL_MULTIPLIER = 1.75f;

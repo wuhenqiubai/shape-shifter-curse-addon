@@ -18,7 +18,7 @@ import java.util.Map;
 
 /** Client-only illustrated lessons. Each entry teaches exactly one named mechanic. */
 public final class FormTutorialLessons {
-    private static final Identifier DATA = new Identifier("ssc_addon", "tutorial/form_lessons.json");
+    private static final Identifier DATA = Identifier.of("ssc_addon", "tutorial/form_lessons.json");
     private static volatile Map<Identifier, List<Lesson>> forms = Map.of();
 
     public enum Kind { ACTIVE, PASSIVE, TRAIT }
@@ -36,7 +36,7 @@ public final class FormTutorialLessons {
 
     public static void register() {
         ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
-            @Override public Identifier getFabricId() { return new Identifier("ssc_addon", "form_lessons"); }
+            @Override public Identifier getFabricId() { return Identifier.of("ssc_addon", "form_lessons"); }
             @Override public void reload(ResourceManager manager) { load(manager); }
         });
     }
@@ -53,7 +53,7 @@ public final class FormTutorialLessons {
             Map<String, Lesson> lessons = new LinkedHashMap<>();
             for (var entry : root.getAsJsonObject("lessons").entrySet()) {
                 var data = entry.getValue().getAsJsonObject();
-                Identifier icon = new Identifier(data.get("icon").getAsString());
+                Identifier icon = Identifier.of(data.get("icon").getAsString());
                 if (manager.getResource(icon).isEmpty()) throw new IllegalArgumentException("Missing tutorial illustration: " + icon);
                 lessons.put(entry.getKey(), new Lesson(entry.getKey(), Kind.valueOf(data.get("kind").getAsString()), icon,
                         Diagram.valueOf(data.get("diagram").getAsString()),
@@ -63,7 +63,7 @@ public final class FormTutorialLessons {
             }
             Map<Identifier, List<Lesson>> next = new LinkedHashMap<>();
             for (var entry : root.getAsJsonObject("forms").entrySet()) {
-                Identifier id = new Identifier(entry.getKey());
+                Identifier id = Identifier.of(entry.getKey());
                 if (!FormTutorialCatalog.supports(id)) throw new IllegalArgumentException("Unsupported lesson form: " + id);
                 List<Lesson> pages = new ArrayList<>();
                 for (var value : entry.getValue().getAsJsonArray()) {

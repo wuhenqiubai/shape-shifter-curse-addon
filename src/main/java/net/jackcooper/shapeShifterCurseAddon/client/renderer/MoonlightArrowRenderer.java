@@ -56,7 +56,7 @@ public class MoonlightArrowRenderer extends EntityRenderer<SpellMoonlightArrowEn
 
 	@Override
 	public Identifier getTexture(SpellMoonlightArrowEntity entity) {
-		return new Identifier("minecraft", "textures/item/spectral_arrow.png");
+		return Identifier.of("minecraft", "textures/item/spectral_arrow.png");
 	}
 }
 

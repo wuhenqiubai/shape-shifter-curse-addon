@@ -5,9 +5,9 @@ import net.minecraft.util.Identifier;
 
 /** The research table's actual PNG skin; preserve pixel borders when resizing the tutorial. */
 final class FormTutorialTextures {
-    private static final Identifier WINDOW = new Identifier("ssc_addon", "textures/gui/spell_research_background.png");
-    private static final Identifier INSET = new Identifier("ssc_addon", "textures/gui/magic_slot_panel.png");
-    private static final Identifier THUMB = new Identifier("ssc_addon", "textures/gui/scroll_thumb.png");
+    private static final Identifier WINDOW = Identifier.of("ssc_addon", "textures/gui/spell_research_background.png");
+    private static final Identifier INSET = Identifier.of("ssc_addon", "textures/gui/magic_slot_panel.png");
+    private static final Identifier THUMB = Identifier.of("ssc_addon", "textures/gui/scroll_thumb.png");
 
     private FormTutorialTextures() {}
 

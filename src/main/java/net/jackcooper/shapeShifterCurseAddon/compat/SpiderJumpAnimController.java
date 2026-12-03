@@ -1,6 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.compat;
 
-import dev.kosmx.playerAnim.core.data.KeyframeAnimation;
+import com.zigythebird.playeranimcore.animation.Animation;
 import net.minecraft.entity.player.PlayerEntity;
 import net.onixary.shapeShifterCurseFabric.player_animation.AnimationHolder;
 import net.onixary.shapeShifterCurseFabric.player_animation.v3.AbstractAnimStateController;
@@ -57,10 +57,9 @@ public final class SpiderJumpAnimController extends AbstractAnimStateController 
     }
 
     private static AnimationHolder holdFinalPose(AnimationHolder original) {
-        KeyframeAnimation.AnimationBuilder builder = original.getAnimation().mutableCopy();
-        builder.isLooped = true;
-        builder.returnTick = builder.endTick;
-        builder.stopTick = builder.endTick + 1;
-        return new AnimationHolder(builder.build(), true, original.getSpeed(), original.getFade());
+        Animation base = original.getAnimation();
+        Animation held = new Animation(base.data(), base.length(), Animation.LoopType.HOLD_ON_LAST_FRAME,
+                base.boneAnimations(), base.keyFrames(), base.bones(), base.parents());
+        return new AnimationHolder(held, true, original.getSpeed(), original.getFade());
     }
 }

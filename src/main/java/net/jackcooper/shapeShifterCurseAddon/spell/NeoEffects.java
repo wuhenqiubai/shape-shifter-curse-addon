@@ -105,7 +105,7 @@ public final class NeoEffects {
         String controls=b.controls().isEmpty()?"direct":String.join("_",b.controls().stream().map(c->c.name().toLowerCase(Locale.ROOT)).toList());
         String identity="blueprint/"+b.core().name().toLowerCase(Locale.ROOT)+"/"+b.carrier().name().toLowerCase(Locale.ROOT)
                 +"/"+controls+"/"+b.output().name().toLowerCase(Locale.ROOT);
-        return new net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext(new Identifier("ssc_addon",identity),
+        return new net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext(Identifier.of("ssc_addon",identity),
                 NeoLegacyCasting.element(b.output()).id,b.band()+1,0,p.getUuid(),UUID.fromString(a.record.id));
     }
     private static <T> T healingBatch(NeoRuntime.Active active,java.util.function.Supplier<T> action) {

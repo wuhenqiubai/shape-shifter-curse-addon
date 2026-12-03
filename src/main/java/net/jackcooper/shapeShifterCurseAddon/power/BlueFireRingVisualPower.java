@@ -65,7 +65,7 @@ public final class BlueFireRingVisualPower extends Power {
     }
 
     public static PowerFactory<BlueFireRingVisualPower> createFactory() {
-        return new PowerFactory<BlueFireRingVisualPower>(new Identifier("ssc_addon", "blue_fire_ring_visual"),
+        return new PowerFactory<BlueFireRingVisualPower>(Identifier.of("ssc_addon", "blue_fire_ring_visual"),
                 new SerializableData().add("radius", SerializableDataTypes.DOUBLE, 6.0)
                         .add("flame_layer", SerializableDataTypes.BOOLEAN, false)
                         .add("layer", SerializableDataTypes.INT, 0),

@@ -47,7 +47,7 @@ public class VoidErosionSpell extends Spell {
     private static int negativeDuration() { return RuneCastContext.current().duration(BAL.i("duration_ticks", DURATION_TICKS),RuneModifiers.Stat.NEGATIVE); }
 
 	public VoidErosionSpell() {
-		super(new Identifier("ssc_addon", "void_erosion"), SpellRarity.GREEN);
+		super(Identifier.of("ssc_addon", "void_erosion"), SpellRarity.GREEN);
 	}
 
 	@Override

@@ -82,7 +82,7 @@ public final class ConditionalManaAttributePower extends Power {
     }
 
     public static PowerFactory<Power> createFactory() {
-        return new PowerFactory<Power>(new Identifier("ssc_addon", "conditional_mana_attribute"),
+        return new PowerFactory<Power>(Identifier.of("ssc_addon", "conditional_mana_attribute"),
                 new SerializableData()
                         .add("modifierID", SerializableDataTypes.IDENTIFIER)
                         .add("max_mana_modifier", ManaUtils.SDT_ManaModifier, null)

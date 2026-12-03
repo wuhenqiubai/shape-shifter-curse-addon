@@ -26,8 +26,8 @@ import java.util.Set;
 import java.util.UUID;
 
 public final class DomainManager {
-	public static final Identifier STATE = new Identifier("ssc_addon", "domain_state");
-	public static final Identifier SOUND = new Identifier("ssc_addon", "domain_sound");
+	public static final Identifier STATE = Identifier.of("ssc_addon", "domain_state");
+	public static final Identifier SOUND = Identifier.of("ssc_addon", "domain_sound");
 	private static final Map<UUID, Field> FIELDS = new LinkedHashMap<>();
 	// The live field (including its moving center) stays in FIELDS. Keep the same owner order per world.
 	private static final Map<ServerWorld, Set<UUID>> OWNERS_BY_WORLD = new IdentityHashMap<>();
@@ -178,7 +178,7 @@ public final class DomainManager {
         UUID cast = origin == null ? UUID.randomUUID() : origin.castUUID();
         int level = origin == null ? 1 : origin.level();
         var initial = new net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext(
-                new Identifier("ssc_addon", "domain"), "space", level,
+                Identifier.of("ssc_addon", "domain"), "space", level,
                 net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyRules.domainInitial(), player.getUuid(), cast);
         var pulse = new net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext(
                 initial.spellId(), initial.element(), initial.level(),

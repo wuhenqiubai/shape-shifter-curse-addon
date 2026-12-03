@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 @Mixin(TargetPredicate.class)
 public class SscAddonTargetPredicateMixin {
 
-	// 缓存 Identifier，避免 AI 索敌高频路径每次 new Identifier 分配。
+	// 缓存 Identifier，避免 AI 索敌高频路径每次 Identifier.of 分配。
 	private static final Identifier SSCA_FOX_SP_VISIBILITY = net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.FAMILIAR_FOX_VISIBILITY;
 
 	@ModifyVariable(method = "test", at = @At("STORE"), ordinal = 0)

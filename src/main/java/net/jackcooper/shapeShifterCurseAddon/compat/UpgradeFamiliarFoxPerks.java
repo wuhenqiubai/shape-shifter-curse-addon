@@ -20,7 +20,7 @@ public final class UpgradeFamiliarFoxPerks {
     public static final Identifier SIPHON_2 = mapped("familiar_fox_siphon_2");
     public static final Identifier FIELD_1 = mapped("familiar_fox_permeable_field_1");
     public static final Identifier FIELD_2 = mapped("familiar_fox_permeable_field_2");
-    public static final Identifier BASE_EFFECT_IMMUNITY = new Identifier("ssc_addon", "form_upgrade_familiar_fox_buff_immunity_effect_immunity");
+    public static final Identifier BASE_EFFECT_IMMUNITY = Identifier.of("ssc_addon", "form_upgrade_familiar_fox_buff_immunity_effect_immunity");
 
     private UpgradeFamiliarFoxPerks() { }
 
@@ -42,7 +42,7 @@ public final class UpgradeFamiliarFoxPerks {
         }
         // 容量两级共用 modifier ID，必须先移除低级再添加高级。
         for (Identifier removed : perk.powerRemove) {
-            if (removed.equals(new Identifier("shape-shifter-curse", "form_familiar_fox_3_no_buff_effect"))) continue;
+            if (removed.equals(Identifier.of("shape-shifter-curse", "form_familiar_fox_3_no_buff_effect"))) continue;
             FormUtils.removePower(player, effectivePower(removed), source);
         }
         for (Identifier added : perk.powerAdd) FormUtils.applyPower(player, effectivePower(added), source);
@@ -67,7 +67,7 @@ public final class UpgradeFamiliarFoxPerks {
     }
 
     public static Identifier mapped(String nativePerkPath) {
-        return new Identifier("ssc_addon", "perk_upgrade_" + nativePerkPath);
+        return Identifier.of("ssc_addon", "perk_upgrade_" + nativePerkPath);
     }
 
     private static Identifier effectivePower(Identifier nativePower) {

@@ -86,7 +86,7 @@ public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.
     }
 
     public static PowerFactory<Power> createFactory() {
-        return new PowerFactory<>(new Identifier("ssc_addon", "parasitic_fruit_seed"),
+        return new PowerFactory<>(Identifier.of("ssc_addon", "parasitic_fruit_seed"),
                 net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec.addFields(new SerializableData()
                         .add("duration", SerializableDataTypes.INT, DEFAULT_LIFE_TICKS)
                         .add("hud_render", ApoliDataTypes.HUD_RENDER, HudRender.DONT_RENDER)

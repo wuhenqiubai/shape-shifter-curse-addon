@@ -18,7 +18,7 @@ public final class FalseWitchcraftSpell extends Spell {
     private static final int TICKS_PER_SHARE = 10 * 20;
 
     public FalseWitchcraftSpell() {
-        super(new Identifier("ssc_addon", "false_witchcraft"), SpellRarity.WHITE);
+        super(Identifier.of("ssc_addon", "false_witchcraft"), SpellRarity.WHITE);
     }
 
     private Map<Spell, Long> remainingCooldowns(ServerPlayerEntity caster, ItemStack book) {

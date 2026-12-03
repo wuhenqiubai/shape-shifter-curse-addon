@@ -12,8 +12,8 @@ import net.minecraft.util.Identifier;
 
 public final class BoughWeapons {
     public static final float DAMAGE_FACTOR = 0.65f;
-    private static final Identifier FERAL_WEAPONS = new Identifier("ssc_addon", "bough_feral_weapons");
-    private static final TagKey<Item> WEAPONS = TagKey.of(RegistryKeys.ITEM, new Identifier("ssc_addon", "bough_weapons"));
+    private static final Identifier FERAL_WEAPONS = Identifier.of("ssc_addon", "bough_feral_weapons");
+    private static final TagKey<Item> WEAPONS = TagKey.of(RegistryKeys.ITEM, Identifier.of("ssc_addon", "bough_weapons"));
     // Only projectiles spawned by the weapon's actual use/release belong to this attack.
     private static final ThreadLocal<PlayerEntity> SHOOTER = new ThreadLocal<>();
     private BoughWeapons() {}

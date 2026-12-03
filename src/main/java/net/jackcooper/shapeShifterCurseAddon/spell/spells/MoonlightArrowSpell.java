@@ -29,7 +29,7 @@ public class MoonlightArrowSpell extends Spell {
     }
 
 	public MoonlightArrowSpell() {
-		super(new Identifier("ssc_addon", "moonlight_arrow"), SpellRarity.GREEN);
+		super(Identifier.of("ssc_addon", "moonlight_arrow"), SpellRarity.GREEN);
 	}
 
 	@Override

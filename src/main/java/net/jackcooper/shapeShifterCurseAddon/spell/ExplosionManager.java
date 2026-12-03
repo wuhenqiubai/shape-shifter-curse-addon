@@ -24,7 +24,7 @@ import java.util.UUID;
  * Clients receive elapsed ticks every 10 ticks and generate visuals/audio locally;
  * damage, ignition and knockback are settled only on the server. */
 public final class ExplosionManager {
-	public static final Identifier START = new Identifier("ssc_addon", "explosion_start");
+	public static final Identifier START = Identifier.of("ssc_addon", "explosion_start");
 	private static final Map<UUID, Sequence> SEQUENCES = new LinkedHashMap<>();
     private static final net.jackcooper.shapeShifterCurseAddon.network.SnapshotAudience AUDIENCE =
             new net.jackcooper.shapeShifterCurseAddon.network.SnapshotAudience();

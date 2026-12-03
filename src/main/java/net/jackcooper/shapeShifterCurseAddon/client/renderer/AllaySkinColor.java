@@ -33,7 +33,7 @@ public final class AllaySkinColor {
 
     public static void init() {
         ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
-            @Override public Identifier getFabricId() { return new Identifier("ssc_addon", "allay_skin_color"); }
+            @Override public Identifier getFabricId() { return Identifier.of("ssc_addon", "allay_skin_color"); }
             @Override public void reload(ResourceManager manager) { clear(); }
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> clear());

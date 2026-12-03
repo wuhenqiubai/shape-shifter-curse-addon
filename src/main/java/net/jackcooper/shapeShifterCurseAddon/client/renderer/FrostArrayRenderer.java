@@ -31,7 +31,7 @@ import org.joml.Matrix4f;
 @Environment(EnvType.CLIENT)
 public class FrostArrayRenderer extends EntityRenderer<FrostArrayEntity> {
 
-	private static final Identifier TEXTURE = new Identifier("minecraft", "textures/misc/white.png");
+	private static final Identifier TEXTURE = Identifier.of("minecraft", "textures/misc/white.png");
 
 	// 青蓝主基调
 	private static final float[] ICE_CYAN  = {0.45f, 0.85f, 1.00f, 0.85f};

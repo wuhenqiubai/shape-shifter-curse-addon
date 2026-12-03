@@ -27,7 +27,7 @@ import java.util.UUID;
 /** Client presentation only. Danger is individualized by the server, never inferred from local whitelist settings. */
 @Environment(EnvType.CLIENT)
 public final class DeathFinaleClient {
-    private static final Identifier FROST = new Identifier("minecraft", "textures/misc/powder_snow_outline.png");
+    private static final Identifier FROST = Identifier.of("minecraft", "textures/misc/powder_snow_outline.png");
     private static final Map<UUID, View> VIEWS = new HashMap<>();
     private static ClientWorld world;
     private record View(UUID owner, Vec3d center, double radius, int duration, int elapsed,

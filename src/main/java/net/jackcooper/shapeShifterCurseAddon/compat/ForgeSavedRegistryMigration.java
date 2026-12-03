@@ -38,7 +38,7 @@ public final class ForgeSavedRegistryMigration {
 
     private static Identifier sound(Identifier id) {
         return "my_addon".equals(id.getNamespace()) && SOUNDS.contains(id.getPath())
-                ? new Identifier("ssc_addon", id.getPath()) : id;
+                ? Identifier.of("ssc_addon", id.getPath()) : id;
     }
 
     private static String canonical(String key, UnaryOperator<Identifier> rename) {

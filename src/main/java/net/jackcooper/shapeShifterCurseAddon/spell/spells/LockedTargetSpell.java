@@ -19,12 +19,12 @@ import net.minecraft.util.math.Vec3d;
 
 /** A single living target selected on release. The server authorizes the private aim preview and the cast independently. */
 public abstract class LockedTargetSpell extends Spell {
-    public static final Identifier AIM_CHECK = new Identifier("ssc_addon", "wrath_aim_check");
+    public static final Identifier AIM_CHECK = Identifier.of("ssc_addon", "wrath_aim_check");
     private static final double RANGE = 24;
     private final WeakHashMap<ServerPlayerEntity, UUID> locks = new WeakHashMap<>();
 
     protected LockedTargetSpell(String path) {
-        super(new Identifier("ssc_addon", path), SpellRarity.WHITE);
+        super(Identifier.of("ssc_addon", path), SpellRarity.WHITE);
     }
 
     @Override public boolean requiresTargetBeforeChannel() { return true; }
@@ -35,7 +35,7 @@ public abstract class LockedTargetSpell extends Spell {
         ServerPlayNetworking.registerGlobalReceiver(AIM_CHECK, (server, player, handler, buf, sender) -> {
             int id = buf.readVarInt();
             int sequence = buf.readVarInt();
-            Identifier spellId = buf.isReadable() ? buf.readIdentifier() : new Identifier("ssc_addon", "wrath_mark");
+            Identifier spellId = buf.isReadable() ? buf.readIdentifier() : Identifier.of("ssc_addon", "wrath_mark");
             server.execute(() -> {
                 var entity = player.getWorld().getEntityById(id);
                 boolean allowed = SpellRegistry.get(spellId) instanceof LockedTargetSpell spell

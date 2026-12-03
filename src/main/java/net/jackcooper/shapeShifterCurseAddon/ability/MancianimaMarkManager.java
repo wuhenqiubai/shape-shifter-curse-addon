@@ -66,7 +66,7 @@ public final class MancianimaMarkManager {
 	}
 
 	/** S2C 包：将本地玩家持有的标记同步到客户端，用于 entity_glow */
-	public static final Identifier PACKET_MARK_SYNC = new Identifier("ssc_addon", "mancianima_mark_sync");
+	public static final Identifier PACKET_MARK_SYNC = Identifier.of("ssc_addon", "mancianima_mark_sync");
 
 	public static final class Mark {
 		public final UUID targetUuid;
@@ -104,7 +104,7 @@ public final class MancianimaMarkManager {
 	public static final double UPGRADE_FOX_MANA_REGEN_AMOUNT = 1.0;
 	/** 进化使魔 mana 回复暂停计时器资源 id（常量复用，避免每 tick 现场构造 Identifier） */
 	private static final Identifier UPGRADE_FOX_MANA_REGEN_PAUSE_TIMER =
-			new Identifier("ssc_addon", "form_upgrade_familiar_fox_mana_regen_pause_pause_timer");
+			Identifier.of("ssc_addon", "form_upgrade_familiar_fox_mana_regen_pause_pause_timer");
 
 	// 阶段 5：运行时快照读取（abilities.mancianima_mark；快照未初始化回退默认常量）
 	private static final BalanceReader BAL = new BalanceReader("abilities.mancianima_mark");
@@ -366,7 +366,7 @@ public final class MancianimaMarkManager {
 				// 与 mana 条、JSON power 使用同一生效资格。
 				if (!net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents.isActive(sp, net.jackcooper.shapeShifterCurseAddon.evolution.FamiliarFoxTree.NODE_MANA)) continue;
 				// 消耗 mana 后 5s 内暂停自动回复（regen_pause_timer 资源 > 0 表示在暂停窗口）
-				// 性能：常量复用（原每 tick 每进化使魔现场 new Identifier，构造含正则校验）
+				// 性能：常量复用（原每 tick 每进化使魔现场 Identifier.of，构造含正则校验）
 				int pauseTimer = PowerUtils.getResourceValue(sp, UPGRADE_FOX_MANA_REGEN_PAUSE_TIMER);
 				if (pauseTimer > 0) continue;
 				double curMana = net.onixary.shapeShifterCurseFabric.mana.ManaUtils.getPlayerMana(sp);

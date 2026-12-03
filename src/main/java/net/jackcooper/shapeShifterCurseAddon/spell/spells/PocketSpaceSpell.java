@@ -10,7 +10,7 @@ import net.minecraft.util.Identifier;
 
 public final class PocketSpaceSpell extends Spell {
 	public PocketSpaceSpell() {
-		super(new Identifier("ssc_addon", "pocket_space"), SpellRarity.WHITE);
+		super(Identifier.of("ssc_addon", "pocket_space"), SpellRarity.WHITE);
 	}
 
 	@Override

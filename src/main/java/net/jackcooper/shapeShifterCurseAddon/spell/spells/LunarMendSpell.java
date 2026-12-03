@@ -25,7 +25,7 @@ import java.util.Comparator;
 public class LunarMendSpell extends Spell {
 
 	public LunarMendSpell() {
-		super(new Identifier("ssc_addon", "lunar_mend"), SpellRarity.WHITE);
+		super(Identifier.of("ssc_addon", "lunar_mend"), SpellRarity.WHITE);
 	}
 
 	@Override

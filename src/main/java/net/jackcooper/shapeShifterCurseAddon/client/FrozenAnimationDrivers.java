@@ -5,22 +5,20 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
-import dev.kosmx.playerAnim.api.layered.AnimationStack;
-import dev.kosmx.playerAnim.api.layered.KeyframeAnimationPlayer;
-import dev.kosmx.playerAnim.api.layered.ModifierLayer;
-import dev.kosmx.playerAnim.impl.IAnimatedPlayer;
-import net.jackcooper.shapeShifterCurseAddon.mixin.client.FrozenAnimationStackAccessor;
+import com.zigythebird.playeranimcore.animation.layered.AnimationStack;
+import com.zigythebird.playeranim.animation.PlayerAnimationController;
+import com.zigythebird.playeranim.accessors.IAnimatedPlayer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.FrozenControl;
 import net.jackcooper.shapeShifterCurseAddon.entity.OrcafisEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
-import software.bernie.geckolib.core.animatable.GeoAnimatable;
-import software.bernie.geckolib.core.animation.AnimationState;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.Animation;
+import software.bernie.geckolib.animatable.GeoAnimatable;
+import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.Animation;
 import software.bernie.geckolib.model.GeoModel;
 
 /** Pauses playback state as well as the rendered pose. No entity age is rewritten. */
@@ -42,7 +40,7 @@ public final class FrozenAnimationDrivers {
                 CLOCKS.remove(living);
                 TICKING.remove(living);
             }
-            if (entity instanceof IAnimatedPlayer player) STACKS.remove(player.getAnimationStack());
+            if (entity instanceof IAnimatedPlayer player) STACKS.remove(player.playerAnimLib$getAnimManager());
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             // Freeze can start and end off screen. The final thaw sample preserves the cumulative offset.
@@ -130,22 +128,22 @@ public final class FrozenAnimationDrivers {
         return true;
     }
     /** SSC's own animation layer is priority 1; inspect its actual playhead, including speed modifiers. */
-    public static KeyframeAnimationPlayer sscClip(LivingEntity entity) {
+    public static PlayerAnimationController sscClip(LivingEntity entity) {
         if (!(entity instanceof IAnimatedPlayer player)) return null;
-        var stack=player.getAnimationStack();
+        var stack=player.playerAnimLib$getAnimManager();
         if (stack==null) return null;
-        for (var layer : ((FrozenAnimationStackAccessor)stack).ssca$layers()) {
-            if (layer.getLeft() != 1) continue;
-            var animation = layer.getRight();
-            while (animation instanceof ModifierLayer<?> modifier) animation = modifier.getAnimation();
-            if (animation instanceof KeyframeAnimationPlayer clip) return clip;
+        for (var layer : stack.getLayers()) {
+            if (layer.left() != 1) continue;
+            var animation = layer.right();
+            while (animation instanceof PlayerAnimationController modifier) animation = modifier.getAnimation();
+            if (animation instanceof PlayerAnimationController clip) return clip;
         }
         return null;
     }
     public static final class ResumedClip {
-        private final KeyframeAnimationPlayer clip;
+        private final PlayerAnimationController clip;
         private int lastTick;
-        public ResumedClip(KeyframeAnimationPlayer clip) { this.clip = clip; lastTick = clip.getCurrentTick(); }
+        public ResumedClip(PlayerAnimationController clip) { this.clip = clip; lastTick = clip.getCurrentTick(); }
         public boolean unfinished() {
             int now = clip.getCurrentTick();
             boolean playing = clip.isActive() && now >= lastTick && now < (clip.isInfinite() ? clip.getData().endTick : clip.getStopTick());

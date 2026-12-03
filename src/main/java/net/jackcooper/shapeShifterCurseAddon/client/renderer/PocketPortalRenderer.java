@@ -18,7 +18,7 @@ import net.minecraft.util.math.RotationAxis;
 
 @Environment(EnvType.CLIENT)
 public final class PocketPortalRenderer implements BlockEntityRenderer<PocketSpaceBlocks.PortalBlockEntity> {
-	private static final Identifier EMISSION = new Identifier("ssc_addon", "textures/block/pocket_space_portal_emission.png");
+	private static final Identifier EMISSION = Identifier.of("ssc_addon", "textures/block/pocket_space_portal_emission.png");
 
 	public PocketPortalRenderer(BlockEntityRendererFactory.Context context) {}
 

@@ -16,7 +16,7 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 
 final class BoughClips implements SimpleSynchronousResourceReloadListener {
-    private static final Identifier FILE = new Identifier("ssc_addon", "animations/form_bough.animation.json");
+    private static final Identifier FILE = Identifier.of("ssc_addon", "animations/form_bough.animation.json");
     static final BoughClips INSTANCE = new BoughClips();
     static final int STRIDE = 9;
     static final String[] CHANNELS = {"rotation", "position", "scale"};

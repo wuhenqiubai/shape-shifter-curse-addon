@@ -29,7 +29,7 @@ public final class BloodThirstResourcePower extends ResourcePower {
     }
 
     public static PowerFactory<BloodThirstResourcePower> createFactory() {
-        return new PowerFactory<>(new Identifier("ssc_addon", "blood_thirst_resource"),
+        return new PowerFactory<>(Identifier.of("ssc_addon", "blood_thirst_resource"),
                 new SerializableData(), data -> BloodThirstResourcePower::new);
     }
 
@@ -49,8 +49,8 @@ public final class BloodThirstResourcePower extends ResourcePower {
     public static void registerReloadPreservation() {
         if (!FabricLoader.getInstance().isModLoaded("ssc-primalstinct")) return;
         var event = ServerLifecycleEvents.END_DATA_PACK_RELOAD;
-        var before = new Identifier("ssc_addon", "before_blood_rebuild");
-        var after = new Identifier("ssc_addon", "after_blood_rebuild");
+        var before = Identifier.of("ssc_addon", "before_blood_rebuild");
+        var after = Identifier.of("ssc_addon", "after_blood_rebuild");
         event.addPhaseOrdering(before, Event.DEFAULT_PHASE);
         event.addPhaseOrdering(Event.DEFAULT_PHASE, after);
         var previous = new ConcurrentHashMap<MinecraftServer, Map<ServerPlayerEntity, BloodThirstResourcePower>>();

@@ -29,7 +29,7 @@ public final class ColorPreviewTextures implements FormTextureUtils.TempFormText
 
     public static void register() {
         ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
-            @Override public Identifier getFabricId() { return new Identifier("ssc_addon", "color_preview"); }
+            @Override public Identifier getFabricId() { return Identifier.of("ssc_addon", "color_preview"); }
             @Override public void reload(ResourceManager manager) {
                 if (active != null) active.clearTextures();
             }
@@ -111,7 +111,7 @@ public final class ColorPreviewTextures implements FormTextureUtils.TempFormText
         var image = bake.get();
         if (image == null) return source;
         // Vanilla also memoizes render layers by identifier. Reuse the same slots across palette changes and visits.
-        id = new Identifier("ssc_addon", "color_preview/" + layers.name + "/" + layers.textures.size());
+        id = Identifier.of("ssc_addon", "color_preview/" + layers.name + "/" + layers.textures.size());
         MinecraftClient.getInstance().getTextureManager().registerTexture(id, image);
         layers.textures.put(key, id);
         return id;

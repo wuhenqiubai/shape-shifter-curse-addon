@@ -26,7 +26,7 @@ import java.util.UUID;
 
 /** Server-authorized visual leases. Gameplay still runs in the original ability/action. */
 public final class SustainedVisuals {
-    public static final Identifier STATE = new Identifier("ssc_addon", "sustained_visuals_v2");
+    public static final Identifier STATE = Identifier.of("ssc_addon", "sustained_visuals_v2");
     public record Key(UUID source, Kind kind) {}
     public record View(Key key, UUID decorationOwner, int entityId, Vec3d pos, long epoch, int duration,
                        float width, float eyeHeight, double radius, double outerRadius) {

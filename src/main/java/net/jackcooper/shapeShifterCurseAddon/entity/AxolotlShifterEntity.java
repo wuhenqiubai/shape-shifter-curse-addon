@@ -2,12 +2,12 @@ package net.jackcooper.shapeShifterCurseAddon.entity;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.Animation;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.Animation;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -109,7 +109,7 @@ public class AxolotlShifterEntity extends PathAwareEntity implements GeoEntity {
 	private static final int BURST_MOISTURE_COST = 15;      // 原版 gain_air -15
 	// 原版水花爆炸免疫 tag（盔甲架/展示框等）
 	private static final TagKey<EntityType<?>> WATER_EXPLODE_IMMUNE =
-			TagKey.of(RegistryKeys.ENTITY_TYPE, new Identifier("shape-shifter-curse", "water_explode_immune"));
+			TagKey.of(RegistryKeys.ENTITY_TYPE, Identifier.of("shape-shifter-curse", "water_explode_immune"));
 
 	// ===== 湿润度参数 =====
 	public static final int MAX_MOISTURE = 300;   // 对齐玩家 air 上限
@@ -146,9 +146,9 @@ public class AxolotlShifterEntity extends PathAwareEntity implements GeoEntity {
 
 	// ===== 自定义伤害类型（近战已改为受护甲格挡 / 脱水真实伤害保留穿甲） =====
 	private static final RegistryKey<DamageType> ATTACK_DAMAGE_KEY =
-			RegistryKey.of(RegistryKeys.DAMAGE_TYPE, new Identifier("ssc_addon", "axolotl_shifter_attack"));
+			RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.of("ssc_addon", "axolotl_shifter_attack"));
 	private static final RegistryKey<DamageType> THIRST_DAMAGE_KEY =
-			RegistryKey.of(RegistryKeys.DAMAGE_TYPE, new Identifier("ssc_addon", "axolotl_shifter_thirst"));
+			RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.of("ssc_addon", "axolotl_shifter_thirst"));
 
 	/** 深蓝水尘粒子（原版 dust 参数 0.11 0.18 0.69 2） */
 	private static final DustParticleEffect DEEP_BLUE_DUST =
@@ -259,7 +259,7 @@ public class AxolotlShifterEntity extends PathAwareEntity implements GeoEntity {
 		attr.removeModifier(COMBAT_SPEED_UUID);
 		if (active) {
 			attr.addTemporaryModifier(new EntityAttributeModifier(COMBAT_SPEED_UUID,
-					"Axolotl shifter combat speed", COMBAT_SPEED_BOOST, EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
+					"Axolotl shifter combat speed", COMBAT_SPEED_BOOST, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 		}
 		this.combatSpeedApplied = active;
 	}
@@ -428,7 +428,7 @@ public class AxolotlShifterEntity extends PathAwareEntity implements GeoEntity {
 		if (attr == null) return;
 		attr.removeModifier(MOISTURE_HEALTH_UUID);
 		attr.addTemporaryModifier(new EntityAttributeModifier(MOISTURE_HEALTH_UUID,
-				"Axolotl shifter moisture health", bonus, EntityAttributeModifier.Operation.ADDITION));
+				"Axolotl shifter moisture health", bonus, EntityAttributeModifier.Operation.ADD_VALUE));
 		if (this.getHealth() > this.getMaxHealth()) {
 			this.setHealth(this.getMaxHealth());
 		} else if (oldBonus == Integer.MIN_VALUE) {

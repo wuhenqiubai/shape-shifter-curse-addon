@@ -37,12 +37,12 @@ import java.util.Locale;
 
 public class SpellResearchTableScreen extends HandledScreen<SpellResearchTableScreenHandler> {
 
-	private static final Identifier BACKGROUND = new Identifier("ssc_addon", "textures/gui/spell_research_background.png");
-	private static final Identifier ANALYSIS_PROGRESS = new Identifier("ssc_addon", "textures/gui/formation_research/analysis_progress.png");
-	private static final Identifier SLOT_CELL = new Identifier("ssc_addon", "textures/gui/spellbook_slot.png");
-	private static final Identifier LIST_PANEL = new Identifier("ssc_addon", "textures/gui/magic_slot_panel.png");
-	private static final Identifier FRAME = new Identifier("ssc_addon", "textures/gui/formation_frame.png");
-	private static final Identifier SCROLL_THUMB = new Identifier("ssc_addon", "textures/gui/scroll_thumb.png");
+	private static final Identifier BACKGROUND = Identifier.of("ssc_addon", "textures/gui/spell_research_background.png");
+	private static final Identifier ANALYSIS_PROGRESS = Identifier.of("ssc_addon", "textures/gui/formation_research/analysis_progress.png");
+	private static final Identifier SLOT_CELL = Identifier.of("ssc_addon", "textures/gui/spellbook_slot.png");
+	private static final Identifier LIST_PANEL = Identifier.of("ssc_addon", "textures/gui/magic_slot_panel.png");
+	private static final Identifier FRAME = Identifier.of("ssc_addon", "textures/gui/formation_frame.png");
+	private static final Identifier SCROLL_THUMB = Identifier.of("ssc_addon", "textures/gui/scroll_thumb.png");
 	private static final int TAB_HEIGHT = 28;
 	private static final int PANEL_X = 8, PANEL_Y = 42, PANEL_W = 131, PANEL_H = 72;
 	private static final int CELL = 22, COLUMNS = 5, VISIBLE_ROWS = 3;

@@ -51,7 +51,7 @@ public class SummonLunarSpiritSpell extends Spell {
     }
 
 	public SummonLunarSpiritSpell() {
-		super(new Identifier("ssc_addon", "summon_lunar_spirit"), SpellRarity.BLUE);
+		super(Identifier.of("ssc_addon", "summon_lunar_spirit"), SpellRarity.BLUE);
 	}
 
 	@Override
@@ -89,7 +89,7 @@ public class SummonLunarSpiritSpell extends Spell {
 				+ (level - 1) * BAL.i("life_per_level", LIFE_PER_LEVEL);
         var creatingCast = net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.current();
         var boltAnomaly = creatingCast == null ? null : new net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext(
-                new Identifier("ssc_addon", "summon_lunar_spirit_bolt"), "summon", level,
+                Identifier.of("ssc_addon", "summon_lunar_spirit_bolt"), "summon", level,
                 net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyRules.syntheticAmount("summon_lunar_spirit_bolt", level),
                 creatingCast.casterUUID(), creatingCast.castUUID());
 		for (int i = 0; i < count; i++) {

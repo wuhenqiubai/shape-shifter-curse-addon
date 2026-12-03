@@ -1,7 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.ability.snowfox;
 
-import dev.onyxstudios.cca.api.v3.component.sync.AutoSyncedComponent;
-import dev.onyxstudios.cca.api.v3.component.tick.ServerTickingComponent;
+import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
+import org.ladysnake.cca.api.v3.component.tick.ServerTickingComponent;
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import net.jackcooper.shapeShifterCurseAddon.entity.RegAddonEntities;
 import net.jackcooper.shapeShifterCurseAddon.entity.SnowFoxShellEntity;
@@ -30,7 +30,7 @@ import java.util.Set;
 
 public final class SnowFoxState implements AutoSyncedComponent, ServerTickingComponent {
     public enum Phase { IDLE, CHARGE, DIVE, SHELL, RECOVERY }
-    private static final Identifier POWERS = new Identifier("ssc_addon", "snow_fox_talents");
+    private static final Identifier POWERS = Identifier.of("ssc_addon", "snow_fox_talents");
     private final PlayerEntity owner;
     private Phase phase = Phase.IDLE;
     private long since;
@@ -208,7 +208,7 @@ public final class SnowFoxState implements AutoSyncedComponent, ServerTickingCom
         Set<Identifier> wanted = new HashSet<>();
         if (route != null) for (var node : route.nodes) {
             if (!node.grantsPowers.isEmpty() && EvolutionTalents.isActive(player, node.id))
-                for (String id : node.grantsPowers) wanted.add(new Identifier(id));
+                for (String id : node.grantsPowers) wanted.add(Identifier.of(id));
         }
         boolean changed = false;
         for (var existing : Set.copyOf(holder.getPowersFromSource(POWERS))) {

@@ -463,7 +463,7 @@ public class SscAddonClient implements ClientModInitializer {
 
 		// Register predicate for 3D model when held (0.0 = inventory/ground, 1.0 = held)
 		// GUI/GROUND 渲染上下文时强制返回 0，避免 override 把物品栏图标也切到 3D
-		ModelPredicateProviderRegistry.register(SscAddon.WATER_SPEAR, new Identifier("ssc_addon", "held"), (stack, world, entity, seed) ->
+		ModelPredicateProviderRegistry.register(SscAddon.WATER_SPEAR, Identifier.of("ssc_addon", "held"), (stack, world, entity, seed) ->
 				net.jackcooper.shapeShifterCurseAddon.util.RenderContextTracker.isGuiContext() ? 0.0F :
 				(entity != null && (entity.getMainHandStack() == stack || entity.getOffHandStack() == stack) ? 1.0F : 0.0F)
 		);
@@ -472,7 +472,7 @@ public class SscAddonClient implements ClientModInitializer {
 		// GUI 上下文同样门控（与 held 一致）：蓄力中 activeItem==stack 会让 throwing 在
 		// 快捷栏/背包图标位也返回 1 → 3D 投掷态模型挤进 GUI 图标位与 2D 材质打架。
 		// GUI 上下文（DrawContext.drawItem 系）强制返回 0，手持渲染（不经过 drawItem）不受影响。
-		ModelPredicateProviderRegistry.register(SscAddon.WATER_SPEAR, new Identifier("ssc_addon", "throwing"), (stack, world, entity, seed) ->
+		ModelPredicateProviderRegistry.register(SscAddon.WATER_SPEAR, Identifier.of("ssc_addon", "throwing"), (stack, world, entity, seed) ->
 				net.jackcooper.shapeShifterCurseAddon.util.RenderContextTracker.isGuiContext() ? 0.0F :
 				(entity != null && entity.isUsingItem() && entity.getActiveItem() == stack ? 1.0F : 0.0F)
 		);
@@ -485,14 +485,14 @@ public class SscAddonClient implements ClientModInitializer {
 			}
 			return net.jackcooper.shapeShifterCurseAddon.item.InfiniteEnergyPotionItem.isEmptyByNbt(stack) ? 1.0F : 0.0F;
 		};
-		ModelPredicateProviderRegistry.register(SscAddon.INFINITE_ENERGY_POTION, new Identifier("ssc_addon", "empty"), infiniteEnergyEmptyPredicate);
-		ModelPredicateProviderRegistry.register(SscAddon.INFINITE_ENERGY_POTION_SPLASH, new Identifier("ssc_addon", "empty"), infiniteEnergyEmptyPredicate);
-		ModelPredicateProviderRegistry.register(SscAddon.INFINITE_ENERGY_POTION_LINGERING, new Identifier("ssc_addon", "empty"), infiniteEnergyEmptyPredicate);
+		ModelPredicateProviderRegistry.register(SscAddon.INFINITE_ENERGY_POTION, Identifier.of("ssc_addon", "empty"), infiniteEnergyEmptyPredicate);
+		ModelPredicateProviderRegistry.register(SscAddon.INFINITE_ENERGY_POTION_SPLASH, Identifier.of("ssc_addon", "empty"), infiniteEnergyEmptyPredicate);
+		ModelPredicateProviderRegistry.register(SscAddon.INFINITE_ENERGY_POTION_LINGERING, Identifier.of("ssc_addon", "empty"), infiniteEnergyEmptyPredicate);
 
 		// 魔法卷轴 + 增强法阵：怪蛋式双层染色（layer0 纸体固定不染，layer1 图案按系别色染）。
 		// 系别来源：法阵读 NBT Element；卷轴读 spells JSON 的 element 字段（无系别染白 → 灰白图案空白态）。
 		// 通用系法阵（UNIVERSAL）通过 universal 谓词切独立模型 formation_universal（单层空白法阵纸材质）。
-		ModelPredicateProviderRegistry.register(SscAddon.FORMATION, new Identifier("ssc_addon", "universal"),
+		ModelPredicateProviderRegistry.register(SscAddon.FORMATION, Identifier.of("ssc_addon", "universal"),
 				(stack, world, entity, seed) ->
 						net.jackcooper.shapeShifterCurseAddon.spell.FormationData.getElement(stack)
 								== net.jackcooper.shapeShifterCurseAddon.spell.FormationElement.UNIVERSAL ? 1.0F : 0.0F);

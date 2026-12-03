@@ -41,7 +41,7 @@ import java.util.UUID;
 
 public final class PocketSpaceManager {
 	public static final RegistryKey<World> WORLD_KEY = RegistryKey.of(RegistryKeys.WORLD,
-			new Identifier("ssc_addon", "pocket_space"));
+			Identifier.of("ssc_addon", "pocket_space"));
 	private static final Map<UUID, Channel> CHANNELS = new HashMap<>();
 	private static final Map<Integer, Generation> GENERATIONS = new HashMap<>();
 	private static final Map<UUID, PocketPortalGate> GATES = new HashMap<>();

@@ -124,7 +124,7 @@ public final class BatSpellLink {
     private static void tick(MinecraftServer server){
         Store s=Store.get(server);Iterator<Group> groups=s.saved.groups.values().iterator();
         while(groups.hasNext()){
-            Group g=groups.next();if(g.worldKey==null)g.worldKey=RegistryKey.of(RegistryKeys.WORLD,new Identifier(g.world));ServerWorld world=server.getWorld(g.worldKey);
+            Group g=groups.next();if(g.worldKey==null)g.worldKey=RegistryKey.of(RegistryKeys.WORLD,Identifier.of(g.world));ServerWorld world=server.getWorld(g.worldKey);
             if(world==null)continue;long now=world.getTime();
             if(now>=g.expires){g.nodes.values().forEach(s::unindex);groups.remove();s.markDirty();continue;}
             ServerPlayerEntity owner=server.getPlayerManager().getPlayer(g.cast.owner);

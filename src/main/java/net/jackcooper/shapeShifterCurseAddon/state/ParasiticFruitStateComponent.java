@@ -1,6 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.state;
 
-import dev.onyxstudios.cca.api.v3.component.sync.AutoSyncedComponent;
+import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
 import net.jackcooper.shapeShifterCurseAddon.ability.fruit.FruitSelection;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;

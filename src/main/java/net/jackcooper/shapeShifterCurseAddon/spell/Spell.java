@@ -30,7 +30,7 @@ public abstract class Spell implements SpellRegistry.SpellConfigInjector {
 
 	protected Spell(Identifier id, SpellRarity rarity) {
 		this.id = id;
-		this.iconTexture = new Identifier("ssc_addon", "textures/gui/spell_icons/" + id.getPath() + ".png");
+		this.iconTexture = Identifier.of("ssc_addon", "textures/gui/spell_icons/" + id.getPath() + ".png");
 		this.rarity = rarity;
 	}
 

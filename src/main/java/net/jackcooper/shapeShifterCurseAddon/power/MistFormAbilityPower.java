@@ -107,7 +107,7 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 	}
 
 	public static PowerFactory<Power> createFactory() {
-		return new PowerFactory<>(new Identifier("ssc_addon", "mist_form"),
+		return new PowerFactory<>(Identifier.of("ssc_addon", "mist_form"),
 				net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec.addFields(new SerializableData()
 						.add("duration", SerializableDataTypes.INT, 90)
 						.add("hud_render", ApoliDataTypes.HUD_RENDER, HudRender.DONT_RENDER)

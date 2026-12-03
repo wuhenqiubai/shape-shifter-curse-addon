@@ -62,7 +62,7 @@ public class CorruptMistSpell extends Spell {
     }
 
 	public CorruptMistSpell() {
-		super(new Identifier("ssc_addon", "corrupt_mist"), SpellRarity.BLUE);
+		super(Identifier.of("ssc_addon", "corrupt_mist"), SpellRarity.BLUE);
 	}
 
 	@Override

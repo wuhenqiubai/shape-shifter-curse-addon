@@ -11,7 +11,7 @@ import net.minecraft.util.Identifier;
 
 public final class CalamityPactSpell extends Spell {
     public CalamityPactSpell() {
-        super(new Identifier("ssc_addon", "calamity_pact"), SpellRarity.WHITE);
+        super(Identifier.of("ssc_addon", "calamity_pact"), SpellRarity.WHITE);
     }
 
     @Override public boolean canCast(ServerPlayerEntity caster) {

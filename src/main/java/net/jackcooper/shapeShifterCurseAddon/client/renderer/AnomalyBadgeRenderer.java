@@ -19,7 +19,7 @@ import org.joml.Vector3f;
 /** Small, depth-tested living-entity badges drawn from the existing authoritative anomaly mirror. */
 @Environment(EnvType.CLIENT)
 public final class AnomalyBadgeRenderer {
-    private static final Identifier ATLAS = new Identifier("ssc_addon", "textures/gui/anomaly/badges64.png");
+    private static final Identifier ATLAS = Identifier.of("ssc_addon", "textures/gui/anomaly/badges64.png");
     private static final float[][] CORNERS = {{1, 0}, {1, 1}, {0, 1}, {0, 0}};
     // Render-thread scratch objects; no matrices/vectors are allocated for individual badges.
     private static final Matrix4f BILLBOARD = new Matrix4f();

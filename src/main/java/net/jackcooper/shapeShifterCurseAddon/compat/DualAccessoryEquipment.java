@@ -47,7 +47,7 @@ public final class DualAccessoryEquipment {
     public record Slot(String backend,@Nullable String group,String name,int index,ItemStack stack) {
         String address() {return backend+"/"+group+"/"+name+"/"+index;}
         public AccessoryItem.SlotData data() {
-            return new AccessoryItem.SlotData(new Identifier(backend.equals("trinkets")?"trinket":backend,
+            return new AccessoryItem.SlotData(Identifier.of(backend.equals("trinkets")?"trinket":backend,
                     group==null?name:group+"/"+name),index);
         }
         Slot copy() {return new Slot(backend,group,name,index,stack.copy());}

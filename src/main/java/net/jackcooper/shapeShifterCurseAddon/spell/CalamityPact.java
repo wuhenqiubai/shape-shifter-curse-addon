@@ -32,7 +32,7 @@ import net.onixary.shapeShifterCurseFabric.minion.IMinion;
 public final class CalamityPact {
     private record Pact(ServerWorld world, long endsAt, float fraction) {}
     public static final RegistryKey<DamageType> TRANSFER =
-            RegistryKey.of(RegistryKeys.DAMAGE_TYPE, new Identifier("ssc_addon", "calamity_pact"));
+            RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.of("ssc_addon", "calamity_pact"));
     private static final String FALLEN_VEX_TAG = "ssc_fallen_allay_vex";
     private static final Map<ServerWorld, Set<LivingEntity>> candidates = new HashMap<>();
     private static final Map<ServerPlayerEntity, Pact> active = new HashMap<>();

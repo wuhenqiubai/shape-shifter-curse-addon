@@ -45,7 +45,7 @@ public final class BatEchoFeedback {
     }
 
     public static ActionFactory<Pair<Entity, Entity>> factory() {
-        return new ActionFactory<>(new Identifier("ssc_addon", "bat_echo_feedback"),
+        return new ActionFactory<>(Identifier.of("ssc_addon", "bat_echo_feedback"),
                 new SerializableData().add("max_targets", SerializableDataTypes.INT, 8)
                         .add("volume", SerializableDataTypes.FLOAT, .35f),
                 (data, pair) -> play(pair.getLeft(), pair.getRight(), data.getInt("max_targets"), data.getFloat("volume")));

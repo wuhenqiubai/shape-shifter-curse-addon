@@ -31,14 +31,14 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 public final class SpellChannelManager {
-	public static final Identifier STATE = new Identifier("ssc_addon", "spell_channel_state");
-	public static final Identifier RELEASE = new Identifier("ssc_addon", "spell_channel_release");
-	public static final Identifier CANCEL_HOLD = new Identifier("ssc_addon", "spell_channel_cancel_hold");
-	public static final Identifier SUPPRESSION = new Identifier("ssc_addon", "spell_channel_suppression");
+	public static final Identifier STATE = Identifier.of("ssc_addon", "spell_channel_state");
+	public static final Identifier RELEASE = Identifier.of("ssc_addon", "spell_channel_release");
+	public static final Identifier CANCEL_HOLD = Identifier.of("ssc_addon", "spell_channel_cancel_hold");
+	public static final Identifier SUPPRESSION = Identifier.of("ssc_addon", "spell_channel_suppression");
 	/** S2C 施法视觉状态广播（jackcooper）：UUID、活动态、抬手标志、系别色与稀有度色，受众 = 追踪者 + 本人。
 	 * 客户端据此做人形态举手动画（FERAL 兽形不举手）；转身/视角不受限，用原版机制。
 	 * 活动期每 20t 重播，客户端 45t 过期兑底。 */
-	public static final Identifier CAST_VISUAL = new Identifier("ssc_addon", "spell_cast_visual");
+	public static final Identifier CAST_VISUAL = Identifier.of("ssc_addon", "spell_cast_visual");
 	/** 短档不抬手，但仍显示脚下法阵。 */
 	private static final java.util.Set<SpellCastingRules.Tier> NO_ARM_POSE_TIERS =
 			java.util.Set.of(SpellCastingRules.Tier.INSTANT,

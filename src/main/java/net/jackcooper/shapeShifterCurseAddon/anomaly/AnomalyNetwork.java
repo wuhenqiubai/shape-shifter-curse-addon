@@ -17,8 +17,8 @@ import net.minecraft.util.Identifier;
 
 /** Change-driven transport for a future bar; countdowns are interpolated by the client. */
 public final class AnomalyNetwork {
-    public static final Identifier STATE = new Identifier("ssc_addon", "anomaly_snapshot");
-    public static final Identifier CONFIG = new Identifier("ssc_addon", "anomaly_rules");
+    public static final Identifier STATE = Identifier.of("ssc_addon", "anomaly_snapshot");
+    public static final Identifier CONFIG = Identifier.of("ssc_addon", "anomaly_rules");
     public static final int MAX_CONFIG_CHARS = 262144;
     private static final AnomalySnapshot EMPTY = new AnomalySnapshot(500, java.util.Map.of(), 0, "", 0, List.of());
     private static MinecraftServer server;

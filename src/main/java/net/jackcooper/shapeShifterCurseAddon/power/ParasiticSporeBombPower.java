@@ -65,7 +65,7 @@ public class ParasiticSporeBombPower extends ActiveCooldownPower implements net.
     }
 
     public static PowerFactory<Power> createFactory() {
-        return new PowerFactory<>(new Identifier("ssc_addon", "parasitic_spore_bomb"),
+        return new PowerFactory<>(Identifier.of("ssc_addon", "parasitic_spore_bomb"),
                 net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec.addFields(new SerializableData()
                         .add("hud_render", ApoliDataTypes.HUD_RENDER, HudRender.DONT_RENDER)
                         .add("key", ApoliDataTypes.BACKWARDS_COMPATIBLE_KEY, new Active.Key()),

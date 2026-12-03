@@ -13,7 +13,7 @@ import java.util.function.BooleanSupplier;
 
 public final class ResearchTableTabs {
     public static final int ANALYSIS=0, RESEARCH=1, WORKSHOP=2, SCRIBE=3, LEARN=4, COUNT=5;
-    private static final Identifier TABS=new Identifier("minecraft","textures/gui/container/creative_inventory/tabs.png");
+    private static final Identifier TABS=Identifier.of("minecraft","textures/gui/container/creative_inventory/tabs.png");
     private static final Item[] ICONS={Items.WRITABLE_BOOK,Items.ENCHANTED_BOOK,Items.MAP,Items.PAPER,Items.BOOK};
     private ResearchTableTabs(){}
     public static ButtonWidget tutorial(int left,int top,Runnable action){

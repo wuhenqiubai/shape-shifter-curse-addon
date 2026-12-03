@@ -141,7 +141,7 @@ public class FailAwareActiveSelfPower extends ActiveCooldownPower implements Ski
 	}
 
 	public static PowerFactory<Power> createFactory() {
-		return new PowerFactory<>(new Identifier("ssc_addon", "fail_aware_active_self"), fields(),
+		return new PowerFactory<>(Identifier.of("ssc_addon", "fail_aware_active_self"), fields(),
 				data -> {
 					SkillCooldownSpec spec = SkillCooldownSpec.read(data);
 					return (type, player) -> new FailAwareActiveSelfPower(type, player, spec,

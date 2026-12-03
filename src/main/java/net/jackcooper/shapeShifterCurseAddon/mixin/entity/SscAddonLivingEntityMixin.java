@@ -168,7 +168,7 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 	/** 月织蛛拴友军分担伤害致拴主牺牲时的伤害源（死亡消息 death.attack.tether_sacrifice）。 */
 	@org.spongepowered.asm.mixin.Unique
 	private static final RegistryKey<DamageType> ssca$TETHER_SACRIFICE_KEY =
-			RegistryKey.of(RegistryKeys.DAMAGE_TYPE, new Identifier("ssc_addon", "tether_sacrifice"));
+			RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.of("ssc_addon", "tether_sacrifice"));
 
 	/**
 	 * 定身(STUN)的核心拦截：让 isImmobile() 在 STUN 期间返回 true。
@@ -206,7 +206,7 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 	@org.spongepowered.asm.mixin.Unique
 	private static final ThreadLocal<Boolean> ssca$salticidaeCocoonBypass = ThreadLocal.withInitial(() -> Boolean.FALSE);
 	@org.spongepowered.asm.mixin.Unique
-	private static final Identifier ssca$SPIDER_FLUID_COCOON = new Identifier("shape-shifter-curse", "spider_fluid_cocoon");
+	private static final Identifier ssca$SPIDER_FLUID_COCOON = Identifier.of("shape-shifter-curse", "spider_fluid_cocoon");
 
 	/**
 	 * 跳蛛毒免疫（附属自控，替代原版 apoli effect_immunity）：跳蛛保留对毒素的免疫，

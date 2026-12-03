@@ -125,9 +125,9 @@ public final class MoonDustReliefItem extends Item {
     }
 
     public static void register() {
-        Registry.register(Registries.STATUS_EFFECT, new Identifier("ssc_addon", "moon_dust_relief"), RELIEF);
-        Registry.register(Registries.ITEM, new Identifier("ssc_addon", "moon_dust_vial"), VIAL);
-        Registry.register(Registries.ITEM, new Identifier("ssc_addon", "moon_dust_bottle"), BOTTLE);
-        Registry.register(Registries.ITEM, new Identifier("ssc_addon", "moon_dust_splash"), SPLASH);
+        Registry.register(Registries.STATUS_EFFECT, Identifier.of("ssc_addon", "moon_dust_relief"), RELIEF);
+        Registry.register(Registries.ITEM, Identifier.of("ssc_addon", "moon_dust_vial"), VIAL);
+        Registry.register(Registries.ITEM, Identifier.of("ssc_addon", "moon_dust_bottle"), BOTTLE);
+        Registry.register(Registries.ITEM, Identifier.of("ssc_addon", "moon_dust_splash"), SPLASH);
     }
 }

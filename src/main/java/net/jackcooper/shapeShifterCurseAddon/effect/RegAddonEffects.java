@@ -24,13 +24,13 @@ public final class RegAddonEffects {
 	/** 通用能量（瞬时）：喷溅 / 滞留型通用能量药水的原版投掷药水载体效果（饮用型不走效果）。 */
 	public static final StatusEffect UNIVERSAL_ENERGY = Registry.register(
 			Registries.STATUS_EFFECT,
-			new Identifier("ssc_addon", "universal_energy"),
+			Identifier.of("ssc_addon", "universal_energy"),
 			new UniversalEnergyEffect());
 
 	/** 通用能量 Potion：挂在原版喷溅 / 滞留投掷药水弹射物上的容器配方（仅作 AOE 载体，不可酿造）。 */
 	public static final Potion UNIVERSAL_ENERGY_POTION = Registry.register(
 			Registries.POTION,
-			new Identifier("ssc_addon", "universal_energy"),
+			Identifier.of("ssc_addon", "universal_energy"),
 			new Potion(new net.minecraft.entity.effect.StatusEffectInstance(UNIVERSAL_ENERGY)));
 
 	public static void init() {

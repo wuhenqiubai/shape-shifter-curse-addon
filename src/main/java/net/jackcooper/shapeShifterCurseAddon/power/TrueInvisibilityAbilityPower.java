@@ -60,7 +60,7 @@ public class TrueInvisibilityAbilityPower extends ActiveCooldownPower implements
 	}
 
 	public static PowerFactory<Power> createFactory() {
-		return new PowerFactory<>(new Identifier("ssc_addon", "true_invisibility"),
+		return new PowerFactory<>(Identifier.of("ssc_addon", "true_invisibility"),
 				net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec.addFields(new SerializableData()
 						.add("duration", SerializableDataTypes.INT, 100)
 						.add("hud_render", ApoliDataTypes.HUD_RENDER, HudRender.DONT_RENDER)

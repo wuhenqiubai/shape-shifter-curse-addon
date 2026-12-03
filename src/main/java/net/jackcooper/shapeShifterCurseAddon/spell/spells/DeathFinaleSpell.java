@@ -12,7 +12,7 @@ public final class DeathFinaleSpell extends Spell {
         return SpellBacklash.Effects.hit(power);
     }
 
-    public DeathFinaleSpell() { super(new Identifier("ssc_addon", "death_finale"), SpellRarity.RED); }
+    public DeathFinaleSpell() { super(Identifier.of("ssc_addon", "death_finale"), SpellRarity.RED); }
 
     /** 领域内禁放死亡终点（2026-10-21 用户定稿，逐法术开关之一）。 */
     @Override public boolean isForbiddenInsideDomain() {

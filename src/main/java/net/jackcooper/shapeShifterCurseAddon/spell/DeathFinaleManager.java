@@ -22,7 +22,7 @@ import java.util.*;
 
 /** Server owns both targeting and danger flags. Only successful channel completion deals damage. */
 public final class DeathFinaleManager {
-    public static final Identifier SNAPSHOT = new Identifier("ssc_addon", "death_finale_state");
+    public static final Identifier SNAPSHOT = Identifier.of("ssc_addon", "death_finale_state");
     private static final Map<UUID, Sequence> ACTIVE = new LinkedHashMap<>();
     private static final Set<UUID> VIEWERS = new HashSet<>();
     private static final Map<UUID, Set<UUID>> DANGER = new HashMap<>();

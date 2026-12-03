@@ -26,7 +26,7 @@ import net.onixary.shapeShifterCurseFabric.player_form.utils.PlayerFormComponent
 public final class OriginPowerCompatibility {
     private static final Set<UUID> REPAIRING = new HashSet<>();
     private static final Set<Identifier> RETIRED = Set.of(WindSpiritPerks.LONG_POUNCE, NovaPerks.LONG_POUNCE,
-            new Identifier("shape-shifter-curse", "perks/ocelot_long_pounce"));
+            Identifier.of("shape-shifter-curse", "perks/ocelot_long_pounce"));
     private OriginPowerCompatibility() {}
 
     /** Scope by the actual form ID: a subform may share an Origin with a different owner. */

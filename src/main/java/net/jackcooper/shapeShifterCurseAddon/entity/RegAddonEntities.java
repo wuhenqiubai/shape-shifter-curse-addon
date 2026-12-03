@@ -18,26 +18,26 @@ public final class RegAddonEntities {
 	private RegAddonEntities() {}
 
 	public static final TagKey<EntityType<?>> PULL_IMMUNE =
-			TagKey.of(RegistryKeys.ENTITY_TYPE, new Identifier("ssc_addon", "pull_immune"));
+			TagKey.of(RegistryKeys.ENTITY_TYPE, Identifier.of("ssc_addon", "pull_immune"));
 
 	public static final EntityType<OrcafisEntity> ORCAFIS = Registry.register(
-			Registries.ENTITY_TYPE, new Identifier("ssc_addon", "orcafis"),
+			Registries.ENTITY_TYPE, Identifier.of("ssc_addon", "orcafis"),
 			FabricEntityTypeBuilder.<OrcafisEntity>create(SpawnGroup.CREATURE, OrcafisEntity::new)
 					.dimensions(EntityDimensions.fixed(2.4f, 5.8f)).trackRangeChunks(12).build());
 
 	public static final EntityType<OrcafisRockEntity> ORCAFIS_ROCK = Registry.register(
-			Registries.ENTITY_TYPE, new Identifier("ssc_addon", "orcafis_rock"),
+			Registries.ENTITY_TYPE, Identifier.of("ssc_addon", "orcafis_rock"),
 			FabricEntityTypeBuilder.<OrcafisRockEntity>create(SpawnGroup.MISC, OrcafisRockEntity::new)
 					.dimensions(EntityDimensions.fixed(1.6f,1.2f)).trackedUpdateRate(1).trackRangeChunks(8).build());
 
 	public static final EntityType<SnowFoxShellEntity> SNOW_FOX_SHELL = Registry.register(
-			Registries.ENTITY_TYPE, new Identifier("ssc_addon", "snow_fox_shell"),
+			Registries.ENTITY_TYPE, Identifier.of("ssc_addon", "snow_fox_shell"),
 			FabricEntityTypeBuilder.<SnowFoxShellEntity>create(SpawnGroup.MISC, SnowFoxShellEntity::new)
 					.dimensions(EntityDimensions.fixed(.1f,.1f)).trackRangeChunks(12).trackedUpdateRate(1)
 					.disableSaving().disableSummon().build());
 
 	public static final EntityType<OrcafisPartEntity> ORCAFIS_PART = Registry.register(
-			Registries.ENTITY_TYPE, new Identifier("ssc_addon", "orcafis_part"),
+			Registries.ENTITY_TYPE, Identifier.of("ssc_addon", "orcafis_part"),
 			FabricEntityTypeBuilder.<OrcafisPartEntity>create(SpawnGroup.MISC, OrcafisPartEntity::new)
 					.dimensions(EntityDimensions.fixed(.1f,.1f)).trackRangeChunks(12).trackedUpdateRate(1)
 					.disableSaving().disableSummon().build());

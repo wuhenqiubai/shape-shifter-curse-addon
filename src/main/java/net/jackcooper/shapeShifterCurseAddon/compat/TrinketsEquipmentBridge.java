@@ -16,7 +16,7 @@ final class TrinketsEquipmentBridge implements Trinket {
             TrinketsApi.registerTrinket(item,new TrinketsEquipmentBridge((AccessoryItem)item));
     }
     private static AccessoryItem.SlotData data(SlotReference reference) {
-        var type=reference.inventory().getSlotType();return new AccessoryItem.SlotData(new Identifier("trinket",type.getGroup()+"/"+type.getName()),reference.index());
+        var type=reference.inventory().getSlotType();return new AccessoryItem.SlotData(Identifier.of("trinket",type.getGroup()+"/"+type.getName()),reference.index());
     }
     @Override public void tick(ItemStack stack,SlotReference slot,LivingEntity entity) {DualAccessoryEquipment.tick(item,stack,entity,data(slot),"trinkets");}
     @Override public void onEquip(ItemStack stack,SlotReference slot,LivingEntity entity) {changed(slot,entity);}

@@ -36,7 +36,7 @@ import java.util.List;
 public final class CurseMarkIconRenderer {
 
 	/** 图标贴图（用户提供素材，1284 字节 PNG）。 */
-	private static final Identifier ICON_TEXTURE = new Identifier("ssc_addon", "textures/gui/curse_mark_icon.png");
+	private static final Identifier ICON_TEXTURE = Identifier.of("ssc_addon", "textures/gui/curse_mark_icon.png");
 
 	/** 图标边长（格）。 */
 	private static final float SIZE = 0.5f;

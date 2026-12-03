@@ -56,7 +56,7 @@ public class DreadWhisperSpell extends Spell {
     }
 
 	public DreadWhisperSpell() {
-		super(new Identifier("ssc_addon", "dread_whisper"), SpellRarity.GREEN);
+		super(Identifier.of("ssc_addon", "dread_whisper"), SpellRarity.GREEN);
 	}
     @Override public boolean supportsCurseChain(){return true;}
 

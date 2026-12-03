@@ -49,7 +49,7 @@ public class BeepSheepSpell extends Spell {
     }
 
 	public BeepSheepSpell() {
-		super(new Identifier("ssc_addon", "beep_sheep"), SpellRarity.WHITE); // NORMAL 五级品质走 JSON levels[].rarity（白→橙），基底回退白色
+		super(Identifier.of("ssc_addon", "beep_sheep"), SpellRarity.WHITE); // NORMAL 五级品质走 JSON levels[].rarity（白→橙），基底回退白色
 	}
 
 	@Override

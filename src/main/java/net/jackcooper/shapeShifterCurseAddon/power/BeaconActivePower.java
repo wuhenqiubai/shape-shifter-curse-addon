@@ -13,7 +13,7 @@ import net.minecraft.util.Identifier;
 
 /** The beacon keeps its integer resource and save format. Only a raised flag can need repair. */
 public final class BeaconActivePower extends ResourcePower {
-    public static final Identifier FACTORY_ID = new Identifier("ssc_addon", "beacon_active");
+    public static final Identifier FACTORY_ID = Identifier.of("ssc_addon", "beacon_active");
 
     private BeaconActivePower(PowerType<?> type, LivingEntity owner) {
         super(type, owner, HudRender.DONT_RENDER, 0, 0, 1, null, null);

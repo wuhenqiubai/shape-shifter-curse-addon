@@ -48,7 +48,7 @@ public class CompanionResonanceSpell extends Spell {
 	private static final BalanceReader BAL = new BalanceReader("spells.companion_resonance");
 
 	public CompanionResonanceSpell() {
-		super(new Identifier("ssc_addon", "companion_resonance"), SpellRarity.WHITE);
+		super(Identifier.of("ssc_addon", "companion_resonance"), SpellRarity.WHITE);
 	}
 
 	@Override

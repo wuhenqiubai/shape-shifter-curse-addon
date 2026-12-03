@@ -10,7 +10,7 @@ import net.minecraft.util.Identifier;
  * 新旧原版都能编译。目前远距扑袭入口与其附属强化均按用户要求暂时停用。</p>
  */
 public final class SscPerkIds {
-    public static final Identifier OCELOT_LONG_POUNCE = new Identifier("shape-shifter-curse", "ocelot_long_pounce");
+    public static final Identifier OCELOT_LONG_POUNCE = Identifier.of("shape-shifter-curse", "ocelot_long_pounce");
 
     private SscPerkIds() { }
 }

@@ -16,7 +16,7 @@ import net.minecraft.util.Identifier;
 
 /** Data-pack configuration parsed once; damage/impact paths only index immutable snapshots. */
 public final class AnomalyRules implements SimpleSynchronousResourceReloadListener {
-    private static final Identifier RESOURCE = new Identifier("ssc_addon", "anomaly/defaults.json");
+    private static final Identifier RESOURCE = Identifier.of("ssc_addon", "anomaly/defaults.json");
     private static final String[] REQUIRED_SPELLS = {
             "fire_bolt", "flame_nova", "meteor", "explosion", "frost_spike", "ice_barrage", "frost_nova",
             "frost_armor", "moonlight_arrow", "lunar_mend", "lunar_veil", "lunar_phase", "curse_mark",
@@ -51,7 +51,7 @@ public final class AnomalyRules implements SimpleSynchronousResourceReloadListen
     public static void acceptClientSnapshot(String json) { client = parse(json); }
     public static void clearClientSnapshot() { client = defaults(); }
 
-    @Override public Identifier getFabricId() { return new Identifier("ssc_addon", "anomaly_rules"); }
+    @Override public Identifier getFabricId() { return Identifier.of("ssc_addon", "anomaly_rules"); }
     @Override public void reload(ResourceManager resources) {
         final Config next;
         try (var reader = new InputStreamReader(resources.getResource(RESOURCE).orElseThrow().getInputStream(), StandardCharsets.UTF_8)) {

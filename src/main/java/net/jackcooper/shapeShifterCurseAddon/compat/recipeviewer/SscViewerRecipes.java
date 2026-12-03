@@ -117,7 +117,7 @@ public final class SscViewerRecipes {
     private static Crafting example(Recipe<?> recipe, String variant, List<List<ItemStack>> grid,
                                     ItemStack output, boolean shapeless, boolean dynamic, String note) {
         Identifier source = recipe.getId();
-        Identifier id = variant.isEmpty() ? source : new Identifier(source.getNamespace(), source.getPath() + "/" + variant);
+        Identifier id = variant.isEmpty() ? source : Identifier.of(source.getNamespace(), source.getPath() + "/" + variant);
         return new Crafting(id, grid, output, shapeless, dynamic, note);
     }
 
@@ -167,18 +167,18 @@ public final class SscViewerRecipes {
             brew("universal_lingering", SscAddon.UNIVERSAL_ENERGY_POTION_SPLASH, Items.DRAGON_BREATH, SscAddon.UNIVERSAL_ENERGY_POTION_LINGERING),
             brew("wither_splash", SscAddon.WITHER_POTION, Items.GUNPOWDER, SscAddon.WITHER_POTION_SPLASH),
             brew("wither_lingering", SscAddon.WITHER_POTION_SPLASH, Items.DRAGON_BREATH, SscAddon.WITHER_POTION_LINGERING),
-            new Brewing(new Identifier("ssc_addon", "moon_dust_bottle"), PotionUtil.setPotion(new ItemStack(Items.POTION), Potions.AWKWARD),
+            new Brewing(Identifier.of("ssc_addon", "moon_dust_bottle"), PotionUtil.setPotion(new ItemStack(Items.POTION), Potions.AWKWARD),
                     new ItemStack(RegCustomItem.UNTREATED_MOONDUST), new ItemStack(MoonDustReliefItem.BOTTLE)),
             brew("moon_dust_splash", MoonDustReliefItem.BOTTLE, Items.GUNPOWDER, MoonDustReliefItem.SPLASH));
     }
 
     private static Brewing brew(String path, Item input, Item ingredient, Item output) {
-        return new Brewing(new Identifier("ssc_addon", path), new ItemStack(input), new ItemStack(ingredient), new ItemStack(output));
+        return new Brewing(Identifier.of("ssc_addon", path), new ItemStack(input), new ItemStack(ingredient), new ItemStack(output));
     }
 
     public static List<Process> processes() {
         var result = new ArrayList<Process>();
-        result.add(new Process(new Identifier("ssc_addon", "energy_bottling"), new ItemStack(RegAddonBlocks.ENERGY_BOTTLER),
+        result.add(new Process(Identifier.of("ssc_addon", "energy_bottling"), new ItemStack(RegAddonBlocks.ENERGY_BOTTLER),
             List.of(new ItemStack(Items.GLASS_BOTTLE)), EnergyBottlerBlockEntity.makeEnergyBottle(),
             Text.translatable("recipe.ssc_addon.bottling", EnergyBottlerBlockEntity.ENERGY_PER_BOTTLE, EnergyBottlerBlockEntity.CRAFT_TIME / 20)));
         return result;

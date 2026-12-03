@@ -24,13 +24,13 @@ import net.minecraft.util.math.Vec3d;
 
 /** Server-authorized cosmetic scenes. No damage, resources or collision are delegated to clients. */
 public final class ParametricVisuals {
-    public static final Identifier STATE = new Identifier("ssc_addon", "visual_scenes_v1");
-    public static final Identifier DELTA = new Identifier("ssc_addon", "visual_delta_v1");
-    public static final Identifier MOTION = new Identifier("ssc_addon", "visual_motion_v1");
-    public static final Identifier CIRCLE = new Identifier("ssc_addon", "visual_circle_v1");
-    public static final Identifier ABILITY_BURST = new Identifier("ssc_addon", "ability_visuals_v1");
+    public static final Identifier STATE = Identifier.of("ssc_addon", "visual_scenes_v1");
+    public static final Identifier DELTA = Identifier.of("ssc_addon", "visual_delta_v1");
+    public static final Identifier MOTION = Identifier.of("ssc_addon", "visual_motion_v1");
+    public static final Identifier CIRCLE = Identifier.of("ssc_addon", "visual_circle_v1");
+    public static final Identifier ABILITY_BURST = Identifier.of("ssc_addon", "ability_visuals_v1");
     /** Receiver registration is the capability; no periodic capability packet is sent. */
-    public static final Identifier MIST_FORM_CAPABILITY = new Identifier("ssc_addon", "mist_form_visuals_v1");
+    public static final Identifier MIST_FORM_CAPABILITY = Identifier.of("ssc_addon", "mist_form_visuals_v1");
     public static final int PAGE_SIZE = 128, MAX_PAGES = 128, MAX_PARAMETERS = 16;
     public static final int MAX_SCENES = PAGE_SIZE * MAX_PAGES;
     public enum Kind {

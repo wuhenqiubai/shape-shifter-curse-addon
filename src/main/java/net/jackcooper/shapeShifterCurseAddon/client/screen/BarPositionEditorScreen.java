@@ -43,11 +43,11 @@ import java.util.function.IntConsumer;
  */
 public class BarPositionEditorScreen extends Screen {
 
-    private static final Identifier VANILLA_WIDGETS = new Identifier("minecraft", "textures/gui/widgets.png");
-    private static final Identifier VANILLA_ICONS = new Identifier("minecraft", "textures/gui/icons.png");
+    private static final Identifier VANILLA_WIDGETS = Identifier.of("minecraft", "textures/gui/widgets.png");
+    private static final Identifier VANILLA_ICONS = Identifier.of("minecraft", "textures/gui/icons.png");
     /** 蓄力条贴图（编辑器预览示意用，与 SpellCastHud 同源；左/右双贴图）。 */
-    private static final Identifier CHARGE_TEX_EMPTY = new Identifier("ssc_addon", "textures/gui/spell_charge_bar_right_empty.png");
-    private static final Identifier CHARGE_TEX_EMPTY_LEFT = new Identifier("ssc_addon", "textures/gui/spell_charge_bar_left_empty.png");
+    private static final Identifier CHARGE_TEX_EMPTY = Identifier.of("ssc_addon", "textures/gui/spell_charge_bar_right_empty.png");
+    private static final Identifier CHARGE_TEX_EMPTY_LEFT = Identifier.of("ssc_addon", "textures/gui/spell_charge_bar_left_empty.png");
 
     private static final int BAR_W = 80;
     private static final int BAR_H = 5;

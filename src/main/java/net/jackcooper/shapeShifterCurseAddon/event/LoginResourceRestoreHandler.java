@@ -22,9 +22,9 @@ public final class LoginResourceRestoreHandler {
     private record Pending(Map<Identifier, Integer> resources, double mana, String manaType) { }
     private static final Map<UUID, Pending> PENDING = new HashMap<>();
     private static final java.util.Set<Identifier> OTHER_PERSISTENT = java.util.Set.of(
-            new Identifier("ssc_addon", "form_mancianima_resistance"),
-            new Identifier("ssc_addon", "form_ocelot_nova_nine_lives"),
-            new Identifier("ssc_addon", "form_snow_fox_sp_switch_state"));
+            Identifier.of("ssc_addon", "form_mancianima_resistance"),
+            Identifier.of("ssc_addon", "form_ocelot_nova_nine_lives"),
+            Identifier.of("ssc_addon", "form_snow_fox_sp_switch_state"));
 
     /** Only actual persistent resource bars participate; timers, charge and toggle states do not. */
     public static boolean isPersistentResource(Identifier id) {

@@ -13,15 +13,15 @@ import net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils;
 
 /** Fluorescent/Aling effects over the same purchased SSC axolotl Perks. */
 public final class FluorescentAxolotlPerks {
-    public static final Identifier WATER_MAGIC = new Identifier("ssc_addon", "perk_axolotl_fluorescent_water_magic_efficiency");
-    public static final Identifier WATER_MAGIC_ATTACK = new Identifier("ssc_addon", "perk_axolotl_fluorescent_water_magic_efficiency_attack");
-    public static final Identifier DRY_TOLERANCE = new Identifier("ssc_addon", "perk_axolotl_fluorescent_dry_tolerance");
-    public static final Identifier MOISTURE_RETURN = new Identifier("ssc_addon", "perk_axolotl_fluorescent_moisture_return");
-    public static final Identifier LASER_REFUND = new Identifier("ssc_addon", "perk_axolotl_fluorescent_moisture_return_laser");
-    public static final Identifier TIDAL_REFUND = new Identifier("ssc_addon", "perk_axolotl_fluorescent_moisture_return_tidal");
-    private static final Identifier ORIGINAL_WATER_MAGIC = new Identifier("shape-shifter-curse", "perks/axolotl_water_magic_efficiency");
-    private static final Identifier ORIGINAL_TIDAL_PULL = new Identifier("shape-shifter-curse", "perks/axolotl_tidal_pull");
-    private static final Identifier ORIGINAL_DRY_TOLERANCE = new Identifier("shape-shifter-curse", "perks/axolotl_dry_tolerance");
+    public static final Identifier WATER_MAGIC = Identifier.of("ssc_addon", "perk_axolotl_fluorescent_water_magic_efficiency");
+    public static final Identifier WATER_MAGIC_ATTACK = Identifier.of("ssc_addon", "perk_axolotl_fluorescent_water_magic_efficiency_attack");
+    public static final Identifier DRY_TOLERANCE = Identifier.of("ssc_addon", "perk_axolotl_fluorescent_dry_tolerance");
+    public static final Identifier MOISTURE_RETURN = Identifier.of("ssc_addon", "perk_axolotl_fluorescent_moisture_return");
+    public static final Identifier LASER_REFUND = Identifier.of("ssc_addon", "perk_axolotl_fluorescent_moisture_return_laser");
+    public static final Identifier TIDAL_REFUND = Identifier.of("ssc_addon", "perk_axolotl_fluorescent_moisture_return_tidal");
+    private static final Identifier ORIGINAL_WATER_MAGIC = Identifier.of("shape-shifter-curse", "perks/axolotl_water_magic_efficiency");
+    private static final Identifier ORIGINAL_TIDAL_PULL = Identifier.of("shape-shifter-curse", "perks/axolotl_tidal_pull");
+    private static final Identifier ORIGINAL_DRY_TOLERANCE = Identifier.of("shape-shifter-curse", "perks/axolotl_dry_tolerance");
 
     private FluorescentAxolotlPerks() { }
 

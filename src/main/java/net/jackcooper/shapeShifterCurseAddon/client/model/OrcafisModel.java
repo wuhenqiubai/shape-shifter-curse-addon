@@ -5,10 +5,10 @@ import net.minecraft.util.Identifier;
 import software.bernie.geckolib.model.GeoModel;
 
 public final class OrcafisModel extends GeoModel<OrcafisEntity> {
-    private static final Identifier GEO = new Identifier("ssc_addon", "geo/orcafis.geo.json");
-    private static final Identifier SKIN = new Identifier("ssc_addon", "textures/entity/orcafis/orcafis_boss.png");
-    private static final Identifier LAND_SKIN = new Identifier("ssc_addon", "textures/entity/orcafis/orcafis_land.png");
-    private static final Identifier MOTION = new Identifier("ssc_addon", "animations/orcafis.animation.json");
+    private static final Identifier GEO = Identifier.of("ssc_addon", "geo/orcafis.geo.json");
+    private static final Identifier SKIN = Identifier.of("ssc_addon", "textures/entity/orcafis/orcafis_boss.png");
+    private static final Identifier LAND_SKIN = Identifier.of("ssc_addon", "textures/entity/orcafis/orcafis_land.png");
+    private static final Identifier MOTION = Identifier.of("ssc_addon", "animations/orcafis.animation.json");
 
     @Override public Identifier getModelResource(OrcafisEntity entity) { return GEO; }
     @Override public Identifier getTextureResource(OrcafisEntity entity) {
@@ -21,7 +21,7 @@ public final class OrcafisModel extends GeoModel<OrcafisEntity> {
     @Override public Identifier getAnimationResource(OrcafisEntity entity) { return MOTION; }
 
     @Override public void setCustomAnimations(OrcafisEntity entity, long id,
-            software.bernie.geckolib.core.animation.AnimationState<OrcafisEntity> state) {
+            software.bernie.geckolib.animation.AnimationState<OrcafisEntity> state) {
         super.setCustomAnimations(entity,id,state);
         // These two unanimated helper bones are common to the render and collision rigs.
         var neck = getAnimationProcessor().getBone("shore_neck_aim");

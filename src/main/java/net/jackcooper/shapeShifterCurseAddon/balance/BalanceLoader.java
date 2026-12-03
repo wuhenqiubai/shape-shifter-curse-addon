@@ -22,7 +22,7 @@ import java.util.concurrent.Executor;
  */
 public final class BalanceLoader implements IdentifiableResourceReloadListener {
 
-    public static final Identifier FABRIC_ID = new Identifier("ssc_addon", "balance");
+    public static final Identifier FABRIC_ID = Identifier.of("ssc_addon", "balance");
     /** balance 文件所在目录（相对命名空间根目录）。 */
     public static final String DIRECTORY = "balance";
 

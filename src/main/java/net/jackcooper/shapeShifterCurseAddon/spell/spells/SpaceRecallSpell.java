@@ -23,7 +23,7 @@ import net.minecraft.util.math.BlockPos;
 public class SpaceRecallSpell extends Spell {
 
 	public SpaceRecallSpell() {
-		super(new Identifier("ssc_addon", "space_recall"), SpellRarity.BLUE);
+		super(Identifier.of("ssc_addon", "space_recall"), SpellRarity.BLUE);
 	}
 
 	@Override

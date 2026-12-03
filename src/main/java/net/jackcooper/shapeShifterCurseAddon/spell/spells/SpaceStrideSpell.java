@@ -32,7 +32,7 @@ public class SpaceStrideSpell extends Spell {
 	private static final BalanceReader BAL = new BalanceReader("spells.space_stride");
 
 	public SpaceStrideSpell() {
-		super(new Identifier("ssc_addon", "space_stride"), SpellRarity.WHITE);
+		super(Identifier.of("ssc_addon", "space_stride"), SpellRarity.WHITE);
 	}
 
 	@Override

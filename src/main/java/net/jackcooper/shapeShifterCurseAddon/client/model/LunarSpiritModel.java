@@ -10,11 +10,11 @@ import software.bernie.geckolib.model.GeoModel;
  * 贴图按实体 VARIANT 切换（粉/蓝/绿）。
  */
 public class LunarSpiritModel extends GeoModel<LunarSpiritEntity> {
-	private static final Identifier MODEL = new Identifier("ssc_addon", "geo/moon_spirit.geo.json");
-	private static final Identifier ANIMATION = new Identifier("ssc_addon", "animations/moon_spirit.animation.json");
-	private static final Identifier PINK = new Identifier("ssc_addon", "textures/entity/moon_spirit_pink.png");
-	private static final Identifier CYAN = new Identifier("ssc_addon", "textures/entity/moon_spirit_cyan.png");
-	private static final Identifier GREEN = new Identifier("ssc_addon", "textures/entity/moon_spirit_green.png");
+	private static final Identifier MODEL = Identifier.of("ssc_addon", "geo/moon_spirit.geo.json");
+	private static final Identifier ANIMATION = Identifier.of("ssc_addon", "animations/moon_spirit.animation.json");
+	private static final Identifier PINK = Identifier.of("ssc_addon", "textures/entity/moon_spirit_pink.png");
+	private static final Identifier CYAN = Identifier.of("ssc_addon", "textures/entity/moon_spirit_cyan.png");
+	private static final Identifier GREEN = Identifier.of("ssc_addon", "textures/entity/moon_spirit_green.png");
 
 	@Override
 	public Identifier getModelResource(LunarSpiritEntity entity) {

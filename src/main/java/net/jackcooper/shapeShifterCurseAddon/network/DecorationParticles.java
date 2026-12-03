@@ -12,7 +12,7 @@ import net.minecraft.util.Identifier;
 
 /** Explicit opt-in for self decoration. Other viewers receive the original vanilla particle packet. */
 public final class DecorationParticles {
-    public static final Identifier ID = new Identifier("ssc_addon", "self_decoration_v1");
+    public static final Identifier ID = Identifier.of("ssc_addon", "self_decoration_v1");
     private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("SSCA_DecorationParticles");
     private static boolean loggedOnce;
 

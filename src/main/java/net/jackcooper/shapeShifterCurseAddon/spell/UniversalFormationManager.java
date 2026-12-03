@@ -34,7 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class UniversalFormationManager {
 	private static final Identifier REGEN_BLOCK_MODIFIER_ID =
-			new Identifier("ssc_addon", "universal_formation_regen_block");
+			Identifier.of("ssc_addon", "universal_formation_regen_block");
 	private static final ManaUtils.Modifier REGEN_BLOCK_MODIFIER =
 			ManaUtils.Modifier.of(null, 0.0D, null);
 	private static final Set<UUID> CHARGING_PLAYERS = ConcurrentHashMap.newKeySet();

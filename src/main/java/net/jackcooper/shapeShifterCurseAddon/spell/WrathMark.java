@@ -25,7 +25,7 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 
 public final class WrathMark {
-    public static final Identifier OUTLINES=new Identifier("ssc_addon","wrath_outlines");
+    public static final Identifier OUTLINES=Identifier.of("ssc_addon","wrath_outlines");
     private static final double RADIUS=16;
     public interface Access {
         WrathMark ssca$getWrathMark();

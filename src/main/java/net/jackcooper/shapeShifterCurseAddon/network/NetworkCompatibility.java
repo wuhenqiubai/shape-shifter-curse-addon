@@ -13,7 +13,7 @@ import net.minecraft.util.Identifier;
 
 /** A single login query protects the SSCA entity metadata layout before entering PLAY. */
 public final class NetworkCompatibility {
-    public static final Identifier QUERY = new Identifier("ssc_addon", "entity_wire_revision");
+    public static final Identifier QUERY = Identifier.of("ssc_addon", "entity_wire_revision");
     public static final int ENTITY_WIRE_REVISION = 3;
     public static final String FIRST_COMPATIBLE_VERSION = "8.0.1-dev.99";
     private static final ConcurrentMap<ServerLoginNetworkHandler, CompletableFuture<Void>> PENDING = new ConcurrentHashMap<>();

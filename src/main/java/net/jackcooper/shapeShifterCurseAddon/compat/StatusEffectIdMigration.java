@@ -6,11 +6,11 @@ import net.minecraft.util.Identifier;
 
 /** Keep the saved numeric IDs used by active effects, hidden effects and potion items on Fabric 1.20.1. */
 public final class StatusEffectIdMigration {
-    private static final Identifier EFFECT_REGISTRY = new Identifier("minecraft", "mob_effect");
+    private static final Identifier EFFECT_REGISTRY = Identifier.of("minecraft", "mob_effect");
     private static final Map<Identifier, Identifier> RENAMED_EFFECTS = Map.of(
-            new Identifier("ssca_neomagic", "disorder"), new Identifier("ssc_addon", "disorder"),
-            new Identifier("ssca_neomagic", "disintegration"), new Identifier("ssc_addon", "disintegration"),
-            new Identifier("ssca_neomagic", "breakdown"), new Identifier("ssc_addon", "breakdown"));
+            Identifier.of("ssca_neomagic", "disorder"), Identifier.of("ssc_addon", "disorder"),
+            Identifier.of("ssca_neomagic", "disintegration"), Identifier.of("ssc_addon", "disintegration"),
+            Identifier.of("ssca_neomagic", "breakdown"), Identifier.of("ssc_addon", "breakdown"));
 
     private StatusEffectIdMigration() {}
 

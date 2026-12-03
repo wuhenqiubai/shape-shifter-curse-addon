@@ -41,15 +41,15 @@ public final class PocketSpaceBlocks {
 
 	public static void init() {
 		// 只注册 BLOCK，不注册 ITEM：无物品形态 → 创造物品栏没有、指令调不出、中键取不到
-		Registry.register(Registries.BLOCK, new Identifier("ssc_addon", "pocket_space_floor"), FLOOR);
-		Registry.register(Registries.BLOCK, new Identifier("ssc_addon", "pocket_space_bedrock_wall"), BEDROCK_WALL);
-		Registry.register(Registries.BLOCK, new Identifier("ssc_addon", "pocket_space_portal"), PORTAL);
+		Registry.register(Registries.BLOCK, Identifier.of("ssc_addon", "pocket_space_floor"), FLOOR);
+		Registry.register(Registries.BLOCK, Identifier.of("ssc_addon", "pocket_space_bedrock_wall"), BEDROCK_WALL);
+		Registry.register(Registries.BLOCK, Identifier.of("ssc_addon", "pocket_space_portal"), PORTAL);
 		VoidWallBlockEntity.TYPE = Registry.register(Registries.BLOCK_ENTITY_TYPE,
-				new Identifier("ssc_addon", "pocket_space_bedrock_wall"),
+				Identifier.of("ssc_addon", "pocket_space_bedrock_wall"),
 				net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder
 						.create(VoidWallBlockEntity::new, BEDROCK_WALL).build());
 		PortalBlockEntity.TYPE = Registry.register(Registries.BLOCK_ENTITY_TYPE,
-				new Identifier("ssc_addon", "pocket_space_portal"),
+				Identifier.of("ssc_addon", "pocket_space_portal"),
 				net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder
 						.create(PortalBlockEntity::new, PORTAL).build());
 	}

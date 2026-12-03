@@ -26,7 +26,7 @@ import java.util.UUID;
 
 /** Batches explicitly opted-in Apoli countdowns. No prediction is inferred for mana or arbitrary resources. */
 public final class CountdownSync {
-    public static final Identifier STATE = new Identifier("ssc_addon", "countdowns_v1");
+    public static final Identifier STATE = Identifier.of("ssc_addon", "countdowns_v1");
     public record Key(UUID owner, Identifier power) {}
     public record State(Key key, int entityId, CountdownValue clock) {
         public void write(PacketByteBuf buf) {

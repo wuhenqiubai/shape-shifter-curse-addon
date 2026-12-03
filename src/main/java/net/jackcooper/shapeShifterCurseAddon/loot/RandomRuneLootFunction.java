@@ -14,7 +14,7 @@ import net.minecraft.util.Identifier;
 /** Kept registered for old loot tables; natural scrolls no longer gain rune enhancements. */
 public final class RandomRuneLootFunction extends ConditionalLootFunction {
     private static final LootFunctionType TYPE = Registry.register(Registries.LOOT_FUNCTION_TYPE,
-            new Identifier("ssc_addon", "random_rune_formation"), new LootFunctionType(new Serializer()));
+            Identifier.of("ssc_addon", "random_rune_formation"), new LootFunctionType(new Serializer()));
 
     private RandomRuneLootFunction(LootCondition[] conditions) { super(conditions); }
     public static void register() { /* Initialize the type before loot tables are loaded. */ }

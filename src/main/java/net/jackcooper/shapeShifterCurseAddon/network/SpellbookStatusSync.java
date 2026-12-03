@@ -23,7 +23,7 @@ import java.util.UUID;
 
 /** Sends deadline changes immediately and a sparse recovery snapshot; never predicts or changes mana. */
 public final class SpellbookStatusSync {
-    public static final Identifier STATE = new Identifier("ssc_addon", "spellbook_status_v1");
+    public static final Identifier STATE = Identifier.of("ssc_addon", "spellbook_status_v1");
     private static final int HEARTBEAT_TICKS = 100;
     private record Audience(ServerPlayerEntity player, ServerWorld world, SpellbookStatus status, int sent) {}
     private static final Map<UUID, Audience> AUDIENCES = new HashMap<>();

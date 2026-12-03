@@ -30,7 +30,7 @@ import java.util.List;
 public class SSCA_JEIPlugin implements IModPlugin {
     public static final RecipeType<Crafting> SPECIAL_CRAFTING = RecipeType.create("ssc_addon", "special_crafting", Crafting.class);
     public static final RecipeType<Process> PROCESSING = RecipeType.create("ssc_addon", "processing", Process.class);
-    @Override public Identifier getPluginUid() { return new Identifier("ssc_addon", "jei_plugin"); }
+    @Override public Identifier getPluginUid() { return Identifier.of("ssc_addon", "jei_plugin"); }
     @Override public void registerItemSubtypes(ISubtypeRegistration registration) {
         // Forge packs commonly use JEI 15.20; the newer ISubtypeInterpreter only
         // exists in later JEI releases. This shared API keeps the same subtype key.
@@ -149,7 +149,7 @@ public class SSCA_JEIPlugin implements IModPlugin {
             builder.addSlot(RecipeIngredientRole.OUTPUT, 95, 19).setBackground(slotBackground, -1, -1).addItemStack(recipe.output());
         }
         @Override public void draw(Crafting recipe, IRecipeSlotsView slots, DrawContext context, double x, double y) {
-            context.drawTexture(new Identifier("minecraft", "textures/gui/container/crafting_table.png"), 60, 24, 90, 40, 22, 15, 256, 256);
+            context.drawTexture(Identifier.of("minecraft", "textures/gui/container/crafting_table.png"), 60, 24, 90, 40, 22, 15, 256, 256);
             description(context, recipe.description(), 60, 140);
         }
     }
@@ -171,7 +171,7 @@ public class SSCA_JEIPlugin implements IModPlugin {
             builder.addSlot(RecipeIngredientRole.OUTPUT, 111, 1).setBackground(slotBackground, -1, -1).addItemStack(recipe.output());
         }
         @Override public void draw(Process recipe, IRecipeSlotsView slots, DrawContext context, double x, double y) {
-            context.drawTexture(new Identifier("minecraft", "textures/gui/container/crafting_table.png"), 72, 2, 90, 40, 22, 15, 256, 256);
+            context.drawTexture(Identifier.of("minecraft", "textures/gui/container/crafting_table.png"), 72, 2, 90, 40, 22, 15, 256, 256);
             description(context, recipe.description(), 28, 156);
         }
     }

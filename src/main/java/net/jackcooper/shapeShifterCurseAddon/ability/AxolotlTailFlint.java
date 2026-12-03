@@ -1,8 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
-import dev.onyxstudios.cca.api.v3.component.ComponentKey;
-import dev.onyxstudios.cca.api.v3.component.ComponentRegistry;
-import dev.onyxstudios.cca.api.v3.component.sync.AutoSyncedComponent;
+import org.ladysnake.cca.api.v3.component.ComponentKey;
+import org.ladysnake.cca.api.v3.component.ComponentRegistry;
+import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
@@ -28,7 +28,7 @@ import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
 
 public final class AxolotlTailFlint implements AutoSyncedComponent {
     public static final ComponentKey<AxolotlTailFlint> STATE = ComponentRegistry.getOrCreate(
-            new Identifier("ssc_addon", "axolotl_tail_flint"), AxolotlTailFlint.class);
+            Identifier.of("ssc_addon", "axolotl_tail_flint"), AxolotlTailFlint.class);
     public static final int PANIC_TICKS = 30;
     private boolean mounted;
     private boolean selfIgnited;

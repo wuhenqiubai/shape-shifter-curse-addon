@@ -63,7 +63,7 @@ public class BatSonicWaveAbilityPower extends ActiveCooldownPower implements net
 	}
 
 	public static PowerFactory<Power> createFactory() {
-		return new PowerFactory<>(new Identifier("ssc_addon", "sonic_wave"),
+		return new PowerFactory<>(Identifier.of("ssc_addon", "sonic_wave"),
 				net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec.addFields(new SerializableData()
 						.add("hud_render", ApoliDataTypes.HUD_RENDER, HudRender.DONT_RENDER)
 						.add("key", ApoliDataTypes.BACKWARDS_COMPATIBLE_KEY, new Active.Key()),

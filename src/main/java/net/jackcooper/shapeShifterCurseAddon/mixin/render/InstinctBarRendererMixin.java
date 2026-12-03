@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Adds the item-anchor lock overlay to SSC's instinct bar. */
 @Mixin(InstinctBarRenderer.class)
 public class InstinctBarRendererMixin {
-	private static final Identifier SSCA_ANCHOR_BAR = new Identifier("shape-shifter-curse", "textures/gui/instinct_bar.png");
+	private static final Identifier SSCA_ANCHOR_BAR = Identifier.of("shape-shifter-curse", "textures/gui/instinct_bar.png");
 
 	/** 道具固定沿用 SSC 自身的锁定外观，不改原版旗标或月相判断。 */
 	@Inject(method = "renderInstinctBar", at = @At("TAIL"), remap = false)

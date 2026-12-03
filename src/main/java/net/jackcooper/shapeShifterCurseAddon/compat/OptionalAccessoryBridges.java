@@ -115,7 +115,7 @@ public final class OptionalAccessoryBridges {
             };
             Object reference=args[2];
             LivingEntity entity=(LivingEntity)invoke(reference,"entity");
-            var data=new AccessoryItem.SlotData(new Identifier("accessories",(String)invoke(reference,"slotName")),(int)invoke(reference,"slot"));
+            var data=new AccessoryItem.SlotData(Identifier.of("accessories",(String)invoke(reference,"slotName")),(int)invoke(reference,"slot"));
             DualAccessoryEquipment.changed(entity,"accessories",data,(ItemStack)args[1]);
             return null;
         });
@@ -137,7 +137,7 @@ public final class OptionalAccessoryBridges {
                     LivingEntity entity=(LivingEntity)invoke(reference,"entity");
                     String slot=(String)invoke(reference,curios?"identifier":"slotName");
                     int index=(int)invoke(reference,curios?"index":"slot");
-                    var data=new AccessoryItem.SlotData(new Identifier(backend,slot),index);
+                    var data=new AccessoryItem.SlotData(Identifier.of(backend,slot),index);
                     var accessory=(AccessoryItem)item;
                     if(curios&&Boolean.TRUE.equals(invoke(reference,"cosmetic"))) {
                         if(name.equals("curioTick")||name.equals("onEquip")||name.equals("onUnequip"))return null;

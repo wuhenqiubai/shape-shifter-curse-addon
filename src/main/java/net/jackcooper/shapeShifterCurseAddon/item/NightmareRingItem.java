@@ -30,7 +30,7 @@ import java.util.List;
 public class NightmareRingItem extends AccessoryItem {
 
 	/** 地牢（怪物房间）战利品表 id。 */
-	private static final Identifier DUNGEON_LOOT = new Identifier("minecraft", "chests/simple_dungeon");
+	private static final Identifier DUNGEON_LOOT = Identifier.of("minecraft", "chests/simple_dungeon");
 
 	/** 「恐惧」持续时长增幅（+35%）。 */
 	public static final float FEAR_DURATION_BONUS = 0.35f;
