@@ -6,41 +6,29 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.client.hud.SpellCastHud;
+import net.jackcooper.shapeShifterCurseAddon.client.hud.SpellbookHudRenderer;
+import net.jackcooper.shapeShifterCurseAddon.client.renderer.DomainRenderer;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.jackcooper.shapeShifterCurseAddon.spell.*;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneCastContext;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneScheme;
+import net.jackcooper.shapeShifterCurseAddon.spell.spells.LunarPhaseSpell;
+import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.Vec3d;
-import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
-import net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns;
-import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellCastFeedback;
-import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
-import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellCastingRules;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.client.hud.SpellCastHud;
-import net.jackcooper.shapeShifterCurseAddon.client.hud.SpellbookHudRenderer;
-import net.jackcooper.shapeShifterCurseAddon.client.renderer.DomainRenderer;
-import net.jackcooper.shapeShifterCurseAddon.spell.FormationData;
-import net.jackcooper.shapeShifterCurseAddon.spell.FormationElement;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
-import net.jackcooper.shapeShifterCurseAddon.spell.spells.LunarPhaseSpell;
-import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.network.PacketByteBuf;
 import net.minecraft.particle.ParticleEffect;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.math.Vec3d;
 
 /**
  * 月尘魔法书施法客户端检测器（jackcooper）。仅在佩戴魔法书时生效。
@@ -405,10 +393,8 @@ public final class SpellcastClient {
 				|| !ItemStack.areEqual(SpellbookData.getScroll(book, gestureSlot), targetingScroll)) return null;
 		Spell spell = ScrollData.getSpell(targetingScroll);
 		if (spell == null) return null;
-		return RuneCastContext.with(RuneScheme.modifiers(client.player, targetingScroll, targetingLevel), () -> {
-			double range = spell.getAimMaxRange(client.player, targetingLevel);
-			return range > 0 ? Spell.computeAimImpact(client.player, range) : null;
-		});
+        return RuneCastContext.with(RuneScheme.modifiers(client.player, targetingScroll, targetingLevel),
+            FormationData.sumSpaceRangeMultiplier(book, spell.getElement()), () -> spell.getAimPoint(client.player, targetingLevel));
 	}
 
 	/** 当前槽是否为按住瞄准型法术（getAimMaxRange>0，如陨火术）。 */
@@ -440,7 +426,7 @@ public final class SpellcastClient {
 		if (radius <= 0) {
 			return;
 		}
-        Vec3d impact = RuneCastContext.with(runeModifiers, FormationData.sumSpaceRangeMultiplier(book, spell.getElement()), () -> Spell.computeAimImpact(player, spell.getAimMaxRange(player, level)));
+        Vec3d impact = RuneCastContext.with(runeModifiers, FormationData.sumSpaceRangeMultiplier(book, spell.getElement()), () -> spell.getAimPoint(player, level));
 		if (impact == null) {
 			return;
 		}

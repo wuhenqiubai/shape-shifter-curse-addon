@@ -1,20 +1,17 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
-import java.util.Map;
-import java.util.IdentityHashMap;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.WeakHashMap;
-import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.util.math.MatrixStack;
-import org.joml.Matrix4f;
-import org.joml.Matrix3f;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 import software.bernie.geckolib.cache.object.GeoBone;
+
+import java.util.*;
+import java.util.function.Consumer;
 
 /** Render-only pose snapshots. Entity ticks, effect expiry and death continue normally. */
 public final class FrozenAnimationState {
@@ -124,12 +121,15 @@ public final class FrozenAnimationState {
         current.parts.computeIfAbsent(part, ignored -> live).blend(live,current.blend).apply(part);
         try { draw.run(); } finally { live.apply(part); }
     }
-    public static void bone(GeoBone bone, Runnable draw) {
+
+    public static void renderBone(GeoBone bone, MatrixStack matrices, Runnable draw) {
         if (current == null) { draw.run(); return; }
         BonePose live = new BonePose(bone);
         boolean moved = bone.hasPositionChanged(), rotated = bone.hasRotationChanged(), scaled = bone.hasScaleChanged();
         current.bones.computeIfAbsent(bone, ignored -> live).blend(live,current.blend).apply(bone);
-        try { draw.run(); } finally {
+        try {
+            matrix(bone, matrices, draw);
+        } finally {
             live.apply(bone);
             bone.resetStateChanges();
             if (moved) bone.markPositionAsChanged();

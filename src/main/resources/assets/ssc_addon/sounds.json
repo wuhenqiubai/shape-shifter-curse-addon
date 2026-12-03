@@ -4,7 +4,8 @@
     "sounds": [
       {
         "name": "ssc_addon:familiar_soul_signal",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "stream": true
       }
     ]
   },

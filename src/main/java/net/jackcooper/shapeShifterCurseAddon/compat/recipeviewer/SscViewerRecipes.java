@@ -63,6 +63,18 @@ public final class SscViewerRecipes {
                 result.add(example(entry, bottle.isOf(MoonDustReliefItem.BOTTLE) ? "moon_dust" : potionId.getNamespace() + "/" + potionId.getPath(),
                         grid, PotionTestTubes.divide(bottle), true, true, "test_tube_filling"));
             }
+        } else if (recipe instanceof FamiliarSoulRecipe soul) {
+            if (soul.makesMeatball()) {
+                List<ItemStack> meats = FamiliarSoulRecipe.meatOptions();
+                if (!meats.isEmpty()) {
+                    var grid = new ArrayList<>(Collections.nCopies(9, meats));
+                    grid.set(4, List.of(RegAddonItems.FAMILIAR_SOUL_BOTTLE.getDefaultStack()));
+                    result.add(example(recipe, "", grid, RegAddonItems.FAMILIAR_MEATBALL.getDefaultStack(), false, true, "familiar_meatball"));
+                }
+            } else {
+                var grid = pair(RegAddonItems.FAMILIAR_SOUL.getDefaultStack(), Items.COMPASS.getDefaultStack());
+                result.add(example(recipe, "", grid, RegAddonItems.SOUL_COMPASS.getDefaultStack(), true, true, "soul_compass"));
+            }
         } else if (recipe instanceof VenomGlandRecipe) {
             var grid = emptyGrid(9);
             for (int i = 0; i < 9; i++) grid.set(i, List.of(new ItemStack(Items.SPIDER_EYE)));
@@ -126,6 +138,11 @@ public final class SscViewerRecipes {
 
     public static ItemStack moisturizer(int level) {
         return PortableMoisturizerItem.preview(level);
+    }
+
+    public static List<ItemStack> familiarItems() {
+        return List.of(RegAddonItems.FAMILIAR_SOUL.getDefaultStack(), RegAddonItems.SOUL_COMPASS.getDefaultStack(),
+            RegAddonItems.FAMILIAR_SOUL_BOTTLE.getDefaultStack(), RegAddonItems.FAMILIAR_MEATBALL.getDefaultStack());
     }
 
     public static List<ItemStack> upgradedMoisturizers() {
@@ -205,6 +222,9 @@ public final class SscViewerRecipes {
             new Info(List.of(new ItemStack(SscAddon.FORMATION), new ItemStack(SscAddon.BLANK_FORMATION_PAPER), new ItemStack(RegAddonBlocks.SPELL_RESEARCH_TABLE)), "formation"),
             new Info(List.of(new ItemStack(SscAddon.MAGIC_SCROLL), new ItemStack(RegAddonBlocks.SPELL_RESEARCH_TABLE)), "scroll_workshop"),
             new Info(List.of(new ItemStack(SscAddon.SPELL_FORMATION)), "rune_research"),
-            new Info(List.of(new ItemStack(SscAddon.ANALYZED_SPELL_DIAGRAM)), "analysis"));
+            new Info(List.of(new ItemStack(SscAddon.ANALYZED_SPELL_DIAGRAM)), "analysis"),
+            new Info(List.of(RegAddonItems.FAMILIAR_SOUL.getDefaultStack()), "familiar_soul_drop"),
+            new Info(List.of(RegAddonItems.FAMILIAR_SOUL_BOTTLE.getDefaultStack()), "familiar_soul_bottling"),
+            new Info(List.of(RegAddonItems.FAMILIAR_MEATBALL.getDefaultStack(), new ItemStack(RegAddonBlocks.FAMILIAR_NEST)), "familiar_hatching"));
     }
 }

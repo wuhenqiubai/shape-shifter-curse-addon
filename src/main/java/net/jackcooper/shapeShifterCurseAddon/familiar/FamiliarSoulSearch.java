@@ -20,10 +20,11 @@ import java.util.Random;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Inspect one chunk per turn; never synchronously generate a whole 256-block circle.
+ * Generate candidates asynchronously and yield long vertical scans between server ticks.
  */
 final class FamiliarSoulSearch {
     static final int RADIUS = 256;
+    private static final long SCAN_BUDGET_NANOS = 1_000_000;
     private final BlockPos origin;
     private final BlockPos player;
     private final List<ChunkPos> chunks = new ArrayList<>();
@@ -33,12 +34,16 @@ final class FamiliarSoulSearch {
     private int next;
     private CompletableFuture<Chunk> pending;
     @Nullable
+    private Chunk scanning;
+    private int firstCell, nextCell;
+    @Nullable
     private BlockPos nearby;
 
     FamiliarSoulSearch(ServerWorld world, BlockPos origin, BlockPos player, long seed) {
         this.origin = origin;
         this.player = player;
         random = new Random(seed);
+        List<ChunkPos> unloaded = new ArrayList<>();
         for (int x = (origin.getX() - RADIUS) >> 4; x <= (origin.getX() + RADIUS) >> 4; x++) {
             for (int z = (origin.getZ() - RADIUS) >> 4; z <= (origin.getZ() + RADIUS) >> 4; z++) {
                 int dx = Math.max(0, Math.max(x * 16 - origin.getX(), origin.getX() - (x * 16 + 15)));
@@ -47,12 +52,13 @@ final class FamiliarSoulSearch {
                 ChunkPos chunk = new ChunkPos(x, z);
                 if (chunk.getEndX() + 1 > world.getWorldBorder().getBoundWest() && chunk.getStartX() < world.getWorldBorder().getBoundEast()
                     && chunk.getEndZ() + 1 > world.getWorldBorder().getBoundNorth() && chunk.getStartZ() < world.getWorldBorder().getBoundSouth()) {
-                    chunks.add(chunk);
+                    (world.isChunkLoaded(x, z) ? chunks : unloaded).add(chunk);
                 }
             }
         }
         Collections.shuffle(chunks, random);
-        chunks.sort((a, b) -> Boolean.compare(world.isChunkLoaded(b.x, b.z), world.isChunkLoaded(a.x, a.z)));
+        Collections.shuffle(unloaded, random);
+        chunks.addAll(unloaded);
     }
 
     static boolean safe(ServerWorld world, BlockPos feet) {
@@ -78,35 +84,43 @@ final class FamiliarSoulSearch {
     }
 
     void advance(ServerWorld world) {
-        if (pending == null) {
+        if (scanning == null) {
+            if (pending == null) {
             if (next >= chunks.size()) {
                 result = nearby;
                 finished = true;
                 return;
             }
             ChunkPos pos = chunks.get(next++);
-            Chunk loaded = world.getChunkManager().getWorldChunk(pos.x, pos.z);
-            pending = loaded != null ? CompletableFuture.completedFuture(loaded)
-                : CompletableFuture.supplyAsync(() -> world.getChunkManager()
+                scanning = world.getChunkManager().getWorldChunk(pos.x, pos.z);
+                if (scanning == null) {
+                    pending = CompletableFuture.supplyAsync(() -> world.getChunkManager()
                     .getChunkFutureSyncOnMainThread(pos.x, pos.z, ChunkStatus.FULL, true))
                 .thenCompose(future -> future).thenApply(either -> either.left().orElse(null));
+                    return;
+                }
+            } else {
+                if (!pending.isDone()) return;
+                scanning = pending.join();
+                pending = null;
+                if (scanning == null) return;
+            }
+            firstCell = random.nextInt(256);
+            nextCell = 0;
         }
-        if (!pending.isDone()) return;
-        Chunk chunk = pending.join();
-        pending = null;
-        if (chunk == null) return;
-        int first = random.nextInt(256);
+
+        long deadline = System.nanoTime() + SCAN_BUDGET_NANOS;
         BlockPos.Mutable feet = new BlockPos.Mutable();
-        for (int i = 0; i < 256; i++) {
-            int cell = (first + i * 73) & 255;
-            int x = chunk.getPos().getStartX() + (cell & 15), z = chunk.getPos().getStartZ() + (cell >> 4);
+        do {
+            int cell = (firstCell + nextCell++ * 73) & 255;
+            int x = scanning.getPos().getStartX() + (cell & 15), z = scanning.getPos().getStartZ() + (cell >> 4);
             int dx = x - origin.getX(), dz = z - origin.getZ();
             if (dx * dx + dz * dz > RADIUS * RADIUS) continue;
             for (int y = 0; y <= 32; y++) {
                 int offset = (y & 1) == 0 ? y / 2 : -(y + 1) / 2;
                 feet.set(x, origin.getY() + offset, z);
                 if (feet.getY() <= world.getBottomY() || feet.getY() + 1 >= world.getTopY()
-                    || !world.getWorldBorder().contains(feet) || !safe(world, feet)) continue;
+                    || !world.getWorldBorder().contains(feet) || !safe(scanning, world, feet)) continue;
                 if (feet.getSquaredDistance(player) >= 16 * 16) {
                     result = feet.toImmutable();
                     finished = true;
@@ -114,6 +128,7 @@ final class FamiliarSoulSearch {
                 }
                 if (nearby == null) nearby = feet.toImmutable();
             }
-        }
+        } while (nextCell < 256 && System.nanoTime() < deadline);
+        if (nextCell == 256) scanning = null;
     }
 }
