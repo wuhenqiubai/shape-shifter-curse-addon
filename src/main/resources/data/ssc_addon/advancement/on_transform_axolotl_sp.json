@@ -1,11 +1,7 @@
 {
   "display": {
     "icon": {
-<<<<<<<< HEAD:src/main/resources/data/my_addon/advancement/on_transform_axolotl_sp.json
-      "id": "ssc_addon:portable_moisturizer"
-========
-      "item": "ssc_addon:active_coral_necklace"
->>>>>>>> refs/heads/main:src/main/resources/data/ssc_addon/advancements/on_transform_axolotl_sp.json
+      "id": "ssc_addon:active_coral_necklace"
     },
     "title": {
       "translate": "advancements.ssc_addon.on_transform_axolotl_sp.title"

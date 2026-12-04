@@ -1,15 +1,9 @@
 {
-  "parent": "my_addon:on_transform_familiar_fox_sp",
+  "parent": "ssc_addon:on_transform_familiar_fox_sp",
   "display": {
-    "icon": {
-      "id": "minecraft:written_book"
-    },
-    "title": {
-      "translate": "advancements.ssc_addon.moon_scar_power.title"
-    },
-    "description": {
-      "translate": "advancements.ssc_addon.moon_scar_power.description"
-    },
+    "icon": { "id": "minecraft:written_book" },
+    "title": { "translate": "advancements.ssc_addon.moon_scar_power.title" },
+    "description": { "translate": "advancements.ssc_addon.moon_scar_power.description" },
     "frame": "challenge",
     "show_toast": true,
     "announce_to_chat": true,
@@ -20,12 +14,7 @@
       "trigger": "minecraft:inventory_changed",
       "conditions": {
         "items": [
-          {
-            "items": [
-              "minecraft:written_book"
-            ],
-            "nbt": "{ssc_book_id:\"1\"}"
-          }
+          { "items": ["minecraft:written_book"], "nbt": "{ssc_book_id:\"1\"}" }
         ]
       }
     },
@@ -33,12 +22,7 @@
       "trigger": "minecraft:inventory_changed",
       "conditions": {
         "items": [
-          {
-            "items": [
-              "minecraft:written_book"
-            ],
-            "nbt": "{ssc_book_id:\"2\"}"
-          }
+          { "items": ["minecraft:written_book"], "nbt": "{ssc_book_id:\"2\"}" }
         ]
       }
     },
@@ -46,12 +30,7 @@
       "trigger": "minecraft:inventory_changed",
       "conditions": {
         "items": [
-          {
-            "items": [
-              "minecraft:written_book"
-            ],
-            "nbt": "{ssc_book_id:\"3\"}"
-          }
+          { "items": ["minecraft:written_book"], "nbt": "{ssc_book_id:\"3\"}" }
         ]
       }
     },
@@ -59,12 +38,7 @@
       "trigger": "minecraft:inventory_changed",
       "conditions": {
         "items": [
-          {
-            "items": [
-              "minecraft:written_book"
-            ],
-            "nbt": "{ssc_book_id:\"4\"}"
-          }
+          { "items": ["minecraft:written_book"], "nbt": "{ssc_book_id:\"4\"}" }
         ]
       }
     },
@@ -72,12 +46,7 @@
       "trigger": "minecraft:inventory_changed",
       "conditions": {
         "items": [
-          {
-            "items": [
-              "minecraft:written_book"
-            ],
-            "nbt": "{ssc_book_id:\"5\"}"
-          }
+          { "items": ["minecraft:written_book"], "nbt": "{ssc_book_id:\"5\"}" }
         ]
       }
     },
@@ -85,12 +54,7 @@
       "trigger": "minecraft:inventory_changed",
       "conditions": {
         "items": [
-          {
-            "items": [
-              "minecraft:written_book"
-            ],
-            "nbt": "{ssc_book_id:\"6\"}"
-          }
+          { "items": ["minecraft:written_book"], "nbt": "{ssc_book_id:\"6\"}" }
         ]
       }
     },
@@ -98,12 +62,7 @@
       "trigger": "minecraft:inventory_changed",
       "conditions": {
         "items": [
-          {
-            "items": [
-              "minecraft:written_book"
-            ],
-            "nbt": "{ssc_book_id:\"7\"}"
-          }
+          { "items": ["minecraft:written_book"], "nbt": "{ssc_book_id:\"7\"}" }
         ]
       }
     },
@@ -111,12 +70,7 @@
       "trigger": "minecraft:inventory_changed",
       "conditions": {
         "items": [
-          {
-            "items": [
-              "minecraft:written_book"
-            ],
-            "nbt": "{ssc_book_id:\"8\"}"
-          }
+          { "items": ["minecraft:written_book"], "nbt": "{ssc_book_id:\"8\"}" }
         ]
       }
     },
@@ -124,12 +78,7 @@
       "trigger": "minecraft:inventory_changed",
       "conditions": {
         "items": [
-          {
-            "items": [
-              "minecraft:written_book"
-            ],
-            "nbt": "{ssc_book_id:\"9\"}"
-          }
+          { "items": ["minecraft:written_book"], "nbt": "{ssc_book_id:\"9\"}" }
         ]
       }
     },
@@ -137,46 +86,21 @@
       "trigger": "minecraft:inventory_changed",
       "conditions": {
         "items": [
-          {
-            "items": [
-              "minecraft:written_book"
-            ],
-            "nbt": "{ssc_book_id:\"13\"}"
-          }
+          { "items": ["minecraft:written_book"], "nbt": "{ssc_book_id:\"13\"}" }
         ]
       }
     }
   },
   "requirements": [
-    [
-      "book_chapter_1"
-    ],
-    [
-      "book_chapter_2"
-    ],
-    [
-      "book_chapter_3"
-    ],
-    [
-      "book_chapter_4"
-    ],
-    [
-      "book_chapter_5"
-    ],
-    [
-      "book_chapter_6"
-    ],
-    [
-      "book_chapter_7"
-    ],
-    [
-      "book_chapter_8"
-    ],
-    [
-      "book_epilogue"
-    ],
-    [
-      "book_familiar_research"
-    ]
+    ["book_chapter_1"],
+    ["book_chapter_2"],
+    ["book_chapter_3"],
+    ["book_chapter_4"],
+    ["book_chapter_5"],
+    ["book_chapter_6"],
+    ["book_chapter_7"],
+    ["book_chapter_8"],
+    ["book_epilogue"],
+    ["book_familiar_research"]
   ]
 }

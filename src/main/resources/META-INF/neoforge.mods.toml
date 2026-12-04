@@ -39,7 +39,7 @@ ordering="NONE"
 side="BOTH"
 
 [[dependencies."ssc_addon"]]
-modId="shape_shifter_curse_unofficial"
+modId="shape_shifter_curse"
 type="required"
 versionRange="*"
 ordering="NONE"

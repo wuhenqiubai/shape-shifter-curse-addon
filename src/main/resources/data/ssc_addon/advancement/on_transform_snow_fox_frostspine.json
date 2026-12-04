@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "ssc_addon:frost_spine_collar"
+      "id": "ssc_addon:frost_spine_collar"
     },
     "title": {
       "translate": "advancements.ssc_addon.on_transform_snow_fox_frostspine.title"
@@ -23,5 +23,9 @@
       }
     }
   },
-  "requirements": []
+  "requirements": [
+    [
+      "on_transform_snow_fox_frostspine"
+    ]
+  ]
 }

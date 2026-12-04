@@ -1,11 +1,7 @@
 {
   "display": {
     "icon": {
-<<<<<<<< HEAD:src/main/resources/data/my_addon/advancement/on_transform_bat_desmodus.json
-      "id": "minecraft:phantom_membrane"
-========
-      "item": "ssc_addon:blood_garnet"
->>>>>>>> refs/heads/main:src/main/resources/data/ssc_addon/advancements/on_transform_bat_desmodus.json
+      "id": "ssc_addon:blood_garnet"
     },
     "title": {
       "translate": "advancements.ssc_addon.on_transform_bat_desmodus.title"

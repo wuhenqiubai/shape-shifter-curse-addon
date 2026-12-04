@@ -1,11 +1,7 @@
-﻿{
+{
   "display": {
-<<<<<<<< HEAD:src/main/resources/data/my_addon/advancement/on_transform_spider_moon_weaver.json
-    "icon": { "id": "minecraft:spider_eye"
-========
     "icon": {
-      "item": "shape-shifter-curse:venom_spindle"
->>>>>>>> refs/heads/main:src/main/resources/data/ssc_addon/advancements/on_transform_spider_moon_weaver.json
+      "id": "shape-shifter-curse:venom_spindle"
     },
     "title": {
       "translate": "advancements.ssc_addon.on_transform_spider_moon_weaver.title"

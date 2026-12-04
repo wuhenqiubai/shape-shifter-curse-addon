@@ -125,9 +125,9 @@ print(f'Resource review passed: {json_count} JSON files, {len(zh)} bilingual key
 java=project/'src/main/java/net/jackcooper/shapeShifterCurseAddon'
 for source in java.rglob('*.java'):
     text=source.read_text(encoding='utf-8')
-    for namespace,path in re.findall(r'RegistryKeys\.DAMAGE_TYPE[\s\S]{0,180}?new (?:net\.minecraft\.util\.)?Identifier\("([\w.-]+)",\s*"([\w/.-]+)"\)',text):
+    for namespace,path in re.findall(r'RegistryKeys\.DAMAGE_TYPE[\s\S]{0,180}?(?:new\s+(?:net\.minecraft\.util\.)?Identifier|Identifier\.of)\("([\w.-]+)",\s*"([\w/.-]+)"\)',text):
         if namespace!='minecraft':assert (resources/'data'/namespace/'damage_type'/(path+'.json')).is_file(),(source,namespace,path)
-identifiers=dict(re.findall(r'Identifier\s+(\w+)\s*=\s*new Identifier\("ssc_addon",\s*"([^"]+)"\)',(java/'util/FormIdentifiers.java').read_text(encoding='utf-8')))
+identifiers=dict(re.findall(r'Identifier\s+(\w+)\s*=\s*(?:new Identifier|Identifier\.of)\("ssc_addon",\s*"([^"]+)"\)',(java/'util/FormIdentifiers.java').read_text(encoding='utf-8')))
 registered=set(re.findall(r'new\s+\w+\(FormIdentifiers\.(\w+)\)',(java/'forms/SscAddonForms.java').read_text(encoding='utf-8')))
 assert registered
 for language in ('zh_cn','en_us'):

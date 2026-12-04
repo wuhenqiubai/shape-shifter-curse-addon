@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "ssc_addon:venom_gland"
+      "id": "ssc_addon:venom_gland"
     },
     "title": {
       "translate": "advancements.ssc_addon.on_transform_spider_salticidae.title"
@@ -23,5 +23,9 @@
       }
     }
   },
-  "requirements": []
+  "requirements": [
+    [
+      "on_transform_spider_salticidae"
+    ]
+  ]
 }

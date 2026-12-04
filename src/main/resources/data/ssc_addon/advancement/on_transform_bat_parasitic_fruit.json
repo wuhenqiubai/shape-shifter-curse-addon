@@ -1,11 +1,7 @@
 {
   "display": {
     "icon": {
-<<<<<<<< HEAD:src/main/resources/data/my_addon/advancement/on_transform_bat_parasitic_fruit.json
-      "id": "minecraft:sweet_berries"
-========
-      "item": "ssc_addon:humus_ring"
->>>>>>>> refs/heads/main:src/main/resources/data/ssc_addon/advancements/on_transform_bat_parasitic_fruit.json
+      "id": "ssc_addon:humus_ring"
     },
     "title": {
       "translate": "advancements.ssc_addon.on_transform_bat_parasitic_fruit.title"
