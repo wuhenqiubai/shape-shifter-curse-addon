@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin;
 
 import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
+import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
 import net.minecraft.entity.Entity;
 import net.minecraft.network.packet.s2c.play.PositionFlag;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -28,4 +29,16 @@ public abstract class DomainPlayerBoundaryMixin {
 	                                      float yaw, float pitch, CallbackInfoReturnable<Boolean> cir) {
 		if (DomainManager.blocksTeleport((Entity) (Object) this, world, new Vec3d(x, y, z))) cir.setReturnValue(false);
 	}
+
+    @Inject(method = "moveToWorld", at = @At("HEAD"), cancellable = true)
+    private void ssca$domainDimension(ServerWorld world, CallbackInfoReturnable<Entity> cir) {
+        Entity entity = (Entity) (Object) this;
+        if (Banishment.blocksTeleport(entity, world, entity.getPos()) || DomainManager.enclosedTrapping(entity.getWorld(), entity.getPos())) {
+            cir.setReturnValue(null);
+            return;
+        }
+        if (!DomainManager.hasActive(world)) return;
+        TeleportTarget target = getTeleportTarget(world);
+        if (target != null && DomainManager.blocksTeleport(entity, world, target.position)) cir.setReturnValue(null);
+    }
 }

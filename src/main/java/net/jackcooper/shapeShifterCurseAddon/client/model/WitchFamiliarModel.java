@@ -1,13 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.client.model;
 
-import net.jackcooper.shapeShifterCurseAddon.entity.WitchFamiliarEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.FamiliarEntity;
 import net.minecraft.util.Identifier;
 import software.bernie.geckolib.model.GeoModel;
 
 /**
  * 女巫使魔模型 - 复用原版使魔的3D模型，使用专属纹理
  */
-public class WitchFamiliarModel extends GeoModel<WitchFamiliarEntity> {
+public class WitchFamiliarModel<T extends FamiliarEntity> extends GeoModel<T> {
     private static final Identifier WILD = Identifier.of("ssc_addon", "geo/witch_familiar.geo.json");
     private static final Identifier COLLARED = Identifier.of("ssc_addon", "geo/bound_familiar.geo.json");
     private static final Identifier WITCH_FUR = Identifier.of("ssc_addon", "textures/entity/witch_familiar.png");
@@ -15,18 +15,18 @@ public class WitchFamiliarModel extends GeoModel<WitchFamiliarEntity> {
     private static final Identifier ANIMATIONS = Identifier.of("ssc_addon", "animations/witch_familiar.animation.json");
 
 	@Override
-	public Identifier getModelResource(WitchFamiliarEntity entity) {
+    public Identifier getModelResource(T entity) {
 		// 使用专属Geo模型（带正确骨骼层级的使魔模型）
         return entity.isPlayerOwned() || entity.hasWitchCollar() ? COLLARED : WILD;
 	}
 
 	@Override
-	public Identifier getTextureResource(WitchFamiliarEntity entity) {
+    public Identifier getTextureResource(T entity) {
         return entity.isPlayerOwned() ? FOX_FUR : WITCH_FUR;
 	}
 
 	@Override
-	public Identifier getAnimationResource(WitchFamiliarEntity entity) {
+    public Identifier getAnimationResource(T entity) {
 		// 使用附属包女巫使魔专属动画（基于原版使魔四足动作）
         return ANIMATIONS;
 	}

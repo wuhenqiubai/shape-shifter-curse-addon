@@ -5,6 +5,7 @@ import net.jackcooper.shapeShifterCurseAddon.ability.InfectionSporeManager;
 import net.jackcooper.shapeShifterCurseAddon.ability.VortexChargeManager;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
 import net.jackcooper.shapeShifterCurseAddon.spell.WrathMark;
+import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectCategory;
@@ -37,8 +38,9 @@ public class PurifiedEffect extends StatusEffect {
 
 	private static void interruptCasting(LivingEntity entity) {
 		if (entity.getWorld().isClient || !(entity instanceof ServerPlayerEntity player)) return;
+        Banishment.purify(player);
 		SpellChannelManager.onPurified(player);
-		VortexChargeManager.onPurified(player);
+        VortexChargeManager.interruptWithFullCooldown(player);
 		AllaySPGroupHeal.onPurified(player);
 	}
 

@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.mixin;
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.power.PowerType;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
+import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.TargetPredicate;
@@ -11,10 +12,16 @@ import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(TargetPredicate.class)
 public class SscAddonTargetPredicateMixin {
+    @Inject(method = "test", at = @At("HEAD"), cancellable = true)
+    private void ssca$phaseTarget(LivingEntity source, LivingEntity target, CallbackInfoReturnable<Boolean> result) {
+        if (Banishment.separated(source, target)) result.setReturnValue(false);
+    }
 
 	// 缓存 Identifier，避免 AI 索敌高频路径每次 Identifier.of 分配。
     private static final Identifier SSCA_FOX_SP_VISIBILITY = FormIdentifiers.FAMILIAR_FOX_VISIBILITY;

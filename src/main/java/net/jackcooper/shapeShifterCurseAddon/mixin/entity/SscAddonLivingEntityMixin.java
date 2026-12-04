@@ -18,6 +18,8 @@ import net.jackcooper.shapeShifterCurseAddon.item.PortableMoisturizerItem;
 import net.jackcooper.shapeShifterCurseAddon.power.EffectEfficiencyReductionPower;
 import net.jackcooper.shapeShifterCurseAddon.power.ParasiticFruitSeedPower;
 import net.jackcooper.shapeShifterCurseAddon.spell.*;
+import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
+import net.jackcooper.shapeShifterCurseAddon.spell.banishment.BanishmentInteractions;
 import net.jackcooper.shapeShifterCurseAddon.spell.spells.TaotieSovereignSpell;
 import net.jackcooper.shapeShifterCurseAddon.util.*;
 import net.minecraft.component.type.FoodComponent;
@@ -331,6 +333,13 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
         if (DomainManager.blocksDamage((LivingEntity) (Object) this, source)) cir.setReturnValue(false);
 	}
 
+    @Inject(method = "heal", at = @At("HEAD"), cancellable = true)
+    private void ssca$phaseHeal(float amount, CallbackInfo ci) {
+        LivingEntity target = (LivingEntity) (Object) this;
+        if (Banishment.active(target.getWorld()) && Banishment.separated(BanishmentInteractions.actor(), target))
+            ci.cancel();
+    }
+
 	@ModifyVariable(method = "damage", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private float ssca$domainDamage(float amount, DamageSource source) {
         return DomainManager.modifyDamage((LivingEntity) (Object) this, source, amount);
@@ -338,7 +347,8 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 
 	@Inject(method = "addStatusEffect(Lnet/minecraft/entity/effect/StatusEffectInstance;Lnet/minecraft/entity/Entity;)Z", at = @At("HEAD"), cancellable = true)
 	private void ssca$domainRejectEffect(StatusEffectInstance effect, Entity source, CallbackInfoReturnable<Boolean> cir) {
-        if (DomainManager.blocksEffect((LivingEntity) (Object) this, source)) cir.setReturnValue(false);
+        if (DomainManager.blocksEffect((LivingEntity) (Object) this, source, effect.getEffectType() == SscAddon.PURIFIED))
+            cir.setReturnValue(false);
 	}
 
 	/**

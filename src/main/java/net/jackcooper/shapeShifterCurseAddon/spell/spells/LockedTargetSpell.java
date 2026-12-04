@@ -1,9 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
 
-import java.util.UUID;
-import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.spell.*;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneCastContext;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneModifiers;
@@ -16,16 +14,23 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+
+import java.util.UUID;
+import java.util.WeakHashMap;
 
 /** A single living target selected on release. The server authorizes the private aim preview and the cast independently. */
 public abstract class LockedTargetSpell extends Spell {
     public static final Identifier AIM_CHECK = Identifier.of("ssc_addon", "wrath_aim_check");
-    private static final double RANGE = 24;
+    private final double baseRange;
     private final WeakHashMap<ServerPlayerEntity, UUID> locks = new WeakHashMap<>();
 
     protected LockedTargetSpell(String path) {
+        this(path, 24);
+    }
+
+    protected LockedTargetSpell(String path, double baseRange) {
         super(Identifier.of("ssc_addon", path), SpellRarity.WHITE);
+        this.baseRange = baseRange;
     }
 
     @Override public boolean requiresTargetBeforeChannel() { return true; }
@@ -41,7 +46,7 @@ public abstract class LockedTargetSpell extends Spell {
                 var entity = player.getWorld().getEntityById(id);
                 boolean allowed = SpellRegistry.get(spellId) instanceof LockedTargetSpell spell
                         && entity instanceof LivingEntity living && spell.eligible(player, living)
-                        && player.squaredDistanceTo(living) <= Math.pow(RANGE * 1.6, 2);
+                    && player.squaredDistanceTo(living) <= Math.pow(spell.baseRange * 1.6, 2);
                 var reply = PacketByteBufs.create();
                 reply.writeVarInt(sequence);
                 reply.writeBoolean(allowed);
@@ -50,11 +55,21 @@ public abstract class LockedTargetSpell extends Spell {
         });
     }
 
-    private static double range() { return RuneCastContext.current().scale(RANGE, RuneModifiers.Stat.DISTANCE); }
     public static LivingEntity aim(PlayerEntity caster) {
-        double reach = range();
+        return aimAtRange(caster, RuneCastContext.current().scale(24, RuneModifiers.Stat.DISTANCE));
+    }
+
+    private static LivingEntity aimAtRange(PlayerEntity caster, double reach) {
         LivingEntity hit = LunarPhaseSpell.raycastEntity(caster, reach, 0.75);
         return hit != null && caster.squaredDistanceTo(hit) <= reach * reach ? hit : null;
+    }
+
+    protected double range() {
+        return RuneCastContext.current().scale(baseRange, RuneModifiers.Stat.DISTANCE);
+    }
+
+    public LivingEntity aimForCast(PlayerEntity caster) {
+        return aimAtRange(caster, range());
     }
 
     protected boolean eligible(ServerPlayerEntity caster, LivingEntity target) {
@@ -64,8 +79,9 @@ public abstract class LockedTargetSpell extends Spell {
     }
 
     @Override public double getCastingLockRange(ServerPlayerEntity caster, int level) { return range(); }
+
     @Override public Vec3d captureCastTarget(ServerPlayerEntity caster, int level) {
-        LivingEntity target = aim(caster);
+        LivingEntity target = aimForCast(caster);
         if (!eligible(caster, target)) {
             locks.remove(caster);
             return null;

@@ -85,6 +85,7 @@ public final class SpellRegistry implements SimpleSynchronousResourceReloadListe
         register(new SpaceRecallSpell());     // 空间归途
         register(new PocketSpaceSpell());     // 随身空间
         register(new DomainSpell());
+        register(new BanishmentSpell());
 	}
     public synchronized void commitPending() {
         if (pendingConfigs == null) return;

@@ -2,7 +2,7 @@ package net.jackcooper.shapeShifterCurseAddon.familiar;
 
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.jackcooper.shapeShifterCurseAddon.entity.WitchFamiliarEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.TamedFamiliarEntity;
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSettings.*;
 import net.jackcooper.shapeShifterCurseAddon.network.ServerPacketExecutor;
 import net.minecraft.network.PacketByteBuf;
@@ -35,12 +35,12 @@ public final class FamiliarNetworking {
         });
     }
 
-    public static void open(ServerPlayerEntity owner, WitchFamiliarEntity fox) {
+    public static void open(ServerPlayerEntity owner, TamedFamiliarEntity fox) {
         if (ServerPlayNetworking.canSend(owner, RESULT))
             send(owner, 0, FamiliarSettings.execute(owner, fox.getUuid(), Simple.INSPECT));
     }
 
-    static void refresh(WitchFamiliarEntity fox) {
+    static void refresh(TamedFamiliarEntity fox) {
         if (fox.getWorld().getPlayerByUuid(fox.getOwnerUuid()) instanceof ServerPlayerEntity player
             && player.squaredDistanceTo(fox) <= 64.0 && ServerPlayNetworking.canSend(player, RESULT)) {
             send(player, -1, new Result(Status.OK, FamiliarSettings.inspect(fox)));

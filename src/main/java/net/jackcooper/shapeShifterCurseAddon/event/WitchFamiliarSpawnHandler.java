@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.event;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.jackcooper.shapeShifterCurseAddon.entity.WitchFamiliarEntity;
 import net.minecraft.entity.SpawnGroup;
 import net.minecraft.entity.SpawnLocationTypes;
 import net.minecraft.entity.SpawnRestriction;
@@ -11,8 +12,6 @@ import net.minecraft.entity.mob.WitchEntity;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeKeys;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.entity.WitchFamiliarEntity;
 
 import static net.jackcooper.shapeShifterCurseAddon.SscAddon.WITCH_FAMILIAR_ENTITY;
 
@@ -60,7 +59,7 @@ public final class WitchFamiliarSpawnHandler {
 				if (familiar == null) continue;
 
 				// 设置主人为该女巫
-				familiar.setOwnerUuid(witch.getUuid());
+                familiar.bindToWitch(witch.getUuid());
 
 				double offsetX = (witch.getRandom().nextDouble() - 0.5) * 3.0;
 				double offsetZ = (witch.getRandom().nextDouble() - 0.5) * 3.0;

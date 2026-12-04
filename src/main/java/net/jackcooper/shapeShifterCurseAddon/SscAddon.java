@@ -52,6 +52,7 @@ import net.jackcooper.shapeShifterCurseAddon.screen.PotionBagScreenHandler;
 import net.jackcooper.shapeShifterCurseAddon.screen.SpellbookScreenHandler;
 import net.jackcooper.shapeShifterCurseAddon.sound.RegAddonSounds;
 import net.jackcooper.shapeShifterCurseAddon.spell.*;
+import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
 import net.jackcooper.shapeShifterCurseAddon.spell.pocket.PocketSpaceManager;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.FormationResearchNetworking;
 import net.jackcooper.shapeShifterCurseAddon.spell.spells.LockedTargetSpell;
@@ -299,6 +300,8 @@ public class SscAddon implements ModInitializer {
 
 	public static final EntityType<WitchFamiliarEntity> WITCH_FAMILIAR_ENTITY =
 			registerEntity("witch_familiar", SpawnGroup.MONSTER, WitchFamiliarEntity::new, 0.5f, 0.7f, 64, 3);
+    public static final EntityType<TamedFamiliarEntity> TAMED_FAMILIAR_ENTITY =
+        registerEntity("tamed_familiar", SpawnGroup.CREATURE, TamedFamiliarEntity::new, 0.5f, 0.7f, 64, 3);
 	// 女巫使魔怪物蛋（主色橙黄 #F0A81E，次色青蓝 #31C8CC）
 	public static final Item WITCH_FAMILIAR_SPAWN_EGG = new SpawnEggItem(WITCH_FAMILIAR_ENTITY, 0xF0A81E, 0x31C8CC, new Item.Settings());
 	// 美西螈幻形者实体（中立水陆两栖，复刻原版美西螈技能，jackcooper）
@@ -367,7 +370,7 @@ public class SscAddon implements ModInitializer {
 		registerCommands();
 		SscAddonServerEvents.registerTickHandlers();
 		WitchFamiliarSpawnHandler.register();
-        WitchFamiliarEntity.registerInteractions();
+        TamedFamiliarEntity.registerInteractions();
         FamiliarNetworking.register();
         FamiliarSouls.register();
 		AxolotlShifterSpawnHandler.register();
@@ -422,6 +425,7 @@ public class SscAddon implements ModInitializer {
 
 	private void registerEntityAttributes() {
 		FabricDefaultAttributeRegistry.register(WITCH_FAMILIAR_ENTITY, WitchFamiliarEntity.createWitchFamiliarAttributes());
+        FabricDefaultAttributeRegistry.register(TAMED_FAMILIAR_ENTITY, WitchFamiliarEntity.createWitchFamiliarAttributes());
 		FabricDefaultAttributeRegistry.register(AXOLOTL_SHIFTER_ENTITY, AxolotlShifterEntity.createAxolotlShifterAttributes());
         FabricDefaultAttributeRegistry.register(GHOST_CAT_ENTITY, GhostCatEntity.createGhostCatAttributes());
         FabricDefaultAttributeRegistry.register(LUNAR_SPIRIT_ENTITY, LunarSpiritEntity.createLunarSpiritAttributes());
@@ -475,6 +479,7 @@ public class SscAddon implements ModInitializer {
         SharedSpellCooldowns.init();
         SpellbookStatusSync.init();
         DomainManager.init();
+        Banishment.init();
         ExplosionManager.init(); // 爆裂魔法：锁点后 35 秒蓄力演出，完成时服务端爆炸
         DeathFinaleManager.init();
         LunarSpiritTargetLink.init(); // 月灵目标联动（主人打谁月灵打谁，召唤系）

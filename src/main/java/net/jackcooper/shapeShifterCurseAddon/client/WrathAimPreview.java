@@ -1,8 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneCastContext;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneScheme;
@@ -12,7 +12,6 @@ import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** The caster sees one pointer and outline after their own server whitelist accepts the candidate. */
 public final class WrathAimPreview {
@@ -35,9 +34,9 @@ public final class WrathAimPreview {
         var player=client.player;
         ItemStack held=player!=null && player.isAlive() && client.currentScreen==null ? SpellcastClient.heldAimScroll(player) : ItemStack.EMPTY;
         LivingEntity next=null;
-        if (!held.isEmpty() && ScrollData.getSpell(held) instanceof LockedTargetSpell) {
+        if (!held.isEmpty() && ScrollData.getSpell(held) instanceof LockedTargetSpell spell) {
             int level=player.isUsingItem() && held==player.getActiveItem() ? ScrollData.getLevel(held) : ScrollData.getCastLevel(held);
-            next=RuneCastContext.with(RuneScheme.modifiers(player,held,level),()->LockedTargetSpell.aim(player));
+            next = RuneCastContext.with(RuneScheme.modifiers(player, held, level), () -> spell.aimForCast(player));
         }
         boolean changed=next!=candidate || viewer!=player || scroll!=held;
         viewer=player; candidate=next; scroll=held;
