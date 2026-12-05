@@ -31,6 +31,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.Pair;
 import net.onixary.shapeShifterCurseFabric.ShapeShifterCurseFabric;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
+import net.jackcooper.shapeShifterCurseAddon.effect.BoughBindingRootsEffect;
 
 public class SscAddonConditions {
 
@@ -39,6 +40,10 @@ public class SscAddonConditions {
 	}
 
 	public static void register() {
+		register(new ConditionFactory<>(new Identifier("ssc_addon", "in_bough_root_reach"),
+				new SerializableData(), (data, entity) -> entity instanceof LivingEntity target
+						&& Double.isFinite(BoughBindingRootsEffect.groundYInReach(target))));
+
 		// Gate intrinsic diets without granting the separate morph-scale food exemption.
 		register(new ConditionFactory<>(Identifier.of("ssc_addon", "food_habit_enabled"),
 				new SerializableData(),

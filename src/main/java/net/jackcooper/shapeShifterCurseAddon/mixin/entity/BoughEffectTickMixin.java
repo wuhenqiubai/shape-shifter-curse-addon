@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.mixin.entity;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughPotions;
+import net.jackcooper.shapeShifterCurseAddon.effect.BoughBindingRootsEffect;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.nbt.NbtCompound;
@@ -54,6 +55,15 @@ abstract class BoughEffectTickMixin implements BoughEffectLayers.Origin {
     @Override
     public void ssca$setBoughPriority(boolean priority) {
         ssca$boughPriority = priority;
+    }
+
+    @Inject(method = "update", at = @At("HEAD"), cancellable = true)
+    private void ssca$releaseDistantRoots(LivingEntity target, Runnable overwrite, CallbackInfoReturnable<Boolean> cir) {
+        if (((StatusEffectInstance)(Object)this).getEffectType() instanceof BoughBindingRootsEffect
+                && !target.getWorld().isClient && !Double.isFinite(BoughBindingRootsEffect.groundYInReach(target))) {
+            // Let the normal expiry path remove the speed modifier and notify tracking clients.
+            cir.setReturnValue(false);
+        }
     }
 
     @Inject(method = "update", at = @At("HEAD"), cancellable = true)
