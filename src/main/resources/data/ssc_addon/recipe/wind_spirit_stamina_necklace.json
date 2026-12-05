@@ -7,13 +7,13 @@
   ],
   "key": {
     "S": {
-      "id": "minecraft:string"
+      "item": "minecraft:string"
     },
     "P": {
-      "id": "minecraft:phantom_membrane"
+      "item": "minecraft:phantom_membrane"
     },
     "G": {
-      "id": "minecraft:gold_ingot"
+      "item": "minecraft:gold_ingot"
     }
   },
   "result": {

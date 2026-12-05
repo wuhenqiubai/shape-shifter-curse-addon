@@ -2,16 +2,16 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "id": "shape-shifter-curse:moondust_matrix"
+      "item": "shape-shifter-curse:moondust_matrix"
     },
     {
-      "id": "minecraft:chain"
+      "item": "minecraft:chain"
     },
     {
-      "id": "minecraft:amethyst_shard"
+      "item": "minecraft:amethyst_shard"
     },
     {
-      "id": "minecraft:amethyst_shard"
+      "item": "minecraft:amethyst_shard"
     }
   ],
   "result": {

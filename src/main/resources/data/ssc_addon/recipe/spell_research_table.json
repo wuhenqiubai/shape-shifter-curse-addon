@@ -7,13 +7,13 @@
   ],
   "key": {
     "S": {
-      "id": "minecraft:smooth_stone"
+      "item": "minecraft:smooth_stone"
     },
     "B": {
-      "id": "minecraft:book"
+      "item": "minecraft:book"
     },
     "P": {
-      "id": "shape-shifter-curse:moondust_crystal_shard"
+      "item": "shape-shifter-curse:moondust_crystal_shard"
     }
   },
   "result": {

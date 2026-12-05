@@ -10,16 +10,16 @@
       "tag": "c:glass_panes"
     },
     "B": {
-      "id": "minecraft:brewing_stand"
+      "item": "minecraft:brewing_stand"
     },
     "I": {
-      "id": "minecraft:iron_ingot"
+      "item": "minecraft:iron_ingot"
     },
     "M": {
-      "id": "shape-shifter-curse:moondust_crystal_shard"
+      "item": "shape-shifter-curse:moondust_crystal_shard"
     },
     "C": {
-      "id": "minecraft:copper_ingot"
+      "item": "minecraft:copper_ingot"
     }
   },
   "result": {

@@ -7,10 +7,10 @@
   ],
   "key": {
     "I": {
-      "id": "minecraft:iron_ingot"
+      "item": "minecraft:iron_ingot"
     },
     "F": {
-      "id": "minecraft:flint_and_steel"
+      "item": "minecraft:flint_and_steel"
     }
   },
   "result": {

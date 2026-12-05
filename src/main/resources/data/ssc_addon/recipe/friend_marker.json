@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "id": "minecraft:dirt"
+      "item": "minecraft:dirt"
     }
   ],
   "result": {

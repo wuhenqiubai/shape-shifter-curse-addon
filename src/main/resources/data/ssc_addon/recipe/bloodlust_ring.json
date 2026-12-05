@@ -7,13 +7,13 @@
   ],
   "key": {
     "G": {
-      "id": "minecraft:gold_ingot"
+      "item": "minecraft:gold_ingot"
     },
     "I": {
-      "id": "minecraft:ghast_tear"
+      "item": "minecraft:ghast_tear"
     },
     "R": {
-      "id": "minecraft:redstone"
+      "item": "minecraft:redstone"
     }
   },
   "result": {

@@ -7,13 +7,13 @@
   ],
   "key": {
     "F": {
-      "id": "minecraft:rotten_flesh"
+      "item": "minecraft:rotten_flesh"
     },
     "C": {
-      "id": "minecraft:fermented_spider_eye"
+      "item": "minecraft:fermented_spider_eye"
     },
     "D": {
-      "id": "minecraft:dirt"
+      "item": "minecraft:dirt"
     }
   },
   "result": {

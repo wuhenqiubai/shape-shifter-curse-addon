@@ -5,10 +5,10 @@
   ],
   "key": {
     "#": {
-      "id": "minecraft:phantom_membrane"
+      "item": "minecraft:phantom_membrane"
     },
     "E": {
-      "id": "minecraft:ender_eye"
+      "item": "minecraft:ender_eye"
     }
   },
   "result": {

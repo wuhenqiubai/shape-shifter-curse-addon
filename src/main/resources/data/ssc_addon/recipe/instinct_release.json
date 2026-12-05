@@ -2,13 +2,13 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "id": "shape-shifter-curse:inhibitor"
+      "item": "shape-shifter-curse:inhibitor"
     },
     {
-      "id": "minecraft:amethyst_shard"
+      "item": "minecraft:amethyst_shard"
     },
     {
-      "id": "minecraft:iron_nugget"
+      "item": "minecraft:iron_nugget"
     }
   ],
   "result": {

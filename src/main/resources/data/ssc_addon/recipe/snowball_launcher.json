@@ -7,13 +7,13 @@
   ],
   "key": {
     "I": {
-      "id": "minecraft:iron_ingot"
+      "item": "minecraft:iron_ingot"
     },
     "D": {
-      "id": "minecraft:dispenser"
+      "item": "minecraft:dispenser"
     },
     "R": {
-      "id": "minecraft:redstone"
+      "item": "minecraft:redstone"
     }
   },
   "result": {

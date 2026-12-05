@@ -2,13 +2,13 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "id": "minecraft:glass_bottle"
+      "item": "minecraft:glass_bottle"
     },
     {
-      "id": "minecraft:ink_sac"
+      "item": "minecraft:ink_sac"
     },
     {
-      "id": "shape-shifter-curse:moondust_crystal_shard"
+      "item": "shape-shifter-curse:moondust_crystal_shard"
     }
   ],
   "result": {

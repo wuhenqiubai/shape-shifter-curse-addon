@@ -7,10 +7,10 @@
   ],
   "key": {
     "G": {
-      "id": "minecraft:gold_ingot"
+      "item": "minecraft:gold_ingot"
     },
     "T": {
-      "id": "minecraft:totem_of_undying"
+      "item": "minecraft:totem_of_undying"
     }
   },
   "result": {

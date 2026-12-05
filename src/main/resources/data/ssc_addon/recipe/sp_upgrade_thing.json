@@ -7,22 +7,22 @@
   ],
   "key": {
     "G": {
-      "id": "minecraft:gold_ingot"
+      "item": "minecraft:gold_ingot"
     },
     "E": {
-      "id": "minecraft:emerald"
+      "item": "minecraft:emerald"
     },
     "R": {
-      "id": "minecraft:redstone"
+      "item": "minecraft:redstone"
     },
     "C": {
-      "id": "shape-shifter-curse:morphscale_core"
+      "item": "shape-shifter-curse:morphscale_core"
     },
     "M": {
-      "id": "shape-shifter-curse:moondust_crystal_shard"
+      "item": "shape-shifter-curse:moondust_crystal_shard"
     },
     "N": {
-      "id": "minecraft:netherite_ingot"
+      "item": "minecraft:netherite_ingot"
     }
   },
   "result": {

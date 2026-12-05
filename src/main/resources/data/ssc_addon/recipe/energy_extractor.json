@@ -7,19 +7,19 @@
   ],
   "key": {
     "A": {
-      "id": "minecraft:amethyst_shard"
+      "item": "minecraft:amethyst_shard"
     },
     "C": {
-      "id": "minecraft:copper_ingot"
+      "item": "minecraft:copper_ingot"
     },
     "I": {
-      "id": "minecraft:iron_ingot"
+      "item": "minecraft:iron_ingot"
     },
     "M": {
-      "id": "shape-shifter-curse:moondust_crystal_shard"
+      "item": "shape-shifter-curse:moondust_crystal_shard"
     },
     "R": {
-      "id": "minecraft:redstone"
+      "item": "minecraft:redstone"
     }
   },
   "result": {

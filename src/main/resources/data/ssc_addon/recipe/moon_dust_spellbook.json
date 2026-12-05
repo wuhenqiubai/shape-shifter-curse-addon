@@ -7,16 +7,16 @@
   ],
   "key": {
     "C": {
-      "id": "shape-shifter-curse:moondust_crystal_shard"
+      "item": "shape-shifter-curse:moondust_crystal_shard"
     },
     "S": {
-      "id": "shape-shifter-curse:moondust_matrix"
+      "item": "shape-shifter-curse:moondust_matrix"
     },
     "B": {
-      "id": "shape-shifter-curse:book_of_shape_shifter"
+      "item": "shape-shifter-curse:book_of_shape_shifter"
     },
     "L": {
-      "id": "minecraft:leather"
+      "item": "minecraft:leather"
     }
   },
   "result": {

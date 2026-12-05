@@ -7,13 +7,13 @@
   ],
   "key": {
     "C": {
-      "id": "shape-shifter-curse:moondust_crystal_shard"
+      "item": "shape-shifter-curse:moondust_crystal_shard"
     },
     "M": {
-      "id": "shape-shifter-curse:moondust_matrix"
+      "item": "shape-shifter-curse:moondust_matrix"
     },
     "S": {
-      "id": "minecraft:smooth_stone"
+      "item": "minecraft:smooth_stone"
     }
   },
   "result": {

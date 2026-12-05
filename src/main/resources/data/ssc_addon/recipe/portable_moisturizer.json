@@ -8,13 +8,13 @@
   ],
   "key": {
     "I": {
-      "id": "minecraft:iron_ingot"
+      "item": "minecraft:iron_ingot"
     },
     "S": {
-      "id": "minecraft:wet_sponge"
+      "item": "minecraft:wet_sponge"
     },
     "R": {
-      "id": "minecraft:redstone"
+      "item": "minecraft:redstone"
     }
   },
   "result": {

@@ -7,10 +7,10 @@
   ],
   "key": {
     "C": {
-      "id": "shape-shifter-curse:moondust_crystal_shard"
+      "item": "shape-shifter-curse:moondust_crystal_shard"
     },
     "P": {
-      "id": "minecraft:paper"
+      "item": "minecraft:paper"
     }
   },
   "result": {

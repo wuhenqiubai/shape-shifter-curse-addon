@@ -7,10 +7,10 @@
   ],
   "key": {
     "S": {
-      "id": "minecraft:string"
+      "item": "minecraft:string"
     },
     "C": {
-      "id": "ssc_addon:coral_ball"
+      "item": "ssc_addon:coral_ball"
     }
   },
   "result": {

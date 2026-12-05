@@ -2,19 +2,19 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "id": "minecraft:tube_coral"
+      "item": "minecraft:tube_coral"
     },
     {
-      "id": "minecraft:brain_coral"
+      "item": "minecraft:brain_coral"
     },
     {
-      "id": "minecraft:bubble_coral"
+      "item": "minecraft:bubble_coral"
     },
     {
-      "id": "minecraft:fire_coral"
+      "item": "minecraft:fire_coral"
     },
     {
-      "id": "minecraft:horn_coral"
+      "item": "minecraft:horn_coral"
     }
   ],
   "result": {
