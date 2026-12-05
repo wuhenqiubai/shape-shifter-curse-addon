@@ -4,41 +4,41 @@ import io.github.apace100.apoli.ApoliClient;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.TooltipComponentCallback;
-import net.minecraft.client.gui.screen.ingame.HandledScreens;
-import net.minecraft.client.item.ModelPredicateProviderRegistry;
-import net.minecraft.client.render.entity.EmptyEntityRenderer;
-import net.minecraft.client.render.entity.FlyingItemEntityRenderer;
-import net.minecraft.item.SpawnEggItem;
-import net.minecraft.client.resource.language.I18n;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.ErosionBrandClientState;
 import net.jackcooper.shapeShifterCurseAddon.ability.GoldenSandstormErosionBrand;
 import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkClientState;
 import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkManager;
+import net.jackcooper.shapeShifterCurseAddon.client.hud.SkillCooldownBarRenderer;
 import net.jackcooper.shapeShifterCurseAddon.client.mana.AllaySPManaBar;
 import net.jackcooper.shapeShifterCurseAddon.client.mana.AnubisWolfSPSoulBar;
-import net.jackcooper.shapeShifterCurseAddon.client.mana.SnowFoxSPManaBar;
 import net.jackcooper.shapeShifterCurseAddon.client.mana.MancianimaResistanceBar;
-import net.jackcooper.shapeShifterCurseAddon.client.hud.SkillCooldownBarRenderer;
-import net.jackcooper.shapeShifterCurseAddon.client.renderer.WaterSpearEntityRenderer;
+import net.jackcooper.shapeShifterCurseAddon.client.mana.SnowFoxSPManaBar;
 import net.jackcooper.shapeShifterCurseAddon.client.renderer.FluorescentLaserRenderer;
+import net.jackcooper.shapeShifterCurseAddon.client.renderer.WaterSpearEntityRenderer;
 import net.jackcooper.shapeShifterCurseAddon.client.renderer.WitchFamiliarRenderer;
 import net.jackcooper.shapeShifterCurseAddon.client.screen.PotionBagScreen;
 import net.jackcooper.shapeShifterCurseAddon.client.tooltip.SpellIconTooltipComponent;
 import net.jackcooper.shapeShifterCurseAddon.item.MagicScrollItem;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.minecraft.client.gui.screen.ingame.HandledScreens;
+import net.minecraft.client.item.ModelPredicateProviderRegistry;
+import net.minecraft.client.render.entity.EmptyEntityRenderer;
+import net.minecraft.client.render.entity.FlyingItemEntityRenderer;
+import net.minecraft.client.resource.language.I18n;
+import net.minecraft.item.SpawnEggItem;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.ColorHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public class SscAddonClient implements ClientModInitializer {
 	public static final String CATEGORY = "key.categories.ssc_addon";
@@ -452,13 +452,13 @@ public class SscAddonClient implements ClientModInitializer {
 
 		// 女巫使魔刷怪蛋颜色注册
 		ColorProviderRegistry.ITEM.register(
-				(stack, tintIndex) -> ((SpawnEggItem) stack.getItem()).getColor(tintIndex),
+            (stack, tintIndex) -> ColorHelper.Argb.fullAlpha(((SpawnEggItem) stack.getItem()).getColor(tintIndex)),
 				SscAddon.WITCH_FAMILIAR_SPAWN_EGG
 		);
 
 		// 凋零药水（3型）：tintIndex 0 = 液体层染成凋零色（避免空瓶外观）；其它层（玻璃瓶）不染色
 		ColorProviderRegistry.ITEM.register(
-				(stack, tintIndex) -> tintIndex == 0 ? 0x4A403A : 0xFFFFFF,
+            (stack, tintIndex) -> tintIndex == 0 ? ColorHelper.Argb.fullAlpha(0x4A403A) : -1,
 				SscAddon.WITHER_POTION, SscAddon.WITHER_POTION_SPLASH, SscAddon.WITHER_POTION_LINGERING
 		);
 
@@ -502,26 +502,26 @@ public class SscAddonClient implements ClientModInitializer {
 		ColorProviderRegistry.ITEM.register(
 				(stack, tintIndex) -> {
 					if (tintIndex != 1) {
-						return 0xFFFFFF; // layer0 纸体不染色
+                        return -1; // layer0 纸体不染色
 					}
-					return tintOf.apply(net.jackcooper.shapeShifterCurseAddon.spell.FormationData.getElement(stack), 0xB8B8B8);
+                    return ColorHelper.Argb.fullAlpha(tintOf.apply(net.jackcooper.shapeShifterCurseAddon.spell.FormationData.getElement(stack), 0xB8B8B8));
 				},
 				SscAddon.FORMATION
 		);
 		ColorProviderRegistry.ITEM.register(
 				(stack, tintIndex) -> {
 					if (tintIndex != 1) {
-						return 0xFFFFFF; // layer0 纸体不染色
+                        return -1; // layer0 纸体不染色
 					}
 					net.jackcooper.shapeShifterCurseAddon.spell.Spell s =
 							net.jackcooper.shapeShifterCurseAddon.spell.ScrollData.getSpell(stack);
 					if (s == null) {
-						return 0xB8B8B8; // 空白卷轴：灰白图案
+                        return ColorHelper.Argb.fullAlpha(0xB8B8B8); // 空白卷轴：灰白图案
 					}
 					String element = s.getConfig().element;
 					net.jackcooper.shapeShifterCurseAddon.spell.FormationElement e =
 							net.jackcooper.shapeShifterCurseAddon.spell.FormationElement.byId(element);
-					return tintOf.apply(e, 0xB8B8B8); // 无系别魔法也走灰白
+                    return ColorHelper.Argb.fullAlpha(tintOf.apply(e, 0xB8B8B8)); // 无系别魔法也走灰白
 				},
 				SscAddon.MAGIC_SCROLL, SscAddon.SPELL_FORMATION
 		);

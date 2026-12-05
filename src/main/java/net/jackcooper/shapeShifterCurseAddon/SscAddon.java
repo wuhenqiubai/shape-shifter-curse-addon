@@ -666,7 +666,8 @@ public class SscAddon implements ModInitializer {
 	}
 
 	private static void registerItem(String id, Item item) {
-		Registry.register(Registries.ITEM, Identifier.of("ssc_addon", id), item);
+        // 与我的SSCU保持一致
+        Registry.register(Registries.ITEM, RegistryKey.of(RegistryKeys.ITEM, Identifier.of("ssc_addon", id)), item);
 	}
 
 	private static void registerEffect(String id, StatusEffect effect) {
