@@ -1,7 +1,10 @@
 package net.jackcooper.shapeShifterCurseAddon.client.evolution;
 
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionRegistry;
+import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionRoute;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -9,13 +12,9 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionRegistry;
-import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionRoute;
-import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * SSCA 进化路线 - 开局形态选择界面（类似书籍的可翻页界面）。
@@ -27,6 +26,18 @@ import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
  * <p>使用进化树共用的羊皮纸与手绘头像，翻页和开局选择仍由已同步的路线数据驱动。</p>
  */
 public class SscaFormSelectScreen extends EvolutionFormSelectionScreen {
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    }
+
+    private void renderBackdrop(DrawContext context, float delta) {
+        if (this.client.world == null) {
+            this.renderPanoramaBackground(context, delta);
+        }
+        this.applyBlur(delta);
+        context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
+    }
 
     /** 一个可在开局选择的 SSCA 进化形态条目。 */
     private static final class StartForm {
@@ -160,6 +171,7 @@ public class SscaFormSelectScreen extends EvolutionFormSelectionScreen {
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        this.renderBackdrop(ctx, delta);
         StartForm form = forms.isEmpty() ? null : forms.get(page);
         renderFormPage(ctx, mouseX, mouseY, delta, page, forms.size(), form == null ? null :
                 new FormPage(form.routeId, form.portrait, Text.translatable(form.nameKey), Text.translatable(form.descKey)), null);

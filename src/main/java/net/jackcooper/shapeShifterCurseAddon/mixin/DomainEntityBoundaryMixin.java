@@ -5,9 +5,7 @@ import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.TeleportTarget;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -16,7 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Entity.class)
 public abstract class DomainEntityBoundaryMixin {
-	@Shadow protected abstract TeleportTarget getTeleportTarget(ServerWorld destination);
 
 	@ModifyVariable(method = "move", at = @At("HEAD"), argsOnly = true)
 	private Vec3d ssca$domainMovement(Vec3d movement) {

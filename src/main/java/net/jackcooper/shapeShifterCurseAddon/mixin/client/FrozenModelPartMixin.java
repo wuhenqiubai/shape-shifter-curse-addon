@@ -19,13 +19,14 @@ public abstract class FrozenModelPartMixin {
         ModelPart part = (ModelPart)(Object)this;
         FrozenAnimationState.part(part, () -> FrozenAnimationState.transform(part, matrices, () -> original.call(matrices)));
     }
-    @WrapMethod(method = "render(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumer;IIFFFF)V")
-    private void ssca$holdPart(MatrixStack matrices,VertexConsumer vertices,int light,int overlay,
-                               float r,float g,float b,float a,Operation<Void> original) {
+
+    @WrapMethod(method = "render(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumer;III)V")
+    private void ssca$holdPart(MatrixStack matrices, VertexConsumer vertices, int light, int overlay, int color,
+                               Operation<Void> original) {
         if (!FrozenAnimationState.hasActivePose()) {
-            original.call(matrices, vertices, light, overlay, r, g, b, a);
+            original.call(matrices, vertices, light, overlay, color);
             return;
         }
-        FrozenAnimationState.part((ModelPart)(Object)this,() -> original.call(matrices,vertices,light,overlay,r,g,b,a));
+        FrozenAnimationState.part((ModelPart) (Object) this, () -> original.call(matrices, vertices, light, overlay, color));
     }
 }

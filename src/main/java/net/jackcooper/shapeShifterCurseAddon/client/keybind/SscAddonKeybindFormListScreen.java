@@ -1,12 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.client.keybind;
 
 import me.shedaniel.autoconfig.AutoConfig;
+import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
-import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,6 +19,18 @@ import java.util.List;
  * 按钮位置随 scrollY 平移、绘制用 scissor 裁剪到可视区、右缘画滚动条；返回键固定底部。
  */
 public class SscAddonKeybindFormListScreen extends Screen {
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    }
+
+    private void renderBackdrop(DrawContext context, float delta) {
+        if (this.client.world == null) {
+            this.renderPanoramaBackground(context, delta);
+        }
+        this.applyBlur(delta);
+        context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
+    }
 
 	private static final int BTN_W = 150;
 	private static final int BTN_H = 20;
@@ -140,7 +152,7 @@ public class SscAddonKeybindFormListScreen extends Screen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		this.renderBackground(context, mouseX, mouseY, delta);
+        this.renderBackdrop(context, delta);
 		// 形态按钮裁剪到可视区绘制（按钮 hitbox 已随滚动平移，半截按钮可点与原版列表一致）
 		context.enableScissor(0, viewTop(), width, viewBottom());
 		for (ButtonWidget btn : formButtons) {

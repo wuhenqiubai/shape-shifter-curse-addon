@@ -1,11 +1,15 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    { "item": "ssc_addon:formation_ink_normal" },
-    { "item": "minecraft:chorus_fruit" }
+    {
+      "id": "ssc_addon:formation_ink_normal"
+    },
+    {
+      "id": "minecraft:chorus_fruit"
+    }
   ],
   "result": {
-    "item": "ssc_addon:formation_ink_void",
+    "id": "ssc_addon:formation_ink_void",
     "count": 1
   }
 }

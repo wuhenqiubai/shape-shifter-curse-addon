@@ -7,15 +7,14 @@ import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
-import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 食梦魔「入梦」目标屏幕粉色晕影 —— 客户端 HUD 渲染器。
@@ -56,6 +55,7 @@ public final class DreamVeilRenderer implements HudRenderCallback {
 
 	public static void register() {
 		// S2C：入梦晕影状态（仅目标本人收到；payload = duration + 入梦你的食梦魔 UUID）
+        BytePayload.registerS2C(SscAddonNetworking.PACKET_DREAM_VEIL);
 		ClientPlayNetworking.registerGlobalReceiver(BytePayload.id(SscAddonNetworking.PACKET_DREAM_VEIL),
 				(bp, ctx) -> {
 					int duration = bp.data().readVarInt();

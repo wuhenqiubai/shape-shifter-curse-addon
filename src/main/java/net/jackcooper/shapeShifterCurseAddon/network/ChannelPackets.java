@@ -1,7 +1,5 @@
 package net.jackcooper.shapeShifterCurseAddon.network;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.client.MinecraftClient;
@@ -40,35 +38,29 @@ public final class ChannelPackets {
 	private ChannelPackets() {
 	}
 
-	/** 反射注册持有类里所有 PACKET_ 开头的 Identifier 通道（双向）。 */
+    /**
+     * 保留入口：通道类型改为「用时即注册」，不再双向预注册，避免 SSCU 自检误报未挂 receiver。
+     */
 	public static void registerAll(Class<?> holder) {
-		for (Field field : holder.getDeclaredFields()) {
-			if (!Modifier.isStatic(field.getModifiers()) || field.getType() != Identifier.class) continue;
-			if (!field.getName().startsWith("PACKET_")) continue;
-			try {
-				Identifier channel = (Identifier) field.get(null);
-				if (channel == null) continue;
-				BytePayload.registerS2C(channel);
-				BytePayload.registerC2S(channel);
-			} catch (IllegalAccessException ignored) {
-				// 静态 final 字段可直接读取；失败说明声明异常，交给注册期显式排查。
-			}
-		}
 	}
 
 	public static void send(ServerPlayerEntity player, Identifier channel, PacketByteBuf buf) {
+        BytePayload.registerS2C(channel);
 		ServerPlayNetworking.send(player, new BytePayload(BytePayload.id(channel), buf));
 	}
 
 	public static void sendToServer(Identifier channel, PacketByteBuf buf) {
+        BytePayload.registerC2S(channel);
 		ClientPlayNetworking.send(new BytePayload(BytePayload.id(channel), buf));
 	}
 
 	public static boolean canSend(ServerPlayerEntity player, Identifier channel) {
+        BytePayload.registerS2C(channel);
 		return ServerPlayNetworking.canSend(player, BytePayload.id(channel));
 	}
 
 	public static void registerGlobalReceiver(Identifier channel, ServerHandler handler) {
+        BytePayload.registerC2S(channel);
 		ServerPlayNetworking.registerGlobalReceiver(BytePayload.id(channel), (payload, context) -> {
 			MinecraftServer server = context.server();
 			server.execute(() -> handler.receive(server, context.player(), context.player().networkHandler,
@@ -77,6 +69,7 @@ public final class ChannelPackets {
 	}
 
 	public static void registerClientReceiver(Identifier channel, ClientHandler handler) {
+        BytePayload.registerS2C(channel);
 		ClientPlayNetworking.registerGlobalReceiver(BytePayload.id(channel), (payload, context) -> {
 			MinecraftClient client = context.client();
 			client.execute(() -> handler.receive(client, client.getNetworkHandler(), payload.data(), IGNORED));

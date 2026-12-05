@@ -7,13 +7,13 @@
   ],
   "key": {
     "A": {
-      "item": "minecraft:iron_ingot"
+      "id": "minecraft:iron_ingot"
     },
     "B": {
-      "item": "shape-shifter-curse:moondust_crystal_shard"
+      "id": "shape-shifter-curse:moondust_crystal_shard"
     },
     "C": {
-      "item": "shape-shifter-curse:morphscale_core"
+      "id": "shape-shifter-curse:morphscale_core"
     }
   },
   "result": {

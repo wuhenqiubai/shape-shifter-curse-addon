@@ -4,14 +4,13 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.MinecraftClient;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
+import net.minecraft.client.MinecraftClient;
 import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
 
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 食梦魔「惊吓」客户端 —— 仅目标本人的客户端持有幽灵显形表。
@@ -32,6 +31,7 @@ public final class NightmareSpookClient {
 
 	public static void register() {
 		// 幽灵标记：记 UUID（SpookGhostVisibleMixin 据此局部显形）
+        BytePayload.registerS2C(SscAddonNetworking.PACKET_SPOOK_GHOST);
 		ClientPlayNetworking.registerGlobalReceiver(BytePayload.id(SscAddonNetworking.PACKET_SPOOK_GHOST),
 				(bp, ctx) -> {
 					UUID ghostUuid = bp.data().readUuid();

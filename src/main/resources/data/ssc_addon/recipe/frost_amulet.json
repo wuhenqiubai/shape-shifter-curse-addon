@@ -7,10 +7,10 @@
   ],
   "key": {
     "S": {
-      "item": "minecraft:string"
+      "id": "minecraft:string"
     },
     "B": {
-      "item": "minecraft:blue_ice"
+      "id": "minecraft:blue_ice"
     }
   },
   "result": {

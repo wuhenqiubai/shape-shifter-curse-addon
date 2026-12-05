@@ -22,6 +22,18 @@ import java.util.regex.Pattern;
 
 /** One illustrated mechanic per page, with contents navigation and the player's real key names. */
 public final class FormTutorialScreen extends Screen {
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    }
+
+    private void renderBackdrop(DrawContext context, float delta) {
+        if (this.client.world == null) {
+            this.renderPanoramaBackground(context, delta);
+        }
+        this.applyBlur(delta);
+        context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
+    }
     private static final Pattern KEY_TOKEN = Pattern.compile("\\{(primary|secondary|sneak|attack|use|jump|sprint)\\}");
     private final Screen book;
     private final Identifier form;
@@ -173,7 +185,7 @@ public final class FormTutorialScreen extends Screen {
     }
 
     @Override public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
+        this.renderBackdrop(context, delta);
         FormTutorialTextures.window(context, left, top, panelWidth, panelHeight);
         context.drawText(textRenderer, textRenderer.trimToWidth(title.getString(), panelWidth - 90), left + 13, top + 9, 0xff404040, false);
         Text counter = text("page", page + 1, lessons.size());

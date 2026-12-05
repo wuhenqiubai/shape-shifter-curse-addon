@@ -7,13 +7,13 @@
   ],
   "key": {
     "R": {
-      "item": "minecraft:redstone"
+      "id": "minecraft:redstone"
     },
     "G": {
-      "item": "minecraft:ghast_tear"
+      "id": "minecraft:ghast_tear"
     },
     "B": {
-      "item": "minecraft:bone"
+      "id": "minecraft:bone"
     }
   },
   "result": {

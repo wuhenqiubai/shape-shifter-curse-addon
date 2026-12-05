@@ -1,15 +1,16 @@
 package net.jackcooper.shapeShifterCurseAddon.client.evolution;
 
+import me.shedaniel.autoconfig.AutoConfig;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
 import net.jackcooper.shapeShifterCurseAddon.evolution.*;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
-import me.shedaniel.autoconfig.AutoConfig;
-import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.OrderedText;
@@ -18,11 +19,23 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.Util;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
 import org.lwjgl.glfw.GLFW;
+
 import java.util.*;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Floating parchment: independent vertical scrolling, native MC text, server-authoritative purchases. */
 public class EvolutionScreen extends Screen {
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    }
+
+    private void renderBackdrop(DrawContext context, float delta) {
+        if (this.client.world == null) {
+            this.renderPanoramaBackground(context, delta);
+        }
+        this.applyBlur(delta);
+        context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
+    }
     private static final int INK = EvolutionInk.INK, ROW_GAP = 44, BOUNDARY_GAP = 11;
     private static final float LABEL_SCALE = .8f;
     private static final int LABEL_LINE_HEIGHT = 8, LABEL_INSET = 6, SCROLLBAR_WIDTH = 7;
@@ -264,6 +277,7 @@ public class EvolutionScreen extends Screen {
                 ? "evolution.ssc_addon.purchase.route_changed" : "evolution.ssc_addon.purchase.rejected"), true);
     }
     @Override public void render(DrawContext ctx, int mx, int my, float delta) {
+        this.renderBackdrop(ctx, delta);
         layout();
         EvolutionComponent comp = component();
         ctx.getMatrices().push();

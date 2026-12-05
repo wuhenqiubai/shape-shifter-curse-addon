@@ -1,9 +1,18 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    { "item": "shape-shifter-curse:inhibitor" },
-    { "item": "minecraft:amethyst_shard" },
-    { "item": "minecraft:iron_nugget" }
+    {
+      "id": "shape-shifter-curse:inhibitor"
+    },
+    {
+      "id": "minecraft:amethyst_shard"
+    },
+    {
+      "id": "minecraft:iron_nugget"
+    }
   ],
-  "result": { "item": "ssc_addon:instinct_release", "count": 1 }
+  "result": {
+    "id": "ssc_addon:instinct_release",
+    "count": 1
+  }
 }

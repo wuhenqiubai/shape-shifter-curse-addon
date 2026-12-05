@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    { "item": "ssc_addon:formation_ink_normal" },
-    { "item": "minecraft:magma_cream" }
+    {
+      "id": "ssc_addon:formation_ink_normal"
+    },
+    {
+      "id": "minecraft:magma_cream"
+    }
   ],
   "result": {
     "id": "ssc_addon:formation_ink_fire",

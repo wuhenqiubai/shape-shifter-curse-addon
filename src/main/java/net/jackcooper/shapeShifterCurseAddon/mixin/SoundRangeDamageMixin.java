@@ -19,9 +19,8 @@ public abstract class SoundRangeDamageMixin {
     }
 
     @WrapOperation(method = "damage", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/entity/LivingEntity;playSound(Lnet/minecraft/sound/SoundEvent;FF)V"))
-    private void ssca$deathSoundSource(LivingEntity victim, SoundEvent sound, float volume, float pitch,
-                                      Operation<Void> original) {
-        SoundRangeRules.withInheritedSource(() -> original.call(victim, sound, volume, pitch));
+        target = "Lnet/minecraft/entity/LivingEntity;playSound(Lnet/minecraft/sound/SoundEvent;)V"))
+    private void ssca$deathSoundSource(LivingEntity victim, SoundEvent sound, Operation<Void> original) {
+        SoundRangeRules.withInheritedSource(() -> original.call(victim, sound));
     }
 }

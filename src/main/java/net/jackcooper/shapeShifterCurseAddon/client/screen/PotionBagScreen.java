@@ -1,15 +1,28 @@
 package net.jackcooper.shapeShifterCurseAddon.client.screen;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import net.jackcooper.shapeShifterCurseAddon.screen.PotionBagScreenHandler;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.screen.PotionBagScreenHandler;
 
 public class PotionBagScreen extends HandledScreen<PotionBagScreenHandler> {
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+        this.drawBackground(context, delta, mouseX, mouseY);
+    }
+
+    private void renderBackdrop(DrawContext context, float delta) {
+        if (this.client.world == null) {
+            this.renderPanoramaBackground(context, delta);
+        }
+        this.applyBlur(delta);
+        context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
+    }
 	private static final Identifier TEXTURE = Identifier.of("ssc_addon", "textures/gui/container/potion_bag.png");
 
 	public PotionBagScreen(PotionBagScreenHandler handler, PlayerInventory inventory, Text title) {
@@ -43,7 +56,7 @@ public class PotionBagScreen extends HandledScreen<PotionBagScreenHandler> {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		this.renderBackground(context, mouseX, mouseY,  delta);
+        this.renderBackdrop(context, delta);
 		super.render(context, mouseX, mouseY, delta);
 		this.drawMouseoverTooltip(context, mouseX, mouseY);
 	}

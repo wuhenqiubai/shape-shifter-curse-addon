@@ -1,28 +1,19 @@
 package net.jackcooper.shapeShifterCurseAddon.client.screen;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.item.MoonDustSpellbookItem;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.jackcooper.shapeShifterCurseAddon.screen.InfusionAltarScreenHandler;
-import net.jackcooper.shapeShifterCurseAddon.spell.FormationData;
-import net.jackcooper.shapeShifterCurseAddon.spell.FormationElement;
-import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
-import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellCastFeedback;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellNumbers;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData;
-import net.jackcooper.shapeShifterCurseAddon.spell.PlayerSpellMastery;
-import net.jackcooper.shapeShifterCurseAddon.spell.ScrollWorkshopManager;
-import net.jackcooper.shapeShifterCurseAddon.spell.ArcaneAnalysis;
-import net.minecraft.client.gui.tooltip.Tooltip;
+import net.jackcooper.shapeShifterCurseAddon.spell.*;
+import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneScheme;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
-import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneScheme;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
@@ -32,10 +23,22 @@ import net.onixary.shapeShifterCurseFabric.items.RegCustomItem;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** 左侧配置法阵，右侧充能与升级；背包和详细属性不占用法阵的操作区域。 */
 public class InfusionAltarScreen extends HandledScreen<InfusionAltarScreenHandler> {
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+        this.drawBackground(context, delta, mouseX, mouseY);
+    }
+
+    private void renderBackdrop(DrawContext context, float delta) {
+        if (this.client.world == null) {
+            this.renderPanoramaBackground(context, delta);
+        }
+        this.applyBlur(delta);
+        context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
+    }
 	private static final Identifier BACKGROUND = texture("gui/infusion_altar_background");
 	private static final Identifier HEXAGRAM = texture("gui/infusion_altar_hexagram");
 	private static final Identifier SLOT_CELL = texture("gui/spellbook_slot");
@@ -454,7 +457,7 @@ public class InfusionAltarScreen extends HandledScreen<InfusionAltarScreenHandle
 
 	@Override
 	public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-		this.renderBackground(ctx, mouseX, mouseY, delta);
+        this.renderBackdrop(ctx, delta);
 		refreshControls();
 		super.render(ctx, mouseX, mouseY, delta);
 		if (!drawFormationPreview(ctx, mouseX, mouseY)) this.drawMouseoverTooltip(ctx, mouseX, mouseY);

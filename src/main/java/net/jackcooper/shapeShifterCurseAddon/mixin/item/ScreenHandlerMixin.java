@@ -192,7 +192,7 @@ public abstract class ScreenHandlerMixin {
 	@WrapOperation(
 			method = "internalOnSlotClick(IILnet/minecraft/screen/slot/SlotActionType;Lnet/minecraft/entity/player/PlayerEntity;)V",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;getMaxCount()I"),
-			require = 0
+        require = 1
 	)
 	private int ssc_addon$potionStackLimit(ItemStack stack, Operation<Integer> original, @Local(argsOnly = true) PlayerEntity player) {
 		if (PotionTestTubes.hasCustomStackLimit(stack)) {
@@ -270,22 +270,22 @@ public abstract class ScreenHandlerMixin {
 	 */
 	@WrapOperation(
 			method = "insertItem",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/screen/slot/Slot;getMaxItemCount()I"),
-			require = 0
+        at = @At(value = "INVOKE", ordinal = 1, target = "Lnet/minecraft/screen/slot/Slot;getMaxItemCount(Lnet/minecraft/item/ItemStack;)I"),
+        require = 1
 	)
-	private int ssc_addon$insertItemEmptySlotCap(Slot slot, Operation<Integer> original,
+    private int ssc_addon$insertItemEmptySlotCap(Slot slot, ItemStack slotStack, Operation<Integer> original,
 			@Local(argsOnly = true) ItemStack movingStack) {
 		PlayerEntity player = this.ssc_addon$clickPlayer;
 		if (player != null && (slot.inventory instanceof PlayerInventory || PotionTestTubes.hasCustomStackLimit(movingStack))) {
 			int limit = ssc_addon$potionInsertLimit(movingStack, player);
 			if (limit > 0) {
 				if (PotionTestTubes.hasCustomStackLimit(movingStack)) {
-					return Math.min(Math.min(limit, slot.getMaxItemCount(movingStack)), original.call(slot));
+                    return Math.min(Math.min(limit, slot.getMaxItemCount(movingStack)), original.call(slot, slotStack));
 				}
-				return Math.min(limit, original.call(slot));
+                return Math.min(limit, original.call(slot, slotStack));
 			}
 		}
-		return original.call(slot);
+        return original.call(slot, slotStack);
 	}
 
 	/** 基础不叠放的月尘瓶装仅在玩家具备power时进入Shift合并流程。 */
@@ -299,18 +299,18 @@ public abstract class ScreenHandlerMixin {
 
 	@WrapOperation(
 			method = "insertItem",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;getMaxCount()I"),
-			require = 0
+        at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/minecraft/screen/slot/Slot;getMaxItemCount(Lnet/minecraft/item/ItemStack;)I"),
+        require = 1
 	)
-	private int ssc_addon$insertItemAddonPotionLimit(ItemStack stack, Operation<Integer> original, @Local Slot target) {
+    private int ssc_addon$insertItemAddonPotionLimit(Slot slot, ItemStack stack, Operation<Integer> original) {
 		PlayerEntity player = this.ssc_addon$clickPlayer;
 		if (player != null) {
 			int limit = ssc_addon$potionInsertLimit(stack, player);
-			if (PotionTestTubes.hasCustomStackLimit(stack)) return Math.min(limit, target.getMaxItemCount(stack));
+            if (PotionTestTubes.hasCustomStackLimit(stack)) return Math.min(limit, slot.getMaxItemCount(stack));
 			if (limit > 1) {
-				return Math.max(limit, original.call(stack));
+                return Math.max(limit, original.call(slot, stack));
 			}
 		}
-		return original.call(stack);
+        return original.call(slot, stack);
 	}
 }

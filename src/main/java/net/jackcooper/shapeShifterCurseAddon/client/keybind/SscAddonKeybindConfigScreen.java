@@ -1,13 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.client.keybind;
 
 import me.shedaniel.autoconfig.AutoConfig;
+import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
-import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -19,6 +19,18 @@ import org.lwjgl.glfw.GLFW;
  * 改动即时写入 {@link SSCAddonClientConfig} 并持久化。
  */
 public class SscAddonKeybindConfigScreen extends Screen {
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    }
+
+    private void renderBackdrop(DrawContext context, float delta) {
+        if (this.client.world == null) {
+            this.renderPanoramaBackground(context, delta);
+        }
+        this.applyBlur(delta);
+        context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
+    }
 
 	private final Screen parent;
 	private final String formPath;
@@ -156,7 +168,7 @@ public class SscAddonKeybindConfigScreen extends Screen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		this.renderBackground(context, mouseX, mouseY,  delta);
+        this.renderBackdrop(context, delta);
 		super.render(context, mouseX, mouseY, delta);
 		context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 22, 0xFFFFFF);
 		// 副标题提示

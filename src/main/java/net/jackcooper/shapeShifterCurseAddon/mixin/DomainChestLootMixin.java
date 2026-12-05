@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /** 容器战利品生成入口在 1.21 收拢为 {@link LootableInventory#generateLoot}（default 方法）。 */
 @Mixin(LootableInventory.class)
-public abstract class DomainChestLootMixin {
+public interface DomainChestLootMixin {
 	@WrapOperation(method = "generateLoot", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/loot/LootTable;supplyInventory(Lnet/minecraft/inventory/Inventory;Lnet/minecraft/loot/context/LootContextParameterSet;J)V"))
 	private void ssca$domainLoot(LootTable table, Inventory inventory, LootContextParameterSet parameters,

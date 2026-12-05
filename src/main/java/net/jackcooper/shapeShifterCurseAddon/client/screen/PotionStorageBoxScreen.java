@@ -2,12 +2,12 @@ package net.jackcooper.shapeShifterCurseAddon.client.screen;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.jackcooper.shapeShifterCurseAddon.screen.PotionStorageBoxScreenHandler;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.screen.PotionStorageBoxScreenHandler;
 
 /**
  * 药品存储箱界面（jackcooper）：8 个存储槽（单排）+ 玩家背包，背景为正式 GUI 贴图
@@ -15,6 +15,19 @@ import net.jackcooper.shapeShifterCurseAddon.screen.PotionStorageBoxScreenHandle
  */
 @Environment(EnvType.CLIENT)
 public class PotionStorageBoxScreen extends HandledScreen<PotionStorageBoxScreenHandler> {
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+        this.drawBackground(context, delta, mouseX, mouseY);
+    }
+
+    private void renderBackdrop(DrawContext context, float delta) {
+        if (this.client.world == null) {
+            this.renderPanoramaBackground(context, delta);
+        }
+        this.applyBlur(delta);
+        context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
+    }
 
 	private static final Identifier TEXTURE = Identifier.of("ssc_addon", "textures/gui/container/potion_storage_box.png");
 
@@ -39,7 +52,7 @@ public class PotionStorageBoxScreen extends HandledScreen<PotionStorageBoxScreen
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		this.renderBackground(context, mouseX, mouseY, delta);
+        this.renderBackdrop(context, delta);
 		super.render(context, mouseX, mouseY, delta);
 		this.drawMouseoverTooltip(context, mouseX, mouseY);
 	}

@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    { "item": "ssc_addon:formation_ink_normal" },
-    { "item": "minecraft:snowball" }
+    {
+      "id": "ssc_addon:formation_ink_normal"
+    },
+    {
+      "id": "minecraft:snowball"
+    }
   ],
   "result": {
     "id": "ssc_addon:formation_ink_ice",

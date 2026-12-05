@@ -7,6 +7,7 @@ import net.jackcooper.shapeShifterCurseAddon.client.CountdownClient;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtInt;
+import net.minecraft.registry.RegistryWrapper;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -24,7 +25,7 @@ public abstract class CountdownResourceMixin extends Power {
     }
 
     @Inject(method = "fromTag", at = @At("TAIL"), remap = false)
-    private void ssca$countdownNativeSync(NbtElement tag, CallbackInfo ci) {
+    private void ssca$countdownNativeSync(NbtElement tag, RegistryWrapper.WrapperLookup provider, CallbackInfo ci) {
         if (tag instanceof NbtInt value)
             CountdownClient.nativeSync(entity, (VariableIntPower) (Object) this, value.intValue());
     }

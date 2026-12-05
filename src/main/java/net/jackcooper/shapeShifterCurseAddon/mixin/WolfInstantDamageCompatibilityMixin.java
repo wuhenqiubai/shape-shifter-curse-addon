@@ -1,12 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin;
 
 import io.github.apace100.apoli.component.PowerHolderComponent;
-import net.minecraft.entity.Entity;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.player.PlayerEntity;
 import net.onixary.shapeShifterCurseFabric.additional_power.ModifyInstantDamagePower;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Keep the existing wolf Harming-to-healing calculation after adding the undead entity group. */
 // Apply after SSC's priority-1000 mixin so this HEAD callback precedes its cancellable handler.
@@ -58,7 +59,7 @@ public abstract class WolfInstantDamageCompatibilityMixin {
     }
 
     @Inject(method = "applyUpdateEffect", at = @At("HEAD"), cancellable = true)
-    private void ssca$legacyUpdatedHarming(LivingEntity target, int amplifier, CallbackInfo ci) {
-        if (ssca$applyLegacyHarming(target, null, null, amplifier, 0, false)) ci.cancel();
+    private void ssca$legacyUpdatedHarming(LivingEntity entity, int amplifier, CallbackInfoReturnable<Boolean> cir) {
+        if (ssca$applyLegacyHarming(entity, null, null, amplifier, 0, false)) cir.cancel();
     }
 }

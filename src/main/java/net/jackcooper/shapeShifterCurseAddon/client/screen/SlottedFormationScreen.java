@@ -1,40 +1,56 @@
 package net.jackcooper.shapeShifterCurseAddon.client.screen;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.block.SpellResearchTableBlockEntity;
+import net.jackcooper.shapeShifterCurseAddon.item.AnalyzedSpellDiagramItem;
 import net.jackcooper.shapeShifterCurseAddon.item.BlankFormationPaperItem;
 import net.jackcooper.shapeShifterCurseAddon.item.FormationInkItem;
-import net.jackcooper.shapeShifterCurseAddon.item.AnalyzedSpellDiagramItem;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.component.type.BundleContentsComponent;
-import net.onixary.shapeShifterCurseFabric.items.RegCustomItem;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.screen.SpellResearchTableScreenHandler;
-import net.jackcooper.shapeShifterCurseAddon.block.SpellResearchTableBlockEntity;
 import net.jackcooper.shapeShifterCurseAddon.spell.*;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
-import net.minecraft.client.gui.*;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Drawable;
+import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.tooltip.BundleTooltipComponent;
-import net.minecraft.item.tooltip.BundleTooltipData;
+import net.minecraft.client.gui.tooltip.Tooltip;
+import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.util.collection.DefaultedList;
+import net.minecraft.component.type.BundleContentsComponent;
 import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.*;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.item.tooltip.BundleTooltipData;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
+import net.minecraft.util.collection.DefaultedList;
+import net.onixary.shapeShifterCurseFabric.items.RegCustomItem;
 import org.lwjgl.glfw.GLFW;
+
 import java.util.*;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class SlottedFormationScreen extends HandledScreen<SpellResearchTableScreenHandler> {
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    }
+
+    private void renderBackdrop(DrawContext context, float delta) {
+        if (this.client.world == null) {
+            this.renderPanoramaBackground(context, delta);
+        }
+        this.applyBlur(delta);
+        context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
+    }
     private static final int PALETTE_LEFT=8,PALETTE_TOP=26,PALETTE_CELL=22,PALETTE_HEIGHT=118;
     private static final int PALETTE_TRACK_X=53,PALETTE_TRACK_WIDTH=4;
     private static final int PALETTE_ROWS=(18+1)/2,PALETTE_MAX_SCROLL=PALETTE_ROWS*PALETTE_CELL-PALETTE_HEIGHT;
@@ -223,7 +239,8 @@ public final class SlottedFormationScreen extends HandledScreen<SpellResearchTab
     @Override protected void drawForeground(DrawContext context,int mouseX,int mouseY){}
     @Override public void render(DrawContext context,int mouseX,int mouseY,float delta){
         RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();context.setShaderColor(1,1,1,1);
-        renderBackground(context,mouseX,mouseY,delta);drawBackground(context,delta,mouseX,mouseY);
+        this.renderBackdrop(context, delta);
+        drawBackground(context, delta, mouseX, mouseY);
         context.drawText(textRenderer,text("filled",Arrays.stream(slots).filter(value->value>=0).count(),slots.length),x+65,y+6,0xff414141,false);
         Text rank=text("rank_short",progress.rank);
         context.drawText(textRenderer,rank,x+236-textRenderer.getWidth(rank),y+6,0xff414141,false);

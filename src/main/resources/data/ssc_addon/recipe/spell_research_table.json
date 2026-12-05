@@ -6,9 +6,15 @@
     "SBS"
   ],
   "key": {
-    "S": { "item": "minecraft:smooth_stone" },
-    "B": { "item": "minecraft:book" },
-    "P": { "item": "shape-shifter-curse:moondust_crystal_shard" }
+    "S": {
+      "id": "minecraft:smooth_stone"
+    },
+    "B": {
+      "id": "minecraft:book"
+    },
+    "P": {
+      "id": "shape-shifter-curse:moondust_crystal_shard"
+    }
   },
   "result": {
     "id": "ssc_addon:spell_research_table",

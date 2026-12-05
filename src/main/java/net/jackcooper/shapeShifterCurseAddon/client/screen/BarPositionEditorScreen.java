@@ -3,6 +3,12 @@ package net.jackcooper.shapeShifterCurseAddon.client.screen;
 import me.shedaniel.autoconfig.AutoConfig;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.jackcooper.shapeShifterCurseAddon.client.hud.HudScaling;
+import net.jackcooper.shapeShifterCurseAddon.client.hud.NeoStabilityBar;
+import net.jackcooper.shapeShifterCurseAddon.client.hud.SkillCooldownBarRenderer;
+import net.jackcooper.shapeShifterCurseAddon.client.hud.SpellbookHudRenderer;
+import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
+import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonConfig;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -17,15 +23,9 @@ import net.minecraft.util.Pair;
 import net.onixary.shapeShifterCurseFabric.ShapeShifterCurseFabric;
 import net.onixary.shapeShifterCurseFabric.config.ClientConfig;
 import net.onixary.shapeShifterCurseFabric.util.UIPositionUtils;
-import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
-import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonConfig;
-import net.jackcooper.shapeShifterCurseAddon.client.hud.SkillCooldownBarRenderer;
-import net.jackcooper.shapeShifterCurseAddon.client.hud.NeoStabilityBar;
-import net.jackcooper.shapeShifterCurseAddon.client.hud.SpellbookHudRenderer;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.Arrays;
-import net.jackcooper.shapeShifterCurseAddon.client.hud.HudScaling;
 import java.util.function.IntConsumer;
 
 /**
@@ -42,6 +42,18 @@ import java.util.function.IntConsumer;
  * 纯客户端本地显示配置，不涉及服务端同步。
  */
 public class BarPositionEditorScreen extends Screen {
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    }
+
+    private void renderBackdrop(DrawContext context, float delta) {
+        if (this.client.world == null) {
+            this.renderPanoramaBackground(context, delta);
+        }
+        this.applyBlur(delta);
+        context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
+    }
 
     private static final Identifier VANILLA_WIDGETS = Identifier.of("minecraft", "textures/gui/widgets.png");
     private static final Identifier VANILLA_ICONS = Identifier.of("minecraft", "textures/gui/icons.png");
@@ -914,7 +926,7 @@ public class BarPositionEditorScreen extends Screen {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.world == null || mc.player == null) {
             // 主菜单等无世界场景：暗背景 + HUD 参照兑底
-            this.renderBackground(ctx, mouseX, mouseY, delta);
+            this.renderBackdrop(ctx, delta);
             drawHudReference(ctx);
         }
 

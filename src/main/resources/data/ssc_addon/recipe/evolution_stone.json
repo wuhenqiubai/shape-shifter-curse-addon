@@ -2,31 +2,31 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "item": "minecraft:amethyst_shard"
+      "id": "minecraft:amethyst_shard"
     },
     {
-      "item": "minecraft:amethyst_shard"
+      "id": "minecraft:amethyst_shard"
     },
     {
-      "item": "minecraft:echo_shard"
+      "id": "minecraft:echo_shard"
     },
     {
-      "item": "minecraft:echo_shard"
+      "id": "minecraft:echo_shard"
     },
     {
-      "item": "minecraft:diamond"
+      "id": "minecraft:diamond"
     },
     {
-      "item": "minecraft:diamond"
+      "id": "minecraft:diamond"
     },
     {
-      "item": "shape-shifter-curse:morphscale_core"
+      "id": "shape-shifter-curse:morphscale_core"
     },
     {
-      "item": "shape-shifter-curse:moondust_crystal_shard"
+      "id": "shape-shifter-curse:moondust_crystal_shard"
     },
     {
-      "item": "minecraft:netherite_ingot"
+      "id": "minecraft:netherite_ingot"
     }
   ],
   "result": {

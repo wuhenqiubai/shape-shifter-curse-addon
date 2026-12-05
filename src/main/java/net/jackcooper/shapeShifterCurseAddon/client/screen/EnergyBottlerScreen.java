@@ -2,14 +2,14 @@ package net.jackcooper.shapeShifterCurseAddon.client.screen;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.jackcooper.shapeShifterCurseAddon.block.EnergyBottlerBlockEntity;
+import net.jackcooper.shapeShifterCurseAddon.screen.EnergyBottlerScreenHandler;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.block.EnergyBottlerBlockEntity;
-import net.jackcooper.shapeShifterCurseAddon.screen.EnergyBottlerScreenHandler;
 
 /**
  * 能量装瓶器界面（jackcooper）。
@@ -18,6 +18,19 @@ import net.jackcooper.shapeShifterCurseAddon.screen.EnergyBottlerScreenHandler;
  */
 @Environment(EnvType.CLIENT)
 public class EnergyBottlerScreen extends HandledScreen<EnergyBottlerScreenHandler> {
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+        this.drawBackground(context, delta, mouseX, mouseY);
+    }
+
+    private void renderBackdrop(DrawContext context, float delta) {
+        if (this.client.world == null) {
+            this.renderPanoramaBackground(context, delta);
+        }
+        this.applyBlur(delta);
+        context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
+    }
 
 	/** 背景图资源（176x184：含边框/面板/全部槽位，坐标与槽位一一对应）。 */
 	private static final Identifier BACKGROUND = Identifier.of("ssc_addon", "textures/gui/container/energy_bottler.png");
@@ -94,7 +107,7 @@ public class EnergyBottlerScreen extends HandledScreen<EnergyBottlerScreenHandle
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		this.renderBackground(context, mouseX, mouseY, delta);
+        this.renderBackdrop(context, delta);
 		boolean auto = this.handler.isAutoMode();
 		modeButton.setMessage(Text.translatable(auto
 				? "gui.ssc_addon.energy_bottler.mode.auto"

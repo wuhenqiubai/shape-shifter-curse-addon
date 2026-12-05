@@ -1,7 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.jackcooper.shapeShifterCurseAddon.client.evolution.EvolutionFormSelectionScreen;
+import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionRegistry;
+import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionRoute;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -11,14 +15,9 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
-import net.jackcooper.shapeShifterCurseAddon.client.evolution.EvolutionFormSelectionScreen;
-import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionRegistry;
-import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionRoute;
-import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 灵能宝珠「转职选择形态」界面（jackcooper 署名新类）。
@@ -31,6 +30,18 @@ import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
  * 「开局进入路线」，故独立成类、发不同的确认包，且不改动 onixary 侧原界面。</p>
  */
 public class JobChangeSelectScreen extends EvolutionFormSelectionScreen {
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    }
+
+    private void renderBackdrop(DrawContext context, float delta) {
+        if (this.client.world == null) {
+            this.renderPanoramaBackground(context, delta);
+        }
+        this.applyBlur(delta);
+        context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
+    }
 
     /** 一个可转职进入的进化形态条目。 */
     private static final class FormEntry {
@@ -171,6 +182,7 @@ public class JobChangeSelectScreen extends EvolutionFormSelectionScreen {
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        this.renderBackdrop(ctx, delta);
         updateChooseButtonState();
         FormEntry form = forms.isEmpty() ? null : forms.get(page);
         Text status = isCurrentPageOwnForm() ? Text.translatable("evolution.ssc_addon.job_change.current") : null;

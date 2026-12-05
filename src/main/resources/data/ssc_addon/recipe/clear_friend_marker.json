@@ -2,19 +2,19 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "item": "minecraft:cobblestone"
+      "id": "minecraft:cobblestone"
     },
     {
-      "item": "minecraft:cobblestone"
+      "id": "minecraft:cobblestone"
     },
     {
-      "item": "minecraft:cobblestone"
+      "id": "minecraft:cobblestone"
     },
     {
-      "item": "minecraft:cobblestone"
+      "id": "minecraft:cobblestone"
     },
     {
-      "item": "minecraft:dirt"
+      "id": "minecraft:dirt"
     }
   ],
   "result": {

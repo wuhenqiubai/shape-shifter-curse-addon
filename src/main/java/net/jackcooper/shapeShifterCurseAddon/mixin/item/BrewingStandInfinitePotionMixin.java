@@ -1,10 +1,9 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.item;
 
+import net.jackcooper.shapeShifterCurseAddon.item.InfiniteEnergyPotionItem;
 import net.minecraft.block.entity.BrewingStandBlockEntity;
 import net.minecraft.item.ItemStack;
-import net.jackcooper.shapeShifterCurseAddon.item.InfiniteEnergyPotionItem;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -21,9 +20,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(BrewingStandBlockEntity.class)
 public abstract class BrewingStandInfinitePotionMixin {
 
-    @Shadow
-    public abstract ItemStack getStack(int slot);
-
     @Inject(method = "isValid", at = @At("HEAD"), cancellable = true)
     private void ssc_addon$allowInfinitePotion(int slot, ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
         // 底部 3 个药水槽（0/1/2）：额外接受无限压缩能量药水 / 凋零药水 / 通用能量药水，并保持原版「该槽必须为空」的限制
@@ -31,9 +27,8 @@ public abstract class BrewingStandInfinitePotionMixin {
                 && (stack.getItem() instanceof InfiniteEnergyPotionItem
                     || stack.getItem() instanceof net.jackcooper.shapeShifterCurseAddon.item.WitherPotionItem
                     || stack.getItem() instanceof net.jackcooper.shapeShifterCurseAddon.item.UniversalEnergyPotionItem)
-                && this.getStack(slot).isEmpty()) {
+            && ((net.minecraft.inventory.Inventory) (Object) this).getStack(slot).isEmpty()) {
             cir.setReturnValue(true);
         }
     }
 }
-

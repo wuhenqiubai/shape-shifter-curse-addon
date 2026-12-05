@@ -1,10 +1,21 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    { "item": "shape-shifter-curse:moondust_matrix" },
-    { "item": "minecraft:chain" },
-    { "item": "minecraft:amethyst_shard" },
-    { "item": "minecraft:amethyst_shard" }
+    {
+      "id": "shape-shifter-curse:moondust_matrix"
+    },
+    {
+      "id": "minecraft:chain"
+    },
+    {
+      "id": "minecraft:amethyst_shard"
+    },
+    {
+      "id": "minecraft:amethyst_shard"
+    }
   ],
-  "result": { "item": "ssc_addon:instinct_anchor", "count": 1 }
+  "result": {
+    "id": "ssc_addon:instinct_anchor",
+    "count": 1
+  }
 }

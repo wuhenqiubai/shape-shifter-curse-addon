@@ -25,6 +25,18 @@ import org.joml.Quaternionf;
  * 路由到「幻型者诅咒原版」的玩家颜色自定义界面。
  */
 public class AdvancedColorScreen extends Screen {
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    }
+
+    private void renderBackdrop(DrawContext context, float delta) {
+        if (this.client.world == null) {
+            this.renderPanoramaBackground(context, delta);
+        }
+        this.applyBlur(delta);
+        context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
+    }
     private final Screen parent;
 
     private AdvancedColorBridge.WorkingState working;
@@ -414,7 +426,7 @@ public class AdvancedColorScreen extends Screen {
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        this.renderBackground(ctx, mouseX, mouseY, delta);
+        this.renderBackdrop(ctx, delta);
         super.render(ctx, mouseX, mouseY, delta);
 
         // 标题

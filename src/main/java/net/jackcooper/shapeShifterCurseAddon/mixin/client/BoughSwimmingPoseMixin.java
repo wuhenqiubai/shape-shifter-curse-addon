@@ -12,11 +12,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PlayerEntityRenderer.class)
 abstract class BoughSwimmingPoseMixin {
-    @Inject(method = "setupTransforms(Lnet/minecraft/client/network/AbstractClientPlayerEntity;Lnet/minecraft/client/util/math/MatrixStack;FFF)V",
+    @Inject(method = "setupTransforms(Lnet/minecraft/client/network/AbstractClientPlayerEntity;Lnet/minecraft/client/util/math/MatrixStack;FFFF)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/network/AbstractClientPlayerEntity;isTouchingWater()Z"),
             cancellable = true)
     private void ssca$swimInAuthoredPose(AbstractClientPlayerEntity player, MatrixStack matrices, float age,
-                                          float bodyYaw, float delta, CallbackInfo ci) {
+                                         float bodyYaw, float delta, float limbDistance, CallbackInfo ci) {
         if (!player.isTouchingWater() || !BoughStance.isBough(player)) return;
         // The BB swim cycle already lies horizontally. Retain body yaw and incline with the dive.
         float lean = player.getLeaningPitch(delta);

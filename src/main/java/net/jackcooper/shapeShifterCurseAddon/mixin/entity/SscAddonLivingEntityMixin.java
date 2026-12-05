@@ -1,9 +1,25 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.entity;
 
-import net.jackcooper.shapeShifterCurseAddon.effect.SpellPoison;
-import net.jackcooper.shapeShifterCurseAddon.spell.spells.TaotieSovereignSpell;
-
 import io.github.apace100.apoli.component.PowerHolderComponent;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.*;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.effect.BatPoisonEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.FrostFreezeEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.SheepFormRestoreHandler;
+import net.jackcooper.shapeShifterCurseAddon.effect.SpellPoison;
+import net.jackcooper.shapeShifterCurseAddon.enchantment.RegAddonEnchantments;
+import net.jackcooper.shapeShifterCurseAddon.event.LoginHealthRestoreHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.LoginResourceRestoreHandler;
+import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
+import net.jackcooper.shapeShifterCurseAddon.evolution.FamiliarFoxTree;
+import net.jackcooper.shapeShifterCurseAddon.item.BindingAnkletItem;
+import net.jackcooper.shapeShifterCurseAddon.power.EffectEfficiencyReductionPower;
+import net.jackcooper.shapeShifterCurseAddon.spell.spells.TaotieSovereignSpell;
+import net.jackcooper.shapeShifterCurseAddon.util.*;
+import net.minecraft.component.type.FoodComponent;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
@@ -14,47 +30,16 @@ import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.HuskEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.ability.GoldenSandstormRegen;
-import net.jackcooper.shapeShifterCurseAddon.ability.AllaySPRangedHitPassive;
-import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkManager;
-import net.jackcooper.shapeShifterCurseAddon.ability.BatDesmodusBloodThirst;
-import net.jackcooper.shapeShifterCurseAddon.ability.InfectionSporeManager;
-import net.jackcooper.shapeShifterCurseAddon.effect.BatPoisonEffect;
-import net.jackcooper.shapeShifterCurseAddon.ability.NineLivesManager;
-import net.jackcooper.shapeShifterCurseAddon.ability.SnowFoxSpTeleportAttack;
-import net.jackcooper.shapeShifterCurseAddon.ability.SnowFoxSpMeleeAbility;
-import net.jackcooper.shapeShifterCurseAddon.ability.VortexChargeManager;
-import net.jackcooper.shapeShifterCurseAddon.ability.WindSpiritClawManager;
-import net.jackcooper.shapeShifterCurseAddon.ability.NpcCombatEnhancements;
-import net.jackcooper.shapeShifterCurseAddon.ability.NpcCombatState;
-import net.jackcooper.shapeShifterCurseAddon.ability.NpcCombatStateAccess;
-import net.jackcooper.shapeShifterCurseAddon.item.BindingAnkletItem;
-import net.jackcooper.shapeShifterCurseAddon.ability.SpiderMoonWeaverSwingManager;
-import net.jackcooper.shapeShifterCurseAddon.event.LoginHealthRestoreHandler;
-import net.jackcooper.shapeShifterCurseAddon.event.LoginResourceRestoreHandler;
-import net.jackcooper.shapeShifterCurseAddon.effect.SheepFormRestoreHandler;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
-import net.jackcooper.shapeShifterCurseAddon.effect.FrostFreezeEffect;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.minecraft.registry.tag.EntityTypeTags;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.jackcooper.shapeShifterCurseAddon.power.EffectEfficiencyReductionPower;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.UndeadNeutralState;
-import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
-import net.jackcooper.shapeShifterCurseAddon.evolution.FamiliarFoxTree;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.enchantment.RegAddonEnchantments;
+import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -229,8 +214,7 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 
 	/** 跳蛛吃流食囊：开窗放行毒素（HEAD 置标记，RETURN 复位），让物品自带中毒穿过毒免疫。 */
 	@Inject(method = "eatFood", at = @At("HEAD"))
-	private void ssca$salticidaeCocoonEatHead(net.minecraft.world.World world, net.minecraft.item.ItemStack stack,
-			CallbackInfoReturnable<net.minecraft.item.ItemStack> cir) {
+    private void ssca$salticidaeCocoonEatHead(World world, ItemStack stack, FoodComponent foodComponent, CallbackInfoReturnable<ItemStack> cir) {
 		if (!world.isClient && (Object) this instanceof ServerPlayerEntity sp
 				&& FormUtils.isForm(sp, FormIdentifiers.SPIDER_SALTICIDAE)
 				&& net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).equals(ssca$SPIDER_FLUID_COCOON)) {
@@ -239,8 +223,7 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 	}
 
 	@Inject(method = "eatFood", at = @At("RETURN"))
-	private void ssca$salticidaeCocoonEatReturn(net.minecraft.world.World world, net.minecraft.item.ItemStack stack,
-			CallbackInfoReturnable<net.minecraft.item.ItemStack> cir) {
+    private void ssca$salticidaeCocoonEatReturn(World world, ItemStack stack, FoodComponent foodComponent, CallbackInfoReturnable<ItemStack> cir) {
 		if (ssca$salticidaeCocoonBypass.get()) ssca$salticidaeCocoonBypass.set(Boolean.FALSE);
 	}
 

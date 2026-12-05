@@ -6,9 +6,15 @@
     "SSS"
   ],
   "key": {
-    "C": { "item": "shape-shifter-curse:moondust_crystal_shard" },
-    "M": { "item": "shape-shifter-curse:moondust_matrix" },
-    "S": { "item": "minecraft:smooth_stone" }
+    "C": {
+      "id": "shape-shifter-curse:moondust_crystal_shard"
+    },
+    "M": {
+      "id": "shape-shifter-curse:moondust_matrix"
+    },
+    "S": {
+      "id": "minecraft:smooth_stone"
+    }
   },
   "result": {
     "id": "ssc_addon:infusion_altar",

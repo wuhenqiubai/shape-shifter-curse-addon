@@ -6,10 +6,18 @@
     "CLC"
   ],
   "key": {
-    "C": { "item": "shape-shifter-curse:moondust_crystal_shard" },
-    "S": { "item": "shape-shifter-curse:moondust_matrix" },
-    "B": { "item": "shape-shifter-curse:book_of_shape_shifter" },
-    "L": { "item": "minecraft:leather" }
+    "C": {
+      "id": "shape-shifter-curse:moondust_crystal_shard"
+    },
+    "S": {
+      "id": "shape-shifter-curse:moondust_matrix"
+    },
+    "B": {
+      "id": "shape-shifter-curse:book_of_shape_shifter"
+    },
+    "L": {
+      "id": "minecraft:leather"
+    }
   },
   "result": {
     "id": "ssc_addon:moon_dust_spellbook",

@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * 口袋维度逐玩家区块过滤：1.21 起区块数据只经 {@code ChunkDataSender.sendChunkData} 一处发出，
  * 在此拦下不属于玩家所在房间槽位的区块 → 客户端墙外永远只有虚空。其他维度不受影响。
  */
-@Mixin(targets = "net.minecraft.server.network.ChunkDataSender")
+@Mixin(net.minecraft.server.network.ChunkDataSender.class)
 public abstract class PocketSpaceChunkFilterMixin {
 	@Inject(method = "sendChunkData", at = @At("HEAD"), cancellable = true)
 	private static void sscAddon$filterPocketChunks(ServerPlayNetworkHandler handler, ServerWorld world,

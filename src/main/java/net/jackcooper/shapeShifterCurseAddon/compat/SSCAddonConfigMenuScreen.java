@@ -1,13 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.compat;
 
 import me.shedaniel.autoconfig.AutoConfig;
+import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
+import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonServerConfig;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
-import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
-import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonServerConfig;
 
 import java.util.function.Supplier;
 
@@ -18,6 +18,18 @@ import java.util.function.Supplier;
  * - 服务端配置：仅服务器/单机宿主修改才生效（含玩法平衡数值与白名单总开关）
  */
 public class SSCAddonConfigMenuScreen extends Screen {
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    }
+
+    private void renderBackdrop(DrawContext context, float delta) {
+        if (this.client.world == null) {
+            this.renderPanoramaBackground(context, delta);
+        }
+        this.applyBlur(delta);
+        context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
+    }
 
 	private final Screen parent;
 
@@ -88,7 +100,7 @@ public class SSCAddonConfigMenuScreen extends Screen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		this.renderBackground(context, mouseX, mouseY, delta);
+        this.renderBackdrop(context, delta);
 		super.render(context, mouseX, mouseY, delta);
 		// 在标题位置渲染界面标题
 		context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 20, 0xFFFFFF);

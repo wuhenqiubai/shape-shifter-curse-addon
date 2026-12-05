@@ -6,8 +6,12 @@
     " C "
   ],
   "key": {
-    "C": { "item": "shape-shifter-curse:moondust_crystal_shard" },
-    "P": { "item": "minecraft:paper" }
+    "C": {
+      "id": "shape-shifter-curse:moondust_crystal_shard"
+    },
+    "P": {
+      "id": "minecraft:paper"
+    }
   },
   "result": {
     "id": "ssc_addon:blank_formation_paper",

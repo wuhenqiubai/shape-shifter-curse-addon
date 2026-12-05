@@ -5,14 +5,15 @@
  */
 package net.jackcooper.shapeShifterCurseAddon.client.colorpicker;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.Supplier;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * 颜色编辑器首次新手教程覆盖层。
@@ -24,6 +25,18 @@ import net.minecraft.util.math.MathHelper;
  * 避免与 AdvancedColorScreen 内部控件实例硬耦合。
  */
 public class ColorTutorialOverlay extends Screen {
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    }
+
+    private void renderBackdrop(DrawContext context, float delta) {
+        if (this.client.world == null) {
+            this.renderPanoramaBackground(context, delta);
+        }
+        this.applyBlur(delta);
+        context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
+    }
     /** 目标高亮矩形：[x, y, w, h]，由 supplier 在当前屏幕尺寸下实时计算。 */
     public record TutorialStep(Supplier<int[]> targetRect, String textKey, Runnable clickTargetAction, boolean boxAbove) {
         public TutorialStep(Supplier<int[]> targetRect, String textKey) {
@@ -113,6 +126,7 @@ public class ColorTutorialOverlay extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        this.renderBackdrop(context, delta);
         // 先画背景界面（颜色编辑器）并立即 flush，使其完整光栅化到屏幕缓冲（含深度），不转发其交互
         if (background != null) {
             background.render(context, -1, -1, delta);

@@ -1,18 +1,18 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.player;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import net.jackcooper.shapeShifterCurseAddon.ability.AxolotlTailFlint;
-import net.minecraft.util.collection.DefaultedList;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.AxolotlTailFlint;
 import net.jackcooper.shapeShifterCurseAddon.item.PotionTestTubes;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.collection.DefaultedList;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -52,19 +52,19 @@ public abstract class PlayerInventoryMixin {
 
 	/** 捡拾合并与界面插入共用玩家的药水上限。 */
 	@WrapOperation(method = "canStackAddMore(Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemStack;)Z",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;getMaxCount()I"))
-	private int ssc_addon$tubePickupMergeLimit(ItemStack existingStack, Operation<Integer> original) {
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerInventory;getMaxCount(Lnet/minecraft/item/ItemStack;)I"))
+    private int ssc_addon$tubePickupMergeLimit(PlayerInventory inventory, ItemStack existingStack, Operation<Integer> original) {
 		return PotionTestTubes.hasCustomStackLimit(existingStack)
-				? PotionTestTubes.stackLimit(existingStack, this.player) : original.call(existingStack);
+            ? PotionTestTubes.stackLimit(existingStack, this.player) : original.call(inventory, existingStack);
 	}
 
 	/** 新建接收栈数量为零、物品暂为AIR，必须检查传入试管来决定上限。 */
 	@WrapOperation(method = "addStack(ILnet/minecraft/item/ItemStack;)I",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;getMaxCount()I"))
-	private int ssc_addon$tubePickupInsertLimit(ItemStack destination, Operation<Integer> original,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerInventory;getMaxCount(Lnet/minecraft/item/ItemStack;)I"))
+    private int ssc_addon$tubePickupInsertLimit(PlayerInventory inventory, ItemStack destination, Operation<Integer> original,
 			@Local(argsOnly = true) ItemStack incomingStack) {
 		return PotionTestTubes.hasCustomStackLimit(incomingStack)
-				? PotionTestTubes.stackLimit(incomingStack, this.player) : original.call(destination);
+            ? PotionTestTubes.stackLimit(incomingStack, this.player) : original.call(inventory, destination);
 	}
 
 	/** 容器返还走offer，它在调用insertStack前就会按上限拆分。 */

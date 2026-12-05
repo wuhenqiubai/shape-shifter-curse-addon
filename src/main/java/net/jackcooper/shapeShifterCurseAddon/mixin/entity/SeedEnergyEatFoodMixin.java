@@ -5,11 +5,12 @@
  */
 package net.jackcooper.shapeShifterCurseAddon.mixin.entity;
 
+import net.jackcooper.shapeShifterCurseAddon.ability.SeedEnergyEatingHandler;
+import net.minecraft.component.type.FoodComponent;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.ability.SeedEnergyEatingHandler;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -23,7 +24,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class SeedEnergyEatFoodMixin {
 
     @Inject(method = "eatFood", at = @At("RETURN"))
-    private void ssc_addon$onEatFoodReturn(World world, ItemStack stack, CallbackInfoReturnable<ItemStack> cir) {
+    private void ssc_addon$onEatFoodReturn(World world, ItemStack stack, FoodComponent foodComponent, CallbackInfoReturnable<ItemStack> cir) {
         if (world.isClient) return;
         LivingEntity self = (LivingEntity) (Object) this;
         if (!(self instanceof ServerPlayerEntity sp)) return;

@@ -19,11 +19,11 @@ public abstract class ConnectionProtocolTransitionMixin {
     @Shadow public abstract boolean isLocal();
 
     @Shadow
-    private void sendImmediately(Packet<?> packet, @Nullable PacketCallbacks callbacks) {
+    private void sendImmediately(Packet<?> packet, @Nullable PacketCallbacks callbacks, boolean flush) {
         throw new AssertionError();
     }
 
-    @Inject(method = "sendImmediately", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "sendImmediately(Lnet/minecraft/network/packet/Packet;Lnet/minecraft/network/PacketCallbacks;Z)V", at = @At("HEAD"), cancellable = true)
     private void ssca$serializeProtocolTransition(Packet<?> packet, @Nullable PacketCallbacks callbacks, boolean flush, CallbackInfo ci) {
         // Vanilla disables auto-read on the caller thread before scheduling the write. During
         // login, that can clear OP_READ after the event loop has already re-enabled auto-read.
@@ -31,7 +31,7 @@ public abstract class ConnectionProtocolTransitionMixin {
         // In-process connections have no socket read interest. Kilt's local login
         // queries rely on vanilla dispatch on the caller thread.
         if (!isLocal() && !channel.eventLoop().inEventLoop()) {
-            channel.eventLoop().execute(() -> sendImmediately(packet, callbacks));
+            channel.eventLoop().execute(() -> sendImmediately(packet, callbacks, flush));
             ci.cancel();
         }
     }

@@ -18,6 +18,19 @@ import net.minecraft.util.Language;
  */
 public class SpellbookScreen extends HandledScreen<SpellbookScreenHandler> {
 
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+        this.drawBackground(context, delta, mouseX, mouseY);
+    }
+
+    private void renderBackdrop(DrawContext context, float delta) {
+        if (this.client.world == null) {
+            this.renderPanoramaBackground(context, delta);
+        }
+        this.applyBlur(delta);
+        context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
+    }
+
 	private static final Identifier TEXTURE = Identifier.of("ssc_addon", "textures/gui/moon_dust_spellbook.png");
 	private static final Identifier PLAYER_INFORMATION = Identifier.of("ssc_addon", "textures/gui/spellbook_player_information.png");
 	private static final Identifier SLOT_CELL = Identifier.of("ssc_addon", "textures/gui/spellbook_slot.png");
@@ -170,7 +183,7 @@ public class SpellbookScreen extends HandledScreen<SpellbookScreenHandler> {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		this.renderBackground(context, mouseX, mouseY, delta);
+        this.renderBackdrop(context, delta);
 		super.render(context, mouseX, mouseY, delta);
 		this.drawMouseoverTooltip(context, mouseX, mouseY);
 	}

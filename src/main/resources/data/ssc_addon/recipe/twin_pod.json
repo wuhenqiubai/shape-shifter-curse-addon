@@ -7,13 +7,13 @@
   ],
   "key": {
     "S": {
-      "item": "minecraft:string"
+      "id": "minecraft:string"
     },
     "V": {
-      "item": "minecraft:sweet_berries"
+      "id": "minecraft:sweet_berries"
     },
     "M": {
-      "item": "minecraft:melon_seeds"
+      "id": "minecraft:melon_seeds"
     }
   },
   "result": {

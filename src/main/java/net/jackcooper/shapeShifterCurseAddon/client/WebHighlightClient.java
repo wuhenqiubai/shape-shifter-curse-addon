@@ -9,7 +9,6 @@ import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 月织蛛减速网「踩网蓝色高亮」- 客户端专属发光表。
@@ -28,6 +27,7 @@ public final class WebHighlightClient {
 	private WebHighlightClient() {}
 
 	public static void register() {
+        BytePayload.registerS2C(SscAddonNetworking.PACKET_WEB_HIGHLIGHT);
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(BytePayload.id(SscAddonNetworking.PACKET_WEB_HIGHLIGHT),
 				(BytePayload bp, ClientPlayNetworking.Context ctx) -> {
 					int entityId = bp.data().readVarInt();

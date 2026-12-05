@@ -1,11 +1,9 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.client;
 
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.jackcooper.shapeShifterCurseAddon.client.SscForceSneakClient;
-import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.network.PacketByteBuf;
 import net.onixary.shapeShifterCurseFabric.client.ClientPlayerStateManager;
+import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
 import net.onixary.shapeShifterCurseFabric.networking.ModPacketsS2C;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,10 +15,9 @@ public abstract class SscForceSneakReceiveMixin {
     // Keep SSC's one-boolean packet and client-thread scheduling, without relying on
     // a wildcard selecting compiler-generated lambdas in Forge's older Mixin.
     @Inject(method = "receiveForceSneakState", remap = false, at = @At("HEAD"), cancellable = true)
-    private static void ssca$receiveForcedSneak(MinecraftClient client, ClientPlayNetworkHandler handler,
-                                               PacketByteBuf buffer, PacketSender sender, CallbackInfo ci) {
-        boolean force = buffer.readBoolean();
-        client.execute(() -> ClientPlayerStateManager.shouldForceSneak = SscForceSneakClient.receive(force));
+    private static void ssca$receiveForcedSneak(BytePayload payload, ClientPlayNetworking.Context ctx, CallbackInfo ci) {
+        boolean force = payload.data().readBoolean();
+        ctx.client().execute(() -> ClientPlayerStateManager.shouldForceSneak = SscForceSneakClient.receive(force));
         ci.cancel();
     }
 }

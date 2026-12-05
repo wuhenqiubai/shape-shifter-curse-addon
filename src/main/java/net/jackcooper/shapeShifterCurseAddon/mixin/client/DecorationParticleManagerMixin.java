@@ -4,26 +4,14 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import me.shedaniel.autoconfig.AutoConfig;
-import net.jackcooper.shapeShifterCurseAddon.client.particle.FirstPersonParticles;
-import net.jackcooper.shapeShifterCurseAddon.client.particle.OwnedDecoration;
-import net.jackcooper.shapeShifterCurseAddon.client.particle.ParticleAvoidance;
-import net.jackcooper.shapeShifterCurseAddon.client.particle.ParticleOpacity;
-import net.jackcooper.shapeShifterCurseAddon.client.particle.AsyncParticleCompatibility;
-import net.jackcooper.shapeShifterCurseAddon.client.particle.ParticleRenderRouting;
-import net.jackcooper.shapeShifterCurseAddon.client.particle.FadedParticleBuffer;
+import net.jackcooper.shapeShifterCurseAddon.client.particle.*;
 import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleManager;
 import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.Tessellator;
+import net.minecraft.client.render.*;
 import net.minecraft.client.texture.TextureManager;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.Vec3d;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -100,9 +88,7 @@ public abstract class DecorationParticleManagerMixin {
     }
 
     @Inject(method = "renderParticles", at = @At("HEAD"))
-    private void ssca$prepareTranslucentBatch(MatrixStack matrices, VertexConsumerProvider.Immediate consumers,
-                                              LightmapTextureManager lightmap, Camera camera, float tickDelta,
-                                              CallbackInfo ci) {
+    private void ssca$prepareTranslucentBatch(LightmapTextureManager lightmapTextureManager, Camera camera, float tickDelta, CallbackInfo ci) {
         ssca$frameParticles = null;
         ssca$drawingSheet = null;
         if (ssca$fadedParticles != null) ssca$fadedParticles.discard();
@@ -144,18 +130,18 @@ public abstract class DecorationParticleManagerMixin {
     }
 
     @WrapOperation(method = "renderParticles", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/particle/ParticleTextureSheet;begin(Lnet/minecraft/client/render/BufferBuilder;Lnet/minecraft/client/texture/TextureManager;)V"))
-    private void ssca$beginSheet(ParticleTextureSheet sheet, BufferBuilder buffer, TextureManager textures,
-                                Operation<Void> original) {
+        target = "Lnet/minecraft/client/particle/ParticleTextureSheet;begin(Lnet/minecraft/client/render/Tessellator;Lnet/minecraft/client/texture/TextureManager;)Lnet/minecraft/client/render/BufferBuilder;"))
+    private BufferBuilder ssca$beginSheet(ParticleTextureSheet sheet, Tessellator tessellator, TextureManager textures,
+                                          Operation<BufferBuilder> original) {
         ssca$drawingSheet = sheet;
-        original.call(sheet, buffer, textures);
+        return original.call(sheet, tessellator, textures);
     }
 
     @WrapOperation(method = "renderParticles", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/particle/ParticleTextureSheet;draw(Lnet/minecraft/client/render/Tessellator;)V"))
-    private void ssca$drawSheet(ParticleTextureSheet sheet, Tessellator tessellator, Operation<Void> original) {
+        target = "Lnet/minecraft/client/render/BufferRenderer;drawWithGlobalProgram(Lnet/minecraft/client/render/BuiltBuffer;)V"))
+    private void ssca$drawSheet(BuiltBuffer buffer, Operation<Void> original) {
         try {
-            original.call(sheet, tessellator);
+            original.call(buffer);
             // Keep the vanilla sheet identity so Iris selects its translucent pass and shader.
             // Unaffected particles stay in the original buffer with their original depth behavior.
             if (ssca$fadedParticles != null) ssca$fadedParticles.draw();
@@ -191,9 +177,7 @@ public abstract class DecorationParticleManagerMixin {
     }
 
     @Inject(method = "renderParticles", at = @At("RETURN"))
-    private void ssca$clearRenderQueues(MatrixStack matrices, VertexConsumerProvider.Immediate consumers,
-                                        LightmapTextureManager lightmap, Camera camera, float tickDelta,
-                                        CallbackInfo ci) {
+    private void ssca$clearRenderQueues(LightmapTextureManager lightmapTextureManager, Camera camera, float tickDelta, CallbackInfo ci) {
         ssca$frameParticles = null;
         // 复用缓存保留到下一次 HEAD：第二 pass 直接命中；下一次真正的渲染帧因相机值变化自然失效
         AsyncParticleCompatibility.end();

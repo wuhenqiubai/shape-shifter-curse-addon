@@ -38,6 +38,8 @@ public final class ItemNbt {
 
     /** 1.21 物品栈序列化：需要注册表视图，统一走 RegistryAccess。 */
     public static net.minecraft.nbt.NbtElement encode(ItemStack stack) {
+        // 1.21 的 ItemStack.encode 对空栈直接抛 IllegalStateException，会让整块存盘失败
+        if (stack.isEmpty()) return new NbtCompound();
         return stack.encode(RegistryAccess.get());
     }
 
