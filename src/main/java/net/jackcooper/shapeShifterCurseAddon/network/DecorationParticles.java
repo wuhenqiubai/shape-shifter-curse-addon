@@ -76,9 +76,9 @@ public final class DecorationParticles {
     /** 协议 v1.1：尾部追加 1 字节弹道标记（旧客户端读不到该字节按普通装饰处理，兼容）。 */
     private static void sendEnvelope(ServerWorld world, ServerPlayerEntity viewer, ParticleS2CPacket original,
                                      boolean projectile) {
-        var buf = PacketByteBufs.create();
+        var buf = new net.minecraft.network.RegistryByteBuf(io.netty.buffer.Unpooled.buffer(), world.getRegistryManager());
         buf.writeIdentifier(world.getRegistryKey().getValue());
-        original.write(buf);
+        net.minecraft.network.packet.s2c.play.ParticleS2CPacket.CODEC.encode(buf, original);
         buf.writeBoolean(projectile);
         ChannelPackets.send(viewer, ID, buf);
         if (!loggedOnce) {

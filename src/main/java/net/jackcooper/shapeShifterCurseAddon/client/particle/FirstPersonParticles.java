@@ -24,7 +24,10 @@ public final class FirstPersonParticles {
     public static void init() {
         ChannelPackets.registerClientReceiver(DecorationParticles.ID, (client, handler, buf, sender) -> {
             var dimension = buf.readIdentifier();
-            var packet = new ParticleS2CPacket(buf);
+            var registryBuf = new net.minecraft.network.RegistryByteBuf(io.netty.buffer.Unpooled.buffer(), client.world.getRegistryManager());
+            registryBuf.writeBytes(buf, buf.readerIndex(), buf.readableBytes());
+            var packet = net.minecraft.network.packet.s2c.play.ParticleS2CPacket.CODEC.decode(registryBuf);
+            buf = registryBuf;
             // 2026-09-26 协议 v1.1：信封尾部追加 1 字节弹道标记（0=普通装饰，1=弹道粒子豁免锥压制）。
             // 旧版发送端无此字节→ readBoolean 抛越界→按普通装饰处理，前后向兼容。
             boolean projectile;

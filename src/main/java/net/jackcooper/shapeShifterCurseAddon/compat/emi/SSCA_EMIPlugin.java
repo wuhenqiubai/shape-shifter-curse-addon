@@ -63,7 +63,7 @@ public final class SSCA_EMIPlugin implements EmiPlugin {
         private static EmiIngredient ingredient(List<ItemStack> alternatives) {
             var stacks = alternatives.stream().map(EmiStack::of).toList();
             // Tag compression compares item keys and can replace potion variants with water bottles.
-            if (alternatives.stream().anyMatch(ItemStack::hasNbt))
+            if (alternatives.stream().anyMatch(net.jackcooper.shapeShifterCurseAddon.util.ItemNbt::has))
                 return stacks.size() == 1 ? stacks.get(0) : new ListEmiIngredient(stacks, 1);
             return EmiIngredient.of(stacks);
         }

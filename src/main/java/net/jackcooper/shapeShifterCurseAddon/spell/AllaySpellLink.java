@@ -119,7 +119,7 @@ public final class AllaySpellLink {
         static Store get(MinecraftServer server) {return server.getOverworld().getPersistentStateManager().getOrCreate(new PersistentState.Type<>(Store::new, Store::read, net.minecraft.datafixer.DataFixTypes.LEVEL), "ssca_allay_spell_links");}
         static Store read(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
             Store store=new Store();for(String key:n.getKeys()){
-                NbtCompound entry=n.getCompound(key);Cast cast=Cast.read(entry);if(cast==null)continue;
+                NbtCompound entry=n.getCompound(key);Cast cast=Cast.read(entry,registryLookup);if(cast==null)continue;
                 NbtList members=entry.getList("Members",NbtElement.STRING_TYPE);
                 for(int i=0;i<members.size();i++)try{cast.members.add(UUID.fromString(members.getString(i)));}catch(IllegalArgumentException ignored){}
                 if(!cast.members.isEmpty())store.casts.put(cast.id,cast);

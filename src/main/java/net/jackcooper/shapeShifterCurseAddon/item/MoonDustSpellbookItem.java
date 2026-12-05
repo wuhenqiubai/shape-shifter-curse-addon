@@ -54,7 +54,7 @@ public class MoonDustSpellbookItem extends AccessoryItem {
 		}
 		// 潜行 + 右键：打开魔法书配置界面。
 		if (!world.isClient) {
-			user.openHandledScreen(new ExtendedScreenHandlerFactory() {
+			user.openHandledScreen(new ExtendedScreenHandlerFactory<PacketByteBuf>() {
 				@Override
 				public Text getDisplayName() {
 					return stack.getName();
@@ -66,7 +66,8 @@ public class MoonDustSpellbookItem extends AccessoryItem {
 				}
 
 				@Override
-				public void writeScreenOpeningData(ServerPlayerEntity player, PacketByteBuf buf) {
+				public PacketByteBuf getScreenOpeningData(ServerPlayerEntity player) {
+					PacketByteBuf buf = net.fabricmc.fabric.api.networking.v1.PacketByteBufs.create();
 					buf.writeInt(SpellbookData.getSlotCount(stack));
 					buf.writeInt(SpellbookData.getLevel(stack));
 					buf.writeInt(SpellbookData.getExpTen(stack));
@@ -74,6 +75,7 @@ public class MoonDustSpellbookItem extends AccessoryItem {
 					buf.writeInt(SpellbookData.getMaxMana(stack));
 					buf.writeInt(SpellbookScreenHandler.findBookSlot(player.getInventory(), stack));
 					buf.writeNbt(net.jackcooper.shapeShifterCurseAddon.network.NeoNetwork.hudState(player));
+					return buf;
 				}
 			});
 		}

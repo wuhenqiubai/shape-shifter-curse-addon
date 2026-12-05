@@ -45,8 +45,8 @@ public final class SpaceRecallManager {
 		}
 		// 原版起床/重生同款落点搜索：床占位 → 周围偏移表回退（同床同朝向落点固定）
 		java.util.Optional<net.minecraft.util.math.Vec3d> landing =
-				net.minecraft.entity.player.PlayerEntity.findRespawnPosition(
-						destWorld, dest, player.getSpawnAngle(), false, true);
+				net.minecraft.block.BedBlock.findWakeUpPosition(net.minecraft.entity.EntityType.PLAYER, destWorld, dest,
+						net.minecraft.util.math.Direction.fromRotation(player.getSpawnAngle()), player.getSpawnAngle());
 		double tx;
 		double ty;
 		double tz;
@@ -63,7 +63,7 @@ public final class SpaceRecallManager {
 		}
 		// 传送到起床落点（同维度直接挪；跨维度走原版 teleport 全状态迁移）
 		if (destWorld == world) {
-			player.teleport(tx, ty, tz);
+			player.teleport(world, tx, ty, tz, player.getYaw(), player.getPitch());
 		} else {
 			player.teleport(destWorld, tx, ty, tz, java.util.Collections.emptySet(),
 					player.getYaw(), player.getPitch());

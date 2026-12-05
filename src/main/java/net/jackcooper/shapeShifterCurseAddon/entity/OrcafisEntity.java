@@ -277,7 +277,7 @@ public final class OrcafisEntity extends PathAwareEntity implements GeoEntity {
 
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
-        super.initDataTracker();
+        super.initDataTracker(builder);
         trackedMotion = Motion.WALK;
         builder.add(ACTION, trackedMotion.ordinal());
         builder.add(START, -1L);
@@ -665,7 +665,6 @@ public final class OrcafisEntity extends PathAwareEntity implements GeoEntity {
         return hit;
     }
     @Override public boolean isPushedByFluids() { return false; }
-    @Override public boolean canBreatheInWater() { return true; }
     @Override public net.minecraft.util.math.Box getVisibilityBoundingBox() {
         return super.getVisibilityBoundingBox().expand(26, 11, 26);
     }

@@ -69,9 +69,10 @@ public final class BoughWoodFood {
         var recipes = world.getRecipeManager().listAllOfType(RecipeType.CRAFTING);
         while (true) {
             Map<Item, Double> next = new HashMap<>();
-            for (CraftingRecipe recipe : recipes) {
+            for (var recipeEntry : recipes) {
+                CraftingRecipe recipe = recipeEntry.value();
                 if (recipe.isIgnoredInRecipeBook()) continue;
-                ItemStack result = recipe.getOutput(world.getRegistryManager());
+                ItemStack result = recipe.getResult(world.getRegistryManager());
                 if (result.isEmpty() || values.containsKey(result.getItem())) continue;
                 double cost = 0;
                 for (Ingredient ingredient : recipe.getIngredients()) {

@@ -10,7 +10,7 @@ public final class SscSpecialCraftingDisplay extends DefaultCraftingDisplay<Reci
     private final Crafting recipe;
     public SscSpecialCraftingDisplay(Crafting recipe) {
         super(recipe.gridFor(recipe.width()).stream().limit(recipe.width() * recipe.height()).map(EntryIngredients::ofItemStacks).toList(),
-            List.of(EntryIngredients.of(recipe.output())), Optional.of(recipe.id()), Optional.empty());
+            List.of(EntryIngredients.of(recipe.output())), Optional.<net.minecraft.recipe.RecipeEntry<Recipe<?>>>empty());
         this.recipe = recipe;
     }
     public Crafting recipe() { return recipe; }

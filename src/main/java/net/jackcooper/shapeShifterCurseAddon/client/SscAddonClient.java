@@ -375,7 +375,7 @@ public class SscAddonClient implements ClientModInitializer {
 			});
 		});
 
-		ItemTooltipCallback.EVENT.register((stack, context, lines) -> {
+		ItemTooltipCallback.EVENT.register((stack, context, tooltipType, lines) -> {
 			if (stack.getItem() == SscAddon.CORAL_BALL) {
 				addSplitTooltip(lines, "item.ssc_addon.coral_ball.tooltip");
 			}

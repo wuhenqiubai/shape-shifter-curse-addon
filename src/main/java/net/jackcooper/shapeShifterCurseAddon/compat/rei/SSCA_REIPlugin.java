@@ -21,8 +21,8 @@ import net.minecraft.util.Identifier;
 public class SSCA_REIPlugin implements REIClientPlugin {
     public Identifier getIdentifier() { return Identifier.of("ssc_addon", "rei_plugin"); }
     @Override public void registerItemComparators(ItemComparatorRegistry registry) {
-        var nbt = EntryComparator.nbt();
-        registry.register((context, stack) -> nbt.hash(context, PotionTestTubes.subtypeData(stack)), PotionTestTubes.FILLED);
+        // REI 新版移除了 EntryComparator.nbt()，直接用 NBT 文本哈希作为比较键
+        registry.register((context, stack) -> (long) PotionTestTubes.subtypeData(stack).toString().hashCode(), PotionTestTubes.FILLED);
         registry.register((context, stack) -> PortableMoisturizerItem.getLevel(stack), SscAddon.PORTABLE_MOISTURIZER);
     }
     @Override public void registerEntries(EntryRegistry registry) {

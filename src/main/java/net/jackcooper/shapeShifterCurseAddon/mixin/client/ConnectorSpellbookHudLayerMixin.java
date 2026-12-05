@@ -17,7 +17,7 @@ public abstract class ConnectorSpellbookHudLayerMixin {
     @Inject(method = "renderChat", at = @At("HEAD"), remap = false)
     private void ssca$renderBeforeForgeChat(int width, int height, DrawContext context, CallbackInfo ci) {
         float tickDelta = MinecraftClient.getInstance().getRenderTickCounter().getTickDelta(true);
-        SpellbookHudRenderer.renderBeforeChat(context, tickDelta);
+        SpellbookHudRenderer.renderBeforeChat(context, MinecraftClient.getInstance().getRenderTickCounter());
         NeoClient.renderPixelBarBeforeChat(context, tickDelta);
     }
 }

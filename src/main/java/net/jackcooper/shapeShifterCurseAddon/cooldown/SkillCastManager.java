@@ -126,7 +126,7 @@ public class SkillCastManager extends PersistentState {
     /** 获取服务端实例（overworld PersistentState 挂载；每个逻辑服一份）。 */
     public static SkillCastManager get(ServerWorld world) {
         SkillCastManager mgr = world.getServer().getOverworld().getPersistentStateManager()
-                .getOrCreate(new PersistentState.Type<>(SkillCastManager::new, SkillCastManager::fromNbt, net.minecraft.datafixer.DataFixTypes.LEVEL), KEY);
+                .getOrCreate(new PersistentState.Type<>(SkillCastManager::new, (nbt, lookup) -> SkillCastManager.fromNbt(nbt), net.minecraft.datafixer.DataFixTypes.LEVEL), KEY);
         instance = mgr;
         mgr.onServerStarted(world.getServer().getOverworld().getTime());
         mgr.lastWorldTick = world.getServer().getOverworld().getTime();

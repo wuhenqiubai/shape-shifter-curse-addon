@@ -46,7 +46,7 @@ public final class PocketTerrainFilter {
 		if (config.has("lakes")) expected.addProperty("lakes", false);
 		if (!expected.equals(config)) return;
 
-		var worker = (PocketTerrainWorkerAccessor) manager.threadedAnvilChunkStorage.getWorker();
+		var worker = (PocketTerrainWorkerAccessor) manager.chunkLoadingManager.getWorker();
 		((TerrainStorage) (Object) worker.sscAddon$getStorage()).sscAddon$enablePocketTerrainFilter();
 	}
 

@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.village.TradedItem;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.village.TradeOffer;
@@ -44,7 +45,9 @@ void sscAddon$setLibrarianScrollsRolled(boolean rolled);
 			ItemStack crystals = tier.crystals() == 0 ? ItemStack.EMPTY :
 					new ItemStack(RegCustomItem.MOONDUST_CRYSTAL_SHARD, price(tier.crystals(), random));
 			ItemStack scroll = ScrollData.create(spell.getId().getPath(), level);
-			return new TradeOffer(emeralds, crystals, scroll, stock, 0, 0.0F);
+			return new TradeOffer(new TradedItem(Items.EMERALD, emeralds.getCount()),
+crystals.isEmpty() ? java.util.Optional.empty() : java.util.Optional.of(new TradedItem(RegCustomItem.MOONDUST_CRYSTAL_SHARD, crystals.getCount())),
+scroll, stock, 0, 0.0F);
 		}
 	}
 

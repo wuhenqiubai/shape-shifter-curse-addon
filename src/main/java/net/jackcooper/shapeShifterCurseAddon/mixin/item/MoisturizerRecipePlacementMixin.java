@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MoisturizerRecipePlacementMixin {
     @Inject(method = "fillInputSlots", at = @At("HEAD"), cancellable = true)
     private void ssca$placeMatchingLevel(boolean craftAll, RecipeEntry<?> recipe, ServerPlayerEntity player, CallbackInfo ci) {
-        if (!(recipe instanceof UpgradeMoisturizerRecipe upgrade) || upgrade.isIgnoredInRecipeBook()
+        if (!(recipe.value() instanceof UpgradeMoisturizerRecipe upgrade) || upgrade.isIgnoredInRecipeBook()
                 || !((Object) this instanceof CraftingScreenHandler table)) return;
         ci.cancel();
         var entry = player.getServer().getRecipeManager().get(recipe.id());

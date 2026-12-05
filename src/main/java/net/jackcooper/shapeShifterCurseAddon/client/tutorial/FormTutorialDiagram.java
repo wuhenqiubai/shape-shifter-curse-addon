@@ -44,7 +44,8 @@ final class FormTutorialDiagram {
             int size = tall ? 30 : Math.max(10, Math.min(24, (height - 21) / 2));
             int lift = lesson.diagram() == FormTutorialLessons.Diagram.FLIGHT ? (int)(Math.sin(phase * Math.PI) * 10) : 0;
             int baseline = tall ? cy + 16 : y + height - 18;
-            InventoryScreen.drawEntity(c, start, baseline - Math.min(lift, tall ? 10 : 3), size, -15, -2, client.player);
+            int top = baseline - Math.min(lift, tall ? 10 : 3);
+        InventoryScreen.drawEntity(c, start, top, start + size, top + size, size, 0.0625F, 0, 0, client.player);
         }
         ItemStack summoned = lesson.id().equals("vex") || lesson.id().equals("bell_raid") ? VEX : WOLF;
         ItemStack subject = switch (lesson.focus()) {

@@ -120,7 +120,7 @@ public final class MagicScrollLoot {
 
 	private static boolean isTargetChest(Identifier id) {
 		for (Identifier target : TARGET_CHESTS) {
-			if (target.equals(key.getValue())) {
+			if (target.equals(id)) {
 				return true;
 			}
 		}

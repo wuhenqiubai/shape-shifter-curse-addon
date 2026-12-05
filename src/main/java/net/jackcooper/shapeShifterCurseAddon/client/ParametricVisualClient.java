@@ -185,7 +185,9 @@ public final class ParametricVisualClient {
         });
         ChannelPackets.registerClientReceiver(ParametricVisuals.CIRCLE, (client, handler, buf, sender) -> {
             try {
-                Identifier dimension = buf.readIdentifier(); Circle circle = Circle.read(buf);
+                var registryBuf = new net.minecraft.network.RegistryByteBuf(io.netty.buffer.Unpooled.buffer(), client.world.getRegistryManager());
+                registryBuf.writeBytes(buf, buf.readerIndex(), buf.readableBytes());
+                Identifier dimension = registryBuf.readIdentifier(); Circle circle = Circle.read(registryBuf); buf = registryBuf;
                 client.execute(() -> {
                     if (client.getNetworkHandler() != handler || !acceptWorld(client, dimension) || client.player == null) return;
                     circlePackets++;

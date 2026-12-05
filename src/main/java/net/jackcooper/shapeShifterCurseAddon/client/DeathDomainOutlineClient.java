@@ -26,7 +26,7 @@ public final class DeathDomainOutlineClient {
                     var dimension = buf.readIdentifier();
                     int ownerId = buf.readVarInt();
                     boolean add = buf.readBoolean();
-                    var ids = buf.readList(PacketByteBuf::readUuid);
+                    var ids = buf.readList(b -> b.readUuid());
                     AbilityVisualLifecycle.receiveOwner(client, handler, dimension, ownerId, () -> {
                         if (add) targets.addAll(ids);
                         else targets.removeAll(ids);

@@ -60,7 +60,7 @@ public final class SpellCastManager {
 		if (slot < 0 || slot >= count) {
 			return;
 		}
-		ItemStack scroll = SpellbookData.getScroll(player.getWorld().getRegistryManager(), book, slot);
+		ItemStack scroll = SpellbookData.getScroll(book, slot);
 		if (scroll.isEmpty()) {
 			return;
 		}

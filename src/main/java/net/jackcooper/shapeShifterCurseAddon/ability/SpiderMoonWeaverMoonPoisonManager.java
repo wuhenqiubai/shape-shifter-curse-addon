@@ -65,7 +65,7 @@ public final class SpiderMoonWeaverMoonPoisonManager {
             // 仅对带有「蜘网缠身」或「裹茧」状态的生物生效
             boolean webBound = target.getStatusEffect(RegAddonEffects.SPIDER_WEB_BOUND) != null;
             boolean cocooned = target.getStatusEffect(
-                    RegOtherStatusEffects.ENTANGLED_FULL_EFFECT) != null;
+                    net.jackcooper.shapeShifterCurseAddon.SscAddon.entry(RegOtherStatusEffects.ENTANGLED_FULL_EFFECT)) != null;
             if (!webBound && !cocooned) continue;
             // 施加中毒 I（不显示粒子环境效果，显示粒子以让玩家可见）；带施法者 source 供入梦拦截归因
             target.addStatusEffect(new StatusEffectInstance(

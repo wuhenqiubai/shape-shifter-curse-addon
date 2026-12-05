@@ -81,16 +81,15 @@ public final class ParametricVisuals {
     }
     public record Circle(long seed, UUID owner, ParticleEffect particle, boolean force, boolean projectile,
                          Vec3d center, int count, double speed, Vec3d spread, double radius, int samples) {
-        public void write(PacketByteBuf b) {
+        public void write(net.minecraft.network.RegistryByteBuf b) {
             b.writeLong(seed); b.writeBoolean(owner != null); if (owner != null) b.writeUuid(owner);
-            b.writeVarInt(Registries.PARTICLE_TYPE.getRawId(particle.getType())); particle.write(b);
+            net.minecraft.particle.ParticleTypes.PACKET_CODEC.encode(b, particle);
             b.writeBoolean(force); b.writeBoolean(projectile); vector(b, center);
             b.writeVarInt(count); b.writeFloat((float) speed); motion(b, spread); b.writeDouble(radius); b.writeVarInt(samples);
         }
-        public static Circle read(PacketByteBuf b) {
+        public static Circle read(net.minecraft.network.RegistryByteBuf b) {
             long seed = b.readLong(); UUID owner = b.readBoolean() ? b.readUuid() : null;
-            int raw = bounded(b.readVarInt(), 0, Registries.PARTICLE_TYPE.size() - 1);
-            ParticleEffect particle = readParticle(Registries.PARTICLE_TYPE.get(raw), b);
+            ParticleEffect particle = net.minecraft.particle.ParticleTypes.PACKET_CODEC.decode(b);
             boolean force = b.readBoolean(), projectile = b.readBoolean(); Vec3d center = vector(b);
             int count = bounded(b.readVarInt(), 0, 65536); double speed = finite(b.readFloat());
             Vec3d spread = motion(b); double radius = finite(b.readDouble());
@@ -360,7 +359,7 @@ public final class ParametricVisuals {
         for (ServerPlayerEntity viewer : world.getPlayers()) {
             if (viewer.squaredDistanceTo(circle.center) > range * range || audience != null && !audience.test(viewer)) continue;
             if (ChannelPackets.canSend(viewer, CIRCLE)) {
-                var b = PacketByteBufs.create(); b.writeIdentifier(world.getRegistryKey().getValue()); circle.write(b);
+                var b = new net.minecraft.network.RegistryByteBuf(io.netty.buffer.Unpooled.buffer(), world.getRegistryManager()); b.writeIdentifier(world.getRegistryKey().getValue()); circle.write(b);
                 ChannelPackets.send(viewer, CIRCLE, b); circlePackets++;
             } else {
                 for (int i = 0; i < samples; i++) {
@@ -373,9 +372,6 @@ public final class ParametricVisuals {
                 }
             }
         }
-    }
-    private static <T extends ParticleEffect> T readParticle(ParticleType<T> type, PacketByteBuf b) {
-        return type.getParametersFactory().read(type, b);
     }
     public static void vector(PacketByteBuf b, Vec3d p) { b.writeDouble(p.x); b.writeDouble(p.y); b.writeDouble(p.z); }
     public static Vec3d vector(PacketByteBuf b) { return new Vec3d(finite(b.readDouble()),finite(b.readDouble()),finite(b.readDouble())); }

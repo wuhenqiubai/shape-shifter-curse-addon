@@ -28,7 +28,7 @@ public final class WebHighlightClient {
 	private WebHighlightClient() {}
 
 	public static void register() {
-		ChannelPackets.registerClientReceiver(BytePayload.id(SscAddonNetworking.PACKET_WEB_HIGHLIGHT),
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(BytePayload.id(SscAddonNetworking.PACKET_WEB_HIGHLIGHT),
 				(BytePayload bp, ClientPlayNetworking.Context ctx) -> {
 					int entityId = bp.data().readVarInt();
 					int duration = bp.data().readVarInt();

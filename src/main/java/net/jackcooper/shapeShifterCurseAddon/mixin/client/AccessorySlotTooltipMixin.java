@@ -59,8 +59,8 @@ abstract class AccessorySlotTooltipMixin {
 
     @Unique
     private static Text ssca$unwrap(Text text) {
-        while (text.getSiblings().size() == 1 && (text.getContent() == TextContent.EMPTY
-                || text.getContent() instanceof PlainTextContent literal && literal.string().isEmpty())) {
+        while (text.getSiblings().size() == 1
+                && text.getContent() instanceof PlainTextContent literal && literal.string().isEmpty()) {
             text = text.getSiblings().get(0);
         }
         return text;

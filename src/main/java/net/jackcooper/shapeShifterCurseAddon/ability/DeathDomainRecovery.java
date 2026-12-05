@@ -138,7 +138,7 @@ public final class DeathDomainRecovery {
         try (var files = Files.list(directory)) {
             for (Path path : files.filter(p -> p.getFileName().toString().endsWith(".nbt")).toList()) {
                 try {
-                    Log log = read(NbtIo.readCompressed(path.toFile()));
+                    Log log = read(NbtIo.readCompressed(path, net.minecraft.nbt.NbtSizeTracker.ofUnlimitedBytes()));
                     if (!path.getFileName().toString().equals(log.id + ".nbt")) throw new IOException("Mismatched journal filename");
                     state.logs.put(log.id, log);
                 } catch (Exception error) {

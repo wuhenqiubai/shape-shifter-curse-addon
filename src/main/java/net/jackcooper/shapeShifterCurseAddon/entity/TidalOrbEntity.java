@@ -720,7 +720,7 @@ public class TidalOrbEntity extends Entity implements net.minecraft.entity.Flyin
 
     @Override
     public Packet<ClientPlayPacketListener> createSpawnPacket(net.minecraft.server.network.EntityTrackerEntry entityTrackerEntry) {
-        return new net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket(this);
+        return new net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket(this, entityTrackerEntry);
     }
 
     /** 渲染为潮涌（Conduit）方块作为发光核心。 */

@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.pocket;
 
 import net.minecraft.block.AbstractBlock;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.BlockRenderType;
@@ -78,10 +79,13 @@ public final class PocketSpaceBlocks {
 	 */
 	public static final class InvisibleBedrockBlock extends net.minecraft.block.BlockWithEntity implements OperatorBlock {
 		private InvisibleBedrockBlock() {
-			super(AbstractBlock.Settings.copy(Blocks.BEDROCK)
+			this(AbstractBlock.Settings.copy(Blocks.BEDROCK)
 					.strength(-1.0f, 3_600_000.0f).dropsNothing().pistonBehavior(PistonBehavior.BLOCK)
 					.nonOpaque());
 		}
+	public static final MapCodec<InvisibleBedrockBlock> CODEC = createCodec(InvisibleBedrockBlock::new);
+	private InvisibleBedrockBlock(AbstractBlock.Settings settings) { super(settings); }
+	@Override protected MapCodec<? extends net.minecraft.block.BlockWithEntity> getCodec() { return CODEC; }
 
 		@Override
 		public BlockRenderType getRenderType(BlockState state) {
@@ -135,9 +139,19 @@ public final class PocketSpaceBlocks {
 				VoxelShapes.cuboid(INSET, BASE_HEIGHT, 0, 1, TOP_HEIGHT, 1 - INSET));
 
 		private PortalBlock() {
-			super(AbstractBlock.Settings.copy(Blocks.SMOOTH_QUARTZ).strength(-1.0f, 3_600_000.0f)
+			this(AbstractBlock.Settings.copy(Blocks.SMOOTH_QUARTZ).strength(-1.0f, 3_600_000.0f)
 					.dropsNothing().pistonBehavior(PistonBehavior.BLOCK).nonOpaque().luminance(state -> 12));
+		}
+
+		public static final MapCodec<PortalBlock> CODEC = createCodec(PortalBlock::new);
+
+		private PortalBlock(AbstractBlock.Settings settings) {
+			super(settings);
 			setDefaultState(getStateManager().getDefaultState().with(PORTAL_FACING, Direction.NORTH));
+		}
+
+		@Override protected MapCodec<? extends net.minecraft.block.BlockWithEntity> getCodec() {
+			return CODEC;
 		}
 
 		@Override

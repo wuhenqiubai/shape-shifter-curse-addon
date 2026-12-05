@@ -26,7 +26,7 @@ public final class WorldRuneState extends PersistentState {
     }
     public static WorldRuneState get(MinecraftServer server) {
         var manager=server.getOverworld().getPersistentStateManager();
-        WorldRuneState state=manager.get(WorldRuneState::new,KEY);
+        WorldRuneState state=manager.get(new net.minecraft.world.PersistentState.Type<>(WorldRuneState::new, (nbt, registryLookup) -> new WorldRuneState(nbt), net.minecraft.datafixer.DataFixTypes.LEVEL),KEY);
         if(state!=null)return state;
         // PersistentStateManager logs decoding errors and returns null. Never replace an existing language.
         var saved=server.getSavePath(net.minecraft.util.WorldSavePath.ROOT).resolve("data").resolve(KEY+".dat");

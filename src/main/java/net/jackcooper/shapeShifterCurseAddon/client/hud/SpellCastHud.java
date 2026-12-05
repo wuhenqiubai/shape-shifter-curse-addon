@@ -216,7 +216,8 @@ public final class SpellCastHud {
 		return effectiveElapsed(current);
 	}
 
-	private static void render(DrawContext context, float tickDelta) {
+	private static void render(DrawContext context, net.minecraft.client.render.RenderTickCounter tickCounter) {
+        float tickDelta = tickCounter.getTickDelta(true);
         net.jackcooper.shapeShifterCurseAddon.client.hud.HudScaling.render(context, 4, () -> renderUnscaled(context, tickDelta));
     }
 

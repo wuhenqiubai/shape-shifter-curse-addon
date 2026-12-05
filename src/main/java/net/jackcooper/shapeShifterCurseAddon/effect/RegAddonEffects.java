@@ -31,7 +31,7 @@ public final class RegAddonEffects {
 	public static final Potion UNIVERSAL_ENERGY_POTION = Registry.register(
 			Registries.POTION,
 			Identifier.of("ssc_addon", "universal_energy"),
-			new Potion(new net.minecraft.entity.effect.StatusEffectInstance(UNIVERSAL_ENERGY)));
+			new Potion(new net.minecraft.entity.effect.StatusEffectInstance(net.jackcooper.shapeShifterCurseAddon.SscAddon.entry(UNIVERSAL_ENERGY))));
 
 	public static void init() {
 		// 触发静态初始化即完成注册；引用 Potions 防止药水注册顺序问题（与原版 RegCustomPotions 同思路）

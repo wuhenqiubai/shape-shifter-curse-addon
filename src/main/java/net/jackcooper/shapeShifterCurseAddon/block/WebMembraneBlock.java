@@ -52,8 +52,14 @@ public class WebMembraneBlock extends MultifaceGrowthBlock {
 	/** 踩网蓝色高亮（仅施法者可见）持续时长（tick）。 */
 	private static final int WEB_HIGHLIGHT_DURATION = 60;
 
+	public static final com.mojang.serialization.MapCodec<WebMembraneBlock> CODEC = createCodec(WebMembraneBlock::new);
+
 	public WebMembraneBlock(AbstractBlock.Settings settings) {
 		super(settings);
+	}
+
+	@Override protected com.mojang.serialization.MapCodec<? extends MultifaceGrowthBlock> getCodec() {
+		return CODEC;
 	}
 
 	@Override

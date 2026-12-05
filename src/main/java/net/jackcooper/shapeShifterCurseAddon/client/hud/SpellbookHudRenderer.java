@@ -67,8 +67,8 @@ public class SpellbookHudRenderer implements HudRenderCallback {
     }
 
     /** Called once by InGameHud, immediately before vanilla chat. */
-    public static void renderBeforeChat(DrawContext context, float delta) {
-        BEFORE_CHAT.onHudRender(context, delta);
+    public static void renderBeforeChat(DrawContext context, net.minecraft.client.render.RenderTickCounter tickCounter) {
+        BEFORE_CHAT.onHudRender(context, tickCounter);
     }
 
     private record SlotView(ItemStack scroll, Spell spell, int rarity, boolean modified,
