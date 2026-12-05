@@ -16,6 +16,7 @@ import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.integration.origins.integration.OriginDataLoadedCallback;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Repairs remote rendering; preserves existing powers when an Origin registry is replaced. */
 public final class PlayerAppearanceSync {
@@ -36,7 +37,7 @@ public final class PlayerAppearanceSync {
         }
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> clear());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> clear());
-        ClientPlayNetworking.registerGlobalReceiver(SscAddonNetworking.PACKET_BROADCAST_FORMS, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_BROADCAST_FORMS, (client, handler, buf, sender) -> {
             int count = buf.readInt();
             if (count < 0 || count > 1000) return;
             var received = new ArrayList<Appearance>(count);
@@ -88,7 +89,7 @@ public final class PlayerAppearanceSync {
             if (joiningConnection == null || !originDataLoaded || client.player == null
                     || client.world == null || client.getNetworkHandler() != joiningConnection) return;
             if (ClientPlayNetworking.canSend(SscAddonNetworking.PACKET_REQUEST_SELF_FORM_SYNC)) {
-                ClientPlayNetworking.send(SscAddonNetworking.PACKET_REQUEST_SELF_FORM_SYNC, PacketByteBufs.empty());
+                ChannelPackets.sendToServer(SscAddonNetworking.PACKET_REQUEST_SELF_FORM_SYNC, PacketByteBufs.empty());
                 joiningConnection = null;
             }
         });

@@ -19,6 +19,7 @@ import net.minecraft.util.Util;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
 import org.lwjgl.glfw.GLFW;
 import java.util.*;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Floating parchment: independent vertical scrolling, native MC text, server-authoritative purchases. */
 public class EvolutionScreen extends Screen {
@@ -84,7 +85,7 @@ public class EvolutionScreen extends Screen {
         if (previous != null) amount.setText(previous);
         amount.setChangedListener(s -> saveAmountAt = Util.getMeasuringTimeMs() + 500);
         if (!opened) {
-            ClientPlayNetworking.send(SscAddonNetworking.PACKET_EVO_OPEN, PacketByteBufs.empty());
+            ChannelPackets.sendToServer(SscAddonNetworking.PACKET_EVO_OPEN, PacketByteBufs.empty());
             opened = true;
         }
     }
@@ -231,7 +232,6 @@ public class EvolutionScreen extends Screen {
                 && displayedRoute.canChoose(comp, n) && preMet(comp, n) && comp.getPoints() >= n.cost);
     }
     @Override public void tick() {
-        if (amount != null) amount.tick();
         long now = Util.getMeasuringTimeMs();
         if (saveAmountAt > 0 && now >= saveAmountAt) rememberAmount();
         if (paymentAmount > 0 && now - paymentSince >= 5000) {
@@ -526,11 +526,11 @@ public class EvolutionScreen extends Screen {
             buffer.writeString(displayedRoute.routeId);
             buffer.writeString(node.id);
             buffer.writeVarInt(node.cost);
-            ClientPlayNetworking.send(SscAddonNetworking.PACKET_EVO_PURCHASE, buffer);
+            ChannelPackets.sendToServer(SscAddonNetworking.PACKET_EVO_PURCHASE, buffer);
         } else {
             boolean chooseRoute = selectingRoute(comp, node);
             buffer.writeString(chooseRoute ? displayedRoute.routeId : node.id);
-            ClientPlayNetworking.send(chooseRoute ? SscAddonNetworking.PACKET_EVO_SELECT_ROUTE : SscAddonNetworking.PACKET_EVO_UNLOCK, buffer);
+            ChannelPackets.sendToServer(chooseRoute ? SscAddonNetworking.PACKET_EVO_SELECT_ROUTE : SscAddonNetworking.PACKET_EVO_UNLOCK, buffer);
         }
         clickSound();
     }
@@ -567,7 +567,7 @@ public class EvolutionScreen extends Screen {
         buf.writeString(comp.getRoute());
         buf.writeVarInt(comp.getExp());
         buf.writeVarInt(value);
-        ClientPlayNetworking.send(SscAddonNetworking.PACKET_EVO_INVEST, buf);
+        ChannelPackets.sendToServer(SscAddonNetworking.PACKET_EVO_INVEST, buf);
     }
     private boolean canInvest(EvolutionComponent comp) {
         return comp != null && displayedRoute != null && displayedRoute.routeId.equals(comp.getRoute())
@@ -631,14 +631,14 @@ public class EvolutionScreen extends Screen {
         }
         return super.mouseReleased(mx, my, button);
     }
-    @Override public boolean mouseScrolled(double mx, double my, double amount) {
+    @Override public boolean mouseScrolled(double mx, double my, double horizontalAmount, double amount) {
         if (tree.contains(mx, my) || overScrollbar(tree, scrollbarThumb(tree, treeScroll, treeContentHeight), mx, my)) {
             treeScroll -= amount * 24; clampScroll(); return true;
         }
         if (details.contains(mx, my) || overScrollbar(detailBody, scrollbarThumb(detailBody, detailScroll, detailContentHeight), mx, my)) {
             detailScroll -= amount * 22; clampScroll(); return true;
         }
-        return super.mouseScrolled(mx, my, amount);
+        return super.mouseScrolled(mx, my, horizontalAmount, amount);
     }
     @Override public boolean keyPressed(int key, int scanCode, int modifiers) {
         if (amount.isFocused()) {

@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 契灵主要技能 - 标记状态机（服务端权威）。
@@ -423,7 +424,7 @@ public final class MancianimaMarkManager {
 		buf.writeInt(m == null ? 0 : (int) Math.max(0,
 				BAL.i("stage_gate_ticks", STAGE_GATE_TICKS) - (player.getWorld().getTime() - m.colorSetTick)));
 		try {
-			ServerPlayNetworking.send(player, PACKET_MARK_SYNC, buf);
+			ChannelPackets.send(player, PACKET_MARK_SYNC, buf);
 		} catch (Exception ignored) {}
 	}
 

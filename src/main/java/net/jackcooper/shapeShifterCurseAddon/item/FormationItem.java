@@ -1,10 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
 import net.jackcooper.shapeShifterCurseAddon.spell.FormationData;
+import net.minecraft.item.tooltip.TooltipType;
 import net.jackcooper.shapeShifterCurseAddon.spell.ArcaneAnalysis;
 import net.jackcooper.shapeShifterCurseAddon.spell.FormationElement;
 import net.jackcooper.shapeShifterCurseAddon.spell.FormationKnowledgeComponent;
-import net.minecraft.client.item.TooltipContext;
+import net.minecraft.item.Item.TooltipContext;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -61,7 +62,7 @@ public class FormationItem extends Item {
 	}
 
 	@Override
-	public int getMaxUseTime(ItemStack stack) {
+	public int getMaxUseTime(ItemStack stack, LivingEntity user) {
 		return 32;
 	}
 
@@ -111,7 +112,7 @@ public class FormationItem extends Item {
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
+	public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType tooltipType) {
 		if(ArcaneAnalysis.isUnanalyzed(stack)){
 			tooltip.add(Text.translatable("message.ssc_addon.analysis.required").formatted(Formatting.GRAY));
 			return;

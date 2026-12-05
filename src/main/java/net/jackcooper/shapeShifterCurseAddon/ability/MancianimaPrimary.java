@@ -17,6 +17,7 @@ import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
+import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.mana.ManaComponent;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
@@ -63,7 +64,7 @@ public final class MancianimaPrimary {
 	public static final float DAMAGE_CAP = 37.0f;
 	public static final int MANA_REGEN_PAUSE_TICKS = 100;    // 5s
 	private static final net.minecraft.util.Identifier MANA_REGEN_PAUSE_RES =
-			new net.minecraft.util.Identifier("ssc_addon", "form_familiar_fox_sp_mana_regen_regen_pause_timer");
+			Identifier.of("ssc_addon", "form_familiar_fox_sp_mana_regen_regen_pause_timer");
 	// 阶段 5：运行时快照读取（abilities.mancianima_primary；快照未初始化回退默认常量）
 	private static final BalanceReader BAL = new BalanceReader("abilities.mancianima_primary");
 	/** 客户端按键调用的入口。 */

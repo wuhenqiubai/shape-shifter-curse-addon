@@ -69,7 +69,7 @@ public abstract class SscPlayerMixin implements MoistureTickSnapshot {
 
 	@ModifyVariable(method = "attack", at = @At(value = "STORE", ordinal = 0), ordinal = 2)
 	private boolean forceCrit(boolean isCritical) {
-		if (((PlayerEntity) (Object) this).hasStatusEffect(SscAddon.GUARANTEED_CRIT_ENTRY)) {
+		if (((PlayerEntity) (Object) this).hasStatusEffect(SscAddon.entry(SscAddon.GUARANTEED_CRIT))) {
 			return true;
 		}
 		return isCritical;
@@ -139,7 +139,7 @@ public abstract class SscPlayerMixin implements MoistureTickSnapshot {
 				NbtList list = nbt.getNbt().getList("Items", 10);
 				for (int i = 0; i < list.size(); ++i) {
 					NbtCompound itemTag = list.getCompound(i);
-					ItemStack stack = ItemStack.fromNbt(player.getWorld().getRegistryManager(), itemTag).orElse(ItemStack.EMPTY);
+					ItemStack stack = ItemStack.fromNbtOrEmpty(net.jackcooper.shapeShifterCurseAddon.util.RegistryAccess.get(), player.getWorld().getRegistryManager(), itemTag).orElse(ItemStack.EMPTY);
 					if (!stack.isEmpty()) {
 						player.dropItem(stack, true, false);
 					}

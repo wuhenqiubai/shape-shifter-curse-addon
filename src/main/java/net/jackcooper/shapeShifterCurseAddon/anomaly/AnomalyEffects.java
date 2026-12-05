@@ -71,7 +71,7 @@ public final class AnomalyEffects {
     public record Diagnostics(int activeTargets, int zones, int queuedProcs, long localQueries,
                               long reactionDamageCalls, long effectUpdates) {}
 
-    private static final UUID SLOW_MODIFIER = UUID.fromString("362902c5-ebc9-4efe-8096-31bb6f2e3573");
+    private static final Identifier SLOW_MODIFIER = Identifier.of("ssc_addon", "362902c5-ebc9-4efe-8096-31bb6f2e3573");
     private static final Map<String, StatusEffect> EFFECTS = new LinkedHashMap<>();
     private static final Map<String, BaseExecutor> BASES = new LinkedHashMap<>();
     private static final Map<String, ReactionExecutor> REACTIONS = new LinkedHashMap<>();
@@ -215,7 +215,7 @@ public final class AnomalyEffects {
     private static Cache cache(LivingEntity target) { return ((AnomalyEffectAccess) target).ssca$anomalyEffects(); }
 
     public static boolean hasState(LivingEntity target) {
-        return target != null && (cache(target) != null || target.hasStatusEffect(SscAddon.FROZEN));
+        return target != null && (cache(target) != null || target.hasStatusEffect(SscAddon.entry(SscAddon.FROZEN)));
     }
 
     public static boolean isManaged(StatusEffect effect) {
@@ -227,12 +227,12 @@ public final class AnomalyEffects {
         Cache prior = cache(target);
         double healing = strength(target, LUNAR_ECLIPSE), dealt = strength(target, CURSE_WEAKNESS);
         double summon = strength(target, SUMMON_MARK), spell = strength(target, VOID_EROSION);
-        boolean space = target.hasStatusEffect(SPACE_BIND), sprint = target.hasStatusEffect(NO_SPRINT);
-        double slow = Math.max(target.hasStatusEffect(SscAddon.FROZEN_RECOVERY) ? .25 : 0,
-                Math.max(space ? .30 : 0, target.hasStatusEffect(FROST_SLOW) ? .50 : 0));
-        boolean fireBudget = target.hasStatusEffect(FLAME_SPIRIT), frostBudget = target.hasStatusEffect(FROST_HUNT);
-        boolean healBudget = target.hasStatusEffect(SPIRIT_MOON), summonWeak = target.hasStatusEffect(SUMMON_WEAKNESS);
-        boolean zone = target.hasStatusEffect(FIRE_ZONE);
+        boolean space = target.hasStatusEffect(SscAddon.entry(SPACE_BIND)), sprint = target.hasStatusEffect(SscAddon.entry(NO_SPRINT));
+        double slow = Math.max(target.hasStatusEffect(SscAddon.entry(SscAddon.FROZEN_RECOVERY)) ? .25 : 0,
+                Math.max(space ? .30 : 0, target.hasStatusEffect(SscAddon.entry(FROST_SLOW)) ? .50 : 0));
+        boolean fireBudget = target.hasStatusEffect(SscAddon.entry(FLAME_SPIRIT)), frostBudget = target.hasStatusEffect(SscAddon.entry(FROST_HUNT));
+        boolean healBudget = target.hasStatusEffect(SscAddon.entry(SPIRIT_MOON)), summonWeak = target.hasStatusEffect(SscAddon.entry(SUMMON_WEAKNESS));
+        boolean zone = target.hasStatusEffect(SscAddon.entry(FIRE_ZONE));
         boolean any = healing > 0 || dealt > 0 || summon > 0 || spell > 0 || space || sprint
                 || slow > 0 || fireBudget || frostBudget || healBudget || summonWeak || zone;
         Cache next = any ? prior == null ? new Cache() : prior : null;
@@ -257,10 +257,10 @@ public final class AnomalyEffects {
             if (speed != null) {
                 var modifier = speed.getModifier(SLOW_MODIFIER);
                 if (slow <= 0) { if (modifier != null) speed.removeModifier(SLOW_MODIFIER); }
-                else if (modifier == null || Math.abs(modifier.getValue() + slow) > 1e-9) {
+                else if (modifier == null || Math.abs(modifier.value() + slow) > 1e-9) {
                     speed.removeModifier(SLOW_MODIFIER);
-                    speed.addTemporaryModifier(new EntityAttributeModifier(SLOW_MODIFIER, "SSCA anomaly slow",
-                            -slow, EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
+                    speed.addTemporaryModifier(new EntityAttributeModifier(SLOW_MODIFIER,
+                            -slow, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
                 }
             }
             effectUpdates++;
@@ -270,7 +270,7 @@ public final class AnomalyEffects {
     }
 
     private static double strength(LivingEntity target, StatusEffect type) {
-        StatusEffectInstance effect = target.getStatusEffect(type);
+        StatusEffectInstance effect = target.getStatusEffect(SscAddon.entry(type));
         if (effect == null) return 0;
         int amp = effect.getAmplifier();
         if (type == LUNAR_ECLIPSE) return amp >= 1 ? .75 : .50;
@@ -355,19 +355,19 @@ public final class AnomalyEffects {
             LivingEntity target = proc.target(); Cache state = cache(target);
             if (!live(target) || target.getWorld() != proc.world() || state != proc.state()) continue;
             if (proc.fire() != null && state.fire == proc.fire() && proc.fire().remaining > 0
-                    && target.hasStatusEffect(FLAME_SPIRIT)) {
+                    && target.hasStatusEffect(SscAddon.entry(FLAME_SPIRIT))) {
                 proc.fire().remaining--;
                 reactionDamage(target, proc.summoner(), 2, true);
-                if (proc.fire().remaining <= 0) target.removeStatusEffect(FLAME_SPIRIT);
+                if (proc.fire().remaining <= 0) target.removeStatusEffect(SscAddon.entry(FLAME_SPIRIT));
             }
             if (live(target) && proc.frost() != null && state.frost == proc.frost() && proc.frost().remaining > 0
-                    && target.hasStatusEffect(FROST_HUNT)) {
+                    && target.hasStatusEffect(SscAddon.entry(FROST_HUNT))) {
                 proc.frost().remaining--;
                 reactionDamage(target, proc.summoner(), 6, false);
-                if (proc.frost().remaining <= 0) target.removeStatusEffect(FROST_HUNT);
+                if (proc.frost().remaining <= 0) target.removeStatusEffect(SscAddon.entry(FROST_HUNT));
             }
             if (proc.healing() != null && state.healing == proc.healing() && proc.healing().remaining > 0
-                    && target.hasStatusEffect(SPIRIT_MOON)) {
+                    && target.hasStatusEffect(SscAddon.entry(SPIRIT_MOON))) {
                 ServerPlayerEntity owner = proc.world().getServer().getPlayerManager().getPlayer(proc.summoner().casterUUID());
                 if (owner != null && owner.isAlive() && owner.getWorld() == proc.world()) {
                     float before = owner.getHealth();
@@ -376,7 +376,7 @@ public final class AnomalyEffects {
                     // A pack can amplify this heal. The reaction can restore at most its remaining budget.
                     if (owner.getHealth() > limit) owner.setHealth(limit);
                     proc.healing().remaining = Math.max(0, proc.healing().remaining - Math.max(0, owner.getHealth() - before));
-                    if (proc.healing().remaining <= 0) target.removeStatusEffect(SPIRIT_MOON);
+                    if (proc.healing().remaining <= 0) target.removeStatusEffect(SscAddon.entry(SPIRIT_MOON));
                 }
             }
         }
@@ -384,7 +384,7 @@ public final class AnomalyEffects {
 
     private static void budget(LivingEntity target, StatusEffect marker) {
         apply(target, marker, 120, 0);
-        if (!target.hasStatusEffect(marker)) return;
+        if (!target.hasStatusEffect(SscAddon.entry(marker))) return;
         Cache state = cache(target);
         if (marker == FLAME_SPIRIT) state.fire = new Budget(3);
         else if (marker == FROST_HUNT) state.frost = new Budget(1);
@@ -392,11 +392,11 @@ public final class AnomalyEffects {
     }
 
     private static void apply(LivingEntity target, StatusEffect type, int ticks, int amplifier) {
-        if (live(target)) target.addStatusEffect(new StatusEffectInstance(type, ticks, amplifier, false, false, true));
+        if (live(target)) target.addStatusEffect(new StatusEffectInstance(SscAddon.entry(type), ticks, amplifier, false, false, true));
     }
 
     private static void extend(LivingEntity target, StatusEffect type, int ticks, int minimumAmplifier) {
-        StatusEffectInstance old = target.getStatusEffect(type);
+        StatusEffectInstance old = target.getStatusEffect(SscAddon.entry(type));
         apply(target, type, Math.max(ticks, old == null ? 0 : old.getDuration()),
                 Math.max(minimumAmplifier, old == null ? 0 : old.getAmplifier()));
     }
@@ -475,7 +475,7 @@ public final class AnomalyEffects {
     private static void fireZone(LivingEntity target, SpellAnomalyContext context) {
         if (context == null) return;
         apply(target, FIRE_ZONE, 100, 0);
-        if (!target.hasStatusEffect(FIRE_ZONE)) return;
+        if (!target.hasStatusEffect(SscAddon.entry(FIRE_ZONE))) return;
         ZONES.put(new ZoneKey(target.getUuid(), context.casterUUID()), new Zone(target, context));
     }
 
@@ -486,7 +486,7 @@ public final class AnomalyEffects {
         while (iterator.hasNext()) {
             Zone zone = iterator.next(); long now = now(zone.world);
             if (zone.cancelled || !live(zone.anchor) || zone.anchor.getWorld() != zone.world
-                    || now > zone.until || !zone.anchor.hasStatusEffect(FIRE_ZONE) && now < zone.until) {
+                    || now > zone.until || !zone.anchor.hasStatusEffect(SscAddon.entry(FIRE_ZONE)) && now < zone.until) {
                 iterator.remove(); continue;
             }
             if (now >= zone.next && now <= zone.until) {
@@ -525,11 +525,11 @@ public final class AnomalyEffects {
         if (!hasState(target)) {
             boolean loadedMarker = false;
             for (StatusEffectInstance effect : target.getStatusEffects())
-                if (isManaged(effect.getEffectType())) { loadedMarker = true; break; }
+                if (isManaged(effect.getEffectType().value())) { loadedMarker = true; break; }
             if (!loadedMarker) return;
         }
-        for (StatusEffect effect : EFFECTS.values()) target.removeStatusEffect(effect);
-        target.removeStatusEffect(SscAddon.FROZEN_RECOVERY);
+        for (StatusEffect effect : EFFECTS.values()) target.removeStatusEffect(SscAddon.entry(effect));
+        target.removeStatusEffect(SscAddon.entry(SscAddon.FROZEN_RECOVERY));
         FrozenControl.clear(target);
         ((AnomalyEffectAccess)target).ssca$anomalyEffects(null);
         var speed = target.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
@@ -547,12 +547,12 @@ public final class AnomalyEffects {
         if (cache(target) == null && !FrozenControl.blocked(target)) return List.of();
         var views = new ArrayList<EffectView>();
         EFFECTS.forEach((id, type) -> {
-            var effect = target.getStatusEffect(type);
+            var effect = target.getStatusEffect(SscAddon.entry(type));
             if (effect != null) views.add(new EffectView(id, effect.getDuration(), strength(target, type)));
         });
-        var recovery = target.getStatusEffect(SscAddon.FROZEN_RECOVERY);
+        var recovery = target.getStatusEffect(SscAddon.entry(SscAddon.FROZEN_RECOVERY));
         if (recovery != null) views.add(new EffectView("frozen_recovery", recovery.getDuration(), .25));
-        var frozen = target.getStatusEffect(SscAddon.FROZEN);
+        var frozen = target.getStatusEffect(SscAddon.entry(SscAddon.FROZEN));
         if (frozen != null) views.add(new EffectView("ice", frozen.getDuration(), 1));
         return List.copyOf(views);
     }

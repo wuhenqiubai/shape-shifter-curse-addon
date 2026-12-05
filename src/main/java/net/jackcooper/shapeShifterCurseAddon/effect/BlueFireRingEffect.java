@@ -39,7 +39,7 @@ public class BlueFireRingEffect extends StatusEffect {
 	@Override
 	public boolean applyUpdateEffect(LivingEntity entity, int amplifier) {
 		World world = entity.getWorld();
-		if (world.isClient()) return false;
+		if (world.isClient()) return true;
 
 		BlockPos center = entity.getBlockPos();
 		ServerWorld serverWorld = (ServerWorld) world;
@@ -76,7 +76,8 @@ public class BlueFireRingEffect extends StatusEffect {
 				}
 			}
 		}
-		return false;
+		// 1.21：false 会立刻移除效果，周期效果必须 true。
+		return true;
 	}
 
 	/** 检测玩家是否佩戴蓝火护符（与 ssc_addon:has_blue_fire_amulet 条件判断一致；框架无关）。 */

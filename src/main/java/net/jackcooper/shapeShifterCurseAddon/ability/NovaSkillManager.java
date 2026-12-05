@@ -6,6 +6,7 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.minecraft.util.Identifier;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -72,8 +73,8 @@ public final class NovaSkillManager {
     private static final int LETHAL_RADIUS = 5;         // 默认：致命半径 5 格
     private static final int MAX_RADIUS = 12;           // 默认：最远半径 12 格
     private static final float MAX_DAMAGE = 50.0f;      // 默认：致命伤害 50
-    // 蓄力期代码减速：GENERIC_MOVEMENT_SPEED MULTIPLY_TOTAL -0.70 = 精确减速 70%（非药水缓慢，可精确到 70%）。默认；运行时从 balance 快照读取
-    private static final UUID CHARGE_SLOW_UUID = UUID.fromString("9f3c1e5a-7b2d-4c8e-a1f6-0d9e8c7b6a54");
+    // 蓄力期代码减速：GENERIC_MOVEMENT_SPEED ADD_MULTIPLIED_TOTAL -0.70 = 精确减速 70%（非药水缓慢，可精确到 70%）。默认；运行时从 balance 快照读取
+    private static final Identifier CHARGE_SLOW_UUID = Identifier.of("ssc_addon", "9f3c1e5a-7b2d-4c8e-a1f6-0d9e8c7b6a54");
     private static final double CHARGE_SLOW_AMOUNT = -0.70;
 
     /** 服务端权威 balance 快照读取（快照未初始化时回退上方默认常量）。 */
@@ -254,7 +255,7 @@ public final class NovaSkillManager {
                 (float) BAL.d("max_damage", MAX_DAMAGE), NpcCombatEnhancements.novaMaxDamage());
         CHARGE_START.put(player.getUuid(), session);
         TRACKED_PLAYERS.add(player.getUuid());
-        // 代码减速 70%（属性修改器 MULTIPLY_TOTAL -0.70，精确非药水缓慢）+ 抗性 III
+        // 代码减速 70%（属性修改器 ADD_MULTIPLIED_TOTAL -0.70，精确非药水缓慢）+ 抗性 III
         applyChargeSlow(player);
         player.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE,
                 session.chargeTime(), 2, false, false, true));
@@ -272,9 +273,8 @@ public final class NovaSkillManager {
         EntityAttributeInstance speed = player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
         if (speed != null) {
             speed.removeModifier(CHARGE_SLOW_UUID);
-            speed.addTemporaryModifier(new EntityAttributeModifier(
-                    CHARGE_SLOW_UUID, "Nova Charge Slow", BAL.d("charge_slow_amount", CHARGE_SLOW_AMOUNT),
-                    EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
+            speed.addTemporaryModifier(new EntityAttributeModifier(CHARGE_SLOW_UUID, BAL.d("charge_slow_amount", CHARGE_SLOW_AMOUNT),
+                    EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         }
     }
 

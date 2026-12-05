@@ -63,6 +63,7 @@ public class TidalSlowEffect extends StatusEffect {
                     entity.getX(), entity.getY() + entity.getHeight() / 2.0, entity.getZ(),
                     1, entity.getWidth() / 2.0, entity.getHeight() / 4.0, entity.getWidth() / 2.0, 0.0);
         }
-        return false;
+        // 1.21：false 会移除效果，必须 true。
+        return true;
     }
 }

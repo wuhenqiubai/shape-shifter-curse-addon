@@ -15,6 +15,7 @@ import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.jackcooper.shapeShifterCurseAddon.compat.SpiderJumpAnimController;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 月织蛛、跳蛛二段跳 - 客户端跳跃键检测器。
@@ -74,7 +75,7 @@ public final class SpiderMoonWeaverDoubleJumpClient {
 			doDoubleJump(player);
 			jumpAvailable = false; // 消耗本次滞空的二段跳额度，落地才补满
 			// 通知服务端播二段跳音效粒子（并广播给其他玩家）
-			ClientPlayNetworking.send(SscAddonNetworking.PACKET_SPIDER_MOON_WEAVER_DOUBLE_JUMP,
+			ChannelPackets.sendToServer(SscAddonNetworking.PACKET_SPIDER_MOON_WEAVER_DOUBLE_JUMP,
 					new PacketByteBuf(Unpooled.buffer()));
 		}
 		wasJumpPressed = pressed;

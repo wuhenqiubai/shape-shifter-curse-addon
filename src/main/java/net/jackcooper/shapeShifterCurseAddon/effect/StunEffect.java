@@ -30,6 +30,7 @@ public class StunEffect extends StatusEffect {
 		// Removed explicit velocity reset to allow gravity/knockback to work
 		// entity.setVelocity(0, entity.getVelocity().y, 0);
 		// entity.velocityModified = true;
-		return false;
+		// 1.21：返回 false 会立刻移除该效果，这里必须 true。
+		return true;
 	}
 }

@@ -1,9 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
+import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.item.Item;
 import net.jackcooper.shapeShifterCurseAddon.screen.SpellbookScreenHandler;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData;
-import net.minecraft.client.item.TooltipContext;
+import net.minecraft.item.Item.TooltipContext;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.network.PacketByteBuf;
@@ -79,7 +81,7 @@ public class MoonDustSpellbookItem extends AccessoryItem {
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
+	public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType tooltipType) {
 		int level = SpellbookData.getLevel(stack);
 		int slots = SpellbookData.getSlotCount(stack);
 		tooltip.add(Text.translatable("item.ssc_addon.moon_dust_spellbook.tip_level", level, slots).formatted(Formatting.AQUA));
@@ -103,6 +105,6 @@ public class MoonDustSpellbookItem extends AccessoryItem {
 		}
 		tooltip.add(Text.translatable("text.ssc_addon.player_mastery.tip").formatted(Formatting.DARK_GRAY));
 		tooltip.add(net.jackcooper.shapeShifterCurseAddon.spell.NeoMagic.text("book_help").formatted(Formatting.DARK_GRAY));
-		super.appendTooltip(stack, world, tooltip, context);
+		super.appendTooltip(stack, context, tooltip, tooltipType);
 	}
 }

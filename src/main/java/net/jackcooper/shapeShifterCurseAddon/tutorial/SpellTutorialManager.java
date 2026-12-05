@@ -16,6 +16,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 import net.jackcooper.shapeShifterCurseAddon.spell.NeoState;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** 新世界按玩家提示一次；浏览器接管后确认，不在登录或显示提示时提前消耗记录。 */
 public final class SpellTutorialManager {
@@ -46,7 +47,7 @@ public final class SpellTutorialManager {
                 NeoState state=NeoState.get(server);
                 if(server.getPlayerManager().getPlayer(entry.getKey())!=player||server.getTicks()>delivery.until
                         ||!state.tutorialAutoEnabled||state.player(entry.getKey()).spellTutorialSeen){JOIN_QUEUE.remove(entry.getKey(),delivery);continue;}
-                if(ServerPlayNetworking.canSend(player,OFFER)){offer(player,true);JOIN_QUEUE.remove(entry.getKey(),delivery);}
+                if(ChannelPackets.canSend(player,OFFER)){offer(player,true);JOIN_QUEUE.remove(entry.getKey(),delivery);}
             }
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler,server)->{
@@ -57,7 +58,7 @@ public final class SpellTutorialManager {
             var current=server.getPlayerManager().getPlayer(handler.player.getUuid());
             if(current==null||current==handler.player)REQUESTED.remove(handler.player.getUuid());
         });
-        ServerPlayNetworking.registerGlobalReceiver(ACTION,(server,player,handler,buf,sender)->{
+        ChannelPackets.registerGlobalReceiver(ACTION,(server,player,handler,buf,sender)->{
             if(buf.readableBytes()<1)return;
             int action=buf.readUnsignedByte();
             if(action==0&&buf.readableBytes()==0)ServerPacketExecutor.execute(server, player, handler, ()->offer(player,false));
@@ -75,7 +76,7 @@ public final class SpellTutorialManager {
 
     public static boolean offer(ServerPlayerEntity player,boolean automatic) {
         var server=player.getServer();
-        if(server==null||server.getPlayerManager().getPlayer(player.getUuid())!=player||!ServerPlayNetworking.canSend(player,OFFER))return false;
+        if(server==null||server.getPlayerManager().getPlayer(player.getUuid())!=player||!ChannelPackets.canSend(player,OFFER))return false;
         initializePolicy(server);
         NeoState state=NeoState.get(server);
         if(automatic&&(!state.tutorialAutoEnabled||state.player(player.getUuid()).spellTutorialSeen))return false;
@@ -87,7 +88,7 @@ public final class SpellTutorialManager {
         var language=WorldRuneState.get(server);
         var packet=PacketByteBufs.create();packet.writeUuid(nonce);packet.writeUuid(language.worldId());packet.writeBoolean(automatic);
         for(RuneRole role:new RuneRole[]{RuneRole.SOURCE,RuneRole.GAIN,RuneRole.STABLE})packet.writeByte(language.language().glyph(role));
-        ServerPlayNetworking.send(player,OFFER,packet);
+        ChannelPackets.send(player,OFFER,packet);
         return true;
     }
 

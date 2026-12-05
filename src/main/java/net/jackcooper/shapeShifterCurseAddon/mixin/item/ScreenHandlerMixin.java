@@ -4,9 +4,7 @@ import io.github.apace100.apoli.component.PowerHolderComponent;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.MusicDiscItem;
 import net.minecraft.item.PotionItem;
-import net.minecraft.potion.PotionUtil;
 import net.minecraft.potion.Potions;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
@@ -20,6 +18,7 @@ import net.jackcooper.shapeShifterCurseAddon.item.AllayJukeboxItem;
 import net.jackcooper.shapeShifterCurseAddon.item.PotionBagItem;
 import net.jackcooper.shapeShifterCurseAddon.item.PotionTestTubes;
 import net.jackcooper.shapeShifterCurseAddon.item.UniversalEnergyPotionItem;
+import net.jackcooper.shapeShifterCurseAddon.util.PotionStacks;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -99,7 +98,7 @@ public abstract class ScreenHandlerMixin {
 					// Check if cursor has a music disc - allow charging
 					ItemStack cursorStack = this.getCursorStack();
 					// Try to charge the jukebox with the disc
-					if (cursorStack != null && !cursorStack.isEmpty() && cursorStack.getItem() instanceof MusicDiscItem &&
+					if (cursorStack != null && !cursorStack.isEmpty() && cursorStack.contains(net.minecraft.component.DataComponentTypes.JUKEBOX_PLAYABLE) &&
 							AllayJukeboxItem.tryChargeWithDisc(stack, cursorStack)) {
 						// Play charge sound
 						player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -170,7 +169,7 @@ public abstract class ScreenHandlerMixin {
 					continue;
 				}
 				ItemStack slotStack = slot.getStack();
-				if (!ItemStack.canCombine(cursor, slotStack)) {
+				if (!ItemStack.areItemsAndComponentsEqual(cursor, slotStack)) {
 					continue;
 				}
 				if (pass == 0 && slotStack.getCount() >= maxStack) {
@@ -247,7 +246,7 @@ public abstract class ScreenHandlerMixin {
 					.orElse(1));
 		}
 		if (stack.getItem() instanceof PotionItem) {
-			boolean isWater = PotionUtil.getPotion(stack).equals(Potions.WATER);
+			boolean isWater = Potions.WATER.equals(PotionStacks.potionOrNull(stack));
 			return Math.max(1, PowerHolderComponent.getPowers(player, ModifyPotionStackPower.class)
 					.stream()
 					.filter(power -> !power.isOnlyWaterPotion() || isWater)

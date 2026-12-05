@@ -19,6 +19,7 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.*;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Server owns both targeting and danger flags. Only successful channel completion deals damage. */
 public final class DeathFinaleManager {
@@ -131,7 +132,7 @@ public final class DeathFinaleManager {
 
     private static void sync(MinecraftServer server, boolean force) {
         for (var viewer : server.getPlayerManager().getPlayerList()) {
-            if (!ServerPlayNetworking.canSend(viewer, SNAPSHOT)) continue;
+            if (!ChannelPackets.canSend(viewer, SNAPSHOT)) continue;
             var visible = ACTIVE.values().stream().filter(s -> s.world == viewer.getWorld()
                     && viewer.squaredDistanceTo(s.center()) <= 64 * 64).toList();
             Set<UUID> danger = new HashSet<>();
@@ -151,7 +152,7 @@ public final class DeathFinaleManager {
                 out.writeVarInt(s.releasedAt < 0 ? s.elapsed : s.duration + (int) (s.world.getTime() - s.releasedAt));
                 out.writeBoolean(s.releasedAt >= 0); out.writeBoolean(danger.contains(s.id));
             }
-            ServerPlayNetworking.send(viewer, SNAPSHOT, out);
+            ChannelPackets.send(viewer, SNAPSHOT, out);
             if (visible.isEmpty()) { VIEWERS.remove(id); DANGER.remove(id); }
             else { VIEWERS.add(id); DANGER.put(id, danger); }
         }

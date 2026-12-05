@@ -13,13 +13,13 @@ public final class AbilityUseGuard {
     }
 
     public static boolean fullyControlled(LivingEntity entity) {
-        return entity != null && (entity.hasStatusEffect(SscAddon.STUN)
-                || entity.hasStatusEffect(SscAddon.FROZEN)
-                || entity.hasStatusEffect(SscAddon.PLAYING_DEAD)
-                || entity.hasStatusEffect(RegOtherStatusEffects.ENTANGLED_FULL_EFFECT));
+        return entity != null && (entity.hasStatusEffect(SscAddon.entry(SscAddon.STUN))
+                || entity.hasStatusEffect(SscAddon.entry(SscAddon.FROZEN))
+                || entity.hasStatusEffect(SscAddon.entry(SscAddon.PLAYING_DEAD))
+                || entity.hasStatusEffect(SscAddon.entry(RegOtherStatusEffects.ENTANGLED_FULL_EFFECT)));
     }
 
     public static boolean blocked(LivingEntity entity) {
-        return fullyControlled(entity) || entity != null && entity.hasStatusEffect(SscAddon.SHEEP_FORM);
+        return fullyControlled(entity) || entity != null && entity.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM));
     }
 }

@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.effect;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.BeepSheepFormManager;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.util.Identifier;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
@@ -41,9 +42,9 @@ public final class SheepFormRestoreHandler {
 	private SheepFormRestoreHandler() {}
 
 	/** 移速统一修饰符 UUID（独立于攻击修饰符，动态系数）。 */
-	public static final UUID SPEED_MODIFIER_UUID = UUID.fromString("B7F29D41-2E85-4C7A-9D3B-6E84C1A2F0B3");
+	public static final Identifier SPEED_MODIFIER_UUID = Identifier.of("ssc_addon", "b7f29d41-2e85-4c7a-9d3b-6e84c1a2f0b3");
 	/** 血量上限修饰符 UUID。 */
-	public static final UUID HEALTH_MODIFIER_UUID = UUID.fromString("C3A68E20-1D97-4B5F-AE2C-7F91D0B3E4A5");
+	public static final Identifier HEALTH_MODIFIER_UUID = Identifier.of("ssc_addon", "c3a68e20-1d97-4b5f-ae2c-7f91d0b3e4a5");
 
 	/** 变羊期间移速上限（格/秒，2026-09-29 用户定稿「最大 5 格/s」）。
 	 *  原版速度属性→格/s 换算：实际格/s ≈ 属性值 × 43.17（1.20.1 玩家定 0.1→4.317 格/s 实测口径）。
@@ -79,7 +80,7 @@ public final class SheepFormRestoreHandler {
 	private static final String MOB_SNAPSHOT_KEY = "SSCA.SheepForm";
 
 	public static MobSnapshot readMobSnapshot(LivingEntity entity, NbtCompound nbt) {
-		if (!entity.hasStatusEffect(SscAddon.SHEEP_FORM)) return null;
+		if (!entity.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM))) return null;
 		NbtCompound tag = nbt.getCompound(MOB_SNAPSHOT_KEY).copy();
 		if (!nbt.contains(MOB_SNAPSHOT_KEY, NbtElement.COMPOUND_TYPE)) tag.putBoolean("SheepAi", true);
 		float health = nbt.contains("Health", NbtElement.NUMBER_TYPE) ? nbt.getFloat("Health") : entity.getHealth();
@@ -87,7 +88,7 @@ public final class SheepFormRestoreHandler {
 	}
 
 	public static void writeMobSnapshot(LivingEntity entity, NbtCompound nbt, MobSnapshot pending) {
-		if (!entity.hasStatusEffect(SscAddon.SHEEP_FORM)) return;
+		if (!entity.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM))) return;
 		MobSnapshot snapshot = pending != null ? pending : captureMobSnapshot(entity);
 		nbt.put(MOB_SNAPSHOT_KEY, snapshot.data().copy());
 		nbt.putFloat("Health", snapshot.health());
@@ -101,7 +102,7 @@ public final class SheepFormRestoreHandler {
 	}
 
 	public static MobSnapshot suspendMobSnapshot(LivingEntity entity) {
-		if (!entity.isAlive() || !entity.hasStatusEffect(SscAddon.SHEEP_FORM)) return null;
+		if (!entity.isAlive() || !entity.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM))) return null;
 		MobSnapshot snapshot = captureMobSnapshot(entity);
 		// The same instance can become tracked again without a disk reload. Leave its native goals in place.
 		SheepFormAiController.restoreGoals(entity);
@@ -111,7 +112,7 @@ public final class SheepFormRestoreHandler {
 	}
 
 	public static void resumeMobSnapshot(LivingEntity entity, MobSnapshot snapshot) {
-		if (!entity.hasStatusEffect(SscAddon.SHEEP_FORM)) return;
+		if (!entity.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM))) return;
 		resumeModifiers(entity, snapshot.data(), snapshot.health());
 		SheepFormAiController.readCaster(entity, snapshot.data());
 	}
@@ -140,8 +141,7 @@ public final class SheepFormRestoreHandler {
 		health.removeModifier(HEALTH_MODIFIER_UUID);
 		double base = entity instanceof ServerPlayerEntity ? health.getValue() : originalMax;
 		double factor = sheepMax / Math.max(0.01, base) - 1.0;
-		health.addTemporaryModifier(new EntityAttributeModifier(HEALTH_MODIFIER_UUID,
-				"SSCA Sheep Form Health", factor, EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
+		health.addTemporaryModifier(new EntityAttributeModifier(HEALTH_MODIFIER_UUID, factor, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 	}
 
 	/** 只随正在变羊的玩家快照保存。记录倍率，装备和其他模组的属性仍在各自的生命周期生效。 */
@@ -151,15 +151,15 @@ public final class SheepFormRestoreHandler {
 
 	private static void writeModifiers(LivingEntity entity, NbtCompound tag) {
 		Double originalMax = ORIGINAL_MAX_HEALTH.get(entity.getUuid());
-		if (originalMax == null || !entity.hasStatusEffect(SscAddon.SHEEP_FORM)) return;
+		if (originalMax == null || !entity.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM))) return;
 		EntityAttributeInstance health = entity.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
 		EntityAttributeModifier modifier = health == null ? null : health.getModifier(HEALTH_MODIFIER_UUID);
 		if (modifier == null) return;
 		tag.putDouble("OriginalMaxHealth", originalMax);
-		tag.putDouble("HealthScale", modifier.getValue());
+		tag.putDouble("HealthScale", modifier.value());
 		EntityAttributeInstance speed = entity.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
 		EntityAttributeModifier speedModifier = speed == null ? null : speed.getModifier(SPEED_MODIFIER_UUID);
-		if (speedModifier != null) tag.putDouble("SpeedScale", speedModifier.getValue());
+		if (speedModifier != null) tag.putDouble("SpeedScale", speedModifier.value());
 	}
 
 	/** 原版已经读入活动效果和装备前的属性。续用保存的倍率，血量继续使用存档中的绝对值。 */
@@ -168,7 +168,7 @@ public final class SheepFormRestoreHandler {
 	}
 
 	private static void resumeModifiers(LivingEntity entity, NbtCompound tag, float savedHealth) {
-		if (!entity.hasStatusEffect(SscAddon.SHEEP_FORM)) return;
+		if (!entity.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM))) return;
 		EntityAttributeInstance health = entity.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
 		if (health == null) return;
 		health.removeModifier(HEALTH_MODIFIER_UUID);
@@ -177,8 +177,7 @@ public final class SheepFormRestoreHandler {
 		boolean saved = Double.isFinite(originalMax) && originalMax > 0
 				&& tag.contains("HealthScale", NbtElement.NUMBER_TYPE) && Double.isFinite(healthScale) && healthScale > -1;
 		if (saved) {
-			health.addTemporaryModifier(new EntityAttributeModifier(HEALTH_MODIFIER_UUID,
-					"SSCA Sheep Form Health", healthScale, EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
+			health.addTemporaryModifier(new EntityAttributeModifier(HEALTH_MODIFIER_UUID, healthScale, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 		} else {
 			// 旧档没有变羊前的形态属性。用当前可恢复的基础与其他属性选档（14 和 20 均为 16）。
 			originalMax = health.getValue();
@@ -195,8 +194,7 @@ public final class SheepFormRestoreHandler {
 		} else if (tag.contains("SpeedScale", NbtElement.NUMBER_TYPE)) {
 			double scale = tag.getDouble("SpeedScale");
 			if (Double.isFinite(scale) && scale > -1 && scale < 0) {
-				speed.addTemporaryModifier(new EntityAttributeModifier(SPEED_MODIFIER_UUID,
-						"SSCA Sheep Form Speed", scale, EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
+				speed.addTemporaryModifier(new EntityAttributeModifier(SPEED_MODIFIER_UUID, scale, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 			}
 		}
 	}
@@ -214,7 +212,7 @@ public final class SheepFormRestoreHandler {
 
 	/** 登录或异常清效果后，恢复记录可能已丢失；只移除无效果对应的变羊攻击修正。 */
 	public static void clearOrphanedAttackModifier(LivingEntity entity) {
-		if (!entity.hasStatusEffect(SscAddon.SHEEP_FORM)) removeAttackModifier(entity);
+		if (!entity.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM))) removeAttackModifier(entity);
 	}
 
 	private static void removeAttackModifier(LivingEntity entity) {
@@ -239,7 +237,7 @@ public final class SheepFormRestoreHandler {
 		applySpeedUniform(entity);
 	}
 
-	/** 移速上限：属性压到 ≈0.1159（≈5 格/s；MULTIPLY_TOTAL 求商系数按当前基础值动态算）。
+	/** 移速上限：属性压到 ≈0.1159（≈5 格/s；ADD_MULTIPLIED_TOTAL 求商系数按当前基础值动态算）。
 	 *  用户定稿「移动速度最大为 5 格/s」——快者被压到上限；慢者（基础属性 < 0.1159 的少数实体）
 	 *  不加速（上限语义，不是拉平语义）。 */
 	private static void applySpeedUniform(LivingEntity entity) {
@@ -251,8 +249,7 @@ public final class SheepFormRestoreHandler {
 		if (base <= target) return; // 本来就慢于上限：不加速
 		double factor = target / base - 1.0; // 任意基准 → 目标的等价乘区
 		speedAttr.removeModifier(SPEED_MODIFIER_UUID);
-		speedAttr.addTemporaryModifier(new EntityAttributeModifier(SPEED_MODIFIER_UUID,
-				"SSCA Sheep Form Speed", factor, EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
+		speedAttr.addTemporaryModifier(new EntityAttributeModifier(SPEED_MODIFIER_UUID, factor, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 	}
 
 	/** 恢复原属性（幂等）：移除修饰符 → 按变羊期间百分比 × 原上限重设当前血。 */
@@ -314,7 +311,7 @@ public final class SheepFormRestoreHandler {
 				SheepFormAiController.clearOffline(id);
 				continue;
 			}
-			if (!found.hasStatusEffect(SscAddon.SHEEP_FORM)) {
+			if (!found.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM))) {
 				// 效果已无但记录还在（非正常路径清除）→ 立即恢复
 				restore(found);
 			} else if (found instanceof net.minecraft.entity.mob.MobEntity

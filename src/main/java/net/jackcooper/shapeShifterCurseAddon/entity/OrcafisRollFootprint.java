@@ -11,8 +11,8 @@ final class OrcafisRollFootprint {
         Vec3d delta = player.getCenter().subtract(origin);
         double along = delta.dotProduct(forward);
         double across = delta.x*forward.z-delta.z*forward.x;
-        double halfAlong = .5*(Math.abs(forward.x)*player.getXLength()+Math.abs(forward.z)*player.getZLength());
-        double halfAcross = .5*(Math.abs(forward.z)*player.getXLength()+Math.abs(forward.x)*player.getZLength());
+        double halfAlong = .5*(Math.abs(forward.x)*player.getLengthX()+Math.abs(forward.z)*player.getLengthZ());
+        double halfAcross = .5*(Math.abs(forward.z)*player.getLengthX()+Math.abs(forward.x)*player.getLengthZ());
         double distance = Double.POSITIVE_INFINITY;
         for (Box section : SECTIONS) {
             if (section == null) continue;

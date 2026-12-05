@@ -1,7 +1,9 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
-import net.fabricmc.fabric.api.loot.v2.LootTableEvents;
-import net.minecraft.client.item.TooltipContext;
+import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.item.Item;
+import net.minecraft.item.Item.TooltipContext;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.loot.LootPool;
@@ -51,11 +53,11 @@ public class FrostSpineCollarItem extends AccessoryItem {
 	 * 注册寒棘项圈到雪屋 / 地牢战利品表。
 	 */
 	public static void registerLootTable() {
-		LootTableEvents.MODIFY.register((resourceManager, lootManager, id, tableBuilder, source) -> {
+		LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
 			float chance;
-			if (IGLOO_LOOT.equals(id)) {
+			if (IGLOO_LOOT.equals(key.getValue())) {
 				chance = 0.15F;
-			} else if (DUNGEON_LOOT.equals(id)) {
+			} else if (DUNGEON_LOOT.equals(key.getValue())) {
 				chance = 0.10F;
 			} else {
 				return;
@@ -74,12 +76,12 @@ public class FrostSpineCollarItem extends AccessoryItem {
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
+	public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType tooltipType) {
 		tooltip.add(Text.translatable("item.ssc_addon.frost_spine_collar.tooltip_1").formatted(Formatting.AQUA));
 		tooltip.add(Text.translatable("item.ssc_addon.frost_spine_collar.tooltip_2").formatted(Formatting.GRAY));
 		tooltip.add(Text.translatable("item.ssc_addon.frost_spine_collar.tooltip_3").formatted(Formatting.RED));
 		tooltip.add(Text.translatable("item.ssc_addon.frost_spine_collar.tooltip_4").formatted(Formatting.RED));
 		tooltip.add(Text.translatable("item.ssc_addon.frost_spine_collar.tooltip_exclusive").formatted(Formatting.LIGHT_PURPLE));
-		super.appendTooltip(stack, world, tooltip, context);
+		super.appendTooltip(stack, context, tooltip, tooltipType);
 	}
 }

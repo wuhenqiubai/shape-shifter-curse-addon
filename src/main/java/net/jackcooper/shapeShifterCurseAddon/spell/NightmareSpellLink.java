@@ -32,10 +32,10 @@ public final class NightmareSpellLink {
         return (float)(amount*multiplier(p,target));
     }
     public static StatusEffectInstance debuff(LivingEntity target,StatusEffectInstance effect){
-        if(effect.getEffectType().getCategory()!=StatusEffectCategory.HARMFUL||effect.getDuration()<=0)return effect;
+        if(effect.getEffectType().value().getCategory()!=StatusEffectCategory.HARMFUL||effect.getDuration()<=0)return effect;
         double factor=multiplier(current(),target);if(factor==1)return effect;
         int duration=(int)Math.min(Integer.MAX_VALUE,Math.ceil(effect.getDuration()*factor-1e-9));
         return SpellPoison.copyOwner(effect, new StatusEffectInstance(effect.getEffectType(),duration,effect.getAmplifier(),effect.isAmbient(),
-                effect.shouldShowParticles(),effect.shouldShowIcon(),null,effect.getFactorCalculationData()));
+                effect.shouldShowParticles(),effect.shouldShowIcon()));
     }
 }

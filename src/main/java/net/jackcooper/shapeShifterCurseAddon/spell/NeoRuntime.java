@@ -72,7 +72,7 @@ public final class NeoRuntime {
         }
     }
     public static boolean blocked(ServerPlayerEntity p) {
-        return p.hasStatusEffect(SscAddon.PURIFIED)||AbilityUseGuard.blocked(p)
+        return p.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))||AbilityUseGuard.blocked(p)
                 ||p.isSpectator()||!p.isAlive();
     }
     static void start(ServerPlayerEntity p,Hand hand,Blueprint b) {

@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import io.github.apace100.apoli.component.PowerHolderComponent;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import io.github.apace100.apoli.power.Active;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
 import net.jackcooper.shapeShifterCurseAddon.action.SscAddonActions;
@@ -75,7 +76,7 @@ public final class ControlledAbilityInterruption {
         }
         if (root.startsWith("ssc_addon:form_familiar_fox_")
                 && (root.endsWith("_blue_fire_ring") || root.endsWith("_blue_fire_ring_amulet"))) {
-            player.removeStatusEffect(net.jackcooper.shapeShifterCurseAddon.SscAddon.BLUE_FIRE_RING);
+            player.removeStatusEffect(SscAddon.entry(net.jackcooper.shapeShifterCurseAddon.SscAddon.BLUE_FIRE_RING));
         }
     }
 }

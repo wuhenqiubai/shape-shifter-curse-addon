@@ -15,6 +15,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 食梦魔「入梦」目标屏幕粉色晕影 —— 客户端 HUD 渲染器。

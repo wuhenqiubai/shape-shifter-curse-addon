@@ -1,8 +1,10 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
 import net.fabricmc.api.EnvType;
+import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.item.Item;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.item.TooltipContext;
+import net.minecraft.item.Item.TooltipContext;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
@@ -91,7 +93,7 @@ public class PhantomBellItem extends AccessoryItem {
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
+	public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType tooltipType) {
 		// 移除了"装备在项链栏生效"的提示
 		tooltip.add(Text.translatable("item.ssc_addon.phantom_bell.desc.1").formatted(Formatting.BLUE));
 		tooltip.add(Text.translatable("item.ssc_addon.phantom_bell.desc.2").formatted(Formatting.BLUE));
@@ -108,6 +110,6 @@ public class PhantomBellItem extends AccessoryItem {
 		}
 
 		tooltip.add(Text.translatable("item.ssc_addon.phantom_bell.tooltip.exclusive").formatted(Formatting.LIGHT_PURPLE));
-		super.appendTooltip(stack, world, tooltip, context);
+		super.appendTooltip(stack, context, tooltip, tooltipType);
 	}
 }

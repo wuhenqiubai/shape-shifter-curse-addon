@@ -35,21 +35,21 @@ public final class SheepFormGuard {
 		// 禁放置方块：手持方块物品右键方块/地面 → FAIL（仅对「手持方块物品」拦截，
 		// 其它物品交互（开门/吃东西）也一并禁——羊蹄子按不了任何东西，语义更彻底且省特判）
 		UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-			if (player.hasStatusEffect(SscAddon.SHEEP_FORM)) {
+			if (player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM))) {
 				return ActionResult.FAIL;
 			}
 			return ActionResult.PASS;
 		});
 		// 禁破坏方块（挖掘起手就拦）
 		AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) -> {
-			if (player.hasStatusEffect(SscAddon.SHEEP_FORM)) {
+			if (player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM))) {
 				return ActionResult.FAIL;
 			}
 			return ActionResult.PASS;
 		});
 		// 禁攻击实体（含生物与玩家；×0 伤害之外连击退/仇恨/特效武器副作用一并杜绝）
 		AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
-			if (player.hasStatusEffect(SscAddon.SHEEP_FORM)) {
+			if (player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM))) {
 				return ActionResult.FAIL;
 			}
 			return ActionResult.PASS;
@@ -58,7 +58,7 @@ public final class SheepFormGuard {
 
 	/** 空手/非方块物品是否仍可使用（客户端预检用；当前设计：变羊期间全部禁止，恒 false）。 */
 	public static boolean canUseItem(LivingEntity entity, ItemStack stack) {
-		return !entity.hasStatusEffect(SscAddon.SHEEP_FORM) && !(stack.getItem() instanceof BlockItem);
+		return !entity.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM)) && !(stack.getItem() instanceof BlockItem);
 	}
 
 	/** 装备槽位占位检查（预留：变羊期间不掉装备——装备槽只读，死亡掉落走原版）。 */

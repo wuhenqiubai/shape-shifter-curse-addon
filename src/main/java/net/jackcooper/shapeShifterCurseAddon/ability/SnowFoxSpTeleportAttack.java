@@ -139,7 +139,7 @@ public class SnowFoxSpTeleportAttack {
             return;
         }
 
-		if (player.hasStatusEffect(SscAddon.PURIFIED)) {
+		if (player.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) {
 			returnToOrigin(player, data);
 			ATTACKING_PLAYERS.remove(player.getUuid());
 			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ended(player, SKILL_ID, data.castId);
@@ -188,7 +188,7 @@ public class SnowFoxSpTeleportAttack {
 		behindPos = safeDestination(player, behindPos);
 		if (behindPos == null) return;
 
-		player.teleport(behindPos.x, behindPos.y, behindPos.z);
+		player.teleport((net.minecraft.server.world.ServerWorld) player.getWorld(), behindPos.x, behindPos.y, behindPos.z, player.getYaw(), player.getPitch());
 
 		Vec3d toTarget = targetPos.subtract(behindPos).normalize();
 		float yaw = (float) Math.toDegrees(Math.atan2(-toTarget.x, toTarget.z));
@@ -208,7 +208,7 @@ public class SnowFoxSpTeleportAttack {
 
 		float damage = (float) BAL.d("base_damage", BASE_DAMAGE);
 
-		StatusEffectInstance frostEffect = target.getStatusEffect(SscAddon.FROST_FREEZE);
+		StatusEffectInstance frostEffect = target.getStatusEffect(SscAddon.entry(SscAddon.FROST_FREEZE));
 		if (frostEffect != null) {
 			damage += BAL.d("bonus_damage", BONUS_DAMAGE);
 		}
@@ -240,7 +240,7 @@ public class SnowFoxSpTeleportAttack {
 		if (player.getServerWorld() != data.originalWorld) return;
 		Vec3d destination = safeDestination(player, data.originalPos);
 		if (destination == null) return;
-		player.teleport(destination.x, destination.y, destination.z);
+		player.teleport(player.getServerWorld(), destination.x, destination.y, destination.z, data.originalYaw, data.originalPitch);
 		player.setYaw(data.originalYaw);
 		player.setPitch(data.originalPitch);
 		player.setVelocity(0, 0, 0);
@@ -363,4 +363,3 @@ public class SnowFoxSpTeleportAttack {
 		}
 	}
 }
-

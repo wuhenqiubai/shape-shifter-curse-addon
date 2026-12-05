@@ -26,6 +26,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Cosmetic sampling only. The server retains every gameplay decision and scene lifetime. */
 @Environment(EnvType.CLIENT)
@@ -111,9 +112,9 @@ public final class ParametricVisualClient {
     public static void init() {
         if (initialized) return;
         initialized = true;
-        ClientPlayNetworking.registerGlobalReceiver(ParametricVisuals.MIST_FORM_CAPABILITY,
+        ChannelPackets.registerClientReceiver(ParametricVisuals.MIST_FORM_CAPABILITY,
                 (client, handler, buf, sender) -> { });
-        ClientPlayNetworking.registerGlobalReceiver(ParametricVisuals.STATE, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(ParametricVisuals.STATE, (client, handler, buf, sender) -> {
             try {
                 Identifier dimension = buf.readIdentifier(); long time = buf.readLong(); int seq = buf.readInt();
                 int page = ParametricVisuals.bounded(buf.readVarInt(), 0, ParametricVisuals.MAX_PAGES - 1);
@@ -130,7 +131,7 @@ public final class ParametricVisualClient {
                 });
             } catch (RuntimeException invalid) { client.execute(() -> malformedPackets++); }
         });
-        ClientPlayNetworking.registerGlobalReceiver(ParametricVisuals.MOTION, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(ParametricVisuals.MOTION, (client, handler, buf, sender) -> {
             try {
                 Identifier dimension = buf.readIdentifier(); long time = buf.readLong();
                 int count = ParametricVisuals.bounded(buf.readVarInt(), 0, ParametricVisuals.PAGE_SIZE);
@@ -151,7 +152,7 @@ public final class ParametricVisualClient {
                 });
             } catch (RuntimeException invalid) { client.execute(() -> malformedPackets++); }
         });
-        ClientPlayNetworking.registerGlobalReceiver(ParametricVisuals.DELTA, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(ParametricVisuals.DELTA, (client, handler, buf, sender) -> {
             try {
                 Identifier dimension=buf.readIdentifier(); long time=buf.readLong();
                 int seq=buf.readInt(), base=buf.readInt();
@@ -171,7 +172,7 @@ public final class ParametricVisualClient {
                 });
             } catch(RuntimeException invalid) {client.execute(() -> malformedPackets++);}
         });
-        ClientPlayNetworking.registerGlobalReceiver(ParametricVisuals.ABILITY_BURST, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(ParametricVisuals.ABILITY_BURST, (client, handler, buf, sender) -> {
             try {
                 Identifier dimension=buf.readIdentifier();View view=View.read(buf);
                 if(view.key().kind()!=Kind.FOX_EXPLOSION || view.duration()!=1 || view.follows() || buf.isReadable())
@@ -182,7 +183,7 @@ public final class ParametricVisualClient {
                 });
             } catch(RuntimeException invalid) { client.execute(() -> malformedPackets++); }
         });
-        ClientPlayNetworking.registerGlobalReceiver(ParametricVisuals.CIRCLE, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(ParametricVisuals.CIRCLE, (client, handler, buf, sender) -> {
             try {
                 Identifier dimension = buf.readIdentifier(); Circle circle = Circle.read(buf);
                 client.execute(() -> {

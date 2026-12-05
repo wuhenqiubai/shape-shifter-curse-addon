@@ -13,6 +13,7 @@ import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Only explicit requests from the book offer a tutorial; a display or browser handoff records it. */
 public final class FormTutorialManager {
@@ -41,7 +42,7 @@ public final class FormTutorialManager {
             if (pending != null && pending.player == handler.player) PENDING.remove(id);
             REQUESTED.values().removeIf(request -> request.player == handler.player);
         });
-        ServerPlayNetworking.registerGlobalReceiver(REQUEST, (server, player, handler, buf, sender) -> {
+        ChannelPackets.registerGlobalReceiver(REQUEST, (server, player, handler, buf, sender) -> {
             if (buf.readableBytes() < 18 || buf.readableBytes() > 1046) return;
             final UUID requestId;
             final Identifier form;
@@ -56,7 +57,7 @@ public final class FormTutorialManager {
             }
             ServerPacketExecutor.execute(server, player, handler, () -> offer(player, form, manual, requestId));
         });
-        ServerPlayNetworking.registerGlobalReceiver(ACTION, (server, player, handler, buf, sender) -> {
+        ChannelPackets.registerGlobalReceiver(ACTION, (server, player, handler, buf, sender) -> {
             if (buf.readableBytes() != 16) return;
             UUID nonce = buf.readUuid();
             ServerPacketExecutor.execute(server, player, handler, () -> acknowledge(player, nonce));
@@ -70,7 +71,7 @@ public final class FormTutorialManager {
     private static boolean offer(ServerPlayerEntity player, Identifier requestedForm, boolean manual, UUID requestId) {
         if (!manual || !isCurrentSession(player)) return false;
         Identifier form = FormIdMigration.canonical(requestedForm);
-        if (!matchesForm(player, form) || !ServerPlayNetworking.canSend(player, OFFER)) return false;
+        if (!matchesForm(player, form) || !ChannelPackets.canSend(player, OFFER)) return false;
         int now = player.getServer().getTicks();
         RequestKey key = new RequestKey(player.getUuid(), manual);
         Request last = REQUESTED.get(key);
@@ -83,7 +84,7 @@ public final class FormTutorialManager {
         packet.writeUuid(nonce);
         packet.writeIdentifier(form);
         packet.writeBoolean(manual);
-        ServerPlayNetworking.send(player, OFFER, packet);
+        ChannelPackets.send(player, OFFER, packet);
         return true;
     }
 

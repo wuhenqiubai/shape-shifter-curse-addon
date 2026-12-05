@@ -32,6 +32,7 @@ import net.onixary.shapeShifterCurseFabric.items.RegCustomItem;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** 左侧配置法阵，右侧充能与升级；背包和详细属性不占用法阵的操作区域。 */
 public class InfusionAltarScreen extends HandledScreen<InfusionAltarScreenHandler> {
@@ -79,7 +80,7 @@ public class InfusionAltarScreen extends HandledScreen<InfusionAltarScreenHandle
 		super.init();
 		this.upgradeButton = this.addDrawableChild(ButtonWidget.builder(label("upgrade"), button -> {
 			if (canUpgradeNow()) {
-				ClientPlayNetworking.send(SscAddonNetworking.PACKET_INFUSION_ALTAR_UPGRADE, PacketByteBufs.empty());
+				ChannelPackets.sendToServer(SscAddonNetworking.PACKET_INFUSION_ALTAR_UPGRADE, PacketByteBufs.empty());
 			}
 		}).dimensions(this.x + 194, this.y + 180, 110, 20).build());
         addDrawableChild(ButtonWidget.builder(label("configure"),b->switchMode(false)).dimensions(x+8,y-24,82,20).build());
@@ -107,7 +108,7 @@ public class InfusionAltarScreen extends HandledScreen<InfusionAltarScreenHandle
             salvageTarget=maintenanceScroll().copy();salvageConfirmTicks=60;return;
         }
         salvageConfirmTicks=0;
-        ClientPlayNetworking.send(action==0?SscAddonNetworking.PACKET_SCROLL_REPAIR
+        ChannelPackets.sendToServer(action==0?SscAddonNetworking.PACKET_SCROLL_REPAIR
                 :action==1?SscAddonNetworking.PACKET_SCROLL_SALVAGE:SscAddonNetworking.PACKET_SCROLL_IMPRINT,PacketByteBufs.empty());
     }
     @Override protected void handledScreenTick(){
@@ -453,7 +454,7 @@ public class InfusionAltarScreen extends HandledScreen<InfusionAltarScreenHandle
 
 	@Override
 	public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-		this.renderBackground(ctx);
+		this.renderBackground(ctx, mouseX, mouseY, delta);
 		refreshControls();
 		super.render(ctx, mouseX, mouseY, delta);
 		if (!drawFormationPreview(ctx, mouseX, mouseY)) this.drawMouseoverTooltip(ctx, mouseX, mouseY);

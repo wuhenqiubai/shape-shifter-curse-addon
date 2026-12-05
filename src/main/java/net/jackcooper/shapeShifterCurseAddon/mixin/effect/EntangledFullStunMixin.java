@@ -42,6 +42,6 @@ public class EntangledFullStunMixin {
             return;
         }
         // 带 source 归因：让 SscAddonLivingEntityMixin 的入梦 debuff 拦截也能按来源归因
-        target.addStatusEffect(new StatusEffectInstance(SscAddon.STUN_ENTRY, duration, 0, false, false, true), owner);
+        target.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.STUN), duration, 0, false, false, true), owner);
     }
 }

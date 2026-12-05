@@ -11,6 +11,7 @@ import net.minecraft.network.PacketByteBuf;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * SSCA 美西螈装死 - 客户端提前结束检测器。
@@ -42,7 +43,7 @@ public final class PlayDeadEndClient {
 	/** The cancellation press belongs to Play Dead until it is released. */
 	public static boolean blocksSkillInput(boolean primary) {
 		var player = MinecraftClient.getInstance().player;
-		return player != null && (player.hasStatusEffect(SscAddon.PLAYING_DEAD)
+		return player != null && (player.hasStatusEffect(SscAddon.entry(SscAddon.PLAYING_DEAD))
 				|| !primary && secondaryNeedsRelease && SscAddonKeybindings.isSecondaryRawPressed());
 	}
 
@@ -54,7 +55,7 @@ public final class PlayDeadEndClient {
 			secondaryNeedsRelease = false;
 			return;
 		}
-		boolean isPlayingDead = player.hasStatusEffect(SscAddon.PLAYING_DEAD_ENTRY);
+		boolean isPlayingDead = player.hasStatusEffect(SscAddon.entry(SscAddon.PLAYING_DEAD));
 		// 记录装死开始时刻（用于宽限期判定）
 		if (isPlayingDead && !wasPlayingDead) {
 			playDeadStartTime = client.world.getTime();

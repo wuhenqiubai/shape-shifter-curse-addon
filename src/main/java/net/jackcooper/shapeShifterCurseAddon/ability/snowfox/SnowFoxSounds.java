@@ -23,6 +23,10 @@ public final class SnowFoxSounds {
     }
 
     static void play(ServerPlayerEntity player, Vec3d pos, SoundEvent event, float volume, float pitch) {
+        play(player, pos, net.minecraft.registry.Registries.SOUND_EVENT.getEntry(event), volume, pitch);
+    }
+
+    static void play(ServerPlayerEntity player, Vec3d pos, net.minecraft.registry.entry.RegistryEntry<SoundEvent> event, float volume, float pitch) {
         AddonSoundRange.play(player.getWorld(), null, pos.x, pos.y, pos.z, event, SoundCategory.PLAYERS, volume, pitch);
     }
 }

@@ -1,9 +1,10 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
 import java.util.List;
+import net.minecraft.item.tooltip.TooltipType;
 import java.util.Locale;
 import net.jackcooper.shapeShifterCurseAddon.util.InstinctAnchors;
-import net.minecraft.client.item.TooltipContext;
+import net.minecraft.item.Item.TooltipContext;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -43,7 +44,7 @@ public final class InstinctAnchorItem extends Item {
     }
 
     @Override
-    public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
+    public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType tooltipType) {
         tooltip.add(Text.translatable(getTranslationKey() + ".tip").formatted(Formatting.GRAY));
         if (fix) {
             tooltip.add(Text.translatable("item.ssc_addon.instinct_anchor.lifetime_tip").formatted(Formatting.GRAY));

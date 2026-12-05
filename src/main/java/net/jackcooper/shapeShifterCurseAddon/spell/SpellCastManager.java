@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
 import net.minecraft.item.ItemStack;
@@ -50,7 +51,7 @@ public final class SpellCastManager {
 		if (SpellChannelManager.isCasting(player)) return;
 		// 变羊闸门（2026-09-29 用户定稿）：变成羊后禁止施法（羊蹄子翻不动魔法书）；
 		// 不给提示音/红字——与 STUN 沉默处理一致，防变羊期间刷提示
-		if (player.hasStatusEffect(SscAddon.SHEEP_FORM)) return;
+		if (player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM))) return;
 		ItemStack book = getEquippedBook(player);
 		if (book == null || book.isEmpty()) {
 			return;
@@ -127,12 +128,12 @@ public final class SpellCastManager {
 			cd = Math.round(cd * cdPenalty); // 三连击降档惩罚：本次 CD ×1.2（用户定稿）
 		}
 
-		net.minecraft.nbt.NbtCompound previousNbt = scroll.getNbt() == null ? null : scroll.getNbt().copy();
+		net.minecraft.nbt.NbtCompound previousNbt = ItemNbt.get(scroll) == null ? null : ItemNbt.get(scroll).copy();
 		if (!spell.prepareScroll(player, scroll)) {
 			SpellChannelManager.playFailureSound(player);
 			return;
 		}
-		if (!java.util.Objects.equals(previousNbt, scroll.getNbt())) {
+		if (!java.util.Objects.equals(previousNbt, ItemNbt.get(scroll))) {
 			SpellbookData.setScroll(book, slot, scroll);
 		}
 		final int castLevel = level;
@@ -145,7 +146,7 @@ public final class SpellCastManager {
 					ItemStack current = SpellbookData.getScroll(book, slot);
 					long end = player.getWorld().getTime() + duration;
 					boolean unchanged = ItemStack.areEqual(current, scroll);
-					scroll.getOrCreateNbt().putInt("RuneCdTotal",duration);
+					ItemNbt.edit(scroll, nbt -> nbt.putInt("RuneCdTotal",duration));
                     ScrollData.setCooldownEnd(scroll, end);
 					if (unchanged) SpellbookData.setScroll(book, slot, scroll);
 					SharedSpellCooldowns.record(player, spell, end);
@@ -220,7 +221,7 @@ public final class SpellCastManager {
                     else castSoloEffect(player,spell,scroll,level,power,target);},
                 duration->{
                     long end=player.getWorld().getTime()+duration;
-                    if(!free){scroll.getOrCreateNbt().putInt("RuneCdTotal",duration);ScrollData.setCooldownEnd(scroll,end);SpellbookData.setScroll(book,slot,scroll);}
+                    if(!free){ItemNbt.edit(scroll, nbt -> nbt.putInt("RuneCdTotal",duration));ScrollData.setCooldownEnd(scroll,end);SpellbookData.setScroll(book,slot,scroll);}
                     SharedSpellCooldowns.record(player,spell,end);
                 },modifiers,trigger,power);
     }

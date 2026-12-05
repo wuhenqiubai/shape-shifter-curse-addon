@@ -19,6 +19,7 @@ import net.onixary.shapeShifterCurseFabric.ShapeShifterCurseFabric;
 import net.onixary.shapeShifterCurseFabric.custom_ui.BookOfShapeShifterScreenV2_P1;
 import net.onixary.shapeShifterCurseFabric.custom_ui.BookOfShapeShifterScreenV2_P2;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Open tutorials only after the player presses the tutorial button in their own book. */
 public final class FormTutorialClient {
@@ -59,7 +60,7 @@ public final class FormTutorialClient {
                 Screens.getButtons(screen).add(replay);
             }
         });
-        ClientPlayNetworking.registerGlobalReceiver(FormTutorialManager.OFFER, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(FormTutorialManager.OFFER, (client, handler, buf, sender) -> {
             final UUID requestId, nonce;
             final Identifier form;
             final boolean manual;
@@ -95,7 +96,7 @@ public final class FormTutorialClient {
                     packet.writeUuid(request.id);
                     packet.writeIdentifier(request.form);
                     packet.writeBoolean(request.manual);
-                    ClientPlayNetworking.send(FormTutorialManager.REQUEST, packet);
+                    ChannelPackets.sendToServer(FormTutorialManager.REQUEST, packet);
                 }
             }
             if (pending == null) return;
@@ -109,7 +110,7 @@ public final class FormTutorialClient {
                         || !ClientPlayNetworking.canSend(FormTutorialManager.ACTION)) return;
                 var packet = PacketByteBufs.create();
                 packet.writeUuid(offer.nonce);
-                ClientPlayNetworking.send(FormTutorialManager.ACTION, packet);
+                ChannelPackets.sendToServer(FormTutorialManager.ACTION, packet);
             };
             if (FormTutorialWeb.supports(offer.request.form)) {
                 FormTutorialWeb.open(client, offer.request.form, acknowledge);

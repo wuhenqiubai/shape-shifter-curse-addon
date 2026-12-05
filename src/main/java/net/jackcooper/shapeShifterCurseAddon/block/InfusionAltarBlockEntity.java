@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.block;
 
 import net.jackcooper.shapeShifterCurseAddon.item.MoonDustSpellbookItem;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.jackcooper.shapeShifterCurseAddon.screen.InfusionAltarScreenHandler;
 import net.jackcooper.shapeShifterCurseAddon.spell.FormationData;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData;
@@ -22,6 +23,7 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.items.RegCustomItem;
+import net.minecraft.registry.RegistryWrapper;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -147,7 +149,7 @@ public class InfusionAltarBlockEntity extends BlockEntity implements NamedScreen
 			if (!stack.isEmpty() && FormationData.isFormation(stack)) {
 				NbtCompound tag = new NbtCompound();
 				tag.putByte("Slot", (byte) slot);
-				stack.writeNbt(tag);
+				ItemNbt.writeInto(stack, tag);
 				snapshot.put(String.valueOf(slot), tag);
 			}
 		}
@@ -162,7 +164,7 @@ public class InfusionAltarBlockEntity extends BlockEntity implements NamedScreen
 			if (!stack.isEmpty()) {
 				NbtCompound tag = new NbtCompound();
 				tag.putByte("Slot", (byte) slot);
-				stack.writeNbt(tag);
+				ItemNbt.writeInto(stack, tag);
 				snapshot.put(String.valueOf(slot), tag);
 			}
 		}
@@ -188,18 +190,18 @@ public class InfusionAltarBlockEntity extends BlockEntity implements NamedScreen
 
 	// ---- NBT ----
 	@Override
-	public void readNbt(NbtCompound nbt) {
-		super.readNbt(nbt);
+	public void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
+		super.readNbt(nbt, registryLookup);
 		items.clear();
-		Inventories.readNbt(nbt, items);
+		Inventories.readNbt(nbt, items, registryLookup);
 		// 读档后快照失效，首次 tick 重新加载
 		this.lastSyncedFormations = null;
 	}
 
 	@Override
-	public void writeNbt(NbtCompound nbt) {
-		super.writeNbt(nbt);
-		Inventories.writeNbt(nbt, items);
+	public void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
+		super.writeNbt(nbt, registryLookup);
+		Inventories.writeNbt(nbt, items, registryLookup);
 	}
 
 	// ---- Inventory ----

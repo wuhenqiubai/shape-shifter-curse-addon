@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -83,7 +84,7 @@ public final class FalseWitchcraftSpell extends Spell {
             if (reduction != null && end > now) {
                 long reducedEnd = end - reduction;
                 ScrollData.setCooldownEnd(scroll, reducedEnd > now ? reducedEnd : 0);
-                if (reducedEnd <= now) scroll.getOrCreateNbt().remove("RuneCdTotal");
+                if (reducedEnd <= now) ItemNbt.edit(scroll, nbt -> nbt.remove("RuneCdTotal"));
                 SpellbookData.setScroll(book, slot, scroll);
             }
         }

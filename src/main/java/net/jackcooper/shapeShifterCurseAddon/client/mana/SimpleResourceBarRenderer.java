@@ -77,7 +77,7 @@ public abstract class SimpleResourceBarRenderer implements net.fabricmc.fabric.a
 	}
 
 	@Override
-	public void onHudRender(DrawContext context, float tickDelta) {
+	public void onHudRender(DrawContext context, net.minecraft.client.render.RenderTickCounter tickCounter) {
 		if (!SSCAddonConfig.client().showManaBar || MC.options.hudHidden || MC.player == null) return;
 		PlayerEntity player = MC.player;
 		Identifier resource = resourceId();

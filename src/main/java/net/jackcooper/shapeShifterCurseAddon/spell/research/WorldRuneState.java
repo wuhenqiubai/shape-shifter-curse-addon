@@ -39,7 +39,7 @@ public final class WorldRuneState extends PersistentState {
         UUID id = UUID.randomUUID(); schemes.put(id.toString(), definition.copy()); markDirty(); return id;
     }
     public NbtCompound scheme(UUID id) { return schemes.contains(id.toString()) ? schemes.getCompound(id.toString()).copy() : null; }
-    @Override public NbtCompound writeNbt(NbtCompound n) {
+    @Override public NbtCompound writeNbt(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
         n.putInt("Version", VERSION); n.putUuid("World", worldId); n.putLong("Seed", seed); n.putIntArray("Meanings", language.meanings()); n.putIntArray("Rules", language.rules());
         n.put("Patterns", legacyPatterns.copy()); n.put("RuneSchemes", schemes.copy()); return n;
     }

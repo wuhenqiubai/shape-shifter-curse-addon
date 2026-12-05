@@ -5,7 +5,9 @@
  */
 package net.jackcooper.shapeShifterCurseAddon.item;
 
-import net.minecraft.client.item.TooltipContext;
+import net.minecraft.item.Item.TooltipContext;
+import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
@@ -22,9 +24,9 @@ public class WindSpiritStaminaNecklaceItem extends AccessoryItem {
     }
 
     @Override
-    public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
+    public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType tooltipType) {
         tooltip.add(Text.translatable("item.ssc_addon.wind_spirit_stamina_necklace.desc").formatted(Formatting.AQUA));
         tooltip.add(Text.translatable("item.ssc_addon.wind_spirit_stamina_necklace.tooltip.exclusive").formatted(Formatting.LIGHT_PURPLE));
-        super.appendTooltip(stack, world, tooltip, context);
+        super.appendTooltip(stack, context, tooltip, tooltipType);
     }
 }

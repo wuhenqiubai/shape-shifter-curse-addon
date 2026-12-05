@@ -12,6 +12,7 @@ import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** The caster sees one pointer and outline after their own server whitelist accepts the candidate. */
 public final class WrathAimPreview {
@@ -22,7 +23,7 @@ public final class WrathAimPreview {
     private static boolean allowed;
 
     static void register() {
-        ClientPlayNetworking.registerGlobalReceiver(LockedTargetSpell.AIM_CHECK,(client,handler,buf,sender)->{
+        ChannelPackets.registerClientReceiver(LockedTargetSpell.AIM_CHECK,(client,handler,buf,sender)->{
             int reply=buf.readVarInt();
             boolean accepted=buf.readBoolean();
             client.execute(()->{ if (client.getNetworkHandler()==handler && reply==sequence) allowed=accepted; });
@@ -45,7 +46,7 @@ public final class WrathAimPreview {
             var buf=PacketByteBufs.create();
             buf.writeVarInt(next.getId()); buf.writeVarInt(sequence);
             buf.writeIdentifier(ScrollData.getSpell(held).getId());
-            ClientPlayNetworking.send(LockedTargetSpell.AIM_CHECK,buf);
+            ChannelPackets.sendToServer(LockedTargetSpell.AIM_CHECK,buf);
         }
     }
 

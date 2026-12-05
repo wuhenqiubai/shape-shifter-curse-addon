@@ -2,6 +2,7 @@ package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.entity.LivingEntity;
@@ -148,17 +149,18 @@ public class AllaySPTotem {
 	/** 旧档兼容：清掉背包内「有 ACTIVE 无 OWNER」的旧格式标记（改动前激活的图腾自然降级为普通图腾）。 */
 	private static void purgeLegacyMarks(PlayerEntity player) {
 		for (ItemStack stack : player.getInventory().main) {
-			if (isActiveTotem(stack) && !stack.getNbt().containsUuid(OWNER_TAG)) deactivateTotem(stack);
+			if (isActiveTotem(stack) && !ItemNbt.getOrNew(stack).containsUuid(OWNER_TAG)) deactivateTotem(stack);
 		}
 		for (ItemStack stack : player.getInventory().offHand) {
-			if (isActiveTotem(stack) && !stack.getNbt().containsUuid(OWNER_TAG)) deactivateTotem(stack);
+			if (isActiveTotem(stack) && !ItemNbt.getOrNew(stack).containsUuid(OWNER_TAG)) deactivateTotem(stack);
 		}
 	}
 
 	private static void deactivateTotem(ItemStack stack) {
-		NbtCompound nbt = stack.getOrCreateNbt();
-		nbt.remove(ACTIVE_TAG);
-		nbt.remove(OWNER_TAG);
+		ItemNbt.edit(stack, nbt -> {
+			nbt.remove(ACTIVE_TAG);
+			nbt.remove(OWNER_TAG);
+		});
 	}
 
 	private static TypedActionResult<ItemStack> onUseItem(PlayerEntity player, net.minecraft.world.World world, Hand hand) {
@@ -177,8 +179,7 @@ public class AllaySPTotem {
 		}
 
 		// Toggle Active State
-		NbtCompound nbt = stack.getOrCreateNbt();
-		boolean isActive = nbt.getBoolean(ACTIVE_TAG);
+		boolean isActive = ItemNbt.getOrNew(stack).getBoolean(ACTIVE_TAG);
 
 		// 旧档兼容：清除背包内遗留的旧格式激活标记（无 OWNER_TAG 的 ACTIVE 标记不再有效）
 		purgeLegacyMarks(player);
@@ -215,8 +216,10 @@ public class AllaySPTotem {
 			}
 
 			// 激活
-			nbt.putBoolean(ACTIVE_TAG, true);
-			nbt.putUuid(OWNER_TAG, player.getUuid());
+			ItemNbt.edit(stack, nbt -> {
+				nbt.putBoolean(ACTIVE_TAG, true);
+				nbt.putUuid(OWNER_TAG, player.getUuid());
+			});
 
 			// Glint is derived from our activation marker; original enchantments and HideFlags remain owned by the item.
 
@@ -304,17 +307,19 @@ public class AllaySPTotem {
 
 	private static boolean isActiveTotem(ItemStack stack) {
 		// Check if item is Totem and has active tag
-		if (stack.getNbt() != null) {
-			return !stack.isEmpty() && stack.isOf(Items.TOTEM_OF_UNDYING) && stack.hasNbt() && stack.getNbt().getBoolean(ACTIVE_TAG);
+		NbtCompound nbt = ItemNbt.get(stack);
+		if (nbt != null) {
+			return !stack.isEmpty() && stack.isOf(Items.TOTEM_OF_UNDYING) && nbt.getBoolean(ACTIVE_TAG);
 		}
 		return false;
 	}
 
 	/** R3：激活图腾 + 归属校验（owner 标记必须等于该玩家 uuid）。 */
 	private static boolean isOwnedActiveTotem(ItemStack stack, PlayerEntity player) {
+		NbtCompound nbt = ItemNbt.getOrNew(stack);
 		return isActiveTotem(stack)
-				&& stack.getNbt().containsUuid(OWNER_TAG)
-				&& stack.getNbt().getUuid(OWNER_TAG).equals(player.getUuid());
+				&& nbt.containsUuid(OWNER_TAG)
+				&& nbt.getUuid(OWNER_TAG).equals(player.getUuid());
 	}
 
 	// ---- R3 静态清除入口（mixin 调用：掉落物 tick / 容器 setStack）----
@@ -326,7 +331,7 @@ public class AllaySPTotem {
 
 	/** 清除图腾激活标记（mixin 用；同步清 owner 与光效 NBT）。 */
 	public static void clearTotemMark(ItemStack stack) {
-		if (stack.isOf(Items.TOTEM_OF_UNDYING) && stack.hasNbt()) {
+		if (stack.isOf(Items.TOTEM_OF_UNDYING) && ItemNbt.has(stack)) {
 			deactivateTotem(stack);
 		}
 	}

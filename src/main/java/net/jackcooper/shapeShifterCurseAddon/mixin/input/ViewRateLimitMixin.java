@@ -56,7 +56,7 @@ public abstract class ViewRateLimitMixin {
 		if (!frostForge) {
 			ssca$resetVelocity();
 			if (laser != null) {
-				Vec3d aim = laser.getBeamAim(mc.getTickDelta());
+				Vec3d aim = laser.getBeamAim(mc.getRenderTickCounter().getTickDelta(true));
 				if (aim.lengthSquared() > 0) {
 					Vec2f look = FluorescentLaserAim.limitLook(aim, player.getYaw(), player.getPitch(),
 							cursorDeltaX * SSCA_MOUSE_DEGREES, cursorDeltaY * SSCA_MOUSE_DEGREES);

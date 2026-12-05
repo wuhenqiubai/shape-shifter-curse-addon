@@ -64,7 +64,7 @@ public final class CurseMarkIconRenderer {
 		}
 		if (CACHED_IDS.isEmpty()) return;
 
-		float tickDelta = ctx.tickDelta();
+		float tickDelta = ctx.tickCounter().getTickDelta(true);
 		Camera cam = ctx.camera();
 		Vec3d camPos = cam.getPos();
 		MatrixStack ms = ctx.matrixStack();
@@ -77,7 +77,7 @@ public final class CurseMarkIconRenderer {
 		for (int id : CACHED_IDS) {
 			var entity = client.world.getEntityById(id);
 			if (!(entity instanceof LivingEntity living) || !living.isAlive()) continue;
-			if (!living.hasStatusEffect(SscAddon.CURSE_MARK)) continue; // 扫描间隙已净化的跳过
+			if (!living.hasStatusEffect(SscAddon.entry(SscAddon.CURSE_MARK))) continue; // 扫描间隙已净化的跳过
 			if (DomainRenderer.blocksTargetingClient(living)) continue;
 			Vec3d pos = living.getLerpedPos(tickDelta)
 					.add(0.0, living.getHeight() + LIFT - SIZE * 0.5f, 0.0);
@@ -95,7 +95,7 @@ public final class CurseMarkIconRenderer {
 		if (world == null || client.player == null) return;
 		for (var entity : world.getEntities()) {
 			if (!(entity instanceof LivingEntity living) || !living.isAlive()) continue;
-			if (!living.hasStatusEffect(SscAddon.CURSE_MARK)) continue;
+			if (!living.hasStatusEffect(SscAddon.entry(SscAddon.CURSE_MARK))) continue;
 			if (living.squaredDistanceTo(client.player) > 64.0 * 64.0) continue;
 			CACHED_IDS.add(living.getId());
 		}
@@ -115,10 +115,10 @@ public final class CurseMarkIconRenderer {
 		Matrix4f mat = ms.peek().getPositionMatrix();
 		Matrix3f normal = ms.peek().getNormalMatrix();
 		// 左上（UV 0,0）→ 左下 → 右下 → 右上，逆时针
-		vc.vertex(mat, -rx + ux, -ry + uy, -rz + uz).color(255, 255, 255, 255).texture(0f, 0f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(normal, 0, 1, 0).next();
-		vc.vertex(mat, -rx - ux, -ry - uy, -rz - uz).color(255, 255, 255, 255).texture(0f, 1f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(normal, 0, 1, 0).next();
-		vc.vertex(mat, rx - ux, ry - uy, rz - uz).color(255, 255, 255, 255).texture(1f, 1f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(normal, 0, 1, 0).next();
-		vc.vertex(mat, rx + ux, ry + uy, rz + uz).color(255, 255, 255, 255).texture(1f, 0f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(normal, 0, 1, 0).next();
+		vc.vertex(ms.peek(), -rx + ux, -ry + uy, -rz + uz).color(255, 255, 255, 255).texture(0f, 0f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(ms.peek(), 0, 1, 0);
+		vc.vertex(ms.peek(), -rx - ux, -ry - uy, -rz - uz).color(255, 255, 255, 255).texture(0f, 1f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(ms.peek(), 0, 1, 0);
+		vc.vertex(ms.peek(), rx - ux, ry - uy, rz - uz).color(255, 255, 255, 255).texture(1f, 1f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(ms.peek(), 0, 1, 0);
+		vc.vertex(ms.peek(), rx + ux, ry + uy, rz + uz).color(255, 255, 255, 255).texture(1f, 0f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(ms.peek(), 0, 1, 0);
 	}
 
 	/** 断线 / 切世界清缓存（防残留）。 */

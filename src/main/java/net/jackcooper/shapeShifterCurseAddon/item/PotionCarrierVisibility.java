@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.item;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 
 /** 只隐藏原版模板伪装的内部效果载体，保留真正独立的月尘、通用能量等附属药水。 */
 public final class PotionCarrierVisibility {
@@ -22,11 +23,11 @@ public final class PotionCarrierVisibility {
 
     public static boolean isInternalVanillaCarrier(ItemStack stack) {
         if (!(stack.isOf(Items.POTION) || stack.isOf(Items.SPLASH_POTION)
-                || stack.isOf(Items.LINGERING_POTION) || stack.isOf(Items.TIPPED_ARROW)) || !stack.hasNbt()) {
+                || stack.isOf(Items.LINGERING_POTION) || stack.isOf(Items.TIPPED_ARROW)) || !ItemNbt.has(stack)) {
             return false;
         }
         // 比较保存的类型ID，不要求已停用的月尘Potion继续注册，也不触发效果注册的静态初始化。
-        return switch (stack.getNbt().getString("Potion")) {
+        return switch (ItemNbt.getOrNew(stack).getString("Potion")) {
             case "ssc_addon:moon_dust_tube", "ssca_neomagic:moon_dust_tube", "ssc_addon:universal_energy" -> true;
             default -> false;
         };

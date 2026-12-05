@@ -6,6 +6,7 @@ import net.jackcooper.shapeShifterCurseAddon.network.NeoNetwork;
 import net.jackcooper.shapeShifterCurseAddon.network.NeoPayload;
 import net.jackcooper.shapeShifterCurseAddon.spell.NeoMagic;
 import net.jackcooper.shapeShifterCurseAddon.spell.NeoState;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.*;
@@ -14,8 +15,11 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.nbt.NbtCompound;
 import net.jackcooper.shapeShifterCurseAddon.client.hud.NeoStabilityBar;
+import net.jackcooper.shapeShifterCurseAddon.util.PotionStacks;
+import net.minecraft.util.Identifier;
 import java.util.*;
 import static net.jackcooper.shapeShifterCurseAddon.spell.NeoModel.*;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class NeoClient implements ClientModInitializer {
     public static NeoState.PlayerData data=new NeoState.PlayerData();
@@ -65,13 +69,13 @@ public final class NeoClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
         net.jackcooper.shapeShifterCurseAddon.client.tutorial.SpellTutorialClient.register();
         net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry.ITEM.register(
-                (stack, tint) -> tint != 0 ? -1 : stack.hasNbt() && stack.getNbt().contains("CustomPotionColor")
-                        ? net.minecraft.potion.PotionUtil.getColor(stack) : net.jackcooper.shapeShifterCurseAddon.item.MoonDustReliefItem.COLOR,
+                (stack, tint) -> tint != 0 ? -1 : ItemNbt.has(stack) && ItemNbt.get(stack).contains("CustomPotionColor")
+                        ? PotionStacks.color(stack) : net.jackcooper.shapeShifterCurseAddon.item.MoonDustReliefItem.COLOR,
                 net.jackcooper.shapeShifterCurseAddon.item.MoonDustReliefItem.VIAL,
                 net.jackcooper.shapeShifterCurseAddon.item.MoonDustReliefItem.BOTTLE,
                 net.jackcooper.shapeShifterCurseAddon.item.MoonDustReliefItem.SPLASH);
         net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry.ITEM.register(
-                (stack, tint) -> tint == 0 ? net.minecraft.potion.PotionUtil.getColor(stack) : -1,
+                (stack, tint) -> tint == 0 ? PotionStacks.color(stack) : -1,
                 net.jackcooper.shapeShifterCurseAddon.item.PotionTestTubes.FILLED);
         net.jackcooper.shapeShifterCurseAddon.spell.FrostSpellLink.clientMultiplier=player->{
             var form=net.jackcooper.shapeShifterCurseAddon.util.FormUtils.getCurrentForm(player);
@@ -81,11 +85,11 @@ public final class NeoClient implements ClientModInitializer {
             var form=net.jackcooper.shapeShifterCurseAddon.util.FormUtils.getCurrentForm(player);
             return novaQuickUntil(hud,form==null?null:form.getFormID(),player.getWorld().getTime());
         };
-        ClientPlayNetworking.registerGlobalReceiver(NeoNetwork.HUD,(client,handler,buf,sender)->{var n=buf.readNbt();client.execute(()->{
+        ChannelPackets.registerClientReceiver(NeoNetwork.HUD,(client,handler,buf,sender)->{var n=buf.readNbt();client.execute(()->{
             if(client.getNetworkHandler()!=handler)return;
             ensureHudWorld(client);acceptHud(n);
         });});
-        ClientPlayNetworking.registerGlobalReceiver(NeoNetwork.HUD_V2,(client,handler,buf,sender)->{
+        ChannelPackets.registerClientReceiver(NeoNetwork.HUD_V2,(client,handler,buf,sender)->{
             var update=NeoHudPacket.read(buf);
             client.execute(()->{
                 if(client.getNetworkHandler()!=handler)return;
@@ -99,7 +103,7 @@ public final class NeoClient implements ClientModInitializer {
                     long now=System.nanoTime();
                     if((lastHudResync==Long.MIN_VALUE||now-lastHudResync>=1_000_000_000L)
                             &&ClientPlayNetworking.canSend(NeoNetwork.HUD_RESYNC_V2)){
-                        lastHudResync=now;ClientPlayNetworking.send(NeoNetwork.HUD_RESYNC_V2,net.fabricmc.fabric.api.networking.v1.PacketByteBufs.empty());
+                        lastHudResync=now;ChannelPackets.sendToServer(NeoNetwork.HUD_RESYNC_V2,net.fabricmc.fabric.api.networking.v1.PacketByteBufs.empty());
                     }
                 }
             });
@@ -160,7 +164,7 @@ public final class NeoClient implements ClientModInitializer {
 
                 }catch(RuntimeException malformed){NeoMagic.LOG.warn("Ignoring invalid neomagic research snapshot",malformed);}
     }
-    private static void renderHud(DrawContext c,float delta) {
+    private static void renderHud(DrawContext c, net.minecraft.client.render.RenderTickCounter tickCounter) {
         var mc=MinecraftClient.getInstance();if(mc.player==null||mc.options.hudHidden||!hud.getBoolean("Visible"))return;
         var cfg=net.jackcooper.shapeShifterCurseAddon.config.SSCAddonConfig.client();
         if(cfg.showDisintegrationDebugBar)NeoStabilityHud.draw(c,mc.textRenderer,hud,8,8,Math.min(NeoStabilityHud.WIDTH,mc.getWindow().getScaledWidth()-16),System.nanoTime()/50_000_000.0);

@@ -5,7 +5,7 @@ import java.util.List;
 import net.jackcooper.shapeShifterCurseAddon.compat.DualAccessoryEquipment;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
-import net.minecraft.text.LiteralTextContent;
+import net.minecraft.text.PlainTextContent;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextContent;
 import net.minecraft.text.TranslatableTextContent;
@@ -60,7 +60,7 @@ abstract class AccessorySlotTooltipMixin {
     @Unique
     private static Text ssca$unwrap(Text text) {
         while (text.getSiblings().size() == 1 && (text.getContent() == TextContent.EMPTY
-                || text.getContent() instanceof LiteralTextContent literal && literal.string().isEmpty())) {
+                || text.getContent() instanceof PlainTextContent literal && literal.string().isEmpty())) {
             text = text.getSiblings().get(0);
         }
         return text;

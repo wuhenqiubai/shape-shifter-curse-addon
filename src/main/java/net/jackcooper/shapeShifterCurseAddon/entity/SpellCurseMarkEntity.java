@@ -73,10 +73,10 @@ public class SpellCurseMarkEntity extends ProjectileEntity implements FlyingItem
 	}
 
 	@Override
-	protected void initDataTracker() {
+	protected void initDataTracker(DataTracker.Builder builder) {
 		// 不调 super（Entity 的抽象方法无法跨两级访问；dataTracker 由 Entity 构造器初始化，同冰锥写法）
-		this.dataTracker.startTracking(LEVEL, 1);
-		this.dataTracker.startTracking(DURATION, 160);
+		builder.add(LEVEL, 1);
+		builder.add(DURATION, 160);
 	}
 
 	/** 魔法等级（1-5）。 */
@@ -168,9 +168,9 @@ public class SpellCurseMarkEntity extends ProjectileEntity implements FlyingItem
 			}
 			// amplifier = 等级-1（L1=0 … L5=4）：mixin 按其计算受伤加深 1.2+0.1×amp
 			boolean hadHarmfulEffect = net.jackcooper.shapeShifterCurseAddon.spell.FormCastingStyle.hasHarmfulEffect(livingTarget);
-            boolean applied=net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink.with(net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink.of(this),()->net.jackcooper.shapeShifterCurseAddon.spell.NightmareSpellLink.with(this.getOwner(),()->net.jackcooper.shapeShifterCurseAddon.spell.BatSpellLink.with(net.jackcooper.shapeShifterCurseAddon.spell.BatSpellLink.of(this),()->livingTarget.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(SscAddon.CURSE_MARK,getDuration(),getSpellLevel()-1),this.getOwner()))));
+            boolean applied=net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink.with(net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink.of(this),()->net.jackcooper.shapeShifterCurseAddon.spell.NightmareSpellLink.with(this.getOwner(),()->net.jackcooper.shapeShifterCurseAddon.spell.BatSpellLink.with(net.jackcooper.shapeShifterCurseAddon.spell.BatSpellLink.of(this),()->livingTarget.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(SscAddon.entry(SscAddon.CURSE_MARK),getDuration(),getSpellLevel()-1),this.getOwner()))));
 			if (net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.acceptedStatus(
-                    livingTarget, SscAddon.CURSE_MARK, getDuration(), getSpellLevel()-1, applied))
+                    livingTarget, SscAddon.entry(SscAddon.CURSE_MARK), getDuration(), getSpellLevel()-1, applied))
                 net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.hit(this,livingTarget);
 			net.jackcooper.shapeShifterCurseAddon.spell.SpiderSpellLink.directHit(this,livingTarget);
 			if (applied && this.getOwner() instanceof ServerPlayerEntity caster) {
@@ -180,9 +180,9 @@ public class SpellCurseMarkEntity extends ProjectileEntity implements FlyingItem
             var link=net.jackcooper.shapeShifterCurseAddon.spell.AllaySpellLink.context(this);
             if(link!=null&&this.getOwner() instanceof ServerPlayerEntity caster)link.chain(caster,livingTarget,java.util.Set.of(livingTarget.getUuid()),other->{
                 boolean before=net.jackcooper.shapeShifterCurseAddon.spell.FormCastingStyle.hasHarmfulEffect(other);
-                boolean changed=other.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(SscAddon.CURSE_MARK,getDuration(),getSpellLevel()-1),caster);
+                boolean changed=other.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(SscAddon.entry(SscAddon.CURSE_MARK),getDuration(),getSpellLevel()-1),caster);
                 if(net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.acceptedStatus(
-                        other,SscAddon.CURSE_MARK,getDuration(),getSpellLevel()-1,changed))
+                        other,SscAddon.entry(SscAddon.CURSE_MARK),getDuration(),getSpellLevel()-1,changed))
                     net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.hit(this,other);
                 if(changed)net.jackcooper.shapeShifterCurseAddon.spell.FormCastingStyle.onSpellHit(caster,other,
                         net.jackcooper.shapeShifterCurseAddon.spell.FormationElement.CURSE,refundCastId,before);
@@ -242,8 +242,8 @@ public class SpellCurseMarkEntity extends ProjectileEntity implements FlyingItem
 	}
 
 	@Override
-	public Packet<ClientPlayPacketListener> createSpawnPacket() {
-		return new EntitySpawnS2CPacket(this);
+	public Packet<ClientPlayPacketListener> createSpawnPacket(net.minecraft.server.network.EntityTrackerEntry entityTrackerEntry) {
+		return new EntitySpawnS2CPacket(this, entityTrackerEntry);
 	}
 
 	@Override

@@ -126,7 +126,7 @@ public class SkillCastManager extends PersistentState {
     /** 获取服务端实例（overworld PersistentState 挂载；每个逻辑服一份）。 */
     public static SkillCastManager get(ServerWorld world) {
         SkillCastManager mgr = world.getServer().getOverworld().getPersistentStateManager()
-                .getOrCreate(SkillCastManager::fromNbt, SkillCastManager::new, KEY);
+                .getOrCreate(new PersistentState.Type<>(SkillCastManager::new, SkillCastManager::fromNbt, net.minecraft.datafixer.DataFixTypes.LEVEL), KEY);
         instance = mgr;
         mgr.onServerStarted(world.getServer().getOverworld().getTime());
         mgr.lastWorldTick = world.getServer().getOverworld().getTime();
@@ -523,7 +523,7 @@ public class SkillCastManager extends PersistentState {
     }
 
     @Override
-    public NbtCompound writeNbt(NbtCompound nbt) {
+    public NbtCompound writeNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
         NbtCompound map = new NbtCompound();
         // A save may precede the next online sweep, or follow an effect ending offline.
         cooldowns.keySet().forEach(player -> pruneExpired(player, lastWorldTick));

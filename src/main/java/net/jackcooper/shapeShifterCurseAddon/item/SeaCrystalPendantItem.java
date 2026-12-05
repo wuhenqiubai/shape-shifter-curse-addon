@@ -1,7 +1,9 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
-import net.fabricmc.fabric.api.loot.v2.LootTableEvents;
-import net.minecraft.client.item.TooltipContext;
+import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.item.Item;
+import net.minecraft.item.Item.TooltipContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.loot.LootPool;
 import net.minecraft.loot.condition.RandomChanceLootCondition;
@@ -38,8 +40,8 @@ public class SeaCrystalPendantItem extends AccessoryItem {
 
 	/** 注册海晶荧光坠到沉船宝藏箱 + 藏宝图宝藏箱战利品表（各 15% 概率）；本饰品无法合成，仅此两种途径获得。 */
 	public static void registerLootTable() {
-		LootTableEvents.MODIFY.register((resourceManager, lootManager, id, tableBuilder, source) -> {
-			if (!SHIPWRECK_TREASURE_LOOT.equals(id) && !BURIED_TREASURE_LOOT.equals(id)) return;
+		LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
+			if (!SHIPWRECK_TREASURE_LOOT.equals(key.getValue()) && !BURIED_TREASURE_LOOT.equals(key.getValue())) return;
 			LootPool.Builder pool = LootPool.builder()
 					.rolls(ConstantLootNumberProvider.create(1.0F))
 					.conditionally(RandomChanceLootCondition.builder(0.15F))
@@ -49,7 +51,7 @@ public class SeaCrystalPendantItem extends AccessoryItem {
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
+	public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType tooltipType) {
 		tooltip.add(Text.translatable("item.ssc_addon.sea_crystal_pendant.desc").formatted(Formatting.BLUE));
 		tooltip.add(Text.translatable("item.ssc_addon.sea_crystal_pendant.tooltip.exclusive").formatted(Formatting.LIGHT_PURPLE));
 	}

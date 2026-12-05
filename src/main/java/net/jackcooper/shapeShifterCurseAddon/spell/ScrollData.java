@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
 import net.minecraft.item.ItemStack;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.world.World;
 
@@ -32,7 +33,7 @@ public final class ScrollData {
 
 	/** 读取卷轴绑定的魔法（无绑定或未注册返回 null）。 */
 	public static Spell getSpell(ItemStack stack) {
-		NbtCompound nbt = stack.getNbt();
+		NbtCompound nbt = ItemNbt.get(stack);
 		if (nbt == null || !nbt.contains(NBT_SPELL)) {
 			return null;
 		}
@@ -41,7 +42,7 @@ public final class ScrollData {
 
 	/** 剩余单独使用次数（未初始化时按等级对应品质的上限）。 */
 	public static int getUses(ItemStack stack) {
-		NbtCompound nbt = stack.getNbt();
+		NbtCompound nbt = ItemNbt.get(stack);
 		if (nbt != null && nbt.contains(NBT_USES)) {
 			return nbt.getInt(NBT_USES);
 		}
@@ -50,7 +51,7 @@ public final class ScrollData {
 	}
 
 	public static void setUses(ItemStack stack, int uses) {
-		stack.getOrCreateNbt().putInt(NBT_USES, Math.max(0, uses));
+		ItemNbt.edit(stack, nbt -> nbt.putInt(NBT_USES, Math.max(0, uses)));
 	}
 
 	/** 该卷轴等级对应品质的单独使用次数上限。 */
@@ -82,12 +83,12 @@ public final class ScrollData {
 	// ---- 单独使用冷却（卷轴自身 NBT 时间戳，双端一致）----
 
 	public static long getCooldownEnd(ItemStack stack) {
-		NbtCompound nbt = stack.getNbt();
+		NbtCompound nbt = ItemNbt.get(stack);
 		return (nbt != null && nbt.contains(NBT_CD)) ? nbt.getLong(NBT_CD) : 0L;
 	}
 
 	public static void setCooldownEnd(ItemStack stack, long endTime) {
-		stack.getOrCreateNbt().putLong(NBT_CD, endTime);
+		ItemNbt.edit(stack, nbt -> nbt.putLong(NBT_CD, endTime));
 	}
 
 	public static boolean isOnCooldown(ItemStack stack, World world) {
@@ -104,7 +105,7 @@ public final class ScrollData {
 	public static int getLevel(ItemStack stack) {
 		Spell spell = getSpell(stack);
 		int maxLevel = spell == null ? MAX_SPELL_LEVEL : spell.getMaxLevel();
-		NbtCompound nbt = stack.getNbt();
+		NbtCompound nbt = ItemNbt.get(stack);
 		int stored = nbt == null ? 1 : nbt.getInt(NBT_LEVEL);
 		if (usesOldFourTiers(nbt)) {
 			return 1 + Math.max(1, Math.min(4, stored));
@@ -123,7 +124,7 @@ public final class ScrollData {
 
 	/** 施放档位（0/缺省 = 用卷轴等级；1-5 且 ≤ Level）。 */
 	public static int getCastLevel(ItemStack stack) {
-		NbtCompound nbt = stack.getNbt();
+		NbtCompound nbt = ItemNbt.get(stack);
 		if (nbt != null && nbt.contains(NBT_CAST_LEVEL)) {
 			int cl = nbt.getInt(NBT_CAST_LEVEL);
 			int offset = usesOldFourTiers(nbt) ? 1 : 0;
@@ -172,7 +173,7 @@ public final class ScrollData {
 	}
 
 	private static NbtCompound prepareLevelWrite(ItemStack stack) {
-		NbtCompound nbt = stack.getOrCreateNbt();
+		NbtCompound nbt = ItemNbt.getOrNew(stack);
 		if (usesOldFourTiers(nbt)) {
 			int level = getLevel(stack);
 			int castLevel = getCastLevel(stack);
@@ -183,6 +184,7 @@ public final class ScrollData {
 				nbt.remove(NBT_CAST_LEVEL);
 			}
 		}
+		ItemNbt.set(stack, nbt);
 		return nbt;
 	}
 
@@ -191,8 +193,8 @@ public final class ScrollData {
 		ItemStack stack = new ItemStack(net.jackcooper.shapeShifterCurseAddon.SscAddon.MAGIC_SCROLL);
 		Spell spell = SpellRegistry.get(spellPath);
 		int lv = Math.max(1, Math.min(spell == null ? MAX_SPELL_LEVEL : spell.getMaxLevel(), level));
-		writeNewSpellLevel(stack.getOrCreateNbt(), spellPath, lv);
-		stack.getOrCreateNbt().putInt(NBT_USES, spell == null ? 0 : spell.getRarity(lv).soloUses);
+		ItemNbt.edit(stack, nbt -> writeNewSpellLevel(nbt, spellPath, lv));
+		ItemNbt.edit(stack, nbt -> nbt.putInt(NBT_USES, spell == null ? 0 : spell.getRarity(lv).soloUses));
 		return stack;
 	}
 

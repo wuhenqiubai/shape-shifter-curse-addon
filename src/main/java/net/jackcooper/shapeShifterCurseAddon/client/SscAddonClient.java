@@ -38,6 +38,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public class SscAddonClient implements ClientModInitializer {
 	public static final String CATEGORY = "key.categories.ssc_addon";
@@ -159,7 +160,7 @@ public class SscAddonClient implements ClientModInitializer {
 		});
 
 		// 荧光幼灵「潮汐束缚」守卫者激光：服务端同步被拴目标 entityId，客户端逐帧画光束
-		ClientPlayNetworking.registerGlobalReceiver(
+		ChannelPackets.registerClientReceiver(
 				net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_TIDAL_TETHER,
 				(client, handler, buf, responseSender) -> {
 					int orbId = buf.readVarInt();
@@ -182,7 +183,7 @@ public class SscAddonClient implements ClientModInitializer {
 				net.jackcooper.shapeShifterCurseAddon.client.renderer.CurseMarkIconRenderer::render);
 
 		// SSCA 月织蛛「蛛丝荡漾」- 接收服务端 S2C 摆荡状态同步（销点/绳长/状态），更新本地镜像供渲染
-		ClientPlayNetworking.registerGlobalReceiver(
+		ChannelPackets.registerClientReceiver(
 				net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_SPIDER_MOON_WEAVER_SWING_STATE,
 				(client, handler, buf, responseSender) -> {
 					java.util.UUID uuid = buf.readUuid();
@@ -203,7 +204,7 @@ public class SscAddonClient implements ClientModInitializer {
 		// 注册契灵准星射线追踪（每客户端 tick 更新当前瞄准目标）
 		try { MancianimaCrosshairTracker.register(); } catch (Throwable t) { LOGGER.error("[SSC_ADDON] CrosshairTracker register failed", t); }
 		// 注册「SSCA 进化路线定义同步」接收器：服务端把 routes JSON 同步过来，供进化树 UI（多人）渲染。
-		ClientPlayNetworking.registerGlobalReceiver(
+		ChannelPackets.registerClientReceiver(
                 net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_EVO_RESULT,
                 (client, handler, buf, responseSender) -> {
                     int request = buf.readVarInt();
@@ -220,7 +221,7 @@ public class SscAddonClient implements ClientModInitializer {
 		PlayerAppearanceSync.register();
 
 		// 注册侵蚀烙印 S2C 同步包接收器
-		ClientPlayNetworking.registerGlobalReceiver(GoldenSandstormErosionBrand.PACKET_BRAND_SYNC, (client, handler, buf, responseSender) -> {
+		ChannelPackets.registerClientReceiver(GoldenSandstormErosionBrand.PACKET_BRAND_SYNC, (client, handler, buf, responseSender) -> {
 			int count = buf.readInt();
 			// 安全守卫：防止被劫持服务器发超大 count 导致客机 OOM
 			if (count < 0 || count > 10000) return;
@@ -238,7 +239,7 @@ public class SscAddonClient implements ClientModInitializer {
 		});
 
 		// 注册契灵标记 S2C 同步包接收器
-		ClientPlayNetworking.registerGlobalReceiver(MancianimaMarkManager.PACKET_MARK_SYNC, (client, handler, buf, responseSender) -> {
+		ChannelPackets.registerClientReceiver(MancianimaMarkManager.PACKET_MARK_SYNC, (client, handler, buf, responseSender) -> {
 			int count = buf.readInt();
 			// 安全守卫：防止被劫持服务器发超大 count 导致客机 OOM
 			if (count < 0 || count > 10000) return;
@@ -263,7 +264,7 @@ public class SscAddonClient implements ClientModInitializer {
 		});
 
 		// 风灵「疾风连爪」：接收爪击阶段+准星条进度，更新客户端镜像
-		ClientPlayNetworking.registerGlobalReceiver(net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_CLAW_STATE, (client, handler, buf, responseSender) -> {
+		ChannelPackets.registerClientReceiver(net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_CLAW_STATE, (client, handler, buf, responseSender) -> {
 			int phase = buf.readInt();
 			float progress = buf.readFloat();
 			boolean timed = buf.isReadable();
@@ -276,7 +277,7 @@ public class SscAddonClient implements ClientModInitializer {
 		});
 
         // 风灵「风之冲刺」：接收阶段+目标悬浮Y，更新客户端镜像（驱动悬浮期绿色落点预览）
-        ClientPlayNetworking.registerGlobalReceiver(net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_DASH_STATE, (client, handler, buf, responseSender) -> {
+        ChannelPackets.registerClientReceiver(net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_DASH_STATE, (client, handler, buf, responseSender) -> {
             int phase = buf.readInt();
             double targetY = buf.readDouble();
             double range = buf.readableBytes() >= 16 ? buf.readDouble() : 16.0;
@@ -289,7 +290,7 @@ public class SscAddonClient implements ClientModInitializer {
         });
 
         // 朔望「灵跃闪身」：接收第 2 段窗口时长（>0 开启倒数锚，0 关闭），驱动次技能辅助栏
-        ClientPlayNetworking.registerGlobalReceiver(net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_NOVA_LEAP_WINDOW, (client, handler, buf, responseSender) -> {
+        ChannelPackets.registerClientReceiver(net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_NOVA_LEAP_WINDOW, (client, handler, buf, responseSender) -> {
             int windowTicks = buf.readVarInt();
             var dimension = buf.isReadable() ? buf.readIdentifier() : null;
             int entityId = buf.isReadable() ? buf.readVarInt() : -1;
@@ -299,7 +300,7 @@ public class SscAddonClient implements ClientModInitializer {
         });
 
         // 堕落悦灵「召唤恼鬼」：接收召唤物存活窗口（>0 开启倒数锚，0 关闭），驱动主技能辅助栏
-        ClientPlayNetworking.registerGlobalReceiver(net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_FALLEN_ALLAY_VEX_WINDOW, (client, handler, buf, responseSender) -> {
+        ChannelPackets.registerClientReceiver(net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_FALLEN_ALLAY_VEX_WINDOW, (client, handler, buf, responseSender) -> {
             int windowTicks = buf.readVarInt();
             var dimension = buf.isReadable() ? buf.readIdentifier() : null;
             int entityId = buf.isReadable() ? buf.readVarInt() : -1;
@@ -308,7 +309,7 @@ public class SscAddonClient implements ClientModInitializer {
         });
 
         // 进化美西螈「投掷水矛」蓄力期手持水矛渲染状态（主机 + 客机一致）
-        ClientPlayNetworking.registerGlobalReceiver(net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_SPEAR_CHARGE_STATE, (client, handler, buf, responseSender) -> {
+        ChannelPackets.registerClientReceiver(net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_SPEAR_CHARGE_STATE, (client, handler, buf, responseSender) -> {
             java.util.UUID id = buf.readUuid();
             boolean charging = buf.readBoolean();
             var dimension = buf.isReadable() ? buf.readIdentifier() : null;
@@ -318,7 +319,7 @@ public class SscAddonClient implements ClientModInitializer {
         });
 
         // 寒棘狐主技能蓄力状态（事件级）：客户端本地自算下个冰锥位汇聚流（零网络粒子包）
-        ClientPlayNetworking.registerGlobalReceiver(net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_FROST_SPIKE_CHARGE_STATE, (client, handler, buf, responseSender) -> {
+        ChannelPackets.registerClientReceiver(net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_FROST_SPIKE_CHARGE_STATE, (client, handler, buf, responseSender) -> {
             java.util.UUID id = buf.readUuid();
             boolean charging = buf.readBoolean();
             var dimension = buf.isReadable() ? buf.readIdentifier() : null;
@@ -329,7 +330,7 @@ public class SscAddonClient implements ClientModInitializer {
         AbilityVisualLifecycle.register();
 
 		// 注册白名单 GUI S2C 同步包接收器：收到后打开/刷新 WhitelistManageScreen
-		ClientPlayNetworking.registerGlobalReceiver(net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_WHITELIST_GUI_SYNC, (client, handler, buf, responseSender) -> {
+		ChannelPackets.registerClientReceiver(net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_WHITELIST_GUI_SYNC, (client, handler, buf, responseSender) -> {
 			boolean customMode = buf.readBoolean();
 			int n = buf.readInt();
 			if (n < 0 || n > 10000) return;
@@ -354,7 +355,7 @@ public class SscAddonClient implements ClientModInitializer {
 		});
 
 		// 灵能宝珠转职：服务端通知打开「转职选择形态」界面（jackcooper 独立类，当前形态灰显不可选）
-		ClientPlayNetworking.registerGlobalReceiver(net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_OPEN_JOB_CHANGE, (client, handler, buf, responseSender) -> {
+		ChannelPackets.registerClientReceiver(net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_OPEN_JOB_CHANGE, (client, handler, buf, responseSender) -> {
 			client.execute(() -> {
 				if (client.getNetworkHandler() == handler) client.setScreen(
 						new net.jackcooper.shapeShifterCurseAddon.client.JobChangeSelectScreen());
@@ -362,7 +363,7 @@ public class SscAddonClient implements ClientModInitializer {
 		});
 
 		// 动画调试记录开关：/ssc_addon debug anim 指令触发，客户端切换本地日志记录
-		ClientPlayNetworking.registerGlobalReceiver(net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_ANIM_DEBUG_TOGGLE, (client, handler, buf, responseSender) -> {
+		ChannelPackets.registerClientReceiver(net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_ANIM_DEBUG_TOGGLE, (client, handler, buf, responseSender) -> {
 			client.execute(() -> {
 				if (client.getNetworkHandler() != handler) return;
 				boolean now = net.jackcooper.shapeShifterCurseAddon.client.SpiderMoonWeaverAnimDebugHud.toggleRecording();

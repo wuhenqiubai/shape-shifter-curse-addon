@@ -9,6 +9,7 @@ import net.minecraft.particle.ParticleEffect;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Explicit opt-in for self decoration. Other viewers receive the original vanilla particle packet. */
 public final class DecorationParticles {
@@ -21,7 +22,7 @@ public final class DecorationParticles {
     /** Compatibility for clients without the scene protocol, after the caller's original range checks. */
     public static void sendVisualFallback(ServerWorld world, ServerPlayerEntity viewer, ParticleS2CPacket packet,
                                           java.util.UUID owner, boolean projectile) {
-        if (viewer.getUuid().equals(owner) && ServerPlayNetworking.canSend(viewer, ID))
+        if (viewer.getUuid().equals(owner) && ChannelPackets.canSend(viewer, ID))
             sendEnvelope(world, viewer, packet, projectile);
         else viewer.networkHandler.sendPacket(packet);
     }
@@ -32,7 +33,7 @@ public final class DecorationParticles {
         ParticleS2CPacket original = new ParticleS2CPacket(effect, false, x, y, z,
                 (float) dx, (float) dy, (float) dz, (float) speed, count);
         for (ServerPlayerEntity viewer : world.getPlayers()) {
-            if (owner == viewer && ServerPlayNetworking.canSend(viewer, ID)) {
+            if (owner == viewer && ChannelPackets.canSend(viewer, ID)) {
                 // 本人：与 SustainedVisuals 通道同款 ServerPlayNetworking.send 直发（该通道实测可达），
                 // 不走 sendToPlayerIfNearby（其 32 格判定 + packet 参数在部分环境下可能被绕过）
                 sendEnvelope(world, viewer, original);
@@ -50,7 +51,7 @@ public final class DecorationParticles {
                 (float) dx, (float) dy, (float) dz, (float) speed, count);
         for (ServerPlayerEntity viewer : world.getPlayers()) {
             if (viewer.squaredDistanceTo(x, y, z) > range * range) continue;
-            if (owner == viewer && ServerPlayNetworking.canSend(viewer, ID)) {
+            if (owner == viewer && ChannelPackets.canSend(viewer, ID)) {
                 sendEnvelope(world, viewer, original);
             } else {
                 viewer.networkHandler.sendPacket(original);
@@ -62,7 +63,7 @@ public final class DecorationParticles {
     public static boolean trySendScoped(ServerWorld world, ServerPlayerEntity viewer, Packet<?> packet) {
         if (DecorationParticleScope.isProtected()) return false;
         if (DecorationParticleScope.owner() != viewer || viewer.getWorld() != world
-                || !(packet instanceof ParticleS2CPacket particles) || !ServerPlayNetworking.canSend(viewer, ID)) return false;
+                || !(packet instanceof ParticleS2CPacket particles) || !ChannelPackets.canSend(viewer, ID)) return false;
         sendEnvelope(world, viewer, particles, DecorationParticleScope.isProjectileScope());
         return true;
     }
@@ -79,7 +80,7 @@ public final class DecorationParticles {
         buf.writeIdentifier(world.getRegistryKey().getValue());
         original.write(buf);
         buf.writeBoolean(projectile);
-        ServerPlayNetworking.send(viewer, ID, buf);
+        ChannelPackets.send(viewer, ID, buf);
         if (!loggedOnce) {
             loggedOnce = true;
             LOGGER.info("[SSCA_DecorationParticles] first self-decoration envelope sent to {} via channel {}",

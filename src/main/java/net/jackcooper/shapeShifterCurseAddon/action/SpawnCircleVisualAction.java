@@ -8,6 +8,7 @@ import net.minecraft.particle.ParticleEffect;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Pair;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.additional_power.SpawnParticlesInCircleAction;
 
 import java.util.function.Predicate;
@@ -16,7 +17,7 @@ import java.util.function.Predicate;
 public final class SpawnCircleVisualAction {
     public static io.github.apace100.apoli.power.factory.action.ActionFactory<Entity> getFactory() {
         return new io.github.apace100.apoli.power.factory.action.ActionFactory<>(
-                new net.minecraft.util.Identifier("ssc_addon", "spawn_particles_in_circle"),
+                Identifier.of("ssc_addon", "spawn_particles_in_circle"),
                 SpawnParticlesInCircleAction.getFactory().getSerializableData(), SpawnCircleVisualAction::action);
     }
     public static void action(SerializableData.Instance data, Entity actor) {

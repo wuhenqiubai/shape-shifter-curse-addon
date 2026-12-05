@@ -1,5 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
@@ -39,7 +41,7 @@ public class BeepSheepSpell extends Spell {
 
     @Override
     public SpellBacklash.Effects backlashEffects(ServerPlayerEntity caster, float power, boolean solo, int level) {
-        return SpellBacklash.Effects.debuffs(0, new net.minecraft.entity.effect.StatusEffectInstance(net.jackcooper.shapeShifterCurseAddon.SscAddon.SHEEP_FORM, negativeDuration(level), level - 1));
+        return SpellBacklash.Effects.debuffs(0, new StatusEffectInstance(SscAddon.entry(SscAddon.SHEEP_FORM), negativeDuration(level), level - 1));
     }
 
     private static int negativeDuration(int level) {

@@ -214,8 +214,8 @@ public final class OrcafisEntity extends PathAwareEntity implements GeoEntity {
     }
 
     boolean canPursue(PlayerEntity player) {
-        return isHuntTarget(player) && !player.hasStatusEffect(SscAddon.PLAYING_DEAD)
-                && !player.hasStatusEffect(SscAddon.TRUE_INVISIBILITY)
+        return isHuntTarget(player) && !player.hasStatusEffect(SscAddon.entry(SscAddon.PLAYING_DEAD))
+                && !player.hasStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY))
                 && NightmareFearManager.isMobAggroAllowed(this, player);
     }
 
@@ -276,23 +276,23 @@ public final class OrcafisEntity extends PathAwareEntity implements GeoEntity {
     }
 
     @Override
-    protected void initDataTracker() {
+    protected void initDataTracker(DataTracker.Builder builder) {
         super.initDataTracker();
         trackedMotion = Motion.WALK;
-        dataTracker.startTracking(ACTION, trackedMotion.ordinal());
-        dataTracker.startTracking(START, -1L);
-        dataTracker.startTracking(WATERLINE, 0f);
-        dataTracker.startTracking(JET_PITCH, 0f);
-        dataTracker.startTracking(JET_LENGTH, 0f);
-        dataTracker.startTracking(SURFACE_JET,false);
-        dataTracker.startTracking(DRAWING_WATER,false);
-        dataTracker.startTracking(JET_ORIGIN,new org.joml.Vector3f());
-        dataTracker.startTracking(JET_DIRECTION,new org.joml.Vector3f(0,0,1));
-        dataTracker.startTracking(SPLASH_POINTS, new NbtCompound());
-        dataTracker.startTracking(DURATION, Motion.WALK.ticks);
-        dataTracker.startTracking(PAUSED_TICK, -1);
-        dataTracker.startTracking(BURROW_STATE, (byte)0);
-        dataTracker.startTracking(BURROW_YAW, 0f);
+        builder.add(ACTION, trackedMotion.ordinal());
+        builder.add(START, -1L);
+        builder.add(WATERLINE, 0f);
+        builder.add(JET_PITCH, 0f);
+        builder.add(JET_LENGTH, 0f);
+        builder.add(SURFACE_JET,false);
+        builder.add(DRAWING_WATER,false);
+        builder.add(JET_ORIGIN,new org.joml.Vector3f());
+        builder.add(JET_DIRECTION,new org.joml.Vector3f(0,0,1));
+        builder.add(SPLASH_POINTS, new NbtCompound());
+        builder.add(DURATION, Motion.WALK.ticks);
+        builder.add(PAUSED_TICK, -1);
+        builder.add(BURROW_STATE, (byte)0);
+        builder.add(BURROW_YAW, 0f);
     }
 
     public Motion motion() {

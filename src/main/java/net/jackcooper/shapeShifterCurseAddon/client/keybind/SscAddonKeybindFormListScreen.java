@@ -125,8 +125,8 @@ public class SscAddonKeybindFormListScreen extends Screen {
     }
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
-		if (maxScroll() <= 0) return super.mouseScrolled(mouseX, mouseY, amount);
+	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double amount) {
+		if (maxScroll() <= 0) return super.mouseScrolled(mouseX, mouseY, horizontalAmount, amount);
 		scrollY -= amount * SCROLL_STEP;
 		clampScroll();
 		updatePositions();
@@ -140,7 +140,7 @@ public class SscAddonKeybindFormListScreen extends Screen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		this.renderBackground(context);
+		this.renderBackground(context, mouseX, mouseY, delta);
 		// 形态按钮裁剪到可视区绘制（按钮 hitbox 已随滚动平移，半截按钮可点与原版列表一致）
 		context.enableScissor(0, viewTop(), width, viewBottom());
 		for (ButtonWidget btn : formButtons) {

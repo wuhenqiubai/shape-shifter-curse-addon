@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.nbt.NbtCompound;
 
 /**
@@ -49,7 +50,7 @@ public final class SpellNumbers {
     }
     public static int highestAffordableLevel(Spell spell,net.minecraft.item.ItemStack book,net.minecraft.entity.player.PlayerEntity player,int maxLevel,net.minecraft.item.ItemStack scroll){
         if(book==null||book.isEmpty())return 0;
-        long available=SpellbookData.getManaNbt(book.getNbt(),getMaxManaOf(book.getNbt()));
+        long available=SpellbookData.getManaNbt(ItemNbt.get(book),getMaxManaOf(ItemNbt.get(book)));
         return SpellCastingRules.highestAffordableLevel(Math.min(spell.getMaxLevel(),maxLevel),available,l->finalManaCost(spell,book,player,l,scroll));
     }
 	public static int manaCost(net.jackcooper.shapeShifterCurseAddon.spell.config.SpellConfig config,
@@ -64,7 +65,7 @@ public final class SpellNumbers {
 	public static int highestAffordableLevel(Spell spell, net.minecraft.item.ItemStack book,
 	                                         net.minecraft.entity.player.PlayerEntity player, int maxLevel) {
 		if (book == null || book.isEmpty()) return 0;
-		return highestAffordableLevelNbt(spell, book.getNbt(), player, maxLevel);
+		return highestAffordableLevelNbt(spell, ItemNbt.get(book), player, maxLevel);
 	}
 
 	/** NBT 版降档选择（测试环境无注册表时直接验这条链）。 */

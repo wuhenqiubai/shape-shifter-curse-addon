@@ -34,15 +34,15 @@ public final class ParasiticFruitStateComponent implements AutoSyncedComponent {
         boolean changed = formObserved && !java.util.Objects.equals(observedForm, current);
         observedForm = current; formObserved = true; return changed;
     }
-    @Override public void readFromNbt(NbtCompound nbt) {
+    @Override public void readFromNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
         selection = FruitSelection.fromId(nbt.getInt("selection"));
         charging = false; chargeTicks = 0; formObserved = false; observedForm = null;
     }
-    @Override public void writeToNbt(NbtCompound nbt) { nbt.putInt("selection", selection.ordinal()); }
-    @Override public void writeSyncPacket(PacketByteBuf buf, ServerPlayerEntity recipient) {
+    @Override public void writeToNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) { nbt.putInt("selection", selection.ordinal()); }
+    @Override public void writeSyncPacket(net.minecraft.network.RegistryByteBuf buf, ServerPlayerEntity recipient) {
         buf.writeVarInt(selection.ordinal()); buf.writeBoolean(charging); buf.writeVarInt(chargeTicks);
     }
-    @Override public void applySyncPacket(PacketByteBuf buf) {
+    @Override public void applySyncPacket(net.minecraft.network.RegistryByteBuf buf) {
         selection = FruitSelection.fromId(buf.readVarInt()); charge(buf.readBoolean(), buf.readVarInt());
     }
 }

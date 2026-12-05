@@ -16,6 +16,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** A single living target selected on release. The server authorizes the private aim preview and the cast independently. */
 public abstract class LockedTargetSpell extends Spell {
@@ -32,7 +33,7 @@ public abstract class LockedTargetSpell extends Spell {
     @Override public Text getCastFailureMessage(ServerPlayerEntity caster) { return Text.translatable("message.ssc_addon.spellbook.no_entity_target"); }
 
     public static void registerAimCheck() {
-        ServerPlayNetworking.registerGlobalReceiver(AIM_CHECK, (server, player, handler, buf, sender) -> {
+        ChannelPackets.registerGlobalReceiver(AIM_CHECK, (server, player, handler, buf, sender) -> {
             int id = buf.readVarInt();
             int sequence = buf.readVarInt();
             Identifier spellId = buf.isReadable() ? buf.readIdentifier() : Identifier.of("ssc_addon", "wrath_mark");
@@ -44,7 +45,7 @@ public abstract class LockedTargetSpell extends Spell {
                 var reply = PacketByteBufs.create();
                 reply.writeVarInt(sequence);
                 reply.writeBoolean(allowed);
-                ServerPlayNetworking.send(player, AIM_CHECK, reply);
+                ChannelPackets.send(player, AIM_CHECK, reply);
             });
         });
     }

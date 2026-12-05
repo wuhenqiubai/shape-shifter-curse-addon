@@ -2,7 +2,7 @@ package net.jackcooper.shapeShifterCurseAddon.item;
 
 import java.util.List;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.minecraft.client.item.TooltipContext;
+import net.minecraft.item.Item.TooltipContext;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffect;
@@ -11,7 +11,6 @@ import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.thrown.PotionEntity;
 import net.minecraft.item.*;
-import net.minecraft.potion.PotionUtil;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -22,6 +21,8 @@ import net.minecraft.text.Text;
 import net.minecraft.util.*;
 import net.minecraft.world.World;
 import net.jackcooper.shapeShifterCurseAddon.spell.NeoRuntime;
+import net.jackcooper.shapeShifterCurseAddon.util.PotionStacks;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import org.jetbrains.annotations.Nullable;
 
 /** 月尘药水只降低现有崩解度，不改变安全阈值、形态资源或精通。 */
@@ -40,9 +41,9 @@ public final class MoonDustReliefItem extends Item {
                                                 LivingEntity target, int amplifier, double proximity) {
             if (!(target instanceof ServerPlayerEntity player)) return;
             double amount = SPLASH.relief();
-            if (source instanceof PotionEntity potion && potion.getStack().hasNbt()
-                    && potion.getStack().getNbt().contains(DOSE_KEY)) {
-                amount = potion.getStack().getNbt().getDouble(DOSE_KEY);
+            if (source instanceof PotionEntity potion && ItemNbt.has(potion.getStack())
+                    && ItemNbt.get(potion.getStack()).contains(DOSE_KEY)) {
+                amount = ItemNbt.get(potion.getStack()).getDouble(DOSE_KEY);
             }
             // 投掷时快照剂量；重载不会改动已经飞出的药水。
             if (Double.isFinite(amount) && amount > 0 && Double.isFinite(proximity) && proximity > 0) {
@@ -67,8 +68,8 @@ public final class MoonDustReliefItem extends Item {
     public double relief() { return this == VIAL ? BOTTLE.relief() / PotionTestTubes.PORTIONS : BAL.d(kind + "_relief", defaultRelief); }
     public static boolean isBottled(ItemStack stack) { return stack.isOf(BOTTLE) || stack.isOf(SPLASH); }
     @Override public UseAction getUseAction(ItemStack stack) { return splash ? UseAction.NONE : UseAction.DRINK; }
-    @Override public int getMaxUseTime(ItemStack stack) {
-        return splash ? 0 : this == VIAL ? PotionTestTubes.drinkTicks(BOTTLE.getMaxUseTime(new ItemStack(BOTTLE))) : BAL.i(kind + "_drink_ticks", defaultTicks);
+    @Override public int getMaxUseTime(ItemStack stack, net.minecraft.entity.LivingEntity user) {
+        return splash ? 0 : this == VIAL ? PotionTestTubes.drinkTicks(BOTTLE.getMaxUseTime(new ItemStack(BOTTLE), null)) : BAL.i(kind + "_drink_ticks", defaultTicks);
     }
 
     @Override public TypedActionResult<ItemStack> use(World world, PlayerEntity player, Hand hand) {
@@ -88,11 +89,13 @@ public final class MoonDustReliefItem extends Item {
         if (world.isClient || !splash || source.isEmpty() || !source.isOf(this)) return false;
         var potion = new PotionEntity(world, player);
         ItemStack dose = source.copyWithCount(1);
-        dose.getOrCreateNbt().remove("Potion");
-        dose.getNbt().remove("CustomPotionEffects");
-        PotionUtil.setCustomPotionEffects(dose, List.of(new StatusEffectInstance(RELIEF, 1)));
-        if (!dose.getNbt().contains("CustomPotionColor")) dose.getNbt().putInt("CustomPotionColor", COLOR);
-        dose.getNbt().putDouble(DOSE_KEY, relief());
+        ItemNbt.edit(dose, nbt -> {
+            nbt.remove("Potion");
+            nbt.remove("CustomPotionEffects");
+            if (!nbt.contains("CustomPotionColor")) nbt.putInt("CustomPotionColor", COLOR);
+            nbt.putDouble(DOSE_KEY, relief());
+        });
+        PotionStacks.setEffects(dose, List.of(new StatusEffectInstance(net.jackcooper.shapeShifterCurseAddon.SscAddon.entry(RELIEF), 1)));
         potion.setItem(dose);
         potion.setVelocity(player, player.getPitch(), player.getYaw(), -20, .5f, 1);
         if (!world.spawnEntity(potion)) return false;
@@ -117,8 +120,8 @@ public final class MoonDustReliefItem extends Item {
         return stack;
     }
 
-    @Override public void appendTooltip(ItemStack stack, @Nullable World world,
-                                        List<Text> lines, TooltipContext context) {
+    @Override public void appendTooltip(ItemStack stack, Item.TooltipContext context,
+                                        List<Text> lines, net.minecraft.item.tooltip.TooltipType tooltipType) {
         lines.add(Text.translatable(splash ? "tooltip.ssc_addon.moon_dust_splash"
                         : "tooltip.ssc_addon.moon_dust_relief", (int) relief()).formatted(Formatting.AQUA));
         if (this == VIAL) lines.add(Text.translatable("tooltip.ssc_addon.test_tube_stack").formatted(Formatting.GRAY));

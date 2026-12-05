@@ -1,27 +1,20 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin;
 
-import net.jackcooper.shapeShifterCurseAddon.forms.FormEyeHeights;
-import net.minecraft.entity.EntityDimensions;
-import net.minecraft.entity.EntityPose;
+import net.jackcooper.shapeShifterCurseAddon.forms.FormEyeHeightAccess;
 import net.minecraft.entity.player.PlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Runs before Pehkui's LivingEntity#getEyeHeight multiplier, on both logical sides. */
+/** 构造期标记：Entity 构造时算眼高，此时组件尚未就绪。眼高注入在 FormEyeHeightEntityMixin。 */
 @Mixin(PlayerEntity.class)
-public abstract class FormEyeHeightMixin {
+public abstract class FormEyeHeightMixin implements FormEyeHeightAccess {
     @Unique private boolean ssca$eyeProfileReady;
 
-    @Inject(method = "<init>", at = @At("RETURN"))
-    private void ssca$eyeProfileReady(CallbackInfo ci) { ssca$eyeProfileReady = true; }
+    @Override public boolean ssca$eyeProfileReady() { return ssca$eyeProfileReady; }
 
-    @Inject(method = "getActiveEyeHeight", at = @At("RETURN"), cancellable = true)
-    private void ssca$alignFormEyes(EntityPose pose, EntityDimensions dimensions, CallbackInfoReturnable<Float> cir) {
-        // Entity's constructor computes eye height before effects and components exist.
-        if (ssca$eyeProfileReady) cir.setReturnValue(FormEyeHeights.correct((PlayerEntity)(Object)this, pose, cir.getReturnValueF()));
-    }
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void ssca$markEyeProfileReady(CallbackInfo ci) { ssca$eyeProfileReady = true; }
 }

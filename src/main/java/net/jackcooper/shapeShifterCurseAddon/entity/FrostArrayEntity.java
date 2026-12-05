@@ -57,12 +57,12 @@ public class FrostArrayEntity extends Entity {
 	}
 
 	@Override
-	protected void initDataTracker() {
-		this.dataTracker.startTracking(OWNER_ID, -1);
-		this.dataTracker.startTracking(LEVEL, 0);
-		this.dataTracker.startTracking(PROGRESS_BASE, 0);
-		this.dataTracker.startTracking(PROGRESS_EPOCH, EntityDisplayClock.UNSET);
-		this.dataTracker.startTracking(PROGRESS_CYCLE, 0);
+	protected void initDataTracker(DataTracker.Builder builder) {
+		builder.add(OWNER_ID, -1);
+		builder.add(LEVEL, 0);
+		builder.add(PROGRESS_BASE, 0);
+		builder.add(PROGRESS_EPOCH, EntityDisplayClock.UNSET);
+		builder.add(PROGRESS_CYCLE, 0);
 	}
 
 	/** 施法者实体 id（客户端渲染器据此取施法者准星算法阵位置）。 */
@@ -144,8 +144,8 @@ public class FrostArrayEntity extends Entity {
 	@Override protected void writeCustomDataToNbt(NbtCompound nbt) {}
 
 	@Override
-	public Packet<ClientPlayPacketListener> createSpawnPacket() {
-		return new EntitySpawnS2CPacket(this);
+	public Packet<ClientPlayPacketListener> createSpawnPacket(net.minecraft.server.network.EntityTrackerEntry entityTrackerEntry) {
+		return new EntitySpawnS2CPacket(this, entityTrackerEntry);
 	}
 
 	@Override public boolean isCollidable() { return false; }

@@ -1,9 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.compat;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
 import net.jackcooper.shapeShifterCurseAddon.mixin.TransformManagerAccessor;
+import net.minecraft.util.Identifier;
 
 /** SSC 1.10 keeps finished transform entries alive until the next server start. */
 public final class TransformSessionCleanup {
@@ -27,7 +29,7 @@ public final class TransformSessionCleanup {
         }
         form.transformTargetForm = null;
         net.onixary.shapeShifterCurseFabric.player_form.utils.InstinctUtils.playerInstinctLock.remove(player.getUuid());
-        player.removeStatusEffect(net.jackcooper.shapeShifterCurseAddon.SscAddon.STUN);
+        player.removeStatusEffect(SscAddon.entry(net.jackcooper.shapeShifterCurseAddon.SscAddon.STUN));
         net.onixary.shapeShifterCurseFabric.networking.ModPacketsS2CServer.sendTransformState(player, false,
                 form.nowForm == null ? null : form.nowForm.getFormID(), expected);
         net.onixary.shapeShifterCurseFabric.networking.ModPacketsS2CServer.sendNoMoveTick(player, 0);

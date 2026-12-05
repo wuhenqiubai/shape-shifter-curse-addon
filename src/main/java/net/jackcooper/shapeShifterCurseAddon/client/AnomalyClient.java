@@ -17,6 +17,7 @@ import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalySnapshot;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.LivingEntity;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Read-only mirror for world badges and target HUDs. No rendering or combat decisions live here. */
 public final class AnomalyClient {
@@ -65,7 +66,7 @@ public final class AnomalyClient {
     public static void init() {
         if (initialized) return;
         initialized = true;
-        ClientPlayNetworking.registerGlobalReceiver(AnomalyNetwork.STATE, (client, handler, buffer, sender) -> {
+        ChannelPackets.registerClientReceiver(AnomalyNetwork.STATE, (client, handler, buffer, sender) -> {
             AnomalyNetwork.Message message = AnomalyNetwork.read(buffer);
             client.execute(() -> {
                 if (client.getNetworkHandler() != handler || client.world == null
@@ -80,7 +81,7 @@ public final class AnomalyClient {
                 invalidateTargets();
             });
         });
-        ClientPlayNetworking.registerGlobalReceiver(AnomalyNetwork.CONFIG, (client, handler, buffer, sender) -> {
+        ChannelPackets.registerClientReceiver(AnomalyNetwork.CONFIG, (client, handler, buffer, sender) -> {
             String json = buffer.readString(AnomalyNetwork.MAX_CONFIG_CHARS);
             client.execute(() -> {
                 if (client.getNetworkHandler() == handler) AnomalyRules.acceptClientSnapshot(json);

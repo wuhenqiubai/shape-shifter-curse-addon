@@ -48,14 +48,14 @@ public final class AccessoriesCompatibilityChecks {
         for (var entry : slots.entrySet()) {
             Set<String> oldItems = items("data/trinkets/tags/items/" + entry.getKey() + ".json");
             check(!oldItems.isEmpty(), "legacy slot fixture exists: " + entry.getKey());
-            Set<String> nativeItems = items("data/accessories/tags/items/" + entry.getValue() + ".json");
+            Set<String> nativeItems = items("data/accessories/tags/item/" + entry.getValue() + ".json");
             check(nativeItems.containsAll(oldItems), "native slot retains every existing item: " + entry.getKey());
         }
         JsonObject slot = json("data/ssc_addon/accessories/slot/trinket_group_moonlit-spellbook.json");
         check(slot.get("amount").getAsInt() == 1 && slot.get("operation").getAsString().equals("set"), "one spellbook slot");
         check(!slot.get("replace").getAsBoolean(), "slot data remains mergeable");
         check(slot.getAsJsonArray("validators").toString().contains("accessories:tag"), "native tag validator");
-        check(items("data/accessories/tags/items/trinket_group_moonlit-spellbook.json").equals(Set.of("ssc_addon:moon_dust_spellbook")), "spellbook slot does not admit unrelated items");
+        check(items("data/accessories/tags/item/trinket_group_moonlit-spellbook.json").equals(Set.of("ssc_addon:moon_dust_spellbook")), "spellbook slot does not admit unrelated items");
         JsonObject entity = json("data/ssc_addon/accessories/entity/ssc_addon.json");
         check(entity.getAsJsonArray("entities").toString().equals("[\"minecraft:player\"]"), "slot targets players only");
         check(entity.getAsJsonArray("slots").toString().equals("[\"trinket_group_moonlit-spellbook\"]"), "entity receives the independent slot");

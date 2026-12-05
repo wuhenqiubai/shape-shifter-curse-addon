@@ -195,22 +195,22 @@ public class LaserBeamEntity extends Entity {
 	}
 
 	@Override
-	protected void initDataTracker() {
-		this.dataTracker.startTracking(PHASE, 0);
-		this.dataTracker.startTracking(PHASE_EPOCH, EntityDisplayClock.UNSET);
-		this.dataTracker.startTracking(CHARGE_DURATION, CHARGE_TICKS);
-		this.dataTracker.startTracking(OWNER_ID, 0);
-		this.dataTracker.startTracking(ENHANCED, false);
-		this.dataTracker.startTracking(DIR_X, 0f);
-		this.dataTracker.startTracking(DIR_Y, 0f);
-		this.dataTracker.startTracking(DIR_Z, 0f);
-		this.dataTracker.startTracking(FIRING, false);
-		this.dataTracker.startTracking(ARRAYS_LEFT, 3);
-		this.dataTracker.startTracking(FIRING_IDX, 0);
-		this.dataTracker.startTracking(LOCK_X, 0f);
-		this.dataTracker.startTracking(LOCK_Y, 0f);
-		this.dataTracker.startTracking(LOCK_Z, 0f);
-		this.dataTracker.startTracking(BEAM_AIM, new Vector3f());
+	protected void initDataTracker(DataTracker.Builder builder) {
+		builder.add(PHASE, 0);
+		builder.add(PHASE_EPOCH, EntityDisplayClock.UNSET);
+		builder.add(CHARGE_DURATION, CHARGE_TICKS);
+		builder.add(OWNER_ID, 0);
+		builder.add(ENHANCED, false);
+		builder.add(DIR_X, 0f);
+		builder.add(DIR_Y, 0f);
+		builder.add(DIR_Z, 0f);
+		builder.add(FIRING, false);
+		builder.add(ARRAYS_LEFT, 3);
+		builder.add(FIRING_IDX, 0);
+		builder.add(LOCK_X, 0f);
+		builder.add(LOCK_Y, 0f);
+		builder.add(LOCK_Z, 0f);
+		builder.add(BEAM_AIM, new Vector3f());
 	}
 
 	// ===== 渲染器读取 =====
@@ -331,7 +331,7 @@ public class LaserBeamEntity extends Entity {
 		this.setPosition(owner.getX(), owner.getEyeY(), owner.getZ());
 
 		// 定身只锁移动。施法者可以自由转头，法阵单独追向准星。
-		owner.addStatusEffect(new StatusEffectInstance(SscAddon.ROOTED, 8, 0, false, false, false));
+		owner.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.ROOTED), 8, 0, false, false, false));
 
 		Vec3d target = owner.getRotationVector().normalize();
 		double degreesPerSecond = phase == Phase.CHARGE ? 25.0 - 0.5 * MathHelper.clamp(phaseTicks - 100, 0, 40) : 5.0;
@@ -374,7 +374,7 @@ public class LaserBeamEntity extends Entity {
 	// ==================== CHARGE ====================
 	private void tickCharge(ServerWorld sw, ServerPlayerEntity owner, Vec3d aim, Vec3d arrayPos) {
 		// 净化打断：取消，返还 40% CD（进 60% CD）
-		if (owner.hasStatusEffect(SscAddon.PURIFIED)) {
+		if (owner.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) {
 			cancelWithInterruptCd(owner);
 			AddonSoundRange.play(sw, null, owner.getX(), owner.getY(), owner.getZ(),
 					SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.PLAYERS, 1.0f, 1.2f);
@@ -437,7 +437,7 @@ public class LaserBeamEntity extends Entity {
 		// 螺旋粒子已移到客户端渲染器自绘（含消退期半径缩小，网络包归零）
 		if (phaseTicks >= BAL.i("fade_ticks", FADE_TICKS)) {
 			// 完全消失 → 进 CD、解除定身、清状态
-			owner.removeStatusEffect(SscAddon.ROOTED);
+			owner.removeStatusEffect(SscAddon.entry(SscAddon.ROOTED));
 			syncLaserStateDedup(owner, 0);
 			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.completed(owner,
 					net.jackcooper.shapeShifterCurseAddon.ability.FluorescentLaserManager.SKILL_ID, cooldownCastId);
@@ -486,7 +486,7 @@ public class LaserBeamEntity extends Entity {
             if (!isEnhanced() && cast != null && cast.castId == cooldownCastId) {
                 manager.interrupt(cooldownCastId, world.getServer().getOverworld().getTime());
                 if (owner != null) {
-                    owner.removeStatusEffect(SscAddon.ROOTED);
+                    owner.removeStatusEffect(SscAddon.entry(SscAddon.ROOTED));
                     syncLaserStateDedup(owner, 0);
                 }
             }
@@ -506,7 +506,7 @@ public class LaserBeamEntity extends Entity {
 	private void cancelNoCd(ServerPlayerEntity owner) {
 		if (owner != null) {
             net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.cancelled(owner, net.jackcooper.shapeShifterCurseAddon.ability.FluorescentLaserManager.SKILL_ID, cooldownCastId);
-			owner.removeStatusEffect(SscAddon.ROOTED);
+			owner.removeStatusEffect(SscAddon.entry(SscAddon.ROOTED));
 			syncLaserStateDedup(owner, 0);
 		}
 	}
@@ -514,7 +514,7 @@ public class LaserBeamEntity extends Entity {
 	/** 被净化打断时取消：按 power JSON fail_cooldown 进 CD。 */
 	private void cancelWithInterruptCd(ServerPlayerEntity owner) {
 		if (owner != null) {
-			owner.removeStatusEffect(SscAddon.ROOTED);
+			owner.removeStatusEffect(SscAddon.entry(SscAddon.ROOTED));
 			syncLaserStateDedup(owner, 0);
 			net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.failed(owner,
 					net.jackcooper.shapeShifterCurseAddon.ability.FluorescentLaserManager.SKILL_ID, cooldownCastId);
@@ -578,8 +578,8 @@ public class LaserBeamEntity extends Entity {
 	}
 
 	@Override
-	public Packet<ClientPlayPacketListener> createSpawnPacket() {
-		return new EntitySpawnS2CPacket(this);
+	public Packet<ClientPlayPacketListener> createSpawnPacket(net.minecraft.server.network.EntityTrackerEntry entityTrackerEntry) {
+		return new EntitySpawnS2CPacket(this, entityTrackerEntry);
 	}
 
 	@Override

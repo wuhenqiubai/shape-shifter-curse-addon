@@ -14,6 +14,7 @@ import net.minecraft.client.util.InputUtil;
 import org.lwjgl.glfw.GLFW;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 进化美西螈水流冲刺 - 客户端「真正疾跑键」上报器。
@@ -76,7 +77,7 @@ public final class AxolotlSprintKeyClient {
 				|| !ClientPlayNetworking.canSend(SscAddonNetworking.PACKET_AXOLOTL_SPRINT_KEY)) return false;
 		PacketByteBuf buf = new PacketByteBuf(Unpooled.buffer());
 		buf.writeBoolean(held);
-		ClientPlayNetworking.send(SscAddonNetworking.PACKET_AXOLOTL_SPRINT_KEY, buf);
+		ChannelPackets.sendToServer(SscAddonNetworking.PACKET_AXOLOTL_SPRINT_KEY, buf);
 		return true;
 	}
 }

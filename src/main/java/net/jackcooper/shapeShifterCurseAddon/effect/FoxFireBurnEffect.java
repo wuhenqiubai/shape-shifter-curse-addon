@@ -33,8 +33,8 @@ public class FoxFireBurnEffect extends StatusEffect {
 
 	@Override
 	public boolean applyUpdateEffect(LivingEntity entity, int amplifier) {
-		if (entity.hasStatusEffect(SscAddon.PURIFIED_ENTRY)) {
-			entity.removeStatusEffect(SscAddon.FOX_FIRE_BURN_ENTRY);
+		if (entity.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) {
+			entity.removeStatusEffect(SscAddon.entry(SscAddon.FOX_FIRE_BURN));
 			return false;
 		}
 
@@ -71,6 +71,7 @@ public class FoxFireBurnEffect extends StatusEffect {
 				}
 			}
 		}
-		return false;
+		// 1.21：false 会立刻移除效果，持续灼烧必须 true。
+		return true;
 	}
 }

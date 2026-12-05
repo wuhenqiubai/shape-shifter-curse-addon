@@ -28,8 +28,8 @@ public class PurifiedEffect extends StatusEffect {
 	}
 
 	@Override
-	public void onApplied(LivingEntity entity, AttributeContainer attributes, int amplifier) {
-		super.onApplied(entity, attributes, amplifier);
+	public void onApplied(LivingEntity entity, int amplifier) {
+		super.onApplied(entity, amplifier);
 		net.jackcooper.shapeShifterCurseAddon.spell.WrathMark.purify(entity);
 		// Interrupt immediately, before a last-tick release or its cooldown can win the tick order.
 		interruptCasting(entity);
@@ -48,8 +48,8 @@ public class PurifiedEffect extends StatusEffect {
 	}
 
 	@Override
-	public void applyUpdateEffect(LivingEntity entity, int amplifier) {
-		if (entity.getWorld().isClient) return;
+	public boolean applyUpdateEffect(LivingEntity entity, int amplifier) {
+		if (entity.getWorld().isClient) return true;
 		interruptCasting(entity);
 
 		// The release action already clears every existing NPC buff and debuff once.
@@ -72,5 +72,6 @@ public class PurifiedEffect extends StatusEffect {
 			InfectionSporeManager.cureInfection(entity.getUuid());
 			InfectionSporeManager.dissipateCloudsNear(sw, entity.getPos(), InfectionSporeManager.cloudPurifyReach());
 		}
+		return true;
 	}
 }

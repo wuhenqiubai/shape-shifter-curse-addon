@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.fabricmc.api.EnvType;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -8,6 +9,7 @@ import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.particle.ParticleTypes;
@@ -21,6 +23,7 @@ import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellNumbers;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellCastingRules;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 月尘魔法书施法客户端检测器（jackcooper）。仅在佩戴魔法书时生效。
@@ -59,7 +62,7 @@ public final class SpellcastClient {
 	}
 
 	public static void register() {
-		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
+		ChannelPackets.registerClientReceiver(
 				net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns.SYNC, (client, handler, buf, sender) -> {
 			var snapshot = buf.readNbt();
 			client.execute(() -> net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns.applyClientSnapshot(snapshot));
@@ -138,7 +141,7 @@ public final class SpellcastClient {
 	private static boolean handleTriplePressDowngrade(ClientPlayerEntity player, ItemStack book, int slot, int level, int cost,
 			Spell spell, ItemStack scroll, int payable) {
 		// 书蓝/经验的正常同步不打断连按；换槽、换卷轴、换法阵或手选等级则重新计数。
-		var source = book.getNbt() == null ? new net.minecraft.nbt.NbtCompound() : book.getNbt().copy();
+		var source = ItemNbt.getOrNew(book);
 		source.remove(SpellbookData.NBT_MANA);
 		source.remove(SpellbookData.NBT_EXP);
 		source.remove("Exp");
@@ -296,7 +299,7 @@ public final class SpellcastClient {
 	}
 
 	private static void startGesture(ClientPlayerEntity player, ItemStack book, int slot, int key) {
-		if (player.hasStatusEffect(net.jackcooper.shapeShifterCurseAddon.SscAddon.PURIFIED)) {
+		if (player.hasStatusEffect(SscAddon.entry(net.jackcooper.shapeShifterCurseAddon.SscAddon.PURIFIED))) {
 			downgradePresses.reset();
 			player.sendMessage(net.minecraft.text.Text.translatable("message.ssc_addon.spell.purified_blocked"), true);
 			return;
@@ -489,20 +492,20 @@ public final class SpellcastClient {
 		PacketByteBuf buf = PacketByteBufs.create();
 		buf.writeVarInt(slot);
 		buf.writeVarInt(gestureToken);
-		ClientPlayNetworking.send(SscAddonNetworking.PACKET_SPELL_CAST, buf);
+		ChannelPackets.sendToServer(SscAddonNetworking.PACKET_SPELL_CAST, buf);
 	}
 
 	private static void sendSelect(int slot) {
 		PacketByteBuf buf = PacketByteBufs.create();
 		buf.writeVarInt(slot);
-		ClientPlayNetworking.send(SscAddonNetworking.PACKET_SPELL_SELECT, buf);
+		ChannelPackets.sendToServer(SscAddonNetworking.PACKET_SPELL_SELECT, buf);
 	}
 
 	private static void sendSetCastLevel(int slot, int castLevel) {
 		PacketByteBuf buf = PacketByteBufs.create();
 		buf.writeVarInt(slot);
 		buf.writeVarInt(castLevel);
-		ClientPlayNetworking.send(SscAddonNetworking.PACKET_SPELL_SET_CAST_LEVEL, buf);
+		ChannelPackets.sendToServer(SscAddonNetworking.PACKET_SPELL_SET_CAST_LEVEL, buf);
 	}
 
 	/** 三连击触发的临时降档施放（服务端自动选付得起的最高档 + CD ×1.2 惩罚）。 */
@@ -510,19 +513,19 @@ public final class SpellcastClient {
 		PacketByteBuf buf = PacketByteBufs.create();
 		buf.writeVarInt(slot);
 		buf.writeVarInt(gestureToken);
-		ClientPlayNetworking.send(SscAddonNetworking.PACKET_SPELL_CAST_DOWNGRADED, buf);
+		ChannelPackets.sendToServer(SscAddonNetworking.PACKET_SPELL_CAST_DOWNGRADED, buf);
 	}
 
 	private static void sendRelease(int token) {
 		PacketByteBuf buf = PacketByteBufs.create();
 		buf.writeVarInt(token);
-		ClientPlayNetworking.send(net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager.RELEASE, buf);
+		ChannelPackets.sendToServer(net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager.RELEASE, buf);
 	}
 
 	private static void sendCancelHold(int token, boolean held) {
 		PacketByteBuf buf = PacketByteBufs.create();
 		buf.writeVarInt(token);
 		buf.writeBoolean(held);
-		ClientPlayNetworking.send(net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager.CANCEL_HOLD, buf);
+		ChannelPackets.sendToServer(net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager.CANCEL_HOLD, buf);
 	}
 }

@@ -72,7 +72,7 @@ public final class BoughAttachments implements SimpleSynchronousResourceReloadLi
             poses = loaded;
         } catch (Exception e) {
             LoggerFactory.getLogger("ssc_addon").warn("Could not load {} from {}; keeping the previous attachment settings",
-                    FILE, resource.get().getResourcePackName(), e);
+                    FILE, resource.get().getPackId(), e);
         }
     }
 

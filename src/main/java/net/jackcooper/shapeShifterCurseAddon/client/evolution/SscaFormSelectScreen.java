@@ -15,6 +15,7 @@ import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * SSCA 进化路线 - 开局形态选择界面（类似书籍的可翻页界面）。
@@ -152,7 +153,7 @@ public class SscaFormSelectScreen extends EvolutionFormSelectionScreen {
         StartForm form = forms.get(page);
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeString(form.formId.toString());
-        ClientPlayNetworking.send(SscAddonNetworking.PACKET_SSCA_START_ROUTE, buf);
+        ChannelPackets.sendToServer(SscAddonNetworking.PACKET_SSCA_START_ROUTE, buf);
         // 关闭所有界面，让玩家看到进化动画
         MinecraftClient.getInstance().setScreen(null);
     }

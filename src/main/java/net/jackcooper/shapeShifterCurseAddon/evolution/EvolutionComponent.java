@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.evolution;
 
 import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
@@ -294,7 +295,7 @@ public class EvolutionComponent implements AutoSyncedComponent {
     // ---------------- 持久化 / 同步 ----------------
 
     @Override
-    public void readFromNbt(NbtCompound nbt) {
+    public void readFromNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
         this.route = nbt.getString("route");
         this.routeStartForm = net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration
                 .canonical(nbt.getString("routeStartForm"));
@@ -319,13 +320,13 @@ public class EvolutionComponent implements AutoSyncedComponent {
         this.jobChangeForm = net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration.canonical(nbt.getString("jobChangeForm"));
         this.jobChangeLevel = Math.max(0, Math.min(EVO_LEVEL_CAP, nbt.getInt("jobChangeLevel")));
         this.jobChangePayment = nbt.contains("jobChangePayment", NbtElement.COMPOUND_TYPE)
-                ? ItemStack.fromNbt(nbt.getCompound("jobChangePayment")) : ItemStack.EMPTY;
+                ? ItemStack.fromNbtOrEmpty(net.jackcooper.shapeShifterCurseAddon.util.RegistryAccess.get(), nbt.getCompound("jobChangePayment")) : ItemStack.EMPTY;
         this.jobChanging = false;
         this.jobChangeTicks = 0;
     }
 
     @Override
-    public void writeToNbt(NbtCompound nbt) {
+    public void writeToNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
         nbt.putString("route", getRoute());
         nbt.putString("routeStartForm", routeStartForm);
         nbt.putString("branch", getBranch());
@@ -352,7 +353,7 @@ public class EvolutionComponent implements AutoSyncedComponent {
             nbt.putString("jobChangeForm", this.jobChangeForm);
             nbt.putInt("jobChangeLevel", this.jobChangeLevel);
             if (!jobChangePayment.isEmpty()) {
-                nbt.put("jobChangePayment", jobChangePayment.writeNbt(new NbtCompound()));
+                nbt.put("jobChangePayment", ItemNbt.encode(jobChangePayment));
             } else {
                 nbt.remove("jobChangePayment");
             }

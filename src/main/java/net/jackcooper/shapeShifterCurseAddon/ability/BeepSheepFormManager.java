@@ -74,8 +74,8 @@ public final class BeepSheepFormManager {
 		// 若不清：效果继续 tick（锁 SWIMMING 姿态/持续回血），且羊期间 PlayDeadEndClient 用裸 GLFW
 		// 绕过按键屏蔽仍会发提前结束包 → 羊身上无美西螈 power → extra() 返回 0 → force(0) 清空装死 CD
 		//（即问题2「变回后 CD 被重置」的真因，日志 20:12:54 skill disabled 警告与此吻合）。
-		if (player.hasStatusEffect(SscAddon.PLAYING_DEAD)) {
-			player.removeStatusEffect(SscAddon.PLAYING_DEAD);
+		if (player.hasStatusEffect(SscAddon.entry(SscAddon.PLAYING_DEAD))) {
+			player.removeStatusEffect(SscAddon.entry(SscAddon.PLAYING_DEAD));
 			player.removeStatusEffect(net.minecraft.entity.effect.StatusEffects.BLINDNESS);
 			player.removeStatusEffect(net.minecraft.entity.effect.StatusEffects.SLOWNESS);
 			player.setPose(net.minecraft.entity.EntityPose.STANDING);
@@ -154,7 +154,7 @@ public final class BeepSheepFormManager {
 			ServerPlayerEntity player = server.getPlayerManager().getPlayer(it.next());
 			if (player == null || !isSheepForm(FormUtils.getPlayerForm(player))) {
 				it.remove();
-			} else if (!player.hasStatusEffect(SscAddon.SHEEP_FORM)) {
+			} else if (!player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM))) {
 				if (toRestore == null) toRestore = new ArrayList<>();
 				toRestore.add(player);
 			}
@@ -235,7 +235,7 @@ public final class BeepSheepFormManager {
 							net.onixary.shapeShifterCurseFabric.player_form.utils.PlayerFormComponent.COMPONENT
 									.get(player).setFallbackForm(original.getFormID());
 						}
-						if (!player.hasStatusEffect(SscAddon.SHEEP_FORM)) {
+						if (!player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM))) {
 							SheepFormRestoreHandler.onSheepEnd(player); // 无快照时内部兜底切人形
 						}
 					}

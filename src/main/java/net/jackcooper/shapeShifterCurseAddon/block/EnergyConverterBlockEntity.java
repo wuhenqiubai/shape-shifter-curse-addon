@@ -13,6 +13,7 @@ import net.minecraft.world.World;
 import net.jackcooper.shapeShifterCurseAddon.energy.EnergyNetwork;
 import net.jackcooper.shapeShifterCurseAddon.energy.EnergyNetworkConsumer;
 import net.jackcooper.shapeShifterCurseAddon.energy.EnergyNetworkMember;
+import net.minecraft.registry.RegistryWrapper;
 import team.reborn.energy.api.EnergyStorage;
 
 import java.util.ArrayList;
@@ -297,12 +298,12 @@ return Collections.emptyList();
 // ==================== NBT 持久化（无缓冲后无能量字段） ====================
 
 @Override
-protected void writeNbt(NbtCompound nbt) {
-super.writeNbt(nbt);
+protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
+super.writeNbt(nbt, registryLookup);
 }
 
 @Override
-public void readNbt(NbtCompound nbt) {
-super.readNbt(nbt);
+public void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
+super.readNbt(nbt, registryLookup);
 }
 }

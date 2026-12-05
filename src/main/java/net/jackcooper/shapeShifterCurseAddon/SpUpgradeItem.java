@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon;
 
-import net.minecraft.client.item.TooltipContext;
+import net.minecraft.item.Item.TooltipContext;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageType;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -16,6 +17,7 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.*;
 import net.minecraft.world.World;
+import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.cursed_moon.CursedMoon;
 import net.onixary.shapeShifterCurseFabric.data.StaticParams;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
@@ -84,7 +86,7 @@ public class SpUpgradeItem extends Item {
 	}
 
 	@Override
-	public int getMaxUseTime(ItemStack stack) {
+	public int getMaxUseTime(ItemStack stack, LivingEntity user) {
 		return 32;
 	}
 
@@ -149,14 +151,14 @@ public class SpUpgradeItem extends Item {
 					if (!TransformManager.startTransform(player, formBase, null)) return stack;
 					if (temporaryRed) {
 						for (String tag : new java.util.HashSet<>(player.getCommandTags())) {
-							if (tag.startsWith("ssc_addon_red_expire:")) player.removeScoreboardTag(tag);
+							if (tag.startsWith("ssc_addon_red_expire:")) player.removeCommandTag(tag);
 						}
 						player.addCommandTag("ssc_addon_red_expire:" + (world.getTime() + 12000));
 						player.sendMessage(Text.translatable("message.ssc_addon.red_transformation_special").formatted(Formatting.GREEN), false);
 					}
 
 					// 变身演出（黑屏淡入 IN + 淡出 OUT，共 160 tick）期间定身玩家，避免演出过程中走动
-					player.addStatusEffect(new StatusEffectInstance(SscAddon.STUN,
+					player.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.STUN),
 							StaticParams.TRANSFORM_FX_DURATION_IN + StaticParams.TRANSFORM_FX_DURATION_OUT, 0, false, false, false));
 					player.sendMessage(Text.translatable("message.ssc_addon.evolution.success").formatted(Formatting.GREEN, Formatting.ITALIC), false);
 					world.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 1.0F, 1.0F);
@@ -227,8 +229,8 @@ public class SpUpgradeItem extends Item {
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
-		super.appendTooltip(stack, world, tooltip, context);
+	public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType tooltipType) {
+		super.appendTooltip(stack, context, tooltip, tooltipType);
 		tooltip.add(Text.translatable("item.ssc_addon.sp_upgrade_thing.tooltip"));
 	}
 }

@@ -20,6 +20,7 @@ import net.onixary.shapeShifterCurseFabric.event.SSCEvent;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
 import net.onixary.shapeShifterCurseFabric.util.Accessory.AccessoryUtils;
 import net.onixary.shapeShifterCurseFabric.util.TrinketUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -298,8 +299,8 @@ public final class DualAccessoryEquipment {
         return effectId(first).equals(effectId(second));
     }
     private static String effectId(ItemStack stack) {
-        return stack.getItem() instanceof net.onixary.shapeShifterCurseFabric.items.trinkets.CustomTrinket && stack.hasNbt()
-                ? stack.getNbt().getString("custom_accessory_id") : "";
+        return stack.getItem() instanceof net.onixary.shapeShifterCurseFabric.items.trinkets.CustomTrinket && ItemNbt.has(stack)
+                ? ItemNbt.get(stack).getString("custom_accessory_id") : "";
     }
     public static List<Pair<AccessoryItem.SlotData,ItemStack>> all(PlayerEntity player) {
         View view=view(player);

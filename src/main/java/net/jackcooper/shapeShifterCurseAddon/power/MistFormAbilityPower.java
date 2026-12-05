@@ -122,7 +122,7 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 	}
 
 	private boolean isMist() {
-		return entity.hasStatusEffect(SscAddon.MIST_FORM);
+		return entity.hasStatusEffect(SscAddon.entry(SscAddon.MIST_FORM));
 	}
 
 	// ===== 幽雾化形碰撞箱缩放（Pehkui，替代原 SscAddonMistDimensionsMixin）=====
@@ -212,7 +212,7 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 					.filter(BatBlockAttachPower::isAttached).findFirst()
 					.ifPresent(p -> p.detach(player, false));
 		}
-		entity.addStatusEffect(new StatusEffectInstance(SscAddon.MIST_FORM, effectDuration, 0, false, false, true));
+		entity.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.MIST_FORM), effectDuration, 0, false, false, true));
 		// 原版隐身：FormRenderFeature 在 isInvisible() 时跳过形态模型渲染，从而实现“模型消失”
 		entity.addStatusEffect(new StatusEffectInstance(StatusEffects.INVISIBILITY, effectDuration, 0, false, false, false));
 		refreshMistScale(true);
@@ -245,8 +245,8 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 	/** 退出雾化状态：清除雾化与隐身效果，可选播放收束粒子与音效 */
 	private void exitMist(boolean withEffect) {
 		stopMistVisuals();
-		if (entity.hasStatusEffect(SscAddon.MIST_FORM)) {
-			entity.removeStatusEffect(SscAddon.MIST_FORM);
+		if (entity.hasStatusEffect(SscAddon.entry(SscAddon.MIST_FORM))) {
+			entity.removeStatusEffect(SscAddon.entry(SscAddon.MIST_FORM));
 		}
 		if (entity.hasStatusEffect(StatusEffects.INVISIBILITY)) {
 			entity.removeStatusEffect(StatusEffects.INVISIBILITY);
@@ -320,11 +320,11 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 		chargeVisualFirstAge = -1;
 		setBlood(getBlood() - BLOOD_BURST_COST);
 		// 蓄力标记：客户端据此将化雾飞行减速 50%
-		entity.addStatusEffect(new StatusEffectInstance(SscAddon.MIST_CHARGING, chargeDuration() + 5, 0, false, false, false));
+		entity.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.MIST_CHARGING), chargeDuration() + 5, 0, false, false, false));
 		// 防止蓄力期间雾化提前结束：剩余不足则延长 MIST_FORM/隐身至爆破完成
-		StatusEffectInstance mistInst = entity.getStatusEffect(SscAddon.MIST_FORM);
+		StatusEffectInstance mistInst = entity.getStatusEffect(SscAddon.entry(SscAddon.MIST_FORM));
 		if (mistInst == null || mistInst.getDuration() < chargeDuration() + 5) {
-			entity.addStatusEffect(new StatusEffectInstance(SscAddon.MIST_FORM, chargeDuration() + 5, 0, false, false, true));
+			entity.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.MIST_FORM), chargeDuration() + 5, 0, false, false, true));
 			entity.addStatusEffect(new StatusEffectInstance(StatusEffects.INVISIBILITY, chargeDuration() + 5, 0, false, false, false));
 		}
 		if (entity.getWorld() instanceof ServerWorld sw) {
@@ -400,7 +400,7 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 		if (entity == null || entity.getWorld().isClient) return;
 
 		// 被 sp悦灵净化：立即中断雾化（含蓄力）并进入冷却
-		if (entity.hasStatusEffect(SscAddon.PURIFIED)) {
+		if (entity.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) {
 			stopMistVisuals();
 			if (isMist()) {
 				exitMist(true);
@@ -408,8 +408,8 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 			}
 			refreshMistScale(false);
 			charging = false;
-			if (entity.hasStatusEffect(SscAddon.MIST_CHARGING)) {
-				entity.removeStatusEffect(SscAddon.MIST_CHARGING);
+			if (entity.hasStatusEffect(SscAddon.entry(SscAddon.MIST_CHARGING))) {
+				entity.removeStatusEffect(SscAddon.entry(SscAddon.MIST_CHARGING));
 			}
 			wasMist = false;
 			return;
@@ -427,8 +427,8 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 			spawnChargeConvergence(elapsed);
 			if (elapsed >= chargeDuration()) {
 				charging = false;
-				if (entity.hasStatusEffect(SscAddon.MIST_CHARGING)) {
-					entity.removeStatusEffect(SscAddon.MIST_CHARGING);
+				if (entity.hasStatusEffect(SscAddon.entry(SscAddon.MIST_CHARGING))) {
+					entity.removeStatusEffect(SscAddon.entry(SscAddon.MIST_CHARGING));
 				}
 				detonate();
 				exitMist(false);
@@ -496,7 +496,7 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 	public void interruptControl() {
 		if (entity == null || entity.getWorld().isClient || (!charging && !isMist() && !wasMist)) return;
 		charging = false;
-		entity.removeStatusEffect(SscAddon.MIST_CHARGING);
+		entity.removeStatusEffect(SscAddon.entry(SscAddon.MIST_CHARGING));
 		exitMist(false);
 		refreshMistScale(false);
 		applyCooldown();
@@ -514,7 +514,7 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
                 && !net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.isPlayerReady(syncPlayer)) return;
 		if (entity == null || entity.getWorld().isClient) return;
 		// 净化期间禁止施放
-		if (entity.hasStatusEffect(SscAddon.PURIFIED)) return;
+		if (entity.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) return;
 
 		long now = entity.getWorld().getTime();
 		if (isMist()) {
@@ -537,8 +537,8 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements net.jac
 		if (entity == null || entity.getWorld().isClient) return;
 		// 形态切换/能力移除时兜底：解除雾化、蓄力与飞行豁免，避免残留作弊飞行
 		charging = false;
-		if (entity.hasStatusEffect(SscAddon.MIST_CHARGING)) {
-			entity.removeStatusEffect(SscAddon.MIST_CHARGING);
+		if (entity.hasStatusEffect(SscAddon.entry(SscAddon.MIST_CHARGING))) {
+			entity.removeStatusEffect(SscAddon.entry(SscAddon.MIST_CHARGING));
 		}
 		if (isMist()) {
 			exitMist(false);

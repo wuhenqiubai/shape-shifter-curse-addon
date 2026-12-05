@@ -29,7 +29,7 @@ public final class PocketSpaceStorage {
 	}
 
 	public static Registry registry(MinecraftServer server) {
-		return states(server).getOrCreate(Registry::read, Registry::new, REGISTRY_KEY);
+		return states(server).getOrCreate(new PersistentState.Type<>(Registry::new, Registry::read, net.minecraft.datafixer.DataFixTypes.LEVEL), REGISTRY_KEY);
 	}
 
 	/** 卷轴 UUID → 房间（未绑定或已消除返回 null）。 */
@@ -47,7 +47,7 @@ public final class PocketSpaceStorage {
 	 * 卷轴 NBT 只写一个 UUID。返回 null 表示无法分配。
 	 */
 	public static UUID bind(MinecraftServer server, ItemStack scroll) {
-		NbtCompound nbt = scroll.getOrCreateNbt();
+		NbtCompound nbt = net.jackcooper.shapeShifterCurseAddon.util.ItemNbt.getOrNew(scroll);
 		Registry registry = registry(server);
 		if (nbt.containsUuid(SCROLL_ID)) {
 			UUID existing = nbt.getUuid(SCROLL_ID);
@@ -108,7 +108,7 @@ public final class PocketSpaceStorage {
 	}
 
 	public static Visit visit(ServerPlayerEntity player) {
-		return states(player.getServer()).getOrCreate(Visit::read, Visit::new,
+		return states(player.getServer()).getOrCreate(new PersistentState.Type<>(Visit::new, Visit::read, net.minecraft.datafixer.DataFixTypes.LEVEL),
 				"ssc_addon_pocket_visit_" + player.getUuid());
 	}
 
@@ -128,14 +128,14 @@ public final class PocketSpaceStorage {
 
 		private void writeAtomic(java.nio.file.Path path) throws java.io.IOException {
 			NbtCompound root = new NbtCompound();
-			root.put("data", writeNbt(new NbtCompound()));
+			root.put("data", writeNbt(new NbtCompound(), net.jackcooper.shapeShifterCurseAddon.util.RegistryAccess.get()));
 			root.putInt("DataVersion", net.minecraft.SharedConstants.getGameVersion().getSaveVersion().getId());
 			net.jackcooper.shapeShifterCurseAddon.util.AtomicNbtFile.write(path, root);
 			setDirty(false);
 		}
 
 		@Override
-		public void save(java.io.File file) {
+		public void save(java.io.File file, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
 			if (!isDirty()) return;
 			try {
 				writeAtomic(file.toPath());
@@ -144,7 +144,7 @@ public final class PocketSpaceStorage {
 			}
 		}
 
-		static Registry read(NbtCompound nbt) {
+		static Registry read(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup lookup) {
 			Registry registry = new Registry();
 			net.minecraft.nbt.NbtList list = nbt.getList("Rooms", net.minecraft.nbt.NbtElement.COMPOUND_TYPE);
 			for (int i = 0; i < list.size(); i++) {
@@ -173,7 +173,7 @@ public final class PocketSpaceStorage {
 		}
 
 		@Override
-		public NbtCompound writeNbt(NbtCompound nbt) {
+		public NbtCompound writeNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
 			net.minecraft.nbt.NbtList list = new net.minecraft.nbt.NbtList();
 			for (Room room : bySlot.values()) {
 				NbtCompound tag = new NbtCompound();
@@ -250,7 +250,7 @@ public final class PocketSpaceStorage {
 			markDirty();
 		}
 
-		static Visit read(NbtCompound nbt) {
+		static Visit read(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup lookup) {
 			Visit visit = new Visit();
 			Identifier dimensionId = Identifier.tryParse(nbt.getString("Dimension"));
 			if (!nbt.containsUuid("Room") || dimensionId == null) return visit;
@@ -270,7 +270,7 @@ public final class PocketSpaceStorage {
 		}
 
 		@Override
-		public NbtCompound writeNbt(NbtCompound nbt) {
+		public NbtCompound writeNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
 			if (!active()) return nbt;
 			nbt.putUuid("Room", roomId);
 			nbt.putString("Dimension", dimension.getValue().toString());

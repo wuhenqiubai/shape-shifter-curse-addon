@@ -20,6 +20,7 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Same particle recipes as the original server loops, advanced once per world tick. */
 @Environment(EnvType.CLIENT)
@@ -33,7 +34,7 @@ public final class SustainedVisualClient {
     private SustainedVisualClient() {}
 
     public static void init() {
-        ClientPlayNetworking.registerGlobalReceiver(SustainedVisuals.STATE, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(SustainedVisuals.STATE, (client, handler, buf, sender) -> {
             var dimension = buf.readIdentifier();
             long serverTime = buf.readLong();
             int count = buf.readVarInt();

@@ -51,7 +51,7 @@ public class WaterSpearEntity extends TridentEntity {
 		super.readCustomDataFromNbt(nbt);
 		if (nbt.contains("WaterSpear", 10)) {
 			net.minecraft.registry.RegistryWrapper.WrapperLookup registries = this.getWorld() != null ? this.getWorld().getRegistryManager() : net.minecraft.registry.DynamicRegistryManager.EMPTY;
-			ItemStack.fromNbt(registries, nbt.getCompound("WaterSpear")).ifPresent(s -> this.waterSpearStack = s);
+			ItemStack.fromNbtOrEmpty(registries, nbt.getCompound("WaterSpear")).ifPresent(s -> this.waterSpearStack = s);
 		}
 	}
 

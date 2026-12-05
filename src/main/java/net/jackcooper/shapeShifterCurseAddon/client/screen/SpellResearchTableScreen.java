@@ -19,10 +19,11 @@ import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.item.TooltipContext;
+import net.minecraft.item.Item.TooltipContext;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.text.OrderedText;
@@ -34,6 +35,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public class SpellResearchTableScreen extends HandledScreen<SpellResearchTableScreenHandler> {
 
@@ -227,7 +229,7 @@ public class SpellResearchTableScreen extends HandledScreen<SpellResearchTableSc
 		refreshEntries();Entry entry=selectedEntry();
 		if(entry==null||this.tab!=ResearchTableTabs.SCRIBE&&this.tab!=ResearchTableTabs.LEARN)return;
 		PacketByteBuf buffer=PacketByteBufs.create();buffer.writeString(entry.id);buffer.writeString(entry.variant==null?"":entry.variant);buffer.writeVarInt(entry.level);
-		ClientPlayNetworking.send(this.tab==ResearchTableTabs.LEARN?SscAddonNetworking.PACKET_FORMATION_LEARN:SscAddonNetworking.PACKET_FORMATION_SCRIBE,buffer);
+		ChannelPackets.sendToServer(this.tab==ResearchTableTabs.LEARN?SscAddonNetworking.PACKET_FORMATION_LEARN:SscAddonNetworking.PACKET_FORMATION_SCRIBE,buffer);
 	}
 
     private void projectSelected(){
@@ -278,7 +280,6 @@ public class SpellResearchTableScreen extends HandledScreen<SpellResearchTableSc
 	@Override
 	protected void handledScreenTick() {
 		super.handledScreenTick();
-		this.searchField.tick();
 		refreshEntries();
 		refreshWidgets();
 	}
@@ -340,14 +341,14 @@ public class SpellResearchTableScreen extends HandledScreen<SpellResearchTableSc
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
+	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double amount) {
 		if (mouseX >= this.x + PANEL_X && mouseX < this.x + PANEL_X + PANEL_W
 				&& mouseY >= this.y + PANEL_Y && mouseY < this.y + PANEL_Y + PANEL_H) {
 			this.scroll = Math.max(0, Math.min(maxScroll(), this.scroll - (int) Math.signum(amount)));
 			syncThumbFromScroll();
 			return true;
 		}
-		return super.mouseScrolled(mouseX, mouseY, amount);
+		return super.mouseScrolled(mouseX, mouseY, horizontalAmount, amount);
 	}
 
 	private int maxScroll() {
@@ -525,7 +526,7 @@ public class SpellResearchTableScreen extends HandledScreen<SpellResearchTableSc
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		this.renderBackground(context);
+		this.renderBackground(context, mouseX, mouseY, delta);
 		super.render(context, mouseX, mouseY, delta);
 		this.drawMouseoverTooltip(context, mouseX, mouseY);
 		if (this.tab == ResearchTableTabs.ANALYSIS) {
@@ -547,8 +548,8 @@ public class SpellResearchTableScreen extends HandledScreen<SpellResearchTableSc
 		boolean overDetails = mouseX >= this.x + DETAIL_X && mouseX < this.x + DETAIL_X + DETAIL_W
 				&& mouseY >= this.y + 23 && mouseY < this.y + 34;
 		if (entry != null && (hover >= 0 || overDetails) && this.client != null && this.client.player != null) {
-			TooltipContext tooltipContext = this.client.options.advancedItemTooltips ? TooltipContext.ADVANCED : TooltipContext.BASIC;
-			List<Text> tooltip = new ArrayList<>(entry.stack(this.referenceLevel).getTooltip(this.client.player, tooltipContext));
+			TooltipContext tooltipContext = TooltipContext.create(this.client.world);
+			List<Text> tooltip = new ArrayList<>(entry.stack(this.referenceLevel).getTooltip(tooltipContext, this.client.player, this.client.options.advancedItemTooltips ? TooltipType.ADVANCED : TooltipType.BASIC));
 			if (this.tab == ResearchTableTabs.SCRIBE) {
 				tooltip.add(label("scribe_cost", elementName(entry.element()), entry.level));
 			} else if (this.tab == ResearchTableTabs.LEARN) {

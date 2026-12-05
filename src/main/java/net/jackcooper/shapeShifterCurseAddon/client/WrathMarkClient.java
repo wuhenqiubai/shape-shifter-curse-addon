@@ -11,6 +11,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class WrathMarkClient {
     private static ClientPlayerEntity recipient;
@@ -19,7 +20,7 @@ public final class WrathMarkClient {
 
     public static void init() {
         ClientPlayConnectionEvents.DISCONNECT.register((handler,client)->clear());
-        ClientPlayNetworking.registerGlobalReceiver(WrathMark.OUTLINES,(client,handler,buf,sender)->{
+        ChannelPackets.registerClientReceiver(WrathMark.OUTLINES,(client,handler,buf,sender)->{
             var dimension=buf.readIdentifier();
             var victim=buf.readUuid();
             int ticks=buf.readVarInt();
@@ -55,7 +56,7 @@ public final class WrathMarkClient {
     public static float addonBlindnessStrength(Entity viewer) {
         float wrath = blindnessStrength(viewer);
         if (!(viewer instanceof LivingEntity living)) return wrath;
-        var sand = living.getStatusEffect(SscAddon.SAND_BLIND);
+        var sand = living.getStatusEffect(SscAddon.entry(SscAddon.SAND_BLIND));
         if (sand == null) return wrath;
         return sand.isInfinite() ? 1f : Math.max(wrath, Math.min(1f, sand.getDuration() / 20f));
     }

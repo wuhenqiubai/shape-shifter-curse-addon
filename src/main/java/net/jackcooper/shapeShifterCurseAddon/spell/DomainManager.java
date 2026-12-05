@@ -24,6 +24,7 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class DomainManager {
 	public static final Identifier STATE = Identifier.of("ssc_addon", "domain_state");
@@ -217,7 +218,7 @@ public final class DomainManager {
 		long seed = field.world.getRandom().nextLong();
 		for (ServerPlayerEntity listener : field.world.getPlayers()) {
 			if (listener.getPos().squaredDistanceTo(position) >= DomainRules.SOUND_RANGE * DomainRules.SOUND_RANGE
-					|| !ServerPlayNetworking.canSend(listener, SOUND)) continue;
+					|| !ChannelPackets.canSend(listener, SOUND)) continue;
 			var buf = PacketByteBufs.create();
 			buf.writeIdentifier(field.world.getRegistryKey().getValue());
 			buf.writeUuid(field.owner.getUuid());
@@ -232,7 +233,7 @@ public final class DomainManager {
 			// （与服务端结算几何同源；旧端无剩余字节时客户端回退本地 balance 镜像）。
 			buf.writeDouble(field.innerRadius);
 			buf.writeDouble(field.outerRadius);
-			ServerPlayNetworking.send(listener, SOUND, buf);
+			ChannelPackets.send(listener, SOUND, buf);
 		}
 	}
 	private static void tick(MinecraftServer server) {
@@ -288,7 +289,7 @@ public final class DomainManager {
 	private static void sync(MinecraftServer server) {
 		if (server == null) return;
 		for (ServerPlayerEntity viewer : server.getPlayerManager().getPlayerList()) {
-			if (!ServerPlayNetworking.canSend(viewer, STATE)) continue;
+			if (!ChannelPackets.canSend(viewer, STATE)) continue;
 			var visible = ownersIn(viewer.getWorld()).stream().map(FIELDS::get)
 					.filter(field -> viewer.getPos().squaredDistanceTo(field.center) < 256 * 256).toList();
             if (!AUDIENCE.shouldSend(viewer.getUuid(), viewer.networkHandler, !visible.isEmpty())) continue;
@@ -309,7 +310,7 @@ public final class DomainManager {
 				buf.writeDouble(field.innerRadius);
 				buf.writeDouble(field.outerRadius);
 			}
-			ServerPlayNetworking.send(viewer, STATE, buf);
+			ChannelPackets.send(viewer, STATE, buf);
             AUDIENCE.sent(viewer.getUuid(), viewer.networkHandler, !visible.isEmpty());
 		}
 	}

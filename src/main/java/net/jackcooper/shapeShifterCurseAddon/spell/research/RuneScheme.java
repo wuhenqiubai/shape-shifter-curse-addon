@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.research;
 
 import net.jackcooper.shapeShifterCurseAddon.spell.*;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
@@ -17,8 +18,8 @@ public final class RuneScheme {
                 scheme.getIntArray("Slots"), scheme.getInt("Version"));
     }
     public static boolean isModified(ItemStack stack) {
-        return stack != null && stack.getNbt() != null && stack.getNbt().contains(KEY, NbtElement.COMPOUND_TYPE)
-                && hasEnhancements(stack.getNbt().getCompound(KEY));
+        return stack != null && ItemNbt.get(stack) != null && ItemNbt.get(stack).contains(KEY, NbtElement.COMPOUND_TYPE)
+                && hasEnhancements(ItemNbt.get(stack).getCompound(KEY));
     }
     public static NbtCompound create(WorldRuneState world, int level, int[] slots, RuneBuildEvaluator.Result result) {
         if (!result.valid()) throw new IllegalArgumentException("Invalid rune scheme");
@@ -40,8 +41,8 @@ public final class RuneScheme {
         return expected.equals(saved) ? saved : null;
     }
     public static boolean validScroll(ServerPlayerEntity player, ItemStack scroll, Spell spell) {
-        if (scroll.getNbt() == null || !scroll.getNbt().contains(KEY)) return true;
-        NbtCompound saved = authoritative(WorldRuneState.get(player.getServer()), scroll.getNbt().getCompound(KEY));
+        if (ItemNbt.get(scroll) == null || !ItemNbt.get(scroll).contains(KEY)) return true;
+        NbtCompound saved = authoritative(WorldRuneState.get(player.getServer()), ItemNbt.get(scroll).getCompound(KEY));
         boolean valid = saved != null && saved.getString("Spell").equals(spell.getId().getPath())
                 && saved.getInt("Level") >= 1 && ScrollData.researchScrollLevel(saved) <= ScrollData.getLevel(scroll);
         if (valid) normalizeUnmodified(scroll, saved);
@@ -49,25 +50,25 @@ public final class RuneScheme {
         return valid;
     }
     public static NbtCompound authoritativeScroll(WorldRuneState world, ItemStack scroll) {
-        if (scroll.getNbt() == null || !scroll.getNbt().contains(KEY)) return null;
-        NbtCompound saved = authoritative(world, scroll.getNbt().getCompound(KEY));
+        if (ItemNbt.get(scroll) == null || !ItemNbt.get(scroll).contains(KEY)) return null;
+        NbtCompound saved = authoritative(world, ItemNbt.get(scroll).getCompound(KEY));
         Spell spell = ScrollData.getSpell(scroll);
         return saved != null && spell != null && saved.getString("Spell").equals(spell.getId().getPath())
                 && saved.getInt("Level") >= 1 && ScrollData.researchScrollLevel(saved) <= ScrollData.getLevel(scroll) ? saved : null;
     }
     /** Strip only an authorized legacy foundation-only profile, preserving every ordinary scroll field. */
     public static boolean normalizeUnmodified(WorldRuneState world, ItemStack scroll) {
-        if (scroll.getNbt() == null || !scroll.getNbt().contains(KEY) || isModified(scroll)) return false;
+        if (ItemNbt.get(scroll) == null || !ItemNbt.get(scroll).contains(KEY) || isModified(scroll)) return false;
         return normalizeUnmodified(scroll, authoritativeScroll(world, scroll));
     }
     private static boolean normalizeUnmodified(ItemStack scroll, NbtCompound saved) {
         if (saved == null || hasEnhancements(saved)) return false;
-        scroll.getNbt().remove(KEY);
+        ItemNbt.edit(scroll, nbt -> nbt.remove(KEY));
         return true;
     }
     public static RuneModifiers modifiers(PlayerEntity player, ItemStack scroll, int selectedLevel) {
-        if (scroll == null || scroll.getNbt() == null || !scroll.getNbt().contains(KEY)) return RuneModifiers.NONE;
-        NbtCompound n = scroll.getNbt().getCompound(KEY);
+        if (scroll == null || ItemNbt.get(scroll) == null || !ItemNbt.get(scroll).contains(KEY)) return RuneModifiers.NONE;
+        NbtCompound n = ItemNbt.get(scroll).getCompound(KEY);
         if (player instanceof ServerPlayerEntity serverPlayer) {
             n = authoritative(WorldRuneState.get(serverPlayer.getServer()), n);
             if (n == null) return RuneModifiers.NONE;
@@ -83,15 +84,15 @@ public final class RuneScheme {
     public static int imprint(net.minecraft.inventory.Inventory table, WorldRuneState world, int schemeSlot, int scrollSlot) {
         ItemStack scheme = table.getStack(schemeSlot), scroll = table.getStack(scrollSlot);
         if (!scheme.isOf(net.jackcooper.shapeShifterCurseAddon.SscAddon.SPELL_FORMATION)
-                || scheme.getNbt() == null || !(scroll.getItem() instanceof net.jackcooper.shapeShifterCurseAddon.item.MagicScrollItem)
+                || ItemNbt.get(scheme) == null || !(scroll.getItem() instanceof net.jackcooper.shapeShifterCurseAddon.item.MagicScrollItem)
                 || ArcaneAnalysis.isUnanalyzed(scroll)) return 1;
-        NbtCompound mirror = scheme.getNbt().getCompound(KEY), saved = authoritative(world, mirror);
+        NbtCompound mirror = ItemNbt.get(scheme).getCompound(KEY), saved = authoritative(world, mirror);
         Spell spell = ScrollData.getSpell(scroll);
         if (saved == null || spell == null) return 2;
         if (!spell.getId().getPath().equals(saved.getString("Spell")) || ScrollData.getLevel(scroll) != ScrollData.researchScrollLevel(saved)) return 3;
         // All checks precede both mutations. Keep uses, selected level, cooldown and spatial bindings intact.
-        if (hasEnhancements(saved)) scroll.getOrCreateNbt().put(KEY, mirror.copy());
-        else scroll.getOrCreateNbt().remove(KEY);
+        if (hasEnhancements(saved)) ItemNbt.edit(scroll, nbt -> nbt.put(KEY, mirror.copy()));
+        else ItemNbt.edit(scroll, nbt -> nbt.remove(KEY));
         scheme.decrement(1); table.markDirty(); return 0;
     }
 }

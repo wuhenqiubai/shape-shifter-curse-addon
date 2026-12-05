@@ -51,7 +51,7 @@ final class AnomalyReactionFeedback {
             Map.entry("fire+space", new SoundCue(SoundEvents.BLOCK_RESPAWN_ANCHOR_CHARGE, .7f, .9f)), // 炎域
             Map.entry("ice+lunar", new SoundCue(SoundEvents.BLOCK_AMETHYST_CLUSTER_BREAK, .8f, 1.25f)), // 寒月
             Map.entry("curse+ice", new SoundCue(SoundEvents.ENTITY_ILLUSIONER_PREPARE_BLINDNESS, .6f, 1.2f)), // 寒咒
-            Map.entry("ice+summon", new SoundCue(SoundEvents.ITEM_TRIDENT_THROW, .75f, 1.25f)), // 霜猎
+            Map.entry("ice+summon", new SoundCue(SoundEvents.ITEM_TRIDENT_THROW.value(), .75f, 1.25f)), // 霜猎
             Map.entry("ice+void", new SoundCue(SoundEvents.BLOCK_AMETHYST_BLOCK_BREAK, .85f, .75f)), // 碎霜
             Map.entry("ice+space", new SoundCue(SoundEvents.BLOCK_CHAIN_PLACE, .85f, .8f)), // 冰锁
             Map.entry("curse+lunar", new SoundCue(SoundEvents.BLOCK_BEACON_DEACTIVATE, .65f, .85f)), // 黯月
@@ -61,7 +61,7 @@ final class AnomalyReactionFeedback {
             Map.entry("curse+summon", new SoundCue(SoundEvents.ENTITY_EVOKER_PREPARE_ATTACK, .6f, 1.2f)), // 厄灵
             Map.entry("curse+void", new SoundCue(SoundEvents.ENTITY_WITHER_HURT, .5f, 1.25f)), // 凋零
             Map.entry("curse+space", new SoundCue(SoundEvents.BLOCK_END_PORTAL_FRAME_FILL, .85f, .75f)), // 禁界
-            Map.entry("summon+void", new SoundCue(SoundEvents.PARTICLE_SOUL_ESCAPE, .9f, .75f)), // 噬灵
+            Map.entry("summon+void", new SoundCue(SoundEvents.PARTICLE_SOUL_ESCAPE.value(), .9f, .75f)), // 噬灵
             Map.entry("space+summon", new SoundCue(SoundEvents.BLOCK_ENCHANTMENT_TABLE_USE, .75f, 1.15f)), // 灵网
             Map.entry("space+void", new SoundCue(SoundEvents.ENTITY_ILLUSIONER_MIRROR_MOVE, .85f, .75f))); // 裂隙
 

@@ -131,7 +131,7 @@ return spellAtlas.size();
 // ---- 持久化 / 同步 ----
 
 @Override
-public void readFromNbt(NbtCompound nbt) {
+public void readFromNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
 recorded.clear();
 NbtList list = nbt.getList("recorded", NbtElement.STRING_TYPE);
 for (int i = 0; i < list.size(); i++) {
@@ -180,7 +180,7 @@ ensureResearchMigration();
 }
 
 @Override
-public void writeToNbt(NbtCompound nbt) {
+public void writeToNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
 NbtList list = new NbtList();
 for (String entry : recorded) {
 list.add(NbtString.of(entry));

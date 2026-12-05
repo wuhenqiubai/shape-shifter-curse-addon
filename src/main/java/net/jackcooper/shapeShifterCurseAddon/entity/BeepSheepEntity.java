@@ -107,9 +107,9 @@ public class BeepSheepEntity extends ThrownItemEntity {
 		// 施加变羊：amplifier = 等级-1（L1=0 … L5=4，供 lang/扩展显示）
 		boolean hadHarmfulEffect = net.jackcooper.shapeShifterCurseAddon.spell.FormCastingStyle.hasHarmfulEffect(livingTarget);
 		boolean applied = livingTarget.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-				SscAddon.SHEEP_FORM, sheepDuration, spellLevel - 1, false, true, true), this.getOwner());
+				SscAddon.entry(SscAddon.SHEEP_FORM), sheepDuration, spellLevel - 1, false, true, true), this.getOwner());
         if (net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.acceptedStatus(
-                livingTarget,SscAddon.SHEEP_FORM,sheepDuration,spellLevel-1,applied))
+                livingTarget,SscAddon.entry(SscAddon.SHEEP_FORM),sheepDuration,spellLevel-1,applied))
             net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.hit(this,livingTarget);
 		if (applied) {
 			// 登记「受惊逃离源」（2026-09-29 用户定稿：变羊 NPC 的羊 AI 默认受惊远离施法者）

@@ -14,6 +14,7 @@ import net.minecraft.network.PacketByteBuf;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Change-driven transport for a future bar; countdowns are interpolated by the client. */
 public final class AnomalyNetwork {
@@ -60,7 +61,7 @@ public final class AnomalyNetwork {
     private static void broadcast(LivingEntity target, AnomalySnapshot supplied) {
         var viewers = PlayerLookup.tracking(target);
         ServerPlayerEntity self = target instanceof ServerPlayerEntity player ? player : null;
-        if (viewers.isEmpty() && (self == null || !ServerPlayNetworking.canSend(self, STATE))) return;
+        if (viewers.isEmpty() && (self == null || !ChannelPackets.canSend(self, STATE))) return;
         AnomalySnapshot snapshot = supplied == null ? AnomalyManager.snapshot(target) : supplied;
         // The common owner-only/single-observer case needs no intermediate copy.
         if (viewers.isEmpty()) { send(target, self, snapshot); return; }
@@ -79,24 +80,24 @@ public final class AnomalyNetwork {
     }
 
     private static void sendEncoded(ServerPlayerEntity player, PacketByteBuf encoded) {
-        if (!ServerPlayNetworking.canSend(player, STATE)) return;
-        ServerPlayNetworking.send(player, STATE, PacketByteBufs.copy(encoded));
+        if (!ChannelPackets.canSend(player, STATE)) return;
+        ChannelPackets.send(player, STATE, PacketByteBufs.copy(encoded));
         AnomalyManager.recordPacket();
     }
 
     private static void send(LivingEntity target, ServerPlayerEntity player, AnomalySnapshot snapshot) {
-        if (!ServerPlayNetworking.canSend(player, STATE)) return;
+        if (!ChannelPackets.canSend(player, STATE)) return;
         var buffer = PacketByteBufs.create();
         write(buffer, new Message(target.getWorld().getRegistryKey().getValue(), target.getId(), target.getUuid(), snapshot));
-        ServerPlayNetworking.send(player, STATE, buffer);
+        ChannelPackets.send(player, STATE, buffer);
         AnomalyManager.recordPacket();
     }
 
     private static void configuration(ServerPlayerEntity player) {
-        if (!ServerPlayNetworking.canSend(player, CONFIG)) return;
+        if (!ChannelPackets.canSend(player, CONFIG)) return;
         var buffer = PacketByteBufs.create();
         buffer.writeString(AnomalyRules.snapshotJson(), MAX_CONFIG_CHARS);
-        ServerPlayNetworking.send(player, CONFIG, buffer);
+        ChannelPackets.send(player, CONFIG, buffer);
         AnomalyManager.recordPacket();
     }
 

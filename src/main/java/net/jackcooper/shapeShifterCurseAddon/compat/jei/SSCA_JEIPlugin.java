@@ -76,40 +76,15 @@ public class SSCA_JEIPlugin implements IModPlugin {
 		registration.addGuiScreenHandler(
 				net.jackcooper.shapeShifterCurseAddon.client.screen.SlottedFormationScreen.class,
 				screen -> new mezz.jei.api.gui.handlers.IGuiProperties() {
-					@Override
-					public Class<? extends net.minecraft.client.gui.screen.Screen> getScreenClass() {
+					@Override public Class<? extends net.minecraft.client.gui.screen.Screen> screenClass() {
 						return net.jackcooper.shapeShifterCurseAddon.client.screen.SlottedFormationScreen.class;
 					}
-
-					@Override
-					public int getGuiLeft() {
-						return 0;
-					}
-
-					@Override
-					public int getGuiTop() {
-						return 0;
-					}
-
-					@Override
-					public int getGuiXSize() {
-						return screen.width;
-					}
-
-					@Override
-					public int getGuiYSize() {
-						return screen.height;
-					}
-
-					@Override
-					public int getScreenWidth() {
-						return screen.width;
-					}
-
-					@Override
-					public int getScreenHeight() {
-						return screen.height;
-					}
+					@Override public int guiLeft() { return 0; }
+					@Override public int guiTop() { return 0; }
+					@Override public int guiXSize() { return screen.width; }
+					@Override public int guiYSize() { return screen.height; }
+					@Override public int screenWidth() { return screen.width; }
+					@Override public int screenHeight() { return screen.height; }
 				});
 	}
 

@@ -104,11 +104,11 @@ public final class OrcafisRenderer extends GeoEntityRenderer<OrcafisEntity> {
     @Override
     public void renderRecursively(MatrixStack matrices, OrcafisEntity entity, GeoBone bone, RenderLayer layer,
                                   VertexConsumerProvider buffers, VertexConsumer buffer, boolean reRender, float partial,
-                                  int light, int overlay, float red, float green, float blue, float alpha) {
+                                  int light, int overlay, int color) {
         boolean blended = bone.getParent() == null && waterPose.apply(entity, bone, partial);
         try {
             super.renderRecursively(matrices, entity, bone, layer, buffers, buffer, reRender, partial,
-                    light, overlay, red, green, blue, alpha);
+                    light, overlay, color);
         } finally {
             if (blended) waterPose.restore();
         }
@@ -116,7 +116,7 @@ public final class OrcafisRenderer extends GeoEntityRenderer<OrcafisEntity> {
 
     @Override
     public void renderCubesOfBone(MatrixStack matrices, GeoBone bone, VertexConsumer buffer, int light,
-                                  int overlay, float red, float green, float blue, float alpha) {
+                                  int overlay, int color) {
         OrcafisEntity entity = getAnimatable();
         Motion motion = entity == null ? null : entity.motion();
         if ((motion == Motion.UNDERTOW || motion == Motion.WATER_JET || motion == Motion.ROCK_TOSS)
@@ -130,7 +130,7 @@ public final class OrcafisRenderer extends GeoEntityRenderer<OrcafisEntity> {
         }
         if (motion == Motion.PLOW && entity.motionTick(0) < 62
                 && !bone.getName().equals("dorsal_fin") && !bone.getName().equals("dorsal_fin2")) return;
-        super.renderCubesOfBone(matrices, bone, buffer, light, overlay, red, green, blue, alpha);
+        super.renderCubesOfBone(matrices, bone, buffer, light, overlay, color);
     }
 
     private static void flat(MatrixStack m, VertexConsumerProvider provider, Identifier image,
@@ -280,7 +280,7 @@ public final class OrcafisRenderer extends GeoEntityRenderer<OrcafisEntity> {
 
     static void vertex(VertexConsumer buf, MatrixStack m, float x, float y, float z, float u, float v, int light, int alpha) {
         var entry=m.peek();
-        buf.vertex(entry.getPositionMatrix(),x,y,z).color(255,255,255,alpha).texture(u,v)
-                .overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry.getNormalMatrix(),0,1,0).next();
+        buf.vertex(entry,x,y,z).color(255,255,255,alpha).texture(u,v)
+                .overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry,0,1,0);
     }
 }

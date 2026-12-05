@@ -33,7 +33,7 @@ public final class SscTransferPlan {
             for (int pass = 0; pass < 2 && !remaining.isEmpty(); pass++) {
                 for (int j = grid.size(); j < slots.size() && !remaining.isEmpty(); j++) {
                     ItemStack destination = slots.get(j);
-                    if (pass == 0 && (destination.isEmpty() || !ItemStack.canCombine(destination, remaining))) continue;
+                    if (pass == 0 && (destination.isEmpty() || !ItemStack.areItemsAndComponentsEqual(destination, remaining))) continue;
                     if (pass == 1 && !destination.isEmpty()) continue;
                     int capacity = destination.isEmpty() ? remaining.getMaxCount() : destination.getMaxCount() - destination.getCount();
                     int count = Math.min(capacity, remaining.getCount());

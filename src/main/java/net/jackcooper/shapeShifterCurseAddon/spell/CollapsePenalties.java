@@ -1,6 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
 import java.util.HashMap;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.minecraft.util.Identifier;
 import java.util.Map;
 import java.util.UUID;
 import net.jackcooper.shapeShifterCurseAddon.ability.NineLivesManager;
@@ -20,7 +22,7 @@ import net.jackcooper.shapeShifterCurseAddon.network.NeoNetwork;
 
 /** Server-owned penalties; no potion immunity, damage conversion or random lingering cast locks. */
 public final class CollapsePenalties {
-    private static final UUID SLOW = UUID.fromString("587f5108-6c90-464f-9226-937f876c195b");
+    private static final Identifier SLOW = Identifier.of("ssc_addon", "587f5108-6c90-464f-9226-937f876c195b");
     private static final double[] SLOWS = {0, .15, .30, .40, .60, .80};
     private static final RegistryKey<DamageType> DAMAGE = RegistryKey.of(RegistryKeys.DAMAGE_TYPE,
             Identifier.of("ssc_addon", "collapse"));
@@ -45,8 +47,8 @@ public final class CollapsePenalties {
         if (!(entity instanceof PlayerEntity)) return threshold;
         var speed=entity.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
         var modifier=speed==null?null:speed.getModifier(SLOW);
-        if (modifier==null||modifier.getOperation()!=EntityAttributeModifier.Operation.MULTIPLY_TOTAL) return threshold;
-        double remaining=1+modifier.getValue();
+        if (modifier==null||modifier.operation()!=EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL) return threshold;
+        double remaining=1+modifier.value();
         return remaining>0&&remaining<1?(float)(threshold*remaining*remaining):threshold;
     }
 
@@ -57,9 +59,9 @@ public final class CollapsePenalties {
             state = new State(player);
             PLAYERS.put(player.getUuid(), state);
             // Migrate old saved penalties without touching ordinary blindness or nausea potions.
-            player.removeStatusEffect(NeoMagic.DISORDER);
-            player.removeStatusEffect(NeoMagic.DISINTEGRATION);
-            player.removeStatusEffect(NeoMagic.BREAKDOWN);
+            player.removeStatusEffect(SscAddon.entry(NeoMagic.DISORDER));
+            player.removeStatusEffect(SscAddon.entry(NeoMagic.DISINTEGRATION));
+            player.removeStatusEffect(SscAddon.entry(NeoMagic.BREAKDOWN));
         }
         double collapse = NeoRuntime.data(player).burden;
         int next = player.isAlive() && !player.isSpectator() && collapse > 0
@@ -68,8 +70,8 @@ public final class CollapsePenalties {
         var speed = player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
         if (speed != null && (changed || next > 0 && speed.getModifier(SLOW) == null)) {
             speed.removeModifier(SLOW);
-            if (next > 0) speed.addTemporaryModifier(new EntityAttributeModifier(SLOW, "SSCA collapse slowdown",
-                    -slow(next), EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
+            if (next > 0) speed.addTemporaryModifier(new EntityAttributeModifier(SLOW,
+                    -slow(next), EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         }
         state.stage = next;
         if (next < 3 || player.isCreative()) state.damagingTicks = 0;

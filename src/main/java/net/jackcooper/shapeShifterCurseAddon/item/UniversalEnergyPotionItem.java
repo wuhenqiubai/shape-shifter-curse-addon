@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
 import net.jackcooper.shapeShifterCurseAddon.resource.BarKeys;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.jackcooper.shapeShifterCurseAddon.resource.ResourceBarDef;
 import net.jackcooper.shapeShifterCurseAddon.resource.ResourceBars;
 import net.minecraft.entity.LivingEntity;
@@ -9,7 +10,7 @@ import net.minecraft.entity.projectile.thrown.PotionEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.potion.PotionUtil;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.stat.Stats;
@@ -19,6 +20,7 @@ import net.minecraft.util.TypedActionResult;
 import net.minecraft.util.UseAction;
 import net.minecraft.world.World;
 import net.jackcooper.shapeShifterCurseAddon.effect.UniversalEnergyEffect;
+import net.jackcooper.shapeShifterCurseAddon.util.PotionStacks;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -147,7 +149,7 @@ public class UniversalEnergyPotionItem extends Item {
 	}
 
 	@Override
-	public int getMaxUseTime(ItemStack stack) {
+	public int getMaxUseTime(ItemStack stack, LivingEntity user) {
 		return type == Type.DRINK ? DRINK_TIME : 0;
 	}
 
@@ -178,10 +180,10 @@ public class UniversalEnergyPotionItem extends Item {
 
 	/** 生成携带通用能量效果的原版投掷药水（喷溅 / 滞留）。仅服务端调用。 */
 	private void spawnThrownPotion(World world, PlayerEntity user) {
-		ItemStack thrown = PotionUtil.setPotion(
+		ItemStack thrown = PotionStacks.setPotion(
 				new ItemStack(type == Type.LINGERING ? Items.LINGERING_POTION : Items.SPLASH_POTION),
 				net.jackcooper.shapeShifterCurseAddon.SscAddon.UNIVERSAL_ENERGY_POTION_TYPE);
-		thrown.getOrCreateNbt().putInt("CustomPotionColor", UniversalEnergyEffect.POTION_COLOR);
+		ItemNbt.edit(thrown, nbt -> nbt.putInt("CustomPotionColor", UniversalEnergyEffect.POTION_COLOR));
 		PotionEntity entity = new PotionEntity(world, user);
 		entity.setItem(thrown);
 		entity.setVelocity(user, user.getPitch(), user.getYaw(), -20.0F, 0.5F, 1.0F);

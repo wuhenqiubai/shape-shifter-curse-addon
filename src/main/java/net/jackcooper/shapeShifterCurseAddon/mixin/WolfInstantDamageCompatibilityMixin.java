@@ -23,7 +23,7 @@ public abstract class WolfInstantDamageCompatibilityMixin {
     private boolean ssca$applyLegacyHarming(LivingEntity target, Entity source, Entity attacker,
                                             int amplifier, double proximity, boolean instant) {
         if (target.getWorld().isClient || (Object) this != StatusEffects.INSTANT_DAMAGE
-                || !(target instanceof PlayerEntity player) || !target.isUndead()) return false;
+                || !(target instanceof PlayerEntity player) || !target.getType().isIn(net.minecraft.registry.tag.EntityTypeTags.UNDEAD)) return false;
         var form = FormUtils.getPlayerForm(player);
         if (form == null || !(FormIdentifiers.ANUBIS_WOLF_SP.equals(form.getFormID())
                 || FormIdentifiers.GOLDEN_SANDSTORM_SP.equals(form.getFormID()))) return false;

@@ -11,6 +11,7 @@ import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.effect.RegAddonEffects;
+import net.onixary.shapeShifterCurseFabric.status_effects.RegOtherStatusEffects;
 
 import java.util.List;
 
@@ -64,7 +65,7 @@ public final class SpiderMoonWeaverMoonPoisonManager {
             // 仅对带有「蜘网缠身」或「裹茧」状态的生物生效
             boolean webBound = target.getStatusEffect(RegAddonEffects.SPIDER_WEB_BOUND) != null;
             boolean cocooned = target.getStatusEffect(
-                    net.onixary.shapeShifterCurseFabric.status_effects.RegOtherStatusEffects.ENTANGLED_FULL_EFFECT) != null;
+                    RegOtherStatusEffects.ENTANGLED_FULL_EFFECT) != null;
             if (!webBound && !cocooned) continue;
             // 施加中毒 I（不显示粒子环境效果，显示粒子以让玩家可见）；带施法者 source 供入梦拦截归因
             target.addStatusEffect(new StatusEffectInstance(

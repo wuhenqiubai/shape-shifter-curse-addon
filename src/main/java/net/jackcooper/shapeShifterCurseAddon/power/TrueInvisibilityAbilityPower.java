@@ -95,21 +95,21 @@ public class TrueInvisibilityAbilityPower extends ActiveCooldownPower implements
 			return;
 		}
 
-		if (entity.hasStatusEffect(SscAddon.PURIFIED)) {
-			if (entity.hasStatusEffect(SscAddon.PRE_INVISIBILITY)) {
-				entity.removeStatusEffect(SscAddon.PRE_INVISIBILITY);
+		if (entity.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) {
+			if (entity.hasStatusEffect(SscAddon.entry(SscAddon.PRE_INVISIBILITY))) {
+				entity.removeStatusEffect(SscAddon.entry(SscAddon.PRE_INVISIBILITY));
 				entity.removeStatusEffect(StatusEffects.INVISIBILITY);
 				interruptCast();
 			}
-			if (entity.hasStatusEffect(SscAddon.TRUE_INVISIBILITY)) {
+			if (entity.hasStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY))) {
 				breakInvisibility(false);
 			}
 			wasInvisible = false;
 			return;
 		}
 
-		boolean isInvisible = entity.hasStatusEffect(SscAddon.TRUE_INVISIBILITY);
-		boolean isPrecasting = entity.hasStatusEffect(SscAddon.PRE_INVISIBILITY);
+		boolean isInvisible = entity.hasStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY));
+		boolean isPrecasting = entity.hasStatusEffect(SscAddon.entry(SscAddon.PRE_INVISIBILITY));
 
 		// 蓄力被其他来源清除也必须结算失败，不能遗留门禁。
 		if (!isInvisible && !isPrecasting) applyUniversalCooldown();
@@ -131,7 +131,7 @@ public class TrueInvisibilityAbilityPower extends ActiveCooldownPower implements
 		}
 
 		// Track current amplifier
-		StatusEffectInstance currentEffect = entity.getStatusEffect(SscAddon.TRUE_INVISIBILITY);
+		StatusEffectInstance currentEffect = entity.getStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY));
 		if (currentEffect != null) {
 			lastAmplifier = currentEffect.getAmplifier();
 		}
@@ -139,7 +139,7 @@ public class TrueInvisibilityAbilityPower extends ActiveCooldownPower implements
 		if (coveringSpell) {
 			// Long preparation may exceed the original five seconds. Refresh only near expiry,
 			// through vanilla status synchronization; removal by purification is never reversed.
-			if (currentEffect.getDuration() < 8) entity.addStatusEffect(new StatusEffectInstance(SscAddon.TRUE_INVISIBILITY, 40, 0, false, false, true));
+			if (currentEffect.getDuration() < 8) entity.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.TRUE_INVISIBILITY), 40, 0, false, false, true));
 			StatusEffectInstance vanilla = entity.getStatusEffect(StatusEffects.INVISIBILITY);
 			if (vanilla != null && vanilla.getDuration() < 8) entity.addStatusEffect(new StatusEffectInstance(StatusEffects.INVISIBILITY, 40, 0, false, false, false));
 		}
@@ -185,7 +185,7 @@ public class TrueInvisibilityAbilityPower extends ActiveCooldownPower implements
 
 	/** One accepted spell may retain this specific primary-skill invisibility cast. */
 	public long beginSpellCover() {
-		StatusEffectInstance effect = entity.getStatusEffect(SscAddon.TRUE_INVISIBILITY);
+		StatusEffectInstance effect = entity.getStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY));
 		if (!(entity instanceof ServerPlayerEntity) || activeCastId < 0 || effect == null || effect.getAmplifier() != 0
 				|| !net.jackcooper.shapeShifterCurseAddon.util.FormUtils.isForm(entity, net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.WILD_CAT_SP)) return -1;
 		coveredSpellCastId = activeCastId;
@@ -227,8 +227,8 @@ public class TrueInvisibilityAbilityPower extends ActiveCooldownPower implements
 
 	public void interruptControl() {
 		if (entity == null || entity.getWorld().isClient) return;
-		if (entity.hasStatusEffect(SscAddon.PRE_INVISIBILITY)) {
-			entity.removeStatusEffect(SscAddon.PRE_INVISIBILITY);
+		if (entity.hasStatusEffect(SscAddon.entry(SscAddon.PRE_INVISIBILITY))) {
+			entity.removeStatusEffect(SscAddon.entry(SscAddon.PRE_INVISIBILITY));
 			interruptCast();
 		}
 		breakInvisibility(false);
@@ -258,14 +258,14 @@ public class TrueInvisibilityAbilityPower extends ActiveCooldownPower implements
 		if (entity == null || entity.getWorld().isClient) return;
 		coveredSpellCastId = -1;
 
-		if (!entity.hasStatusEffect(SscAddon.TRUE_INVISIBILITY)) return;
+		if (!entity.hasStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY))) return;
 
 		// Check amplifier before removing
-		StatusEffectInstance currentEffect = entity.getStatusEffect(SscAddon.TRUE_INVISIBILITY);
+		StatusEffectInstance currentEffect = entity.getStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY));
 		int currentAmp = (currentEffect != null) ? currentEffect.getAmplifier() : 0;
 
 		// Remove invisibility effect
-		entity.removeStatusEffect(SscAddon.TRUE_INVISIBILITY);
+		entity.removeStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY));
 		entity.removeStatusEffect(StatusEffects.INVISIBILITY);
 		wasInvisible = false;
 
@@ -278,7 +278,7 @@ public class TrueInvisibilityAbilityPower extends ActiveCooldownPower implements
 					SoundEvents.ENTITY_CAT_HISS, SoundCategory.PLAYERS, 1.0f, 1.0f);
 
 			// Add Buffs: Guaranteed Crit & Speed II for 5 seconds
-			entity.addStatusEffect(new StatusEffectInstance(SscAddon.GUARANTEED_CRIT, 100, 0, false, false, true));
+			entity.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.GUARANTEED_CRIT), 100, 0, false, false, true));
 			entity.addStatusEffect(new StatusEffectInstance(net.minecraft.entity.effect.StatusEffects.SPEED, 100, 1, false, false, true));
 
 		} else {
@@ -296,8 +296,8 @@ public class TrueInvisibilityAbilityPower extends ActiveCooldownPower implements
     @Override
     public void onLost() {
         if (entity != null && !entity.getWorld().isClient && activeCastId >= 0) {
-            entity.removeStatusEffect(SscAddon.PRE_INVISIBILITY);
-            entity.removeStatusEffect(SscAddon.TRUE_INVISIBILITY);
+            entity.removeStatusEffect(SscAddon.entry(SscAddon.PRE_INVISIBILITY));
+            entity.removeStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY));
             entity.removeStatusEffect(StatusEffects.INVISIBILITY);
             wasInvisible = false;
             applyUniversalCooldown();
@@ -317,8 +317,8 @@ public class TrueInvisibilityAbilityPower extends ActiveCooldownPower implements
                 && !net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.isPlayerReady(syncPlayer)) return;
 		if (entity == null || entity.getWorld().isClient) return;
 
-		boolean isInvisible = entity.hasStatusEffect(SscAddon.TRUE_INVISIBILITY);
-		boolean isPrecasting = entity.hasStatusEffect(SscAddon.PRE_INVISIBILITY);
+		boolean isInvisible = entity.hasStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY));
+		boolean isPrecasting = entity.hasStatusEffect(SscAddon.entry(SscAddon.PRE_INVISIBILITY));
 
 		if (isInvisible) {
 			// Already invisible - pressing key again cancels with cat hiss
@@ -333,7 +333,7 @@ public class TrueInvisibilityAbilityPower extends ActiveCooldownPower implements
 				// 冻结本次斗篷档位；后续破隐不能重启 on_cast/on_release 的计时。
 				SkillCooldowns.retune(player, powerIdentifier(), hasInvisibilityCloak() ? spec.extra("cloak") : configuredCooldownTicks);
 				// Apply pre-invisibility (casting phase)
-				if (!entity.addStatusEffect(new StatusEffectInstance(SscAddon.PRE_INVISIBILITY, 20, 0, false, false, true))) {
+				if (!entity.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.PRE_INVISIBILITY), 20, 0, false, false, true))) {
 					interruptCast();
 				}
 			}

@@ -3,30 +3,35 @@ package net.jackcooper.shapeShifterCurseAddon.client.particle;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
+import net.minecraft.client.render.BuiltBuffer;
+import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
 import org.lwjgl.opengl.GL11;
 
 /** Faded particles blend with the scene without becoming opaque occluders in its depth buffer. */
 public final class FadedParticleBuffer {
-    private final BufferBuilder vertices = new BufferBuilder(1024);
+    private BufferBuilder vertices;
 
     public BufferBuilder vertices() {
-        if (!vertices.isBuilding()) {
-            vertices.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR_LIGHT);
+        if (vertices == null) {
+            vertices = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR_LIGHT);
         }
         return vertices;
     }
 
-    public BufferBuilder.BuiltBuffer end() {
-        return vertices.isBuilding() ? vertices.end() : null;
+    public BuiltBuffer end() {
+        if (vertices == null) return null;
+        BuiltBuffer built = vertices.endNullable();
+        vertices = null;
+        return built;
     }
 
     public void draw() {
-        var built = end();
+        BuiltBuffer built = end();
         if (built == null) return;
-        if (built.isEmpty()) {
-            built.release();
+        if (built.getDrawParameters() == null || built.getDrawParameters().vertexCount() == 0) {
+            built.close();
             return;
         }
         // Geometry construction only fills CPU buffers. Change the mask at GPU submission, not
@@ -41,7 +46,7 @@ public final class FadedParticleBuffer {
     }
 
     public void discard() {
-        var built = end();
-        if (built != null) built.release();
+        BuiltBuffer built = end();
+        if (built != null) built.close();
     }
 }

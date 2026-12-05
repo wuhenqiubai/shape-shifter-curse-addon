@@ -68,9 +68,9 @@ public class LunarSpiritBoltEntity extends ProjectileEntity {
 	}
 
 	@Override
-	protected void initDataTracker() {
-		this.dataTracker.startTracking(VARIANT, 2);
-		this.dataTracker.startTracking(TARGET_ID, 0);
+	protected void initDataTracker(DataTracker.Builder builder) {
+		builder.add(VARIANT, 2);
+		builder.add(TARGET_ID, 0);
 	}
 
 	public int getVariant() {
@@ -245,7 +245,7 @@ public class LunarSpiritBoltEntity extends ProjectileEntity {
 	}
 
 	@Override
-	public Packet<ClientPlayPacketListener> createSpawnPacket() {
-		return new EntitySpawnS2CPacket(this);
+	public Packet<ClientPlayPacketListener> createSpawnPacket(net.minecraft.server.network.EntityTrackerEntry entityTrackerEntry) {
+		return new EntitySpawnS2CPacket(this, entityTrackerEntry);
 	}
 }

@@ -1,7 +1,9 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
-import net.fabricmc.fabric.api.loot.v2.LootTableEvents;
-import net.minecraft.client.item.TooltipContext;
+import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.item.Item;
+import net.minecraft.item.Item.TooltipContext;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.loot.LootPool;
@@ -37,8 +39,8 @@ public class TwinPodItem extends AccessoryItem {
 	 * 注册双生种荚到废弃矿井战利品表（10% 概率）。
 	 */
 	public static void registerLootTable() {
-		LootTableEvents.MODIFY.register((resourceManager, lootManager, id, tableBuilder, source) -> {
-			if (!MINESHAFT_LOOT.equals(id)) return;
+		LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
+			if (!MINESHAFT_LOOT.equals(key.getValue())) return;
 			LootPool.Builder pool = LootPool.builder()
 					.rolls(ConstantLootNumberProvider.create(1.0F))
 					.conditionally(RandomChanceLootCondition.builder(0.20F))
@@ -48,10 +50,10 @@ public class TwinPodItem extends AccessoryItem {
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
+	public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType tooltipType) {
 		tooltip.add(Text.translatable("item.ssc_addon.twin_pod.tooltip_1").formatted(Formatting.DARK_GREEN));
 		tooltip.add(Text.translatable("item.ssc_addon.twin_pod.tooltip_2").formatted(Formatting.YELLOW));
 		tooltip.add(Text.translatable("item.ssc_addon.twin_pod.tooltip_exclusive").formatted(Formatting.GOLD));
-		super.appendTooltip(stack, world, tooltip, context);
+		super.appendTooltip(stack, context, tooltip, tooltipType);
 	}
 }

@@ -28,13 +28,14 @@ public class BatPoisonEffect extends StatusEffect {
     }
 
     @Override
-    public void applyUpdateEffect(LivingEntity entity, int amplifier) {
+    public boolean applyUpdateEffect(LivingEntity entity, int amplifier) {
         if (!entity.getWorld().isClient && entity.getHealth() > 1.0f) {
             UUID owner = ((OwnerAccess) entity).ssca$getBatPoisonOwner();
             var caster = owner == null ? null : entity.getWorld().getPlayerByUuid(owner);
             var sources = entity.getDamageSources();
             entity.damage(caster == null ? sources.magic() : sources.create(DamageTypes.MAGIC, null, caster), 1.0f);
         }
+    	return true;
     }
 
     @Override

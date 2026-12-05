@@ -65,7 +65,7 @@ public final class KillEmpowerCast {
 			e.timeUntilRegen = 0;	// 命中前清：不被普攻无敌帧吞
 			if (e.damage(e.getDamageSources().create(genericKey, player, player), dmg)) {
 				e.timeUntilRegen = 0;	// 命中后清：不留无敌帧反吞普攻
-				e.addStatusEffect(new StatusEffectInstance(SscAddon.FOX_FIRE_BURN, redForm ? 80 : 60, 0), player);
+				e.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.FOX_FIRE_BURN), redForm ? 80 : 60, 0), player);
 				KillEmpowerManager.trackBurn(player, e, redForm ? 80 : 60, false);
 				e.setFireTicks(redForm ? 80 : 60);
 				((SscIgnitedEntityAccessor) e).sscAddon$setFireOwner(player.getUuid());
@@ -99,7 +99,7 @@ public final class KillEmpowerCast {
 		boolean redForm = FormUtils.isForm(player, FormIdentifiers.FAMILIAR_FOX_RED);
 
 		if (state.hasRing()) {
-			player.removeStatusEffect(SscAddon.BLUE_FIRE_RING);
+			player.removeStatusEffect(SscAddon.entry(SscAddon.BLUE_FIRE_RING));
 			KillEmpowerManager.writeState(player, state.stopRing());
 			AddonSoundRange.play(world, null, player.getX(), player.getY(), player.getZ(),
 					SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.PLAYERS, 0.5f, 1.0f);
@@ -107,9 +107,9 @@ public final class KillEmpowerCast {
 		}
 
 		// STATE_READY：正常环（含护符环）开着 → 先关环进对应 CD（赋能保留，遮罩仍隐藏）；否则直接开赋能环
-		boolean normalRingOn = player.hasStatusEffect(SscAddon.BLUE_FIRE_RING);
+		boolean normalRingOn = player.hasStatusEffect(SscAddon.entry(SscAddon.BLUE_FIRE_RING));
 		if (normalRingOn) {
-			player.removeStatusEffect(SscAddon.BLUE_FIRE_RING);
+			player.removeStatusEffect(SscAddon.entry(SscAddon.BLUE_FIRE_RING));
 			String ringPrefix = (redForm ? "form_familiar_fox_red" : "form_familiar_fox_sp") + "_blue_fire_ring";
 			boolean amuletRingOn = PowerUtils.getResourceValue(player, Identifier.of("ssc_addon", ringPrefix + "_amulet_toggle_state")) == 1;
 			String ringPower = ringPrefix + (amuletRingOn ? "_amulet" : "");
@@ -125,8 +125,8 @@ public final class KillEmpowerCast {
 		boolean amulet = TrinketUtils.isWearing(player, SscAddon.BLUE_FIRE_AMULET);
 		int fullRingTicks = redForm ? KillEmpowerManager.ringTicksRed() : KillEmpowerManager.ringTicksSp();
 		if (amulet) fullRingTicks = Math.round(fullRingTicks * 0.85f);
-		player.addStatusEffect(new StatusEffectInstance(SscAddon.BLUE_FIRE_RING, fullRingTicks, 0, true, false, true));
-		StatusEffectInstance ringEffect = player.getStatusEffect(SscAddon.BLUE_FIRE_RING);
+		player.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.BLUE_FIRE_RING), fullRingTicks, 0, true, false, true));
+		StatusEffectInstance ringEffect = player.getStatusEffect(SscAddon.entry(SscAddon.BLUE_FIRE_RING));
 		if (ringEffect == null || ringEffect.getDuration() <= 0) return true;
 		PowerUtils.setResourceValueAndSync(player, FormIdentifiers.EMPOWER_RING_DURATION, ringEffect.getDuration());
 		KillEmpowerManager.writeState(player, state.startRing(ringEffect.getDuration()));
@@ -177,7 +177,7 @@ public final class KillEmpowerCast {
 				t.timeUntilRegen = 0;	// 命中前清：不被普攻无敌帧吞
 				if (t.damage(t.getDamageSources().create(magicKey, player, player), dmg)) {
 					t.timeUntilRegen = 0;	// 命中后清：不留无敌帧反吞普攻
-				t.addStatusEffect(new StatusEffectInstance(SscAddon.FOX_FIRE_BURN, burnDuration, 0), player);
+				t.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.FOX_FIRE_BURN), burnDuration, 0), player);
 				KillEmpowerManager.trackBurn(player, t, burnDuration, false);
 					if (t instanceof net.jackcooper.shapeShifterCurseAddon.util.SscIgnitedEntityAccessor acc) {
 						acc.sscAddon$setIgniterUuid(player.getUuid());

@@ -5,7 +5,7 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import net.minecraft.particle.DefaultParticleType;
+import net.minecraft.particle.SimpleParticleType;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.sound.SoundCategory;
@@ -35,8 +35,8 @@ public final class BoughTailStrike {
     private static final double HALF_WIDTH = 0.5;
     private static final Vector3d X = new Vector3d(1, 0, 0), Y = new Vector3d(0, 1, 0), Z = new Vector3d(0, 0, 1);
 
-    public static final DefaultParticleType THRUST_BLADE = FabricParticleTypes.simple(true);
-    public static final DefaultParticleType SWEEP_BLADE = FabricParticleTypes.simple(true);
+    public static final SimpleParticleType THRUST_BLADE = FabricParticleTypes.simple(true);
+    public static final SimpleParticleType SWEEP_BLADE = FabricParticleTypes.simple(true);
 
     private BoughTailStrike() {}
 
@@ -84,7 +84,7 @@ public final class BoughTailStrike {
 
         boolean intersects(Box box) {
             return Intersectiond.testObOb(center, side, up, along, halfSize,
-                    vector(box.getCenter()), X, Y, Z, new Vector3d(box.getXLength() * .5, box.getYLength() * .5, box.getZLength() * .5));
+                    vector(box.getCenter()), X, Y, Z, new Vector3d(box.getLengthX() * .5, box.getLengthY() * .5, box.getLengthZ() * .5));
         }
     }
 

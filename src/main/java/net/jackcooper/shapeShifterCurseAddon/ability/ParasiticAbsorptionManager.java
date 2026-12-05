@@ -21,7 +21,7 @@ public final class ParasiticAbsorptionManager {
         net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup.register((handler, server) -> {
             if (handler.player instanceof ParasiticAbsorptionAccess access) {
                 access.ssca$parasiticAbsorption().remove(handler.player);
-                handler.player.removeStatusEffect(SscAddon.BAT_ABSORPTION);
+                handler.player.removeStatusEffect(SscAddon.entry(SscAddon.BAT_ABSORPTION));
             }
         });
     }
@@ -33,7 +33,7 @@ public final class ParasiticAbsorptionManager {
     public static void addAbsorption(LivingEntity entity, int amplifier, float durationFactor) {
         if (!(entity.getWorld() instanceof ServerWorld) || !(entity instanceof ParasiticAbsorptionAccess access)) return;
         int duration = Math.max(20, Math.round(BAL.i("absorption_max_duration", MAX_DURATION) * durationFactor));
-        entity.addStatusEffect(new StatusEffectInstance(SscAddon.BAT_ABSORPTION, duration, amplifier, false, true, true));
+        entity.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.BAT_ABSORPTION), duration, amplifier, false, true, true));
         access.ssca$parasiticAbsorption().grant(entity, (amplifier + 1) * 2.0f);
         access.ssca$parasiticAbsorption().refresh(entity.getWorld().getTime() + duration);
     }

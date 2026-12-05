@@ -65,8 +65,8 @@ public class UpgradeAxolotlThirdPersonSpearMixin {
 	                                              LivingEntity entity, float limbAngle, float limbDistance,
 	                                              float tickDelta, float animationProgress, float headYaw, float headPitch,
 	                                              CallbackInfo ci) {
-		if (entity.hasStatusEffect(SscAddon.MIST_FORM_ENTRY)
-				|| entity.hasStatusEffect(SscAddon.TRUE_INVISIBILITY_ENTRY)) {
+		if (entity.hasStatusEffect(SscAddon.entry(SscAddon.MIST_FORM))
+				|| entity.hasStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY))) {
 			ci.cancel();
 		}
 	}

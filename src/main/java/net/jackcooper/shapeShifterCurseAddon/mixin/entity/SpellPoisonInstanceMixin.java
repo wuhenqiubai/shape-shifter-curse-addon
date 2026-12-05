@@ -1,10 +1,10 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.entity;
 
 import net.jackcooper.shapeShifterCurseAddon.effect.SpellPoison;
-import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -34,15 +34,19 @@ abstract class SpellPoisonInstanceMixin implements SpellPoison {
         ssca$poisonCaster = ((SpellPoison) other).ssca$getPoisonCaster();
     }
 
-    @Inject(method = "writeTypelessNbt", at = @At("TAIL"))
-    private void ssca$writePoisonCaster(NbtCompound nbt, CallbackInfo ci) {
-        if (ssca$poisonCaster != null) nbt.putUuid("SscaSpellPoisonCaster", ssca$poisonCaster);
+    @Inject(method = "writeNbt", at = @At("RETURN"))
+    private void ssca$writePoisonCaster(CallbackInfoReturnable<NbtElement> cir) {
+        if (ssca$poisonCaster != null && cir.getReturnValue() instanceof NbtCompound nbt) {
+            nbt.putUuid("SscaSpellPoisonCaster", ssca$poisonCaster);
+        }
     }
 
-    @Inject(method = "fromNbt(Lnet/minecraft/entity/effect/StatusEffect;Lnet/minecraft/nbt/NbtCompound;)Lnet/minecraft/entity/effect/StatusEffectInstance;", at = @At("RETURN"))
-    private static void ssca$readPoisonCaster(StatusEffect type, NbtCompound nbt, CallbackInfoReturnable<StatusEffectInstance> cir) {
-        if (type == StatusEffects.POISON && nbt.containsUuid("SscaSpellPoisonCaster")) {
-            ((SpellPoison) cir.getReturnValue()).ssca$setPoisonCaster(nbt.getUuid("SscaSpellPoisonCaster"));
+    @Inject(method = "fromNbt", at = @At("RETURN"))
+    private static void ssca$readPoisonCaster(NbtCompound nbt, CallbackInfoReturnable<StatusEffectInstance> cir) {
+        StatusEffectInstance result = cir.getReturnValue();
+        if (result == null || result.getEffectType().value() != StatusEffects.POISON.value()) return;
+        if (nbt.containsUuid("SscaSpellPoisonCaster")) {
+            ((SpellPoison) result).ssca$setPoisonCaster(nbt.getUuid("SscaSpellPoisonCaster"));
         }
     }
 }

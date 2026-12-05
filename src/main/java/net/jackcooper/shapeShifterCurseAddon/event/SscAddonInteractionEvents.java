@@ -24,6 +24,7 @@ import net.jackcooper.shapeShifterCurseAddon.ability.AxolotlTailFlint;
 import net.jackcooper.shapeShifterCurseAddon.power.WaterSpearCraftPower;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.minecraft.util.Identifier;
 
 /**
  * SSCA 各形态交互事件注册（从 SscAddon.registerMancianimaEvents 拆分而来）：
@@ -64,7 +65,7 @@ public final class SscAddonInteractionEvents {
 				// Resolve this existing drain power before refusing ordinary merchant trading.
 				io.github.apace100.apoli.power.PowerType<?> drainType =
 						io.github.apace100.apoli.power.PowerTypeRegistry.get(
-								new net.minecraft.util.Identifier("ssc_addon", "form_familiar_fox_mancianima_villager_drain"));
+								Identifier.of("ssc_addon", "form_familiar_fox_mancianima_villager_drain"));
 				var drain = io.github.apace100.apoli.component.PowerHolderComponent.KEY.get(sp).getPower(drainType);
 				if (drain instanceof io.github.apace100.apoli.power.ActionOnEntityUsePower use
 						&& use.isActive() && use.shouldExecute(entity, hand, sp.getStackInHand(hand))) {
@@ -104,7 +105,7 @@ public final class SscAddonInteractionEvents {
 		});
 
 		// 吸血蝙蝠血雾期间禁用一切右键交互（用物品/放方块/与生物互动/吃喝/盾牌副手等）
-		UseItemCallback.EVENT.register((player, world, hand) -> {			if (player.hasStatusEffect(SscAddon.MIST_FORM_ENTRY)
+		UseItemCallback.EVENT.register((player, world, hand) -> {			if (player.hasStatusEffect(SscAddon.entry(SscAddon.MIST_FORM))
 					&& FormUtils.isForm(player,
 							FormIdentifiers.BAT_DESMODUS)) {
 				return TypedActionResult.fail(player.getStackInHand(hand));
@@ -129,7 +130,7 @@ public final class SscAddonInteractionEvents {
 			return ActionResult.PASS;
 		});
 		UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-			if (player.hasStatusEffect(SscAddon.MIST_FORM_ENTRY)
+			if (player.hasStatusEffect(SscAddon.entry(SscAddon.MIST_FORM))
 					&& FormUtils.isForm(player,
 							FormIdentifiers.BAT_DESMODUS)) {
 				return ActionResult.FAIL;
@@ -137,7 +138,7 @@ public final class SscAddonInteractionEvents {
 			return ActionResult.PASS;
 		});
 		UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
-			if (player.hasStatusEffect(SscAddon.MIST_FORM_ENTRY)
+			if (player.hasStatusEffect(SscAddon.entry(SscAddon.MIST_FORM))
 					&& FormUtils.isForm(player,
 							FormIdentifiers.BAT_DESMODUS)) {
 				return ActionResult.FAIL;
@@ -146,7 +147,7 @@ public final class SscAddonInteractionEvents {
 		});
 		// 同时禁用左键破坏方块
 		AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) -> {
-			if (player.hasStatusEffect(SscAddon.MIST_FORM_ENTRY)
+			if (player.hasStatusEffect(SscAddon.entry(SscAddon.MIST_FORM))
 					&& FormUtils.isForm(player,
 							FormIdentifiers.BAT_DESMODUS)) {
 				return ActionResult.FAIL;
@@ -155,7 +156,7 @@ public final class SscAddonInteractionEvents {
 		});
 		// 禁用左键攻击实体（含挥剑/普攻起手动作本身）
 		AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
-			if (player.hasStatusEffect(SscAddon.MIST_FORM_ENTRY)
+			if (player.hasStatusEffect(SscAddon.entry(SscAddon.MIST_FORM))
 					&& FormUtils.isForm(player,
 							FormIdentifiers.BAT_DESMODUS)) {
 				return ActionResult.FAIL;

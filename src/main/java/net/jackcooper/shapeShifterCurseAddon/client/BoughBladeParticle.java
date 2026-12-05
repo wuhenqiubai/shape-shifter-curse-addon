@@ -122,6 +122,6 @@ final class BoughBladeParticle extends SpriteBillboardParticle {
     }
 
     private void vertex(VertexConsumer out, Vec3d point, float u, float v) {
-        out.vertex(point.x, point.y, point.z).texture(u, v).color(1f, 1f, 1f, alpha).light(0xF000F0).next();
+        out.vertex((float) point.x, (float) point.y, (float) point.z).texture(u, v).color(1f, 1f, 1f, alpha).light(0xF000F0);
     }
 }

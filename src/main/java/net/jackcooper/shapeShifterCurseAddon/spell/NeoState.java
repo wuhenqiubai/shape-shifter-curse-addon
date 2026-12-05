@@ -86,7 +86,7 @@ public final class NeoState extends PersistentState {
 
     static NeoState load(net.minecraft.world.PersistentStateManager manager,
                          java.util.function.Supplier<java.nio.file.Path> directory) {
-        NeoState found = manager.get(NeoState::read, SAVE_KEY);
+        NeoState found = manager.get(new net.minecraft.world.PersistentState.Type<>(NeoState::new, NeoState::read, net.minecraft.datafixer.DataFixTypes.LEVEL), SAVE_KEY);
         if (found != null) return found;
         var dataDir = directory.get();
         var path = dataDir.resolve(SAVE_KEY + ".dat");
@@ -106,7 +106,7 @@ public final class NeoState extends PersistentState {
         found.markDirty();
         return found;
     }
-    private static NeoState read(NbtCompound n) {
+    private static NeoState read(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
         if(n.getInt("Version") != VERSION) throw new IllegalStateException("Unknown neomagic save version");
         NeoState s = new NeoState();
         s.tutorialPolicyInitialized=n.getBoolean("TutorialPolicyInitialized");
@@ -148,7 +148,7 @@ public final class NeoState extends PersistentState {
             throw new IllegalStateException("Invalid research record");
     }
     public PlayerData player(UUID uuid) { return players.computeIfAbsent(uuid,k -> new PlayerData()); }
-    @Override public NbtCompound writeNbt(NbtCompound n) {
+    @Override public NbtCompound writeNbt(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
         n.putInt("Version",VERSION);
         n.putBoolean("TutorialPolicyInitialized",tutorialPolicyInitialized);
         n.putBoolean("TutorialAutoEnabled",tutorialAutoEnabled);

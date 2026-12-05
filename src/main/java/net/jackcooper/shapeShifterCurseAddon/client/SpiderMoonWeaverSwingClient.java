@@ -19,6 +19,7 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 月织蛛「蛛丝荡漾」次技能 - 客户端输入采集 + 状态镜像。

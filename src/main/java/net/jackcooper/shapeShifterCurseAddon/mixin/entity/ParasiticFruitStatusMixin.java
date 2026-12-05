@@ -23,6 +23,6 @@ public abstract class ParasiticFruitStatusMixin {
     }
     @Inject(method = "onStatusEffectRemoved", at = @At("TAIL"))
     private void ssca$trackEffectRemoval(StatusEffectInstance effect, CallbackInfo ci) {
-        FruitStatusOverlay.removed((LivingEntity) (Object) this, effect.getEffectType());
+        FruitStatusOverlay.removed((LivingEntity) (Object) this, effect.getEffectType().value());
     }
 }

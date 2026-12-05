@@ -129,10 +129,10 @@ public final class NeoStabilityBar {
     /** 像素四边形共用原生 GUI 顶点缓冲，由 draw 末尾统一提交。 */
     private record Pixels(Matrix4f matrix, VertexConsumer buffer) {
         void fill(int x1, int y1, int x2, int y2, int color) {
-            buffer.vertex(matrix,x2,y2,0).color(color).next();
-            buffer.vertex(matrix,x2,y1,0).color(color).next();
-            buffer.vertex(matrix,x1,y1,0).color(color).next();
-            buffer.vertex(matrix,x1,y2,0).color(color).next();
+            buffer.vertex(matrix,x2,y2,0).color(color);
+            buffer.vertex(matrix,x2,y1,0).color(color);
+            buffer.vertex(matrix,x1,y1,0).color(color);
+            buffer.vertex(matrix,x1,y2,0).color(color);
         }
     }
     private static void pixel(Pixels pixels,int originX,int originY,int x,int y,int color){if(x>=0&&x<WIDTH&&y>=0&&y<FRAME_HEIGHT&&(columns[x]&(1<<y))!=0)pixels.fill(originX+x,originY+FRAME_Y+y,originX+x+1,originY+FRAME_Y+y+1,color);}

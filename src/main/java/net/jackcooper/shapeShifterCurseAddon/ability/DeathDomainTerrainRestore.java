@@ -89,9 +89,9 @@ final class DeathDomainTerrainRestore {
         Vec3d center = body.getCenter();
         // Vanilla's continuous fit preserves fractional steps such as soil rising 1/8 block from soul sand.
         Box nearby = Box.of(center, 2, 2, 2);
-        if (loaded(nearby.expand(body.getXLength(), body.getYLength(), body.getZLength()).expand(1))) {
+        if (loaded(nearby.expand(body.getLengthX(), body.getLengthY(), body.getLengthZ()).expand(1))) {
             var closest = world.findClosestCollision(entity, VoxelShapes.cuboid(nearby), center,
-                    body.getXLength(), body.getYLength(), body.getZLength());
+                    body.getLengthX(), body.getLengthY(), body.getLengthZ());
             if (closest.isPresent()) {
                 var dest = origin.add(closest.get().subtract(center));
                 if (dest.squaredDistanceTo(origin) <= 1 && safe(entity, dest)) return dest;

@@ -65,7 +65,7 @@ public final class SnowFoxGatherSound extends MovingSoundInstance implements Fab
             // playback rate per sample so the crystal slides by a full octave without retriggering.
             double octave = Math.log(2), low = .76;
             int needed = (int)Math.ceil(low * frames / octave) + 2;
-            var input = source.getBuffer(needed * frameBytes);
+            var input = source.read(needed * frameBytes);
             int first = Math.round(elapsed * frames);
             pcm = BufferUtils.createByteBuffer((frames - first) * frameBytes);
             if (input != null) {
@@ -92,7 +92,7 @@ public final class SnowFoxGatherSound extends MovingSoundInstance implements Fab
 
         @Override public AudioFormat getFormat() { return format; }
 
-        @Override public ByteBuffer getBuffer(int bytes) {
+        @Override public ByteBuffer read(int bytes) {
             if (!pcm.hasRemaining()) return null;
             int length = Math.min(bytes, pcm.remaining());
             ByteBuffer part = pcm.slice(pcm.position(), length).order(pcm.order());

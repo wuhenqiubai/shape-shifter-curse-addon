@@ -56,7 +56,7 @@ public final class FruitStatusOverlay {
         long now = target.getWorld().getTime();
         if (capture != null && capture.target() == target) {
             State state = STATES.computeIfAbsent(target, ignored -> new State());
-            Slot slot = state.slots.computeIfAbsent(effect.getEffectType(), ignored -> {
+            Slot slot = state.slots.computeIfAbsent(effect.getEffectType().value(), ignored -> {
                 var value = new Slot();
                 StatusEffectInstance existing = target.getStatusEffect(effect.getEffectType());
                 if (existing != null) value.external = new Stamp(copy(existing), now, 0, false);
@@ -67,7 +67,7 @@ public final class FruitStatusOverlay {
                     || effect.getEffectType() == StatusEffects.WEAKNESS
                     || effect.getEffectType() == StatusEffects.POISON);
             slot.fruit.put(capture.group(), new Stamp(copy(effect), now, capture.layers(), scales));
-            capture.seen().add(effect.getEffectType()); state.dirty = true;
+            capture.seen().add(effect.getEffectType().value()); state.dirty = true;
         } else {
             State state = tracked;
             Slot slot = state == null ? null : state.slots.get(effect.getEffectType());
@@ -128,11 +128,11 @@ public final class FruitStatusOverlay {
                     if (combined == null) combined = effect; else combined.upgrade(effect);
                 }
             }
-            StatusEffectInstance current = target.getStatusEffect(entry.getKey());
+            StatusEffectInstance current = target.getStatusEffect(SscAddon.entry(entry.getKey()));
             if (!same(current, combined)) {
                 boolean previous = MUTATING.get(); MUTATING.set(true);
                 try {
-                    target.removeStatusEffect(entry.getKey());
+                    target.removeStatusEffect(SscAddon.entry(entry.getKey()));
                     if (combined != null) target.setStatusEffect(combined, null);
                 } finally { MUTATING.set(previous); }
             }
@@ -143,14 +143,14 @@ public final class FruitStatusOverlay {
     }
 
     private static boolean same(StatusEffectInstance a, StatusEffectInstance b) {
-        return a == null ? b == null : b != null && a.writeNbt(new NbtCompound()).equals(b.writeNbt(new NbtCompound()));
+        return a == null ? b == null : b != null && a.writeNbt().equals(b.writeNbt());
     }
     private static StatusEffectInstance copy(StatusEffectInstance effect) {
-        return Objects.requireNonNull(StatusEffectInstance.fromNbt(effect.writeNbt(new NbtCompound())));
+        return Objects.requireNonNull(StatusEffectInstance.fromNbt((NbtCompound) effect.writeNbt()));
     }
     private static StatusEffectInstance aged(Stamp value, long now) {
         if (value == null) return null;
-        NbtCompound nbt = age(value.effect().writeNbt(new NbtCompound()), Math.max(0, now - value.at()));
+        NbtCompound nbt = age((NbtCompound) value.effect().writeNbt(), Math.max(0, now - value.at()));
         return nbt == null ? null : StatusEffectInstance.fromNbt(nbt);
     }
     private static NbtCompound age(NbtCompound value, long ticks) {

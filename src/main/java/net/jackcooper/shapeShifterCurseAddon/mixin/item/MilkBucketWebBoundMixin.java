@@ -22,12 +22,12 @@ public abstract class MilkBucketWebBoundMixin {
 	private ItemStack ssca$keepMilkResistantEffects(ItemStack stack, World world, LivingEntity entity, Operation<ItemStack> original) {
 		if (world.isClient) return original.call(stack, world, entity);
 		StatusEffectInstance web = entity.getStatusEffect(RegAddonEffects.SPIDER_WEB_BOUND);
-		StatusEffectInstance sheep = entity.getStatusEffect(SscAddon.SHEEP_FORM);
+		StatusEffectInstance sheep = entity.getStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM));
 		ItemStack result = original.call(stack, world, entity);
 		if (web != null && !entity.hasStatusEffect(RegAddonEffects.SPIDER_WEB_BOUND)) {
 			entity.addStatusEffect(web);
 		}
-		if (sheep != null && !entity.hasStatusEffect(SscAddon.SHEEP_FORM)) {
+		if (sheep != null && !entity.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM))) {
 			entity.addStatusEffect(sheep);
 		}
 		return result;

@@ -12,6 +12,7 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.Identifier;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.compat.FluorescentAxolotlPerks;
@@ -48,7 +49,7 @@ public final class FluorescentLaserManager {
 	private static final int WINDOW_TICKS = 100;           // 5 秒发射窗口
 	private static final int SHOT_TICKS = 8;               // 每道激光 8t
 	private static final net.minecraft.util.Identifier SHOT_HUD =
-			new net.minecraft.util.Identifier("ssc_addon", "form_axolotl_fluorescent_shot_cd");
+			Identifier.of("ssc_addon", "form_axolotl_fluorescent_shot_cd");
 	private static final int SHOT_DAMAGE_INTERVAL = 2;     // 每 2t 判定一次（共 4 次）
 	private static final float SHOT_DAMAGE = 15.0f;        // 佩坠三连发的每发基础物理伤害
 	private static final float ALING_SHOT_DAMAGE = 20.0f;
@@ -71,7 +72,7 @@ public final class FluorescentLaserManager {
 	/** HUD 门槛同源：单发读条 tick（balance 可调；HUD 展示用）。 */
 	public static int shotTicksForHud() { return BAL.i("shot_ticks", SHOT_TICKS); }
 
-	private static final UUID LASER_SPEED_UUID = UUID.fromString("b7e1c2d3-4f50-6172-8394-a5b6c7d8e9f0");
+	private static final Identifier LASER_SPEED_UUID = Identifier.of("ssc_addon", "b7e1c2d3-4f50-6172-8394-a5b6c7d8e9f0");
 
 	private static final class ComboSession {
         ServerPlayerEntity owner;
@@ -262,7 +263,7 @@ public final class FluorescentLaserManager {
 			return;
 		}
 		// 被 SP 悦灵净化打断：立即结束 combo（与死亡/卸饰品同路径，含失活音效 + CD 结算）
-		if (player.hasStatusEffect(SscAddon.PURIFIED)) {
+		if (player.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) {
 			endCombo(player, s);
 			return;
 		}
@@ -371,9 +372,8 @@ public final class FluorescentLaserManager {
 		if (attr == null) return;
 		attr.removeModifier(LASER_SPEED_UUID);
 		if (apply) {
-			attr.addTemporaryModifier(new EntityAttributeModifier(
-					LASER_SPEED_UUID, "Enhanced Laser Slow", BAL.d("speed_penalty", SPEED_PENALTY),
-					EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
+			attr.addTemporaryModifier(new EntityAttributeModifier(LASER_SPEED_UUID, BAL.d("speed_penalty", SPEED_PENALTY),
+					EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 		}
 	}
 

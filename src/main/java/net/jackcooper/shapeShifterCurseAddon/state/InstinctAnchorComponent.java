@@ -11,8 +11,8 @@ public final class InstinctAnchorComponent implements AutoSyncedComponent {
     public void setLocked(boolean locked) { this.locked = locked; }
 
     @Override
-    public void readFromNbt(NbtCompound nbt) { locked = nbt.getBoolean("locked"); }
+    public void readFromNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) { locked = nbt.getBoolean("locked"); }
 
     @Override
-    public void writeToNbt(NbtCompound nbt) { nbt.putBoolean("locked", locked); }
+    public void writeToNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) { nbt.putBoolean("locked", locked); }
 }

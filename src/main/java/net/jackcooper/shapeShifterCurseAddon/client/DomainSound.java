@@ -15,6 +15,7 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 @Environment(EnvType.CLIENT)
 public final class DomainSound extends MovingSoundInstance {
@@ -43,7 +44,7 @@ public final class DomainSound extends MovingSoundInstance {
 	}
 
 	public static void register() {
-		ClientPlayNetworking.registerGlobalReceiver(DomainManager.SOUND, (client, handler, buf, sender) -> {
+		ChannelPackets.registerClientReceiver(DomainManager.SOUND, (client, handler, buf, sender) -> {
 			var dimension = buf.readIdentifier();
 			UUID owner = buf.readUuid();
 			var soundId = buf.readIdentifier();

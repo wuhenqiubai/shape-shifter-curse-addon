@@ -9,12 +9,13 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import java.util.*;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class FormationResearchNetworking {
     public static final Identifier ACTION = Identifier.of("ssc_addon", "formation_research_action"), STATE = Identifier.of("ssc_addon", "formation_research_state");
     private static final Map<UUID, Long> LAST = new HashMap<>();
     public static void register() {
-        ServerPlayNetworking.registerGlobalReceiver(ACTION, (server, player, handler, buf, sender) -> {
+        ChannelPackets.registerGlobalReceiver(ACTION, (server, player, handler, buf, sender) -> {
             if (buf.readableBytes() > 32768) return;
             final int syncId; final NbtCompound request;
             try { syncId = buf.readVarInt(); request = buf.readNbt(); if (request == null || buf.isReadable()) return; }
@@ -36,12 +37,12 @@ public final class FormationResearchNetworking {
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> LAST.clear());
     }
     private static void send(ServerPlayerEntity p, int syncId, NbtCompound request, Text message) {
-        if (!ServerPlayNetworking.canSend(p, STATE)) return;
+        if (!ChannelPackets.canSend(p, STATE)) return;
         var world = WorldRuneState.get(p.getServer()); var progress = FormationKnowledgeComponent.get(p).research(); progress.bind(world.worldId());
         NbtCompound n = new NbtCompound(); n.putUuid("World", world.worldId());
         n.putBoolean("Slotted",true);n.putInt("Action",request.getInt("Action"));n.putInt("Level",request.getInt("Level"));n.putInt("Revision",request.getInt("Revision"));
         if(request.containsUuid("Request"))n.putUuid("Request",request.getUuid("Request"));
         n.put("Progress",progress.write());n.putUuid("Operation",progress.completionToken);
-        var buf=PacketByteBufs.create();buf.writeVarInt(syncId);buf.writeNbt(n);buf.writeText(message);buf.writeBoolean(false);buf.writeVarInt(-1);buf.writeVarInt(-1);buf.writeVarInt(0);ServerPlayNetworking.send(p,STATE,buf);
+        var buf=PacketByteBufs.create();buf.writeVarInt(syncId);buf.writeNbt(n);buf.writeString(Text.Serialization.toJsonString(message, p.getWorld().getRegistryManager()));buf.writeBoolean(false);buf.writeVarInt(-1);buf.writeVarInt(-1);buf.writeVarInt(0);ChannelPackets.send(p,STATE,buf);
     }
 }

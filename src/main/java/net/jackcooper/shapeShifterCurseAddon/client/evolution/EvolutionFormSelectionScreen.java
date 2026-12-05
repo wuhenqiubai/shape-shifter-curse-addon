@@ -88,7 +88,7 @@ public abstract class EvolutionFormSelectionScreen extends Screen {
             super(x, y, w, h, label, action, DEFAULT_NARRATION_SUPPLIER);
             this.arrow = arrow;
         }
-        @Override public void renderButton(DrawContext ctx, int mx, int my, float delta) {
+        @Override public void renderWidget(DrawContext ctx, int mx, int my, float delta) {
             EvolutionInk.button(ctx, getX(), getY(), getWidth(), getHeight());
             if (active && (isHovered() || (arrow == 0 && isFocused()))) EvolutionInk.frame(ctx, getX() + 2, getY() + 2, getWidth() - 4, getHeight() - 4);
             if (arrow == 0) centered(ctx, getMessage(), getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2, getWidth() - 14);

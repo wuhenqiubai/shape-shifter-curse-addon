@@ -91,7 +91,7 @@ public class ParasiticSporeBombPower extends ActiveCooldownPower implements net.
                 && !net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.isPlayerReady(syncPlayer)) return;
         if (!(entity instanceof ServerPlayerEntity caster)) return;
         if (caster.getWorld().isClient) return;
-        if (caster.hasStatusEffect(SscAddon.PURIFIED)) return;
+        if (caster.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) return;
         if (!canUse()) return;
 
         // 能量检查：不足则播放失败音效

@@ -125,7 +125,7 @@ public final class BoughAnimation implements IModelAnimationSystem {
         BoughAction attack = BoughAction.byId(id);
         if (attack == null) return;
         Motion motion = PLAYERS.computeIfAbsent(player, key -> new Motion());
-        float now = player.age + MinecraftClient.getInstance().getTickDelta();
+        float now = player.age + MinecraftClient.getInstance().getRenderTickCounter().getTickDelta(true);
         BoughClips.Clip continuing = attack.isBlock() && motion.attack == attack ? motion.activeStrike(now) : null;
         if (continuing == null) {
             motion.attackStarted = now;
@@ -346,7 +346,7 @@ public final class BoughAnimation implements IModelAnimationSystem {
     public GeoBone processAnimationFirstPerson(GeoBone bone, FormRenderer form, FormModel model,
                                                 PlayerEntityRenderer renderer, PlayerEntity player, ModelPart arm, ModelPart sleeve) {
         if (BoughStance.isFeral(player)) return null;
-        float delta = MinecraftClient.getInstance().getTickDelta();
+        float delta = MinecraftClient.getInstance().getRenderTickCounter().getTickDelta(true);
         processAnimation(form, model, renderer, player, player.limbAnimator.getPos(delta),
                 player.limbAnimator.getSpeed(delta), delta, player.age + delta, 0, 0);
         boolean right = arm == renderer.getModel().rightArm;

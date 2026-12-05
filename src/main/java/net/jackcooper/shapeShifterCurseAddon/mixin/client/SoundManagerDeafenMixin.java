@@ -16,7 +16,7 @@ public abstract class SoundManagerDeafenMixin {
 	@Inject(method = "play(Lnet/minecraft/client/sound/SoundInstance;)V", at = @At("HEAD"), cancellable = true, require = 0)
 	private void ssc_addon$deafenMute(SoundInstance sound, CallbackInfo ci) {
 		PlayerEntity player = MinecraftClient.getInstance().player;
-		if (player != null && player.hasStatusEffect(SscAddon.DEAFEN_ENTRY)) {
+		if (player != null && player.hasStatusEffect(SscAddon.entry(SscAddon.DEAFEN))) {
 			ci.cancel();
 		}
 	}

@@ -14,6 +14,7 @@ import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.util.Identifier;
 
 import java.util.HashMap;
 import java.util.Iterator;
@@ -117,13 +118,12 @@ public final class FrostArmorManager {
 			final LivingEntity fAttacker = attacker;
 			sw.getServer().execute(() -> {
 				if (!fAttacker.isAlive() || fAttacker.isRemoved() || WhitelistUtils.isProtected(victim, fAttacker)) return;
-				fAttacker.addStatusEffect(new StatusEffectInstance(
-						SscAddon.FROST_FREEZE, freezeTicks, 0, false, true, true), victim);
+				fAttacker.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.FROST_FREEZE), freezeTicks, 0, false, true, true), victim);
 				// 独立 thorn_burst 源保留寒棘狐归属，供 NPC 伤害加成读取；专属类型阻止反刺递归。
 				fAttacker.damage(fAttacker.getDamageSources().create(
 						net.minecraft.registry.RegistryKey.of(
 							net.minecraft.registry.RegistryKeys.DAMAGE_TYPE,
-							new net.minecraft.util.Identifier("ssc_addon", "thorn_burst")),
+							Identifier.of("ssc_addon", "thorn_burst")),
 						victim), burstDamage);
 			});
 			// 棘爆反馈：碎冰音 + 雪花爆裂粒子（攻击者处）

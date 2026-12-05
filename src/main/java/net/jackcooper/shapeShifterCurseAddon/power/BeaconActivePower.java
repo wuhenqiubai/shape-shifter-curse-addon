@@ -31,8 +31,8 @@ public final class BeaconActivePower extends ResourcePower {
     }
 
     @Override
-    public void fromTag(NbtElement tag) {
-        super.fromTag(tag);
+    public void fromTag(NbtElement tag, net.minecraft.registry.RegistryWrapper.WrapperLookup lookup) {
+        super.fromTag(tag, lookup);
         notifyIfRaised(getValue());
     }
 

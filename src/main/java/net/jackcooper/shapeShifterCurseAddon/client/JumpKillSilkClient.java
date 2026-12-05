@@ -23,6 +23,7 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 跳蛛「安全丝」客户端渲染器。
@@ -47,7 +48,7 @@ public final class JumpKillSilkClient {
 	private JumpKillSilkClient() {}
 
 	public static void register() {
-		ClientPlayNetworking.registerGlobalReceiver(
+		ChannelPackets.registerClientReceiver(
 				net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_JUMP_KILL_SILK_STATE,
 				(client, handler, buf, responseSender) -> {
 					UUID uuid = buf.readUuid();
@@ -95,7 +96,7 @@ public final class JumpKillSilkClient {
 		World world = MinecraftClient.getInstance().world;
 		if (world == null || ANCHORS.isEmpty()) return;
 
-		float tickDelta = ctx.tickDelta();
+		float tickDelta = ctx.tickCounter().getTickDelta(true);
 		Camera cam = ctx.camera();
 		Vec3d camPos = cam.getPos();
 		MatrixStack ms = ctx.matrixStack();
@@ -144,18 +145,18 @@ public final class JumpKillSilkClient {
 		for (int q = 0; q < 2; q++) {
 			float ox = (q == 0) ? halfW : 0f;
 			float oz = (q == 0) ? 0f : halfW;
-			vtx(vc, pose, nrm, -ox, 0f, -oz, 0f, v1, r, g, b, a);
-			vtx(vc, pose, nrm, -ox, len, -oz, 0f, v0, r, g, b, a);
-			vtx(vc, pose, nrm, ox, len, oz, 1f, v0, r, g, b, a);
-			vtx(vc, pose, nrm, ox, 0f, oz, 1f, v1, r, g, b, a);
+			vtx(vc, e, -ox, 0f, -oz, 0f, v1, r, g, b, a);
+			vtx(vc, e, -ox, len, -oz, 0f, v0, r, g, b, a);
+			vtx(vc, e, ox, len, oz, 1f, v0, r, g, b, a);
+			vtx(vc, e, ox, 0f, oz, 1f, v1, r, g, b, a);
 		}
 		ms.pop();
 	}
 
-	private static void vtx(VertexConsumer vc, Matrix4f pose, Matrix3f nrm,
+	private static void vtx(VertexConsumer vc, MatrixStack.Entry entry,
 							float x, float y, float z, float u, float v, float r, float g, float b, float a) {
-		vc.vertex(pose, x, y, z).color(r, g, b, a).texture(u, v)
+		vc.vertex(entry, x, y, z).color(r, g, b, a).texture(u, v)
 				.overlay(OverlayTexture.DEFAULT_UV).light(0xF000F0)
-				.normal(nrm, 0f, 1f, 0f).next();
+				.normal(entry, 0f, 1f, 0f);
 	}
 }

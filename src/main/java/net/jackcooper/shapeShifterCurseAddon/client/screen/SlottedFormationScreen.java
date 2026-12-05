@@ -7,6 +7,7 @@ import net.jackcooper.shapeShifterCurseAddon.item.BlankFormationPaperItem;
 import net.jackcooper.shapeShifterCurseAddon.item.FormationInkItem;
 import net.jackcooper.shapeShifterCurseAddon.item.AnalyzedSpellDiagramItem;
 import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.component.type.BundleContentsComponent;
 import net.onixary.shapeShifterCurseFabric.items.RegCustomItem;
 import net.jackcooper.shapeShifterCurseAddon.screen.SpellResearchTableScreenHandler;
 import net.jackcooper.shapeShifterCurseAddon.block.SpellResearchTableBlockEntity;
@@ -17,7 +18,7 @@ import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.tooltip.BundleTooltipComponent;
-import net.minecraft.client.item.BundleTooltipData;
+import net.minecraft.item.tooltip.BundleTooltipData;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.entity.player.PlayerInventory;
@@ -28,8 +29,10 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import org.lwjgl.glfw.GLFW;
 import java.util.*;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class SlottedFormationScreen extends HandledScreen<SpellResearchTableScreenHandler> {
     private static final int PALETTE_LEFT=8,PALETTE_TOP=26,PALETTE_CELL=22,PALETTE_HEIGHT=118;
@@ -126,7 +129,7 @@ public final class SlottedFormationScreen extends HandledScreen<SpellResearchTab
     }
     private ButtonWidget icon(int left,int top,boolean clearButton,String key,Runnable action){
         return addDrawableChild(new ButtonWidget(x+left,y+top,20,20,text(key),ignored->action.run(),supplier->supplier.get()){
-            @Override public void renderButton(DrawContext context,int mouseX,int mouseY,float delta){
+            @Override public void renderWidget(DrawContext context,int mouseX,int mouseY,float delta){
                 if(clearButton){
                     active=!busy&&!loading&&!notes&&!summary&&Arrays.stream(slots).anyMatch(value->value>=0);
                     RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();
@@ -153,7 +156,7 @@ public final class SlottedFormationScreen extends HandledScreen<SpellResearchTab
         request.putBoolean("Upgrade",upgrading);
         if(world!=null)request.putUuid("World",world);if(operation!=null)request.putUuid("Operation",operation);
         if(action!=SlottedResearchManager.SAVE)request.putUuid("Request",feedbackState.begin(action));
-        var packet=PacketByteBufs.create();packet.writeVarInt(handler.syncId);packet.writeNbt(request);ClientPlayNetworking.send(FormationResearchNetworking.ACTION,packet);
+        var packet=PacketByteBufs.create();packet.writeVarInt(handler.syncId);packet.writeNbt(request);ChannelPackets.sendToServer(FormationResearchNetworking.ACTION,packet);
         if(action==SlottedResearchManager.TEST)playSound(SoundEvents.BLOCK_ENCHANTMENT_TABLE_USE,.25f,.85f);
         if(action==SlottedResearchManager.SAVE)dirty=false;
         if(action==SlottedResearchManager.OPEN)loading=true;
@@ -212,7 +215,7 @@ public final class SlottedFormationScreen extends HandledScreen<SpellResearchTab
         if(dirty&&!busy&&world!=null&&now-editedAt>600)save();
         if(referenceVisible&&projectedSpell!=null&&!unlockedReferences.containsKey(projectedSpell)){referenceVisible=false;reference=new int[0];}
         if(referenceVisible&&projectedSpell==null&&(selectedReferenceSlot<0||!AnalyzedSpellDiagramItem.valid(inventory.getStack(selectedReferenceSlot),world)
-            ||!Arrays.equals(reference,foundationReference(inventory.getStack(selectedReferenceSlot).getNbt())))){referenceVisible=false;reference=new int[0];}
+            ||!Arrays.equals(reference,foundationReference(ItemNbt.get(inventory.getStack(selectedReferenceSlot)))))){referenceVisible=false;reference=new int[0];}
     }
     @Override protected void drawBackground(DrawContext context,float delta,int mouseX,int mouseY){
         context.drawTexture(image("background"),x,y,0,0,312,212,312,212);
@@ -220,7 +223,7 @@ public final class SlottedFormationScreen extends HandledScreen<SpellResearchTab
     @Override protected void drawForeground(DrawContext context,int mouseX,int mouseY){}
     @Override public void render(DrawContext context,int mouseX,int mouseY,float delta){
         RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();context.setShaderColor(1,1,1,1);
-        renderBackground(context);drawBackground(context,delta,mouseX,mouseY);
+        renderBackground(context,mouseX,mouseY,delta);drawBackground(context,delta,mouseX,mouseY);
         context.drawText(textRenderer,text("filled",Arrays.stream(slots).filter(value->value>=0).count(),slots.length),x+65,y+6,0xff414141,false);
         Text rank=text("rank_short",progress.rank);
         context.drawText(textRenderer,rank,x+236-textRenderer.getWidth(rank),y+6,0xff414141,false);
@@ -307,7 +310,7 @@ public final class SlottedFormationScreen extends HandledScreen<SpellResearchTab
             refreshReferenceList();DefaultedList<ItemStack> contents=DefaultedList.ofSize(REFERENCE_CAPACITY,ItemStack.EMPTY);
             int first=referenceScroll*REFERENCE_COLUMNS;
             for(int index=0;index<REFERENCE_CAPACITY&&first+index<referenceInventorySlots.size();index++)contents.set(index,inventory.getStack(referenceInventorySlots.get(first+index)));
-            var bundle=new BundleTooltipComponent(new BundleTooltipData(contents,0));
+            var bundle=new BundleTooltipComponent(new BundleTooltipData(new BundleContentsComponent(contents)).contents());
             context.getMatrices().push();context.getMatrices().translate(0,0,300);
             bundle.drawItems(textRenderer,x+REFERENCE_LEFT,y+REFERENCE_TOP,context);
             int hoveredReference=referenceAt(mouseX,mouseY);
@@ -413,7 +416,7 @@ public final class SlottedFormationScreen extends HandledScreen<SpellResearchTab
         if(referenceMenu){
             refreshReferenceList();int chosen=referenceAt(mouseX,mouseY);
             if(button==0&&chosen>=0){
-                projectedSpell=null;selectedReferenceSlot=referenceInventorySlots.get(chosen);var data=inventory.getStack(selectedReferenceSlot).getNbt();
+                projectedSpell=null;selectedReferenceSlot=referenceInventorySlots.get(chosen);var data=net.jackcooper.shapeShifterCurseAddon.util.ItemNbt.get(inventory.getStack(selectedReferenceSlot));
                 if(data.getInt("Level")==level){reference=foundationReference(data);referenceVisible=true;notes=false;summary=false;visibility();}
                 else{feedback=text("diagram_level",data.getInt("Level"));referenceVisible=false;}
             }
@@ -465,7 +468,7 @@ public final class SlottedFormationScreen extends HandledScreen<SpellResearchTab
         if(paletteDragging&&button==0){int slot=slotAt(mouseX,mouseY);if(slot>=0)setSlot(slot,selectedGlyph);}
         paletteDragging=false;dragging=false;return true;
     }
-    @Override public boolean mouseScrolled(double mouseX,double mouseY,double amount){
+    @Override public boolean mouseScrolled(double mouseX,double mouseY,double horizontalAmount,double amount){
         if(referenceMenu){referenceScroll=Math.max(0,Math.min(maxReferenceScroll(),referenceScroll-(int)amount));return true;}
         if(notes&&mouseX>=x+63&&mouseX<x+236){notesScroll-=(int)(amount*22);return true;}
         if(summary&&mouseX>=x+63&&mouseX<x+236){summaryScroll-=(int)(amount*22);return true;}

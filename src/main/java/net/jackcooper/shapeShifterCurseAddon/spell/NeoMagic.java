@@ -22,14 +22,15 @@ public final class NeoMagic implements ModInitializer {
     public static final StatusEffect DISINTEGRATION = new CollapseEffect(0xA13C63,.35);
     public static final StatusEffect BREAKDOWN = new CollapseEffect(0x681C62,.35) {
         @Override public boolean canApplyUpdateEffect(int duration,int amplifier) { return duration%20==0; }
-        @Override public void applyUpdateEffect(LivingEntity entity,int amplifier) {
+        @Override public boolean applyUpdateEffect(LivingEntity entity, int amplifier) {
             entity.damage(entity.getDamageSources().magic(),2+amplifier);
+            return true;
         }
     };
     public static class CollapseEffect extends StatusEffect {
         public CollapseEffect(int color,double slow) {
             super(StatusEffectCategory.HARMFUL,color);
-            addAttributeModifier(EntityAttributes.GENERIC_MOVEMENT_SPEED,"2a36537d-c648-48b2-9bd1-6d420f2fdf7b",-slow,net.minecraft.entity.attribute.EntityAttributeModifier.Operation.MULTIPLY_TOTAL);
+            addAttributeModifier(EntityAttributes.GENERIC_MOVEMENT_SPEED, net.minecraft.util.Identifier.of("ssc_addon", "2a36537d-c648-48b2-9bd1-6d420f2fdf7b"),-slow,net.minecraft.entity.attribute.EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         }
     }
     @Override public void onInitialize() {

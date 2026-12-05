@@ -16,7 +16,6 @@ abstract class WrathCriticalHitMixin {
             target = "Lnet/minecraft/entity/player/PlayerEntity;hasStatusEffect(Lnet/minecraft/entity/effect/StatusEffect;)Z"))
     private boolean ssca$wrathPreventsCritical(PlayerEntity player, StatusEffect effect, Operation<Boolean> original) {
         return original.call(player, effect) || effect == StatusEffects.BLINDNESS
-                && (player.hasStatusEffect(SscAddon.SAND_BLIND) || WrathMark.isActive(player));
+                && (player.hasStatusEffect(SscAddon.entry(SscAddon.SAND_BLIND)) || WrathMark.isActive(player));
     }
 }
-

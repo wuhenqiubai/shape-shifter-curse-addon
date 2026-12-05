@@ -43,9 +43,9 @@ public final class SpiderSpellLink {
         }
         private final Map<UUID,Entry> casts=new HashMap<>();
         static WeaveLedger get(MinecraftServer server) {
-            return server.getOverworld().getPersistentStateManager().getOrCreate(WeaveLedger::read,WeaveLedger::new,KEY);
+            return server.getOverworld().getPersistentStateManager().getOrCreate(new PersistentState.Type<>(WeaveLedger::new, WeaveLedger::read, net.minecraft.datafixer.DataFixTypes.LEVEL), KEY);
         }
-        static WeaveLedger read(NbtCompound nbt) {
+        static WeaveLedger read(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
             WeaveLedger result=new WeaveLedger();
             for(String key:nbt.getKeys())try {
                 Entry entry=new Entry();NbtCompound data=nbt.getCompound(key);
@@ -59,7 +59,7 @@ public final class SpiderSpellLink {
             for(int i=0;i<list.size();i++)try{into.add(UUID.fromString(list.getString(i)));}catch(IllegalArgumentException ignored){}
         }
         static NbtList writeSet(Set<UUID> values) {NbtList list=new NbtList();values.forEach(id->list.add(NbtString.of(id.toString())));return list;}
-        @Override public NbtCompound writeNbt(NbtCompound nbt) {
+        @Override public NbtCompound writeNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
             casts.forEach((id,entry)->{NbtCompound data=new NbtCompound();data.put("Projectiles",writeSet(entry.projectiles));data.put("Targets",writeSet(entry.targets));nbt.put(id.toString(),data);});return nbt;
         }
         void join(UUID cast,UUID projectile) {

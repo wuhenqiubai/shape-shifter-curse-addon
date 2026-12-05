@@ -13,6 +13,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 法术蓄力条 HUD（jackcooper，2026-09-19 重做）：替换原准星下方横条为
@@ -107,7 +108,7 @@ public final class SpellCastHud {
                 &&(state.locked()||state.lockTick()>=0&&effectiveElapsed(state)>=state.lockTick());
         net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle.clientRangeSnapshot=player ->
                 state!=null&&endAt==null&&state.casterUuid().equals(player.getUuid())?state.projectileRange():Double.NaN;
-		ClientPlayNetworking.registerGlobalReceiver(SpellChannelManager.STATE, (client, handler, buf, sender) -> {
+		ChannelPackets.registerClientReceiver(SpellChannelManager.STATE, (client, handler, buf, sender) -> {
 			if (!buf.readBoolean()) {
 				client.execute(SpellCastHud::onChannelEnd);
 				return;

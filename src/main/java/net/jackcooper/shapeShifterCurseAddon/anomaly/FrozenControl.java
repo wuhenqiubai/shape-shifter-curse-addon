@@ -66,7 +66,7 @@ public final class FrozenControl {
     public static boolean freeze(LivingEntity target, int durationTicks) {
         if (target == null || !(target.getWorld() instanceof ServerWorld) || !target.isAlive()
                 || target.isSpectator() || durationTicks <= 0) return false;
-        target.addStatusEffect(new StatusEffectInstance(SscAddon.FROZEN, durationTicks, 0, false, false, true));
+        target.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.FROZEN), durationTicks, 0, false, false, true));
         if (!blocked(target)) return false;
         applied(target);
         return true;
@@ -94,17 +94,17 @@ public final class FrozenControl {
         AnomalyManager.effectsChanged(target);
     }
     public static void clear(LivingEntity target) {
-        target.removeStatusEffect(SscAddon.FROZEN);
+        target.removeStatusEffect(SscAddon.entry(SscAddon.FROZEN));
         release(target);
     }
     /** A successful later hit shatters the enclosure; the triggering buildup hit precedes freeze(). */
     public static void breakFromHit(LivingEntity target) {
         clear(target);
         if (target.isAlive() && !target.isRemoved())
-            target.addStatusEffect(new StatusEffectInstance(SscAddon.FROZEN_RECOVERY, SHATTER_SLOW_TICKS, 0));
+            target.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.FROZEN_RECOVERY), SHATTER_SLOW_TICKS, 0));
     }
     public static boolean blocked(LivingEntity entity) {
-        return entity != null && entity.isAlive() && entity.hasStatusEffect(SscAddon.FROZEN);
+        return entity != null && entity.isAlive() && entity.hasStatusEffect(SscAddon.entry(SscAddon.FROZEN));
     }
     public static void capture(LivingEntity entity) {
         POSES.put(entity.getUuid(), new Pose(entity.getYaw(), entity.getPitch()));

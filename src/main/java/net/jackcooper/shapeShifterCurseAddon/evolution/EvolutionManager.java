@@ -149,7 +149,7 @@ public final class EvolutionManager {
         // An immediate transformation has no animation to immobilize the player for.
         if (RegPlayerFormComponent.PLAYER_FORM.get(player).transformTargetForm != null) {
             int fxDuration = StaticParams.TRANSFORM_FX_DURATION_IN + StaticParams.TRANSFORM_FX_DURATION_OUT;
-            player.addStatusEffect(new StatusEffectInstance(SscAddon.STUN, fxDuration, 0, false, false, false));
+            player.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.STUN), fxDuration, 0, false, false, false));
         }
     }
 
@@ -484,7 +484,7 @@ public final class EvolutionManager {
         if (!accepted) {
             cancelJobChange(player);
         } else if (comp.isJobChanging()) {
-            player.addStatusEffect(new StatusEffectInstance(SscAddon.STUN, duration, 0, false, false, false));
+            player.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.STUN), duration, 0, false, false, false));
         }
     }
 

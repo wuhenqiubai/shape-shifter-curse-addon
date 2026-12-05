@@ -33,7 +33,7 @@ public final class SheepFormCameraController {
 			originalPerspective = null;
 			return;
 		}
-		boolean sheep = client.player.hasStatusEffect(SscAddon.SHEEP_FORM);
+		boolean sheep = client.player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM));
 		if (sheep) {
 			if (originalPerspective == null) {
 				// 变羊开始：记录当前视角（仅一次），随后强制第三人称背面

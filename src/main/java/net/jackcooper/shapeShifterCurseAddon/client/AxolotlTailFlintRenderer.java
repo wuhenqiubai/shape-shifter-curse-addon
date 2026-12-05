@@ -13,7 +13,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import net.onixary.shapeShifterCurseFabric.render.form_render.FormModel;
 import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.util.RenderUtils;
+import software.bernie.geckolib.util.RenderUtil;
 
 public final class AxolotlTailFlintRenderer {
     private static final String[] TAIL_TIPS = {"tail_3", "tail_2", "tail_1", "tail_0"};
@@ -53,7 +53,7 @@ public final class AxolotlTailFlintRenderer {
                 // SSC supplies the pre-render origin here. Match GeoObjectRenderer.preRender.
                 matrices.translate(0.5F, 0.51F, 0.5F);
                 followBone(matrices, tip);
-                RenderUtils.translateToPivotPoint(matrices, tip);
+                RenderUtil.translateToPivotPoint(matrices, tip);
                 // The two early forms have shorter fins. Keep the lower edge touching the tip.
                 double alongFin = name.equals("tail_0") || name.equals("tail_1") ? -0.27 : -0.43;
                 matrices.translate(0.13, 0.19, alongFin);
@@ -71,6 +71,6 @@ public final class AxolotlTailFlintRenderer {
 
     private static void followBone(MatrixStack matrices, GeoBone bone) {
         if (bone.getParent() != null) followBone(matrices, bone.getParent());
-        RenderUtils.prepMatrixForBone(matrices, bone);
+        RenderUtil.prepMatrixForBone(matrices, bone);
     }
 }

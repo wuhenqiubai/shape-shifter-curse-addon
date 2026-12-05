@@ -23,7 +23,7 @@ public final class ResearchTableTabs {
     public static ButtonWidget create(int left,int top,int index,BooleanSupplier selected,Runnable action){
         Text title=Text.translatable("research.ssc_addon.slotted.tab."+index);
         var button=new ButtonWidget(left+index*27,top-28,26,28,title,ignored->action.run(),supplier->supplier.get()){
-            @Override public void renderButton(DrawContext context,int mouseX,int mouseY,float delta){
+            @Override public void renderWidget(DrawContext context,int mouseX,int mouseY,float delta){
                 RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();context.setShaderColor(1,1,1,1);
                 context.drawTexture(TABS,getX(),getY(),index*26,selected.getAsBoolean()?32:0,26,selected.getAsBoolean()?32:28,256,256);
                 context.drawItem(new ItemStack(ICONS[index]),getX()+5,getY()+9);

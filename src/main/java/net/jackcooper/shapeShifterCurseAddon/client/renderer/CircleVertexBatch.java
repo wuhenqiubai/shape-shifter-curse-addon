@@ -32,9 +32,9 @@ final class CircleVertexBatch {
     /** 继承实际运行时的矩阵顶点默认方法，保留 Sodium 开关与其它兼容修改的计算顺序。 */
     private static final class SpherePosition implements VertexConsumer {
         long pointer;
-        @Override public VertexConsumer vertex(double x,double y,double z) {
-            MemoryUtil.memPutFloat(pointer,(float)x);MemoryUtil.memPutFloat(pointer+4,(float)y);
-            MemoryUtil.memPutFloat(pointer+8,(float)z);MemoryUtil.memPutInt(pointer+12,0xFF000000);
+        @Override public VertexConsumer vertex(float x,float y,float z) {
+            MemoryUtil.memPutFloat(pointer,x);MemoryUtil.memPutFloat(pointer+4,y);
+            MemoryUtil.memPutFloat(pointer+8,z);MemoryUtil.memPutInt(pointer+12,0xFF000000);
             pointer+=16;return this;
         }
         @Override public VertexConsumer color(int r,int g,int b,int a) {throw unsupported();}
@@ -42,9 +42,6 @@ final class CircleVertexBatch {
         @Override public VertexConsumer overlay(int u,int v) {throw unsupported();}
         @Override public VertexConsumer light(int u,int v) {throw unsupported();}
         @Override public VertexConsumer normal(float x,float y,float z) {throw unsupported();}
-        @Override public void next() {throw unsupported();}
-        @Override public void fixedColor(int r,int g,int b,int a) {throw unsupported();}
-        @Override public void unfixColor() {throw unsupported();}
         private static UnsupportedOperationException unsupported() {
             return new UnsupportedOperationException("领域球位置接收器只接受位置变换");
         }

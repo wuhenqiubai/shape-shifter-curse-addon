@@ -77,7 +77,7 @@ public class TrueInvisibilityDashAbilityPower extends ActiveCooldownPower {
 	@Override
 	public boolean canUse() {
 		// Can only use when invisible
-		return entity.hasStatusEffect(SscAddon.TRUE_INVISIBILITY);
+		return entity.hasStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY));
 	}
 
 	@Override
@@ -93,7 +93,7 @@ public class TrueInvisibilityDashAbilityPower extends ActiveCooldownPower {
 		}
 
 		// Remove invisibility immediately
-		entity.removeStatusEffect(SscAddon.TRUE_INVISIBILITY);
+		entity.removeStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY));
 		entity.removeStatusEffect(StatusEffects.INVISIBILITY);
 
 		// Apply 50% slow (Slowness III = -45%, close enough) for 1 second

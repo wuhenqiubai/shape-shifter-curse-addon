@@ -38,8 +38,8 @@ public final class SeedEnergyResourcePower extends ResourcePower {
     }
 
     @Override
-    public void fromTag(NbtElement tag) {
-        super.fromTag(tag);
+    public void fromTag(NbtElement tag, net.minecraft.registry.RegistryWrapper.WrapperLookup lookup) {
+        super.fromTag(tag, lookup);
         // Apoli restores the raw integer directly, including old stock above ten.
         currentValue = MathHelper.clamp(currentValue, min, CAPACITY);
     }

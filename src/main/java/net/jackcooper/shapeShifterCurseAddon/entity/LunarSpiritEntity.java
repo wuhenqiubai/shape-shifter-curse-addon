@@ -184,7 +184,7 @@ public class LunarSpiritEntity extends PathAwareEntity implements GeoEntity,
 	@Override
 	protected void initDataTracker(DataTracker.Builder builder) {
 		super.initDataTracker(builder);
-		this.dataTracker.startTracking(VARIANT, VARIANT_GREEN);
+		builder.add(VARIANT, VARIANT_GREEN);
 	}
 
 	/** 变体 id（0 粉/1 蓝/2 绿）。 */

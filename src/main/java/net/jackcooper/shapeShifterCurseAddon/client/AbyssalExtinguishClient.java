@@ -9,6 +9,7 @@ import net.jackcooper.shapeShifterCurseAddon.network.AbyssalExtinguish;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 @Environment(EnvType.CLIENT)
 final class AbyssalExtinguishClient {
@@ -53,7 +54,7 @@ final class AbyssalExtinguishClient {
         if (--ticksUntilRequest == 0) {
             attemptsLeft--;
             if (ClientPlayNetworking.canSend(AbyssalExtinguish.REQUEST)) {
-                ClientPlayNetworking.send(AbyssalExtinguish.REQUEST, PacketByteBufs.empty());
+                ChannelPackets.sendToServer(AbyssalExtinguish.REQUEST, PacketByteBufs.empty());
             }
             ticksUntilRequest = RETRY_DELAY;
         }

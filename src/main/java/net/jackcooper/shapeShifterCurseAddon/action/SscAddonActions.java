@@ -6,7 +6,7 @@ import io.github.apace100.apoli.registry.ApoliRegistries;
 import io.github.apace100.calio.data.SerializableData;
 import io.github.apace100.calio.data.SerializableDataTypes;
 import net.minecraft.block.Blocks;
-import net.minecraft.enchantment.ProtectionEnchantment;
+import net.jackcooper.shapeShifterCurseAddon.util.ProtectionMath;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.LivingEntity;
@@ -231,7 +231,7 @@ public class SscAddonActions {
 								if (bypassIframes) target.timeUntilRegen = 0;	// 命中后清：不留无敌帧反吞普攻
 							}
 
-							target.addStatusEffect(new StatusEffectInstance(SscAddon.FOX_FIRE_BURN, duration, 0), living); // Duration from data; source=施法者供入梦拦截归因
+							target.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.FOX_FIRE_BURN), duration, 0), living); // Duration from data; source=施法者供入梦拦截归因
 							if (living instanceof ServerPlayerEntity player && data.getBoolean("grants_empower")) {
 								net.jackcooper.shapeShifterCurseAddon.ability.KillEmpowerManager.trackBurn(player, target, duration, true);
 							}
@@ -297,7 +297,7 @@ public class SscAddonActions {
 						int seconds = data.getInt("ignite_seconds");
 						if (seconds > 0 && actor instanceof ServerPlayerEntity player) {
 							livingTarget.setOnFireFor(seconds);
-							int duration = ProtectionEnchantment.transformFireDuration(livingTarget, seconds * 20);
+							int duration = ProtectionMath.fireDuration(livingTarget, seconds * 20);
 							// A shorter application leaves the existing fire and its owner in place.
 							if (duration > 0 && livingTarget.getFireTicks() == duration) {
 								((SscIgnitedEntityAccessor) livingTarget).sscAddon$setFireOwner(player.getUuid());
@@ -420,7 +420,7 @@ public class SscAddonActions {
 						// 项链黄心改由 PlayingDeadEffect 每10tick累积，不再用 Absorption 效果
 
 						// visible=false to hide icon（回血改由 PlayingDeadEffect 每10tick结算）
-						if (!living.addStatusEffect(new StatusEffectInstance(SscAddon.PLAYING_DEAD, duration, 0, false, false, false))) {
+						if (!living.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.PLAYING_DEAD), duration, 0, false, false, false))) {
 							FailAwareActiveSelfPower.markFail();
 							return;
 						}

@@ -8,7 +8,7 @@ import org.joml.Vector3f;
 import software.bernie.geckolib.cache.GeckoLibCache;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.util.RenderUtils;
+import software.bernie.geckolib.util.RenderUtil;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,7 +27,7 @@ final class SnowFoxEffectModel {
                     buffer.vertex(entry.getPositionMatrix(), pos.x, pos.y, pos.z)
                             .color(vertex.red, vertex.green, 255, 255).texture(vertex.u, vertex.v)
                             .overlay(OverlayTexture.DEFAULT_UV).light(light)
-                            .normal(entry.getNormalMatrix(), normal.x, normal.y, normal.z).next();
+                            .normal(entry, normal.x, normal.y, normal.z);
                 }
             }
         }
@@ -62,13 +62,13 @@ final class SnowFoxEffectModel {
 
     private float bakeBone(GeoBone bone, MatrixStack matrices, List<Face> faces) {
         matrices.push();
-        RenderUtils.prepMatrixForBone(matrices, bone);
+        RenderUtil.prepMatrixForBone(matrices, bone);
         float height = 0;
         for (var cube : bone.getCubes()) {
             matrices.push();
-            RenderUtils.translateToPivotPoint(matrices, cube);
-            RenderUtils.rotateMatrixAroundCube(matrices, cube);
-            RenderUtils.translateAwayFromPivotPoint(matrices, cube);
+            RenderUtil.translateToPivotPoint(matrices, cube);
+            RenderUtil.rotateMatrixAroundCube(matrices, cube);
+            RenderUtil.translateAwayFromPivotPoint(matrices, cube);
             var entry = matrices.peek();
             for (var quad : cube.quads()) {
                 if (quad == null) continue;

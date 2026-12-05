@@ -18,6 +18,7 @@ import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 灵能宝珠「转职选择形态」界面（jackcooper 署名新类）。
@@ -164,7 +165,7 @@ public class JobChangeSelectScreen extends EvolutionFormSelectionScreen {
         FormEntry form = forms.get(page);
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeString(form.formId.toString());
-        ClientPlayNetworking.send(SscAddonNetworking.PACKET_JOB_CHANGE_CONFIRM, buf);
+        ChannelPackets.sendToServer(SscAddonNetworking.PACKET_JOB_CHANGE_CONFIRM, buf);
         MinecraftClient.getInstance().setScreen(null); // 关界面看变身动画
     }
 

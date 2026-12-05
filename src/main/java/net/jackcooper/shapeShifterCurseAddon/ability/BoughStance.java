@@ -27,6 +27,7 @@ import net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils;
 
 import java.util.Map;
 import java.util.WeakHashMap;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class BoughStance {
     public static final Identifier UPRIGHT = Identifier.of("ssc_addon", "bough");
@@ -89,7 +90,7 @@ public final class BoughStance {
     public static void register() {
         BoughTailStrike.registerParticles();
         net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.COPY_FROM.register(BoughWoodFood::copyOnRespawn);
-        ServerPlayNetworking.registerGlobalReceiver(TOGGLE, (server, player, handler, buf, sender) ->
+        ChannelPackets.registerGlobalReceiver(TOGGLE, (server, player, handler, buf, sender) ->
                 server.execute(() -> {
                     if (!canAct(player) || !isBough(player)) return;
                     CombatState state = states.computeIfAbsent(player, ignored -> new CombatState());
@@ -105,9 +106,9 @@ public final class BoughStance {
                     state.quickIntervals = state.nextRapidAnimation = 0;
                     state.pendingAttack = 0;
                 }));
-        ServerPlayNetworking.registerGlobalReceiver(HAND_SWING, (server, player, handler, buf, sender) ->
+        ChannelPackets.registerGlobalReceiver(HAND_SWING, (server, player, handler, buf, sender) ->
                 server.execute(() -> handSwing(player)));
-        ServerPlayNetworking.registerGlobalReceiver(MISS, (server, player, handler, buf, sender) ->
+        ChannelPackets.registerGlobalReceiver(MISS, (server, player, handler, buf, sender) ->
                 server.execute(() -> beginAttack(player, -1)));
         ServerTickEvents.END_WORLD_TICK.register(world -> {
             for (ServerPlayerEntity player : world.getPlayers()) {
@@ -206,9 +207,9 @@ public final class BoughStance {
         out.writeVarInt(player.getId());
         out.writeByte(attack);
         for (ServerPlayerEntity viewer : PlayerLookup.tracking(player)) {
-            ServerPlayNetworking.send(viewer, ANIMATE, out);
+            ChannelPackets.send(viewer, ANIMATE, out);
         }
-        ServerPlayNetworking.send(player, ANIMATE, out);
+        ChannelPackets.send(player, ANIMATE, out);
     }
 
     public static boolean intercept(ServerWorld world, ProjectileEntity projectile) {

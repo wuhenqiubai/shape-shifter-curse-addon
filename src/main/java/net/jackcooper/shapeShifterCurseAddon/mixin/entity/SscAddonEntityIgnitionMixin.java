@@ -101,7 +101,7 @@ public abstract class SscAddonEntityIgnitionMixin implements SscIgnitedEntityAcc
 	 */
 	@Inject(method = "changeLookDirection", at = @At("HEAD"), cancellable = true)
 	private void ssc_addon$onChangeLookDirectionPlayDead(double cursorDeltaX, double cursorDeltaY, CallbackInfo ci) {
-		if ((Object) this instanceof LivingEntity entity && entity.hasStatusEffect(SscAddon.PLAYING_DEAD_ENTRY)) {
+		if ((Object) this instanceof LivingEntity entity && entity.hasStatusEffect(SscAddon.entry(SscAddon.PLAYING_DEAD))) {
 			ci.cancel();
 		}
 	}

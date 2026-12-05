@@ -16,6 +16,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 import java.util.*;
 import static net.jackcooper.shapeShifterCurseAddon.spell.NeoModel.*;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** 只保留正式法术的 HUD 同步与崩解度调试指令，不接收旧实验研究协议。 */
 public final class NeoNetwork {
@@ -31,8 +32,8 @@ public final class NeoNetwork {
     public static void close(ServerPlayerEntity p){HUD_SENT.remove(p.getUuid());HUD_RESYNC_REQUESTED.remove(p.getUuid());}
     public static void clear(){HUD_SENT.clear();HUD_RESYNC_REQUESTED.clear();PROFILE_JSON.clear();}
     public static void hud(ServerPlayerEntity p) {
-        boolean compact=ServerPlayNetworking.canSend(p,HUD_V2);
-        if(!compact&&!ServerPlayNetworking.canSend(p,HUD))return;
+        boolean compact=ChannelPackets.canSend(p,HUD_V2);
+        if(!compact&&!ChannelPackets.canSend(p,HUD))return;
         NbtCompound state=hudState(p);int now=p.getServer().getTicks();
         HudSnapshot previous=HUD_SENT.get(p.getUuid());
         boolean sameSession=previous!=null&&previous.player==p&&previous.world==p.getWorld()&&previous.connection==p.networkHandler&&previous.compact==compact;
@@ -42,7 +43,7 @@ public final class NeoNetwork {
         var packet=PacketByteBufs.create();
         if(compact)NeoHudPacket.write(packet,NeoHudPacket.between(full?new NbtCompound():previous.state,state,revision,full?0:previous.revision,full));
         else packet.writeNbt(state); // Older peers keep the original complete-NBT protocol.
-        ServerPlayNetworking.send(p,compact?HUD_V2:HUD,packet);
+        ChannelPackets.send(p,compact?HUD_V2:HUD,packet);
         HUD_SENT.put(p.getUuid(),new HudSnapshot(p,p.getWorld(),p.networkHandler,state,now,full?now:previous.fullTick,revision,compact));
     }
     public static NbtCompound hudState(ServerPlayerEntity p) {
@@ -117,7 +118,7 @@ public final class NeoNetwork {
         return n;
     }
     public static void register() {
-        ServerPlayNetworking.registerGlobalReceiver(HUD_RESYNC_V2,(server,p,handler,buf,sender)->ServerPacketExecutor.execute(server, p, handler, ()->{
+        ChannelPackets.registerGlobalReceiver(HUD_RESYNC_V2,(server,p,handler,buf,sender)->ServerPacketExecutor.execute(server, p, handler, ()->{
             if(p.networkHandler!=handler||p.isRemoved())return;
             int now=server.getTicks();Integer last=HUD_RESYNC_REQUESTED.get(p.getUuid());
             if(last!=null&&now-last>=0&&now-last<20)return;

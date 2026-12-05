@@ -15,6 +15,10 @@ public final class MerchantSpellTrades {
 
 	public interface LibrarianOffers {
 		void sscAddon$rollLibrarianScrolls(Random random);
+
+boolean sscAddon$librarianScrollsRolled();
+
+void sscAddon$setLibrarianScrollsRolled(boolean rolled);
 	}
 
 	private record Tier(SpellRarity rarity, int weight, int emeralds, int crystals, int singleStock) {

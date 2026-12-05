@@ -18,6 +18,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.items.RegCustomItem;
 import net.onixary.shapeShifterCurseFabric.items.RegCustomPotions;
+import net.jackcooper.shapeShifterCurseAddon.util.PotionStacks;
 
 import java.util.*;
 
@@ -47,32 +48,33 @@ public final class SscViewerRecipes {
     }
 
     public static List<Crafting> crafting(RecipeManager manager) {
-        return manager.values().stream().flatMap(recipe -> examples(recipe).stream()).toList();
+        return manager.values().stream().flatMap(entry -> examples(entry).stream()).toList();
     }
 
-    public static List<Crafting> examples(Recipe<?> recipe) {
+    public static List<Crafting> examples(net.minecraft.recipe.RecipeEntry<?> entry) {
+        Recipe<?> recipe = entry.value();
         List<Crafting> result = new ArrayList<>();
         if (recipe instanceof TestTubeFillingRecipe) {
             for (ItemStack bottle : PotionTestTubes.fillingBottles()) {
                 var grid = emptyGrid(9);
                 grid.set(0, List.of(bottle));
                 for (int i = 1; i <= 3; i++) grid.set(i, List.of(new ItemStack(PotionTestTubes.EMPTY)));
-                var potionId = Registries.POTION.getId(PotionUtil.getPotion(bottle));
-                result.add(example(recipe, bottle.isOf(MoonDustReliefItem.BOTTLE) ? "moon_dust" : potionId.getNamespace() + "/" + potionId.getPath(),
+                var potionId = Registries.POTION.getId(PotionStacks.potionOrNull(bottle).value());
+                result.add(example(entry, bottle.isOf(MoonDustReliefItem.BOTTLE) ? "moon_dust" : potionId.getNamespace() + "/" + potionId.getPath(),
                         grid, PotionTestTubes.divide(bottle), true, true, "test_tube_filling"));
             }
         } else if (recipe instanceof VenomGlandRecipe) {
             var grid = emptyGrid(9);
             for (int i = 0; i < 9; i++) grid.set(i, List.of(new ItemStack(Items.SPIDER_EYE)));
             grid.set(4, potions(Potions.POISON, Potions.LONG_POISON, Potions.STRONG_POISON));
-            result.add(example(recipe, "", grid, new ItemStack(SscAddon.VENOM_GLAND), false, false, "venom"));
+            result.add(example(entry, "", grid, new ItemStack(SscAddon.VENOM_GLAND), false, false, "venom"));
         } else if (recipe instanceof InfiniteEnergyPotionRecipe) {
             var grid = emptyGrid(9);
             grid.set(1, List.of(new ItemStack(SscAddon.SP_UPGRADE_THING)));
             grid.set(3, List.of(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE)));
             grid.set(4, potions(RegCustomPotions.FEED_POTION));
             grid.set(5, List.of(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE)));
-            result.add(example(recipe, "", grid, new ItemStack(SscAddon.INFINITE_ENERGY_POTION), false, false, "infinite"));
+            result.add(example(entry, "", grid, new ItemStack(SscAddon.INFINITE_ENERGY_POTION), false, false, "infinite"));
         } else if (recipe instanceof SpUpgradeRecipe) {
             var grid = emptyGrid(9);
             for (int i : new int[]{0, 2, 6, 8}) grid.set(i, List.of(new ItemStack(Items.GOLD_INGOT)));
@@ -81,20 +83,20 @@ public final class SscViewerRecipes {
             Item[] materials = {Items.EMERALD, Items.REDSTONE, RegCustomItem.MOONDUST_CRYSTAL_SHARD, Items.NETHERITE_INGOT};
             // A complete valid arrangement; independent cycling on four slots could show duplicates.
             for (int i = 0; i < 4; i++) grid.set(sides[i], List.of(new ItemStack(materials[i])));
-            result.add(example(recipe, "", grid, new ItemStack(SscAddon.SP_UPGRADE_THING), false, false, "moon_ring"));
+            result.add(example(entry, "", grid, new ItemStack(SscAddon.SP_UPGRADE_THING), false, false, "moon_ring"));
         } else if (recipe instanceof RefillMoisturizerRecipe) {
             for (int level = 1; level <= 3; level++) {
                 ItemStack input = moisturizer(level);
                 ItemStack output = input.copy();
                 PortableMoisturizerItem.setFullCharge(output);
-                result.add(example(recipe, "level_" + level, pair(input, new ItemStack(Items.AXOLOTL_BUCKET)), output, true, true, "refill"));
+                result.add(example(entry, "level_" + level, pair(input, new ItemStack(Items.AXOLOTL_BUCKET)), output, true, true, "refill"));
             }
         } else if (recipe instanceof UpgradeMoisturizerRecipe upgrade) {
             for (int level = 1; level < PortableMoisturizerItem.MAX_LEVEL; level++) {
                 if (!upgrade.acceptsLevel(level)) continue;
                 var grid = UpgradeMoisturizerRecipe.ingredientsForLevel(level).stream()
                         .map(ingredient -> List.of(ingredient.getMatchingStacks())).toList();
-                result.add(example(recipe, "level_" + level, grid, moisturizer(level + 1), false, true, "upgrade_moisturizer"));
+                result.add(example(entry, "level_" + level, grid, moisturizer(level + 1), false, true, "upgrade_moisturizer"));
             }
         } else if (recipe instanceof ReloadSnowballLauncherRecipe) {
             for (Item ammo : List.of(Items.SNOWBALL, Items.SNOW, Items.SNOW_BLOCK)) {
@@ -102,21 +104,22 @@ public final class SscViewerRecipes {
                 SnowballLauncherItem.setAmmo(input, 0);
                 ItemStack output = input.copy();
                 SnowballLauncherItem.setAmmo(output, ammo == Items.SNOW_BLOCK ? 8 : 1);
-                result.add(example(recipe, net.minecraft.registry.Registries.ITEM.getId(ammo).getPath(), pair(input, new ItemStack(ammo)), output, true, true, "reload"));
+                result.add(example(entry, net.minecraft.registry.Registries.ITEM.getId(ammo).getPath(), pair(input, new ItemStack(ammo)), output, true, true, "reload"));
             }
         } else if (recipe instanceof BlizzardTankRechargeRecipe) {
             ItemStack input = new ItemStack(SscAddon.PORTABLE_FRIDGE);
             PortableFridgeItem.setCharge(input, 0);
             ItemStack output = input.copy();
             PortableFridgeItem.setCharge(output, 8);
-            result.add(example(recipe, "", pair(input, new ItemStack(Items.SNOW_BLOCK)), output, true, true, "recharge"));
+            result.add(example(entry, "", pair(input, new ItemStack(Items.SNOW_BLOCK)), output, true, true, "recharge"));
         }
         return result;
     }
 
-    private static Crafting example(Recipe<?> recipe, String variant, List<List<ItemStack>> grid,
+    private static Crafting example(net.minecraft.recipe.RecipeEntry<?> entry, String variant, List<List<ItemStack>> grid,
                                     ItemStack output, boolean shapeless, boolean dynamic, String note) {
-        Identifier source = recipe.getId();
+        Recipe<?> recipe = entry.value();
+        Identifier source = entry.id();
         Identifier id = variant.isEmpty() ? source : Identifier.of(source.getNamespace(), source.getPath() + "/" + variant);
         return new Crafting(id, grid, output, shapeless, dynamic, note);
     }
@@ -132,7 +135,14 @@ public final class SscViewerRecipes {
     public static List<ItemStack> potions(Potion... potions) {
         List<ItemStack> result = new ArrayList<>();
         for (Potion potion : potions) for (Item bottle : List.of(Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION))
-            result.add(PotionUtil.setPotion(new ItemStack(bottle), potion));
+            result.add(PotionStacks.setPotion(new ItemStack(bottle), potion));
+        return result;
+    }
+
+    public static List<ItemStack> potions(net.minecraft.registry.entry.RegistryEntry<Potion>... potions) {
+        List<ItemStack> result = new ArrayList<>();
+        for (var potion : potions) for (Item bottle : List.of(Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION))
+            result.add(PotionStacks.setPotion(new ItemStack(bottle), potion.value()));
         return result;
     }
 
@@ -152,7 +162,7 @@ public final class SscViewerRecipes {
     public static boolean matches(ItemStack have, ItemStack want) {
         if (have.isEmpty() || want.isEmpty() || !have.isOf(want.getItem())) return false;
         if (have.isOf(Items.POTION) || have.isOf(Items.SPLASH_POTION) || have.isOf(Items.LINGERING_POTION))
-            return PotionUtil.getPotion(have) == PotionUtil.getPotion(want);
+            return PotionStacks.potionOrNull(have) == PotionStacks.potionOrNull(want);
         if (have.isOf(SscAddon.PORTABLE_MOISTURIZER))
             return PortableMoisturizerItem.getLevel(have) == PortableMoisturizerItem.getLevel(want);
         if (have.isOf(SscAddon.PORTABLE_FRIDGE)) return PortableFridgeItem.getCharge(have) < PortableFridgeItem.MAX_CHARGE;
@@ -167,7 +177,7 @@ public final class SscViewerRecipes {
             brew("universal_lingering", SscAddon.UNIVERSAL_ENERGY_POTION_SPLASH, Items.DRAGON_BREATH, SscAddon.UNIVERSAL_ENERGY_POTION_LINGERING),
             brew("wither_splash", SscAddon.WITHER_POTION, Items.GUNPOWDER, SscAddon.WITHER_POTION_SPLASH),
             brew("wither_lingering", SscAddon.WITHER_POTION_SPLASH, Items.DRAGON_BREATH, SscAddon.WITHER_POTION_LINGERING),
-            new Brewing(Identifier.of("ssc_addon", "moon_dust_bottle"), PotionUtil.setPotion(new ItemStack(Items.POTION), Potions.AWKWARD),
+            new Brewing(Identifier.of("ssc_addon", "moon_dust_bottle"), PotionStacks.setPotion(new ItemStack(Items.POTION), Potions.AWKWARD),
                     new ItemStack(RegCustomItem.UNTREATED_MOONDUST), new ItemStack(MoonDustReliefItem.BOTTLE)),
             brew("moon_dust_splash", MoonDustReliefItem.BOTTLE, Items.GUNPOWDER, MoonDustReliefItem.SPLASH));
     }

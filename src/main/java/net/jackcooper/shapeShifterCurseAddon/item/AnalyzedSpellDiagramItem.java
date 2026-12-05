@@ -4,12 +4,14 @@ import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.spell.*;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 import net.minecraft.item.*;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
-import net.minecraft.client.item.TooltipContext;
-import net.minecraft.client.item.TooltipData;
+import net.minecraft.item.Item.TooltipContext;
+import net.minecraft.item.tooltip.TooltipData;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.world.World;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import java.util.*;
 
 public final class AnalyzedSpellDiagramItem extends Item {
@@ -17,15 +19,15 @@ public final class AnalyzedSpellDiagramItem extends Item {
     public static ItemStack create(WorldRuneState world,String spell,int level){
         var recipe=SlottedSpellRecipes.get(spell);
         if(!SlottedSpellRecipes.available(recipe,level))return ItemStack.EMPTY;
-        ItemStack stack=new ItemStack(SscAddon.ANALYZED_SPELL_DIAGRAM);var data=stack.getOrCreateNbt();
+        ItemStack stack=new ItemStack(SscAddon.ANALYZED_SPELL_DIAGRAM);NbtCompound data=new NbtCompound();
         data.putUuid("World",world.worldId());data.putInt("Version",RuneLayout.VERSION);
         ScrollData.writeNewSpellLevel(data,spell,level);data.putInt("CustomModelData",level);
-        data.putIntArray("Slots",RuneLayout.foundation(recipe,level,world.language()));return stack;
+        data.putIntArray("Slots",RuneLayout.foundation(recipe,level,world.language()));ItemNbt.set(stack,data);return stack;
     }
     public static ItemStack create(WorldRuneState world,ItemStack scroll){
         Spell spell=ScrollData.getSpell(scroll);
         if(spell==null)return ItemStack.EMPTY;
-        var data=scroll.getNbt();
+        var data=ItemNbt.get(scroll);
         if(data==null||!data.contains(RuneScheme.KEY))return create(world,spell.getId().getPath(),ScrollData.getLevel(scroll));
         var mirror=data.getCompound(RuneScheme.KEY);
         var saved=RuneScheme.authoritativeScroll(world,scroll);
@@ -33,9 +35,9 @@ public final class AnalyzedSpellDiagramItem extends Item {
         if (!RuneScheme.hasEnhancements(saved)) return create(world, spell.getId().getPath(), ScrollData.getLevel(scroll));
         ItemStack diagram=create(world,spell.getId().getPath(),saved.getInt("Level"));
         if(diagram.isEmpty())return diagram;
-        diagram.getOrCreateNbt().putIntArray("Slots",saved.getIntArray("Slots"));
-        diagram.getOrCreateNbt().putInt("Version",saved.getInt("Version"));
-        diagram.getOrCreateNbt().put(RuneScheme.KEY,mirror.copy());
+        ItemNbt.edit(diagram, nbt -> nbt.putIntArray("Slots",saved.getIntArray("Slots")));
+        ItemNbt.edit(diagram, nbt -> nbt.putInt("Version",saved.getInt("Version")));
+        ItemNbt.edit(diagram, nbt -> nbt.put(RuneScheme.KEY,mirror.copy()));
         return diagram;
     }
     /** Legacy outer glyphs described the old grammar and must not become modifier references. */
@@ -47,7 +49,7 @@ public final class AnalyzedSpellDiagramItem extends Item {
         return RuneLayout.migrateDraft(level,slots,version);
     }
     public static boolean valid(ItemStack stack,UUID world){
-        NbtCompound data=stack.getNbt();
+        NbtCompound data=ItemNbt.get(stack);
         return stack.isOf(SscAddon.ANALYZED_SPELL_DIAGRAM)&&data!=null&&data.containsUuid("World")
                 &&data.getUuid("World").equals(world)
                 &&RuneLayout.validDraft(data.getInt("Level"),data.getIntArray("Slots"),data.getInt("Version"))
@@ -58,7 +60,7 @@ public final class AnalyzedSpellDiagramItem extends Item {
         return ScrollData.researchScrollLevel(data.contains(RuneScheme.KEY) ? data.getCompound(RuneScheme.KEY) : data);
     }
     @Override public Text getName(ItemStack stack){
-        var data=stack.getNbt();Spell spell=data==null?null:SpellRegistry.get(data.getString("Spell"));
+        var data=ItemNbt.get(stack);Spell spell=data==null?null:SpellRegistry.get(data.getString("Spell"));
         if(spell==null)return super.getName(stack);
         var element=spell.getElement();
         return (element==null?Text.translatable("research.ssc_addon.slotted.diagram_format",Text.translatable(spell.getNameKey()))
@@ -66,18 +68,19 @@ public final class AnalyzedSpellDiagramItem extends Item {
             .formatted(spell.getRarity(Math.max(1,Math.min(5,diagramTier(data)))).color);
     }
     @Override public Optional<TooltipData> getTooltipData(ItemStack stack){
-        var data=stack.getNbt();Spell spell=data==null?null:SpellRegistry.get(data.getString("Spell"));
+        var data=ItemNbt.get(stack);Spell spell=data==null?null:SpellRegistry.get(data.getString("Spell"));
         return spell==null?Optional.empty():Optional.of(new MagicScrollItem.SpellIconTooltipData(spell.getIconTexture()));
     }
-    @Override public void appendTooltip(ItemStack stack,World world,List<Text> lines,TooltipContext context){
-        var data=stack.getNbt();Spell spell=data==null?null:SpellRegistry.get(data.getString("Spell"));
+    @Override
+    public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType tooltipType) {
+        var data=ItemNbt.get(stack);Spell spell=data==null?null:SpellRegistry.get(data.getString("Spell"));
         if(spell!=null){
             SpellRarity rarity=spell.getRarity(Math.max(1,Math.min(5,diagramTier(data))));
-            lines.add(Text.translatable("item.ssc_addon.magic_scroll.rarity_tier",Text.translatable(rarity.getTranslationKey()).formatted(rarity.color),
+            tooltip.add(Text.translatable("item.ssc_addon.magic_scroll.rarity_tier",Text.translatable(rarity.getTranslationKey()).formatted(rarity.color),
                     Text.translatable("spell.ssc_addon.tier."+spell.getConfig().spellTier.name().toLowerCase(Locale.ROOT)).formatted(Formatting.GRAY)));
-            for(String line:Text.translatable(spell.getDescKey()).getString().split("\n"))lines.add(Text.literal(line).formatted(Formatting.GRAY));
+            for(String line:Text.translatable(spell.getDescKey()).getString().split("\n"))tooltip.add(Text.literal(line).formatted(Formatting.GRAY));
         }
-        for(String line:Text.translatable("research.ssc_addon.slotted.diagram_tip").getString().split("\n"))lines.add(Text.literal(line).formatted(Formatting.DARK_GRAY));
-        RuneTooltips.append(stack,lines);
+        for(String line:Text.translatable("research.ssc_addon.slotted.diagram_tip").getString().split("\n"))tooltip.add(Text.literal(line).formatted(Formatting.DARK_GRAY));
+        RuneTooltips.append(stack,tooltip);
     }
 }

@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.minecraft.util.Identifier;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
@@ -50,7 +51,7 @@ public final class NightmareFearManager {
 	/** 心跳音效间隔（tick，1.6 秒/拍——守卫者心跳节奏）。未登记 balance，保持常量。 */
 	public static final int HEARTBEAT_INTERVAL = 32;
 	/** 减速 20% 的属性 modifier UUID（固定 UUID，可幂等移除）。 */
-	private static final UUID FEAR_SLOW_UUID = UUID.fromString("e3a1f7c2-9b4d-4e6a-8c15-d2f3a7b9e810");
+	private static final Identifier FEAR_SLOW_UUID = Identifier.of("ssc_addon", "e3a1f7c2-9b4d-4e6a-8c15-d2f3a7b9e810");
 	private static final String FEAR_SLOW_NAME = "Nightmare Fear Slow";
 	/** 减速幅度（用户定稿：必备减速 20%，玩家/生物一致）。默认；运行时从 balance 快照读取。 */
 	public static final float FEAR_SLOW_RATIO = 0.20f;
@@ -186,8 +187,7 @@ public final class NightmareFearManager {
 		if (attr != null) {
 			float slowRatio = (float) BAL.d("slow_ratio", FEAR_SLOW_RATIO);
 			attr.removeModifier(FEAR_SLOW_UUID);
-			attr.addTemporaryModifier(new EntityAttributeModifier(
-					FEAR_SLOW_UUID, FEAR_SLOW_NAME, -slowRatio, EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
+			attr.addTemporaryModifier(new EntityAttributeModifier(FEAR_SLOW_UUID, -slowRatio, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 		}
 		// 客户端包（粉雾淡入 + 心跳启动 + 本地失明驱动），仅目标本人（时长随戒指快照变化）
 		if (target instanceof ServerPlayerEntity sp) {

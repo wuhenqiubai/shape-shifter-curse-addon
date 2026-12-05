@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Damage lanes and individual visual spikes follow terrain at the same outward speed. */
 final class SnowFoxWave {
@@ -165,6 +166,6 @@ final class SnowFoxWave {
             buffer.writeFloat(random.nextFloat() * (float)(2 * Math.PI));
         }
         for (var peer : PlayerLookup.around(p.getServerWorld(),origin,64))
-            ServerPlayNetworking.send(peer,SnowFoxMotion.SPIKES,PacketByteBufs.copy(buffer));
+            ChannelPackets.send(peer,SnowFoxMotion.SPIKES,PacketByteBufs.copy(buffer));
     }
 }

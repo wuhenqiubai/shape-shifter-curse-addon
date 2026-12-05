@@ -7,6 +7,7 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.network.packet.s2c.play.ParticleS2CPacket;
 
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class FirstPersonParticles {
     // All scopes execute on the client thread, including decoded network packets.
@@ -21,7 +22,7 @@ public final class FirstPersonParticles {
     private FirstPersonParticles() {}
 
     public static void init() {
-        ClientPlayNetworking.registerGlobalReceiver(DecorationParticles.ID, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(DecorationParticles.ID, (client, handler, buf, sender) -> {
             var dimension = buf.readIdentifier();
             var packet = new ParticleS2CPacket(buf);
             // 2026-09-26 协议 v1.1：信封尾部追加 1 字节弹道标记（0=普通装饰，1=弹道粒子豁免锥压制）。

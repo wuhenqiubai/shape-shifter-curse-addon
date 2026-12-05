@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.screen;
 
 import net.minecraft.entity.player.PlayerEntity;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.inventory.SimpleInventory;
@@ -46,7 +47,7 @@ public class PotionBagScreenHandler extends ScreenHandler {
 		// Load NBT
 		loading = true;
 		try {
-			loadFromNbt(bagStack.hasNbt() ? bagStack.getNbt().copy() : null);
+			loadFromNbt(ItemNbt.has(bagStack) ? ItemNbt.get(bagStack).copy() : null);
 		} finally {
 			loading = false;
 		}
@@ -139,7 +140,7 @@ public class PotionBagScreenHandler extends ScreenHandler {
 		for (int i = 0; i < inventory.size() && !source.isEmpty(); i++) {
 			Slot slot = getSlot(i);
 			ItemStack target = slot.getStack();
-			if (target.isEmpty() || !ItemStack.canCombine(target, source)) continue;
+			if (target.isEmpty() || !ItemStack.areItemsAndComponentsEqual(target, source)) continue;
 			int amount = Math.min(source.getCount(), Math.max(0, slot.getMaxItemCount(source) - target.getCount()));
 			if (amount > 0) { target.increment(amount); source.decrement(amount); slot.markDirty(); }
 		}
@@ -160,7 +161,7 @@ public class PotionBagScreenHandler extends ScreenHandler {
 				NbtCompound itemTag = list.getCompound(i);
 				int slot = itemTag.getByte("Slot") & 255;
 				if (slot >= 0 && slot < inventory.size()) {
-					inventory.setStack(slot, ItemStack.fromNbt(itemTag));
+					inventory.setStack(slot, ItemStack.fromNbtOrEmpty(net.jackcooper.shapeShifterCurseAddon.util.RegistryAccess.get(), itemTag));
 				}
 			}
 		}
@@ -174,11 +175,11 @@ public class PotionBagScreenHandler extends ScreenHandler {
 				if (!stack.isEmpty()) {
 					NbtCompound itemTag = new NbtCompound();
 					itemTag.putByte("Slot", (byte) i);
-					stack.writeNbt(itemTag);
+					ItemNbt.writeInto(stack, itemTag);
 					list.add(itemTag);
 				}
 			}
-			bagStack.getOrCreateNbt().put("Items", list);
+			ItemNbt.edit(bagStack, nbt -> nbt.put("Items", list));
 		}
 	}
 
@@ -222,7 +223,7 @@ public class PotionBagScreenHandler extends ScreenHandler {
 	 * @return 该槽位物品；不存在时返回 {@link ItemStack#EMPTY}
 	 */
 	public static ItemStack getStoredStack(ItemStack bagStack, int slot) {
-		NbtCompound nbt = bagStack.getNbt();
+		NbtCompound nbt = ItemNbt.get(bagStack);
 		if (nbt == null || !nbt.contains("Items", 9)) {
 			return ItemStack.EMPTY;
 		}
@@ -230,7 +231,7 @@ public class PotionBagScreenHandler extends ScreenHandler {
 		for (int i = 0; i < list.size(); ++i) {
 			NbtCompound itemTag = list.getCompound(i);
 			if ((itemTag.getByte("Slot") & 255) == slot) {
-				return ItemStack.fromNbt(itemTag);
+				return ItemStack.fromNbtOrEmpty(net.jackcooper.shapeShifterCurseAddon.util.RegistryAccess.get(), itemTag);
 			}
 		}
 		return ItemStack.EMPTY;
@@ -241,7 +242,7 @@ public class PotionBagScreenHandler extends ScreenHandler {
 	 * 供快捷投放栏消耗药水后更新存储，与 GUI 的 {@link #saveToNbt} 使用同一 NBT 结构。
 	 */
 	public static void setStoredStack(ItemStack bagStack, int slot, ItemStack stack) {
-		NbtCompound nbt = bagStack.getOrCreateNbt();
+		NbtCompound nbt = ItemNbt.getOrNew(bagStack);
 		NbtList list = nbt.contains("Items", 9) ? nbt.getList("Items", 10) : new NbtList();
 		for (int i = list.size() - 1; i >= 0; --i) {
 			if ((list.getCompound(i).getByte("Slot") & 255) == slot) {
@@ -251,10 +252,11 @@ public class PotionBagScreenHandler extends ScreenHandler {
 		if (!stack.isEmpty()) {
 			NbtCompound itemTag = new NbtCompound();
 			itemTag.putByte("Slot", (byte) slot);
-			stack.writeNbt(itemTag);
+			ItemNbt.writeInto(stack, itemTag);
 			list.add(itemTag);
 		}
 		nbt.put("Items", list);
+		ItemNbt.set(bagStack, nbt);
 	}
 
 }

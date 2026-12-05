@@ -59,24 +59,25 @@ public final class FrozenShellRenderer extends EntityOverlayRenderSystem.Overlay
             for (int corner = 0; corner < 4; corner++) {
                 var position = FACES[face][corner];
                 var uv = UV[corner];
-                alpha.vertex(entry.getPositionMatrix(),position[0],position[1],position[2])
+                org.joml.Vector3f pos = new org.joml.Vector3f(position[0], position[1], position[2]);
+                entry.getPositionMatrix().transformPosition(pos);
+                org.joml.Vector3f nrm = new org.joml.Vector3f(normal.getOffsetX(), normal.getOffsetY(), normal.getOffsetZ());
+                nrm.mul(entry.getNormalMatrix());
+                alpha.vertex(pos.x(), pos.y(), pos.z())
                         .color(255,255,255,255).texture(uv[0],uv[1])
                         .overlay(OverlayTexture.DEFAULT_UV).light(light)
-                        .normal(entry.getNormalMatrix(),normal.getOffsetX(),normal.getOffsetY(),normal.getOffsetZ()).next();
+                        .normal(nrm.x(), nrm.y(), nrm.z());
             }
         }
     }
 
     /** Preserve the embedded PNG colors, applying uniform translucency to the shell. */
     public record AlphaConsumer(VertexConsumer delegate) implements VertexConsumer {
-        public VertexConsumer vertex(double x,double y,double z){delegate.vertex(x,y,z);return this;}
-        public VertexConsumer color(int r,int g,int b,int a){delegate.color(r,g,b,Math.round(a*OPACITY));return this;}
-        public VertexConsumer texture(float u,float v){delegate.texture(u,v);return this;}
-        public VertexConsumer overlay(int u,int v){delegate.overlay(u,v);return this;}
-        public VertexConsumer light(int u,int v){delegate.light(u,v);return this;}
-        public VertexConsumer normal(float x,float y,float z){delegate.normal(x,y,z);return this;}
-        public void next(){delegate.next();}
-        public void fixedColor(int r,int g,int b,int a){delegate.fixedColor(r,g,b,Math.round(a*OPACITY));}
-        public void unfixColor(){delegate.unfixColor();}
+        @Override public VertexConsumer vertex(float x, float y, float z) { delegate.vertex(x, y, z); return this; }
+        @Override public VertexConsumer color(int r, int g, int b, int a) { delegate.color(r, g, b, Math.round(a * OPACITY)); return this; }
+        @Override public VertexConsumer texture(float u, float v) { delegate.texture(u, v); return this; }
+        @Override public VertexConsumer overlay(int u, int v) { delegate.overlay(u, v); return this; }
+        @Override public VertexConsumer light(int u, int v) { delegate.light(u, v); return this; }
+        @Override public VertexConsumer normal(float x, float y, float z) { delegate.normal(x, y, z); return this; }
     }
 }

@@ -23,7 +23,7 @@ public class SscAddonBatAttachMistMixin {
     @Inject(method = "tryAttach", at = @At("HEAD"), cancellable = true, require = 0)
     private void sscAddon$disableAttachInMist(PlayerEntity player, BlockHitResult hitResult, CallbackInfoReturnable<Boolean> cir) {
         // 血雾化形期间禁止右键贴墙攀爬
-        if (player.hasStatusEffect(SscAddon.MIST_FORM_ENTRY)) {
+        if (player.hasStatusEffect(SscAddon.entry(SscAddon.MIST_FORM))) {
             cir.setReturnValue(false);
         }
     }

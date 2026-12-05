@@ -23,6 +23,7 @@ import net.minecraft.util.math.Vec3d;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Client presentation only. Danger is individualized by the server, never inferred from local whitelist settings. */
 @Environment(EnvType.CLIENT)
@@ -41,7 +42,7 @@ public final class DeathFinaleClient {
     private DeathFinaleClient() {}
 
     public static void register() {
-        ClientPlayNetworking.registerGlobalReceiver(DeathFinaleManager.SNAPSHOT, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(DeathFinaleManager.SNAPSHOT, (client, handler, buf, sender) -> {
             var dimension = buf.readIdentifier();
             int count = buf.readVarInt();
             Map<UUID, View> incoming = new HashMap<>();
@@ -75,11 +76,11 @@ public final class DeathFinaleClient {
         var matrices = context.matrixStack();
         var vertices = context.consumers().getBuffer(RenderLayer.getDebugQuads());
         for (View v : VIEWS.values()) {
-            float age = v.age(context.tickDelta());
+            float age = v.age(context.tickCounter().getTickDelta(true));
             float progress = Math.min(1, age / v.duration);
             float alpha = v.released ? Math.max(0, 1 - (age - v.duration) / DeathFinaleRules.AFTERGLOW_TICKS) : 1;
             if (alpha <= 0) continue;
-            Vec3d center = v.displayCenter(context.tickDelta());
+            Vec3d center = v.displayCenter(context.tickCounter().getTickDelta(true));
             matrices.push();
             matrices.translate(center.x - camera.x, center.y + .035 - camera.y, center.z - camera.z);
             CastingCircleRenderer.drawPattern(vertices, matrices, 2.8, 0, age * .008, alpha,
@@ -112,14 +113,14 @@ public final class DeathFinaleClient {
         }
     }
 
-    private static void renderHud(DrawContext ctx, float delta) {
+    private static void renderHud(DrawContext ctx, net.minecraft.client.render.RenderTickCounter tickCounter) {
         var client = MinecraftClient.getInstance();
         if (world == null || client.world != world || client.player == null || !client.player.isAlive()
                 || client.player.isSpectator() || client.options.hudHidden) return;
         View danger = VIEWS.values().stream().filter(v -> v.danger && !v.released)
-                .min(java.util.Comparator.comparingDouble(v -> v.duration - v.age(delta))).orElse(null);
+                .min(java.util.Comparator.comparingDouble(v -> v.duration - v.age(tickCounter.getTickDelta(true)))).orElse(null);
         if (danger == null) return;
-        float age = danger.age(delta), progress = Math.min(1, age / danger.duration);
+        float age = danger.age(tickCounter.getTickDelta(true)), progress = Math.min(1, age / danger.duration);
         float pulse = (float) (.5 + .5 * Math.sin(age * (progress > .77f ? .63 : .31)));
         float opacity = .38f + .26f * progress + .10f * pulse;
         int width = ctx.getScaledWindowWidth(), height = ctx.getScaledWindowHeight();

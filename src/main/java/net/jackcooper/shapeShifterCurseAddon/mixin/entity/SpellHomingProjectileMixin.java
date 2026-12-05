@@ -44,51 +44,45 @@ public abstract class SpellHomingProjectileMixin implements FormSpellStyle.Homin
     @Override public void ssca$allay(AllaySpellLink.Cast cast){ssca$allay=cast;}
     @Unique private final SpiderSpellLink.Impact ssca$weave=new SpiderSpellLink.Impact();
     @Override public SpiderSpellLink.Impact ssca$weave(){return ssca$weave;}
-    @Unique private static final TrackedData<Integer> SSCA_TARGET=
-            DataTracker.registerData(ProjectileEntity.class,TrackedDataHandlerRegistry.INTEGER);
-    @Unique private static final TrackedData<Float> SSCA_FLIGHT_SPEED=
-            DataTracker.registerData(ProjectileEntity.class,TrackedDataHandlerRegistry.FLOAT);
-    @Unique private static final TrackedData<Float> SSCA_LAUNCH_SPEED=
-            DataTracker.registerData(ProjectileEntity.class,TrackedDataHandlerRegistry.FLOAT);
+    // ProjectileEntity 是抽象类且不重写 initDataTracker，无法在 DataTracker.Builder 阶段注册追踪数据；
+    // 转向/匀速由服务端权威结算，客户端仅按速度包回放，因此这里用实例字段代替追踪数据。
+    @Unique private int ssca$targetId = -1;
+    @Unique private float ssca$flightSpeed = 1F;
+    @Unique private float ssca$launchSpeed;
     @Unique private UUID ssca$target;
     @Unique private Vec3d ssca$previous;
     @Unique private double ssca$remaining;
 
-    @Inject(method="<init>",at=@At("TAIL"))
-    private void ssca$init(EntityType<? extends ProjectileEntity> type,World world,CallbackInfo ci) {
-        var data=((ProjectileEntity)(Object)this).getDataTracker();
-        data.startTracking(SSCA_TARGET,-1);data.startTracking(SSCA_FLIGHT_SPEED,1f);data.startTracking(SSCA_LAUNCH_SPEED,0f);
-    }
     @Override public void ssca$flight(double speedMultiplier,double maximumRange) {
         var self=(ProjectileEntity)(Object)this;
         if(self.getWorld().isClient||ssca$previous!=null)return;
-        self.getDataTracker().set(SSCA_FLIGHT_SPEED,(float)speedMultiplier);
+        ssca$flightSpeed=(float)speedMultiplier;
         self.setVelocity(self.getVelocity().multiply(speedMultiplier));
-        self.getDataTracker().set(SSCA_LAUNCH_SPEED,(float)self.getVelocity().length());
+        ssca$launchSpeed=(float)self.getVelocity().length();
         ssca$remaining=maximumRange;ssca$previous=self.getPos();
     }
     @Override public double ssca$flightSpeedMultiplier() {
-        return ((ProjectileEntity)(Object)this).getDataTracker().get(SSCA_FLIGHT_SPEED);
+        return ssca$flightSpeed;
     }
     @Override public void ssca$syncFlightVelocity() {
         var self=(ProjectileEntity)(Object)this;
         if(ssca$flightSpeedMultiplier()==1||!ssca$linear(self))return;
-        double speed=self.getDataTracker().get(SSCA_LAUNCH_SPEED);
+        double speed=ssca$launchSpeed;
         if(speed>0&&self.getVelocity().lengthSquared()>1e-12)self.setVelocity(self.getVelocity().normalize().multiply(speed));
     }
     @Override public void ssca$home(LivingEntity target,double range) {
         var self=(ProjectileEntity)(Object)this;
         if(ssca$previous==null){ssca$remaining=range;ssca$previous=self.getPos();}
         ssca$target=target.getUuid();
-        self.getDataTracker().set(SSCA_TARGET,target.getId());
+        ssca$targetId=target.getId();
     }
     @Override public boolean ssca$isHoming() {
-        return ((ProjectileEntity)(Object)this).getDataTracker().get(SSCA_TARGET)>=0;
+        return ssca$targetId>=0;
     }
     @Override public boolean ssca$hasRangeLimit() {return ssca$previous!=null;}
     @Override public Vec3d ssca$guidedVelocity(Vec3d ordinary) {
         var self=(ProjectileEntity)(Object)this;
-        var entity=self.getWorld().getEntityById(self.getDataTracker().get(SSCA_TARGET));
+        var entity=self.getWorld().getEntityById(ssca$targetId);
         if(entity instanceof LivingEntity target&&target.isAlive()) {
             Vec3d delta=target.getBoundingBox().getCenter().subtract(self.getPos());
             if(delta.lengthSquared()>=1e-8)ordinary=delta.normalize().multiply(ordinary.length());
@@ -107,8 +101,8 @@ public abstract class SpellHomingProjectileMixin implements FormSpellStyle.Homin
             if(ssca$remaining<=1e-7){self.discard();return;}
             var entity=ssca$target==null?null:((ServerWorld)self.getWorld()).getEntity(ssca$target);
             if(entity instanceof LivingEntity target&&self.getOwner() instanceof ServerPlayerEntity owner
-                    &&FormSpellStyle.legalTarget(owner,target))self.getDataTracker().set(SSCA_TARGET,target.getId());
-            else {ssca$target=null;self.getDataTracker().set(SSCA_TARGET,-1);}
+                    &&FormSpellStyle.legalTarget(owner,target))ssca$targetId=target.getId();
+            else {ssca$target=null;ssca$targetId=-1;}
         }
         if(!ssca$isHoming()&&ssca$previous==null)return;
         Vec3d velocity=ssca$isHoming()?ssca$guidedVelocity(self.getVelocity()):self.getVelocity();
@@ -131,7 +125,7 @@ public abstract class SpellHomingProjectileMixin implements FormSpellStyle.Homin
         // 本tick移动在super.tick之后发生，存档时也要结清，防反复卸载区块延长射程。
         nbt.putDouble("SscaHomingRemaining",Math.max(0,ssca$remaining-self.getPos().distanceTo(ssca$previous)));
         nbt.putFloat("SscaFlightSpeed",(float)ssca$flightSpeedMultiplier());
-        nbt.putFloat("SscaLaunchSpeed",self.getDataTracker().get(SSCA_LAUNCH_SPEED));
+        nbt.putFloat("SscaLaunchSpeed",ssca$launchSpeed);
         if(ssca$target!=null)nbt.putUuid("SscaHomingTarget",ssca$target);
     }
     @Inject(method="onEntityHit",at=@At("HEAD"))
@@ -140,7 +134,7 @@ public abstract class SpellHomingProjectileMixin implements FormSpellStyle.Homin
         if(!self.getWorld().isClient)ssca$weave.direct();
         if(!self.getWorld().isClient&&hit.getEntity().getUuid().equals(ssca$target)) {
             // 穿刺弹命中锁定目标后继续向前，不能回头追逐已命中的同一个目标。
-            ssca$target=null;self.getDataTracker().set(SSCA_TARGET,-1);
+            ssca$target=null;ssca$targetId=-1;
         }
     }
     @Inject(method="onBlockHit",at=@At("HEAD"))
@@ -150,19 +144,19 @@ public abstract class SpellHomingProjectileMixin implements FormSpellStyle.Homin
     }
     @Inject(method="readCustomDataFromNbt",at=@At("TAIL"))
     private void ssca$read(NbtCompound nbt,CallbackInfo ci) {
-        ssca$weave.read(nbt);
-        ssca$allay=nbt.contains("SscaAllayLink")?AllaySpellLink.Cast.read(nbt.getCompound("SscaAllayLink")):null;
-        ssca$bat=nbt.contains("SscaBatLink")?net.jackcooper.shapeShifterCurseAddon.spell.BatSpellLink.Cast.read(nbt.getCompound("SscaBatLink")):null;
-        ssca$court=nbt.contains("SscaCourtLink")?net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink.Cast.read(nbt.getCompound("SscaCourtLink")):null;
-        if(!nbt.contains("SscaHomingRemaining"))return;
         var self=(ProjectileEntity)(Object)this;
+        ssca$weave.read(nbt);
+        ssca$allay=nbt.contains("SscaAllayLink")?AllaySpellLink.Cast.read(nbt.getCompound("SscaAllayLink"), self.getWorld().getRegistryManager()):null;
+        ssca$bat=nbt.contains("SscaBatLink")?net.jackcooper.shapeShifterCurseAddon.spell.BatSpellLink.Cast.read(nbt.getCompound("SscaBatLink"), self.getWorld().getRegistryManager()):null;
+        ssca$court=nbt.contains("SscaCourtLink")?net.jackcooper.shapeShifterCurseAddon.spell.CourtSpellLink.Cast.read(nbt.getCompound("SscaCourtLink"), self.getWorld().getRegistryManager()):null;
+        if(!nbt.contains("SscaHomingRemaining"))return;
         double remaining=nbt.getDouble("SscaHomingRemaining");
         ssca$remaining=Double.isFinite(remaining)?Math.max(0,remaining):0;ssca$previous=self.getPos();
         ssca$target=nbt.containsUuid("SscaHomingTarget")?nbt.getUuid("SscaHomingTarget"):null;
         float factor=nbt.contains("SscaFlightSpeed")?nbt.getFloat("SscaFlightSpeed"):1;
         float launch=nbt.getFloat("SscaLaunchSpeed");
-        self.getDataTracker().set(SSCA_FLIGHT_SPEED,Float.isFinite(factor)&&factor>=1&&factor<=5?factor:1);
-        self.getDataTracker().set(SSCA_LAUNCH_SPEED,Float.isFinite(launch)&&launch>=0?launch:0);
+        ssca$flightSpeed=Float.isFinite(factor)&&factor>=1&&factor<=5?factor:1;
+        ssca$launchSpeed=Float.isFinite(launch)&&launch>=0?launch:0;
     }
     @Unique private static boolean ssca$linear(ProjectileEntity entity) {
         return entity instanceof net.jackcooper.shapeShifterCurseAddon.entity.SpellFireBoltEntity

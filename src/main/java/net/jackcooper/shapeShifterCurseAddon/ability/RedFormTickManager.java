@@ -23,6 +23,7 @@ import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.TransformManager;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -172,11 +173,11 @@ public final class RedFormTickManager {
 	}
 
 	private static void dropBagContents(ServerPlayerEntity player, ItemStack bag) {
-		NbtCompound nbt = bag.getNbt();
+		NbtCompound nbt = ItemNbt.get(bag);
 		if (nbt == null) return;
 		NbtList contents = nbt.getList("Items", NbtElement.COMPOUND_TYPE);
 		for (int i = 0; i < contents.size(); ++i) {
-			ItemStack stack = ItemStack.fromNbt(contents.getCompound(i));
+			ItemStack stack = ItemStack.fromNbtOrEmpty(net.jackcooper.shapeShifterCurseAddon.util.RegistryAccess.get(), contents.getCompound(i));
 			if (!stack.isEmpty()) player.dropItem(stack, false, true);
 		}
 	}
@@ -201,7 +202,7 @@ public final class RedFormTickManager {
 				if (i == targetSlot) continue;
 				ItemStack slotStack = inv.main.get(i);
 				if (slotStack.isEmpty()) continue;
-				if (!ItemStack.canCombine(slotStack, moved)) continue;
+				if (!ItemStack.areItemsAndComponentsEqual(slotStack, moved)) continue;
 				int room = slotStack.getMaxCount() - slotStack.getCount();
 				if (room <= 0) continue;
 				int merge = Math.min(room, moved.getCount());

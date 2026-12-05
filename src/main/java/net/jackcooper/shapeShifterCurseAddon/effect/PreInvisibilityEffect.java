@@ -39,7 +39,7 @@ public class PreInvisibilityEffect extends StatusEffect {
 	public boolean applyUpdateEffect(LivingEntity entity, int amplifier) {
 		if (!entity.getWorld().isClient()) {
 			// 未放出就被净化/死亡属于施放失败，不能先转成 ACTIVE。
-			if (entity.isDead() || entity.hasStatusEffect(SscAddon.PURIFIED)) return;
+			if (entity.isDead() || entity.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) return false;
 			ServerWorld serverWorld = (ServerWorld) entity.getWorld();
 
 			// 1. Spawn Black Particles
@@ -59,10 +59,10 @@ public class PreInvisibilityEffect extends StatusEffect {
 			}
 
 			// 4. Apply True Invisibility
-			entity.addStatusEffect(new StatusEffectInstance(SscAddon.TRUE_INVISIBILITY_ENTRY, duration, 0, false, false, true));
+			entity.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.TRUE_INVISIBILITY), duration, 0, false, false, true));
 			// 同步叠加原版隐身，确保服务器把“不可见”状态同步给其他客户端。
 			entity.addStatusEffect(new StatusEffectInstance(StatusEffects.INVISIBILITY, duration, 0, false, false, false));
-			if (entity.hasStatusEffect(SscAddon.TRUE_INVISIBILITY)) {
+			if (entity.hasStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY))) {
 				for (TrueInvisibilityAbilityPower power : powers) power.onInvisibilityReleased();
 			}
 

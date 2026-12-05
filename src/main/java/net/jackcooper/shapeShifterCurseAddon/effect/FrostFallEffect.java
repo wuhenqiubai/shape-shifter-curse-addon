@@ -75,6 +75,7 @@ public class FrostFallEffect extends StatusEffect {
 					0.02
 			);
 		}
-		return false;
+		// 1.21：false 会立刻移除效果，周期效果必须 true。
+		return true;
 	}
 }

@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.spell;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.Identifier;
 import net.minecraft.world.PersistentState;
 import net.minecraft.world.PersistentStateManager;
 
@@ -10,6 +11,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 玩家级法术共享冷却（jackcooper，阶段 B / 计划书 §15.2）。
@@ -26,7 +28,7 @@ import java.util.UUID;
  * 旧卷轴自带较长 CD 时不被清空表清零）。</p>
  */
 public final class SharedSpellCooldowns extends PersistentState {
-	public static final net.minecraft.util.Identifier SYNC = new net.minecraft.util.Identifier("ssc_addon", "shared_spell_cooldowns");
+	public static final net.minecraft.util.Identifier SYNC = Identifier.of("ssc_addon", "shared_spell_cooldowns");
 	// Client mirror only; never populated or cleared by server lifecycle events.
 	private static final Map<String, Long> CLIENT_ENDS = new HashMap<>();
     private static final Map<String,Integer> CLIENT_TOTALS=new HashMap<>();
@@ -48,10 +50,10 @@ public final class SharedSpellCooldowns extends PersistentState {
 
 	private static void sync(ServerPlayerEntity player) {
 		var state = get(player.getServer());
-		if (state == null || !net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(player, SYNC)) return;
+		if (state == null || !ChannelPackets.canSend(player, SYNC)) return;
 		var buf = net.fabricmc.fabric.api.networking.v1.PacketByteBufs.create();
 		buf.writeNbt(state.snapshot(player.getUuid(), player.getWorld().getTime()));
-		net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(player, SYNC, buf);
+		ChannelPackets.send(player, SYNC, buf);
 	}
 
 	public static void applyClientSnapshot(NbtCompound snapshot) {
@@ -136,10 +138,10 @@ public final class SharedSpellCooldowns extends PersistentState {
 			return null;
 		}
 		PersistentStateManager m = server.getOverworld().getPersistentStateManager();
-		return m.getOrCreate(SharedSpellCooldowns::readNbt, SharedSpellCooldowns::new, KEY);
+		return m.getOrCreate(new PersistentState.Type<>(SharedSpellCooldowns::new, SharedSpellCooldowns::readNbt, net.minecraft.datafixer.DataFixTypes.LEVEL), KEY);
 	}
 
-	private static SharedSpellCooldowns readNbt(NbtCompound nbt) {
+	private static SharedSpellCooldowns readNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
 		SharedSpellCooldowns state = new SharedSpellCooldowns();
 		for (String uuidStr : nbt.getKeys()) {
 			try {
@@ -158,7 +160,7 @@ public final class SharedSpellCooldowns extends PersistentState {
 	}
 
 	@Override
-	public NbtCompound writeNbt(NbtCompound nbt) {
+	public NbtCompound writeNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
 		for (Map.Entry<UUID, Map<String, Long>> e : data.entrySet()) {
 			NbtCompound inner = new NbtCompound();
 			for (Map.Entry<String, Long> ent : e.getValue().entrySet()) {

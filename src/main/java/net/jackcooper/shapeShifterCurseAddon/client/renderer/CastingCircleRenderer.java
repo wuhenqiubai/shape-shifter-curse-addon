@@ -38,7 +38,7 @@ public final class CastingCircleRenderer {
 			if (!player.isAlive() || player.isSpectator() || player.isInvisible()
 					|| !CastingVisualState.hasCircle(player.getUuid()) || DomainRenderer.isCharging(player.getUuid())
 					|| CastingVisualState.isExplosion(player.getUuid()) || CastingVisualState.isDeathFinale(player.getUuid())) continue;
-			Vec3d feet = player.getLerpedPos(context.tickDelta());
+			Vec3d feet = player.getLerpedPos(context.tickCounter().getTickDelta(true));
 			if (feet.squaredDistanceTo(camera) > 32 * 32) continue;
 			var ground = client.world.raycast(new RaycastContext(feet.add(0, 0.15, 0),
 					feet.add(0, -0.35, 0), RaycastContext.ShapeType.COLLIDER,
@@ -53,7 +53,7 @@ public final class CastingCircleRenderer {
 			// 2026-09-23 用户定稿：普通施法脚下法阵改用爆裂魔法同款地面设计（等比缩放到原 0.72 外径），
 			// 主色随卷轴稀有度、辅色恒紫（groundStrokes 内置换色并按色缓存）；旋转速度与爆裂地面圈一致。
 			int color = CastingVisualState.circleColor(player.getUuid());
-			float age = player.age + context.tickDelta();
+			float age = player.age + context.tickCounter().getTickDelta(true);
 			float alpha = CastingVisualState.circleAlpha(player.getUuid()) * (0.88F + 0.06F * (float) Math.sin(age * 0.1));
 			drawGround(vertices, matrices, 0.72, 0, age * 0.02, alpha, color);
 			matrices.pop();
@@ -63,7 +63,7 @@ public final class CastingCircleRenderer {
 			var matrices=context.matrixStack();matrices.push();
 			matrices.translate(position.x-camera.x,position.y+.025-camera.y,position.z-camera.z);
 			drawCancellation(context.consumers().getBuffer(RenderLayer.getDebugQuads()),matrices,
-					client.world.getTime()-cancelled.started()+context.tickDelta(),cancelled.color());
+					client.world.getTime()-cancelled.started()+context.tickCounter().getTickDelta(true),cancelled.color());
 			matrices.pop();
 		}
 	}
@@ -159,7 +159,7 @@ public final class CastingCircleRenderer {
 
 	private static void vertex(VertexConsumer vertices, Matrix4f matrix, float x, float z,
 	                           float red, float green, float blue, float alpha) {
-		vertices.vertex(matrix, x, 0, z).color(red, green, blue, alpha).next();
+		vertices.vertex(matrix, x, 0, z).color(red, green, blue, alpha);
 	}
 
 	private static void drawStroke(VertexConsumer vertices, Matrix4f matrix,
@@ -184,6 +184,6 @@ public final class CastingCircleRenderer {
 
 	private static void vertex(VertexConsumer vertices, Matrix4f matrix, double horizontal, double depth, int color, float alpha) {
 		vertices.vertex(matrix, (float) horizontal, 0, (float) depth)
-				.color(((color >> 16) & 255) / 255F, ((color >> 8) & 255) / 255F, (color & 255) / 255F, alpha).next();
+				.color(((color >> 16) & 255) / 255F, ((color >> 8) & 255) / 255F, (color & 255) / 255F, alpha);
 	}
 }

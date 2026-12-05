@@ -25,7 +25,7 @@ public final class ParasiticFruitClient {
         var key = SscAddonKeybindings.getPrimaryKey();
         boolean valid = player != null && client.world != null && key != null && player.isAlive()
                 && client.currentScreen == null && FormUtils.isForm(player, FormIdentifiers.BAT_PARASITIC_FRUIT)
-                && !AbilityUseGuard.blocked(player) && !player.hasStatusEffect(SscAddon.PURIFIED);
+                && !AbilityUseGuard.blocked(player) && !player.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED));
         if (!valid || playerIdentity != player || worldIdentity != client.world) {
             chargeCues = 0;
             if (wasPressed && client.getNetworkHandler() != null) SscAddonNetworking.sendEmpty(ParasiticFruitAbility.CANCEL);

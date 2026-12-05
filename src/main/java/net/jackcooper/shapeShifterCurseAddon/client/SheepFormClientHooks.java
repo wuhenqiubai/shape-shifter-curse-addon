@@ -129,12 +129,12 @@ public final class SheepFormClientHooks {
 		matrices.push();
 		matrices.translate(-0.5, -0.51, -0.5);
 		renderer.preRender(matrices, animatable, baked, vertexConsumers, buffer, false,
-				tickDelta, light, packedOverlay, 1.0F, 1.0F, 1.0F, 1.0F);
+				tickDelta, light, packedOverlay, -1);
 		if (renderer.firePreRenderEvent(matrices, baked, vertexConsumers, tickDelta, light)) {
 			renderer.actuallyRender(matrices, animatable, baked, layer, vertexConsumers, buffer, false,
-					tickDelta, light, packedOverlay, 1.0F, 1.0F, 1.0F, 1.0F);
+					tickDelta, light, packedOverlay, -1);
 			renderer.postRender(matrices, animatable, baked, vertexConsumers, buffer, false,
-					tickDelta, light, packedOverlay, 1.0F, 1.0F, 1.0F, 1.0F);
+					tickDelta, light, packedOverlay, -1);
 			renderer.firePostRenderEvent(matrices, baked, vertexConsumers, tickDelta, light);
 		}
 		matrices.pop();

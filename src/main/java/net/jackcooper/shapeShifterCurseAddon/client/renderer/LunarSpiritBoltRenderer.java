@@ -82,7 +82,6 @@ public class LunarSpiritBoltRenderer extends EntityRenderer<LunarSpiritBoltEntit
 	private static void vertex(VertexConsumer consumer, MatrixStack.Entry entry,
 	                           Vec3d v, float r, float g, float b) {
 		consumer.vertex(entry.getPositionMatrix(), (float) v.x, (float) v.y, (float) v.z)
-				.color(r, g, b, 1.0f)
-				.next();
+				.color(r, g, b, 1.0f);
 	}
 }

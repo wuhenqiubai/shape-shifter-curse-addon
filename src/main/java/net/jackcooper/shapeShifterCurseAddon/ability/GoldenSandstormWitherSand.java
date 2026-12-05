@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.minecraft.util.Identifier;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
@@ -49,7 +50,7 @@ public class GoldenSandstormWitherSand {
 	private static final int CHARGE_TICKS = 20; // 1秒
 	// 正常/打断 CD 已由统一冷却服务 SkillCooldowns + power JSON 配置管理，原常量已删
 	/** 蓄力减速修正器UUID */
-	private static final UUID CHARGE_SLOW_UUID = UUID.fromString("b8c9d0e1-f2a3-4b5c-8d6e-7f8901234567");
+	private static final Identifier CHARGE_SLOW_UUID = Identifier.of("ssc_addon", "b8c9d0e1-f2a3-4b5c-8d6e-7f8901234567");
 	private static final String CHARGE_SLOW_NAME = "Wither Sand Charge Slow";
 
 	// ==================== 状态追踪 ====================
@@ -184,7 +185,7 @@ public class GoldenSandstormWitherSand {
 			if (WhitelistUtils.isProtected(player, target)) continue;
 
 			// 施加致盲效果（3秒）；带施法者 source 供入梦拦截归因
-			target.addStatusEffect(new StatusEffectInstance(SscAddon.SAND_BLIND, BAL.i("blind_duration", BLIND_DURATION), 0, false, true), player);
+			target.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.SAND_BLIND), BAL.i("blind_duration", BLIND_DURATION), 0, false, true), player);
 
 			// 叠加1层侵蚀烙印
 			GoldenSandstormErosionBrand.onSandstormHit(player, target, brandStacks);
@@ -212,9 +213,8 @@ public class GoldenSandstormWitherSand {
 		EntityAttributeInstance speedAttr = player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
 		if (speedAttr != null) {
 			speedAttr.removeModifier(CHARGE_SLOW_UUID);
-			speedAttr.addTemporaryModifier(new EntityAttributeModifier(
-					CHARGE_SLOW_UUID, CHARGE_SLOW_NAME, -0.50,
-					EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
+			speedAttr.addTemporaryModifier(new EntityAttributeModifier(CHARGE_SLOW_UUID, -0.50,
+					EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 		}
 	}
 

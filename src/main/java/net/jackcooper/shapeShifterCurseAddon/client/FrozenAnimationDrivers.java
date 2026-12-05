@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import com.zigythebird.playeranimcore.animation.layered.AnimationStack;
-import com.zigythebird.playeranim.animation.PlayerAnimationController;
 import com.zigythebird.playeranim.accessors.IAnimatedPlayer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
@@ -128,25 +127,34 @@ public final class FrozenAnimationDrivers {
         return true;
     }
     /** SSC's own animation layer is priority 1; inspect its actual playhead, including speed modifiers. */
-    public static PlayerAnimationController sscClip(LivingEntity entity) {
+    public static com.zigythebird.playeranimcore.animation.AnimationController sscClip(LivingEntity entity) {
         if (!(entity instanceof IAnimatedPlayer player)) return null;
         var stack=player.playerAnimLib$getAnimManager();
         if (stack==null) return null;
         for (var layer : stack.getLayers()) {
             if (layer.left() != 1) continue;
             var animation = layer.right();
-            while (animation instanceof PlayerAnimationController modifier) animation = modifier.getAnimation();
-            if (animation instanceof PlayerAnimationController clip) return clip;
+            // 穿透 ModifierLayer 修饰链：PAL 2 的控制器不再暴露 getAnimation()。
+            while (!(animation instanceof com.zigythebird.playeranimcore.animation.AnimationController)
+                    && animation instanceof com.zigythebird.playeranimcore.animation.layered.ModifierLayer<?> modifier) {
+                animation = modifier.getAnimation();
+            }
+            if (animation instanceof com.zigythebird.playeranimcore.animation.AnimationController clip) return clip;
         }
         return null;
     }
     public static final class ResumedClip {
-        private final PlayerAnimationController clip;
+        private final com.zigythebird.playeranimcore.animation.AnimationController clip;
         private int lastTick;
-        public ResumedClip(PlayerAnimationController clip) { this.clip = clip; lastTick = clip.getCurrentTick(); }
+        public ResumedClip(com.zigythebird.playeranimcore.animation.AnimationController clip) { this.clip = clip; lastTick = (int) clip.getAnimationTicks(); }
         public boolean unfinished() {
-            int now = clip.getCurrentTick();
-            boolean playing = clip.isActive() && now >= lastTick && now < (clip.isInfinite() ? clip.getData().endTick : clip.getStopTick());
+            int now = (int) clip.getAnimationTicks();
+            var holder = clip.getCurrentAnimation();
+            var animation = holder == null ? null : holder.animation();
+            boolean infinite = animation != null
+                    && animation.loopType() == com.zigythebird.playeranimcore.animation.Animation.LoopType.LOOP;
+            float end = animation == null ? 0f : animation.length();
+            boolean playing = clip.isActive() && now >= lastTick && (infinite || now < end);
             lastTick = now;
             return playing;
         }

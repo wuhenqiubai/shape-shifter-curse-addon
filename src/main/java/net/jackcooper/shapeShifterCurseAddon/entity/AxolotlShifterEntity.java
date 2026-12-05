@@ -13,7 +13,6 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.CaveVines;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityGroup;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.SpawnReason;
@@ -69,7 +68,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.chunk.ChunkCache;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.explosion.Explosion;
-import net.minecraft.enchantment.ProtectionEnchantment;
+import net.jackcooper.shapeShifterCurseAddon.util.ProtectionMath;
 import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
@@ -135,14 +134,14 @@ public class AxolotlShifterEntity extends PathAwareEntity implements GeoEntity {
 	private static final int EAT_COOLDOWN_MAX = 1200;        // 最长 60 秒
 
 	// ===== 战斗爆发提速（平时移速慢，进战斗临时提速，复刻「战斗触发 power 增强」观感） =====
-	private static final UUID COMBAT_SPEED_UUID = UUID.fromString("b7f3c2a1-4d5e-6f70-8192-a3b4c5d6e7f8");
+	private static final Identifier COMBAT_SPEED_UUID = Identifier.of("ssc_addon", "b7f3c2a1-4d5e-6f70-8192-a3b4c5d6e7f8");
 	private static final double COMBAT_SPEED_BOOST = 0.3;    // 战斗时移速 ×1.3（0.22→0.286，避免过快导致寻路过冲乱晃）
 
 	// ===== 冲划猛扑（原版 form_axolotl_3_sprinting_attack 的音效/粒子部分，击退增强已按需求移除） =====
 	private static final int POUNCE_MOISTURE_COST = 10;     // 原版 gain_air -10
 
 	// ===== 湿润度→生命联动（原版 oxygen_health 0~9 分档合并） =====
-	private static final UUID MOISTURE_HEALTH_UUID = UUID.fromString("8e6e6b3a-1c2d-4e5f-9a8b-7c6d5e4f3a2b");
+	private static final Identifier MOISTURE_HEALTH_UUID = Identifier.of("ssc_addon", "8e6e6b3a-1c2d-4e5f-9a8b-7c6d5e4f3a2b");
 
 	// ===== 自定义伤害类型（近战已改为受护甲格挡 / 脱水真实伤害保留穿甲） =====
 	private static final RegistryKey<DamageType> ATTACK_DAMAGE_KEY =
@@ -258,8 +257,7 @@ public class AxolotlShifterEntity extends PathAwareEntity implements GeoEntity {
 		if (attr == null) return;
 		attr.removeModifier(COMBAT_SPEED_UUID);
 		if (active) {
-			attr.addTemporaryModifier(new EntityAttributeModifier(COMBAT_SPEED_UUID,
-					"Axolotl shifter combat speed", COMBAT_SPEED_BOOST, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+			attr.addTemporaryModifier(new EntityAttributeModifier(COMBAT_SPEED_UUID, COMBAT_SPEED_BOOST, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 		}
 		this.combatSpeedApplied = active;
 	}
@@ -427,8 +425,7 @@ public class AxolotlShifterEntity extends PathAwareEntity implements GeoEntity {
 		EntityAttributeInstance attr = this.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
 		if (attr == null) return;
 		attr.removeModifier(MOISTURE_HEALTH_UUID);
-		attr.addTemporaryModifier(new EntityAttributeModifier(MOISTURE_HEALTH_UUID,
-				"Axolotl shifter moisture health", bonus, EntityAttributeModifier.Operation.ADD_VALUE));
+		attr.addTemporaryModifier(new EntityAttributeModifier(MOISTURE_HEALTH_UUID, bonus, EntityAttributeModifier.Operation.ADD_VALUE));
 		if (this.getHealth() > this.getMaxHealth()) {
 			this.setHealth(this.getMaxHealth());
 		} else if (oldBonus == Integer.MIN_VALUE) {
@@ -518,7 +515,7 @@ public class AxolotlShifterEntity extends PathAwareEntity implements GeoEntity {
 			// 爆炸击退（受爆炸保护附魔减免）
 			double knockback;
 			if (targetEntity instanceof LivingEntity living) {
-				knockback = ProtectionEnchantment.transformExplosionKnockback(living, intensity);
+				knockback = ProtectionMath.blastKnockback(living, intensity);
 			} else {
 				knockback = intensity;
 			}
@@ -531,7 +528,7 @@ public class AxolotlShifterEntity extends PathAwareEntity implements GeoEntity {
 		// 同类不伤（避免内讧）
 		if (target instanceof AxolotlShifterEntity) return false;
 		// 爆炸免疫实体
-		if (target.isImmuneToExplosion()) return false;
+		if (target.isImmuneToExplosion(null)) return false;
 		// 原版水花爆炸免疫 tag（盔甲架/展示框/掉落物等）
 		if (target.getType().isIn(WATER_EXPLODE_IMMUNE)) return false;
 		return true;
@@ -613,12 +610,6 @@ public class AxolotlShifterEntity extends PathAwareEntity implements GeoEntity {
 		return "sweetBerryBush".equals(name) || "cactus".equals(name);                 // 浆果丛扎 / 仙人掌
 	}
 
-	/** 水生阵营（对应 aquatic power：药水效果按水生组结算） */
-	@Override
-	public EntityGroup getGroup() {
-		return EntityGroup.AQUATIC;
-	}
-
 	/** 不被水流推动（对应 like_water power） */
 	@Override
 	public boolean isPushedByFluids() {
@@ -626,12 +617,14 @@ public class AxolotlShifterEntity extends PathAwareEntity implements GeoEntity {
 	}
 
 	/** 湿润度载体自管：水中不掉氧、不溺水 */
-	@Override
-	public boolean canBreatheInWater() {
-		return true;
-	}
+//	@Override
+//	public boolean canBreatheInWater() {
+//		return true;
+//	}
+// 水下呼吸：canBreatheInWater() 在 1.21 LivingEntity 是 final，不能 override；
+// 通过 entity_type tag #minecraft:can_breathe_under_water 实现（见 data/minecraft/tags/entity_type/can_breathe_under_water.json）
 
-	// ========== 持久化 ==========
+    // ========== 持久化 ==========
 
 	@Override
 	public void writeCustomDataToNbt(NbtCompound nbt) {

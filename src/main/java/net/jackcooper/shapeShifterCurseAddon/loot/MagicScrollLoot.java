@@ -1,6 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.loot;
 
-import net.fabricmc.fabric.api.loot.v2.LootTableEvents;
+import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -8,7 +8,7 @@ import net.minecraft.inventory.Inventory;
 import net.minecraft.loot.LootPool;
 import net.minecraft.loot.condition.RandomChanceLootCondition;
 import net.minecraft.loot.entry.ItemEntry;
-import net.minecraft.loot.function.SetNbtLootFunction;
+import net.minecraft.loot.function.SetCustomDataLootFunction;
 import net.minecraft.loot.provider.number.ConstantLootNumberProvider;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.ItemScatterer;
@@ -91,8 +91,8 @@ public final class MagicScrollLoot {
 
 	public static void register() {
 		RandomRuneLootFunction.register();
-		LootTableEvents.MODIFY.register((resourceManager, lootManager, id, tableBuilder, source) -> {
-			if (!isTargetChest(id)) {
+		LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
+			if (!isTargetChest(key.getValue())) {
 				return;
 			}
 			// 5% 概率触发；触发后先抽法术、再抽等级（权重两层级联）
@@ -109,18 +109,18 @@ public final class MagicScrollLoot {
 		});
 	}
 
-	// 1.20.1 中 SetNbtLootFunction.builder(NbtCompound) 是唯一可用重载（@Deprecated 但无替代，同 StoryBookLoot）
+	// 1.20.1 中 SetCustomDataLootFunction.builder(NbtCompound) 是唯一可用重载（@Deprecated 但无替代，同 StoryBookLoot）
 	@SuppressWarnings("deprecation")
 	private static net.minecraft.loot.entry.LootPoolEntry.Builder<?> scrollEntry(String spellPath, int level, int weight) {
-		NbtCompound nbt = createNaturalScroll(spellPath, level).getOrCreateNbt();
+		NbtCompound nbt = net.jackcooper.shapeShifterCurseAddon.util.ItemNbt.getOrNew(createNaturalScroll(spellPath, level));
 		return ItemEntry.builder(SscAddon.MAGIC_SCROLL)
-				.apply(SetNbtLootFunction.builder(nbt))
+				.apply(SetCustomDataLootFunction.builder(nbt))
 				.weight(weight);
 	}
 
 	private static boolean isTargetChest(Identifier id) {
 		for (Identifier target : TARGET_CHESTS) {
-			if (target.equals(id)) {
+			if (target.equals(key.getValue())) {
 				return true;
 			}
 		}

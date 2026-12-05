@@ -1,5 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 
 import net.jackcooper.shapeShifterCurseAddon.entity.SpellCurseMarkEntity;
@@ -25,7 +27,7 @@ public class CurseMarkSpell extends Spell {
 
     @Override
     public SpellBacklash.Effects backlashEffects(ServerPlayerEntity caster, float power, boolean solo, int level) {
-        return SpellBacklash.Effects.debuffs(0, new net.minecraft.entity.effect.StatusEffectInstance(net.jackcooper.shapeShifterCurseAddon.SscAddon.CURSE_MARK, markDuration(caster, solo, level), level - 1));
+        return SpellBacklash.Effects.debuffs(0, new StatusEffectInstance(SscAddon.entry(SscAddon.CURSE_MARK), markDuration(caster, solo, level), level - 1));
     }
 
     private static int markDuration(ServerPlayerEntity caster, boolean solo, int level) {

@@ -27,7 +27,7 @@ abstract class BoughItemStackMixin implements BoughEatingStack {
                                                   Operation<TypedActionResult<ItemStack>> vanilla) {
         ItemStack stack = (ItemStack)(Object)this;
         boolean woodDiet = BoughWoodFood.appliesTo(player);
-        if (woodDiet && (stack.isFood() || stack.getUseAction() == UseAction.EAT)) {
+        if (woodDiet && (stack.contains(net.minecraft.component.DataComponentTypes.FOOD) || stack.getUseAction() == UseAction.EAT)) {
             return BoughWoodFood.canEatAtTarget(player) && BoughWoodFood.start(player, hand)
                     ? TypedActionResult.consume(stack) : TypedActionResult.fail(stack);
         }
@@ -75,7 +75,7 @@ abstract class BoughItemStackMixin implements BoughEatingStack {
             ssca$eatingTicks = 0;
             cir.setReturnValue(stack);
         } else if (user instanceof PlayerEntity player && BoughWoodFood.appliesTo(player)
-                && (stack.isFood() || stack.getUseAction() == UseAction.EAT)) {
+                && (stack.contains(net.minecraft.component.DataComponentTypes.FOOD) || stack.getUseAction() == UseAction.EAT)) {
             cir.setReturnValue(stack);
         }
     }

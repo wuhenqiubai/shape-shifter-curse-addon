@@ -6,6 +6,7 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals.Kind;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -122,9 +123,9 @@ public final class InfectionSporeManager {
     private static UUID applyPoison(ServerPlayerEntity caster, LivingEntity target, int ticks, UUID owner) {
         var poison = net.jackcooper.shapeShifterCurseAddon.SscAddon.BAT_POISON;
         var credit = (BatPoisonEffect.OwnerAccess) target;
-        if (target.hasStatusEffect(poison) && credit.ssca$getBatPoisonOwner() != null) owner = credit.ssca$getBatPoisonOwner();
-        target.addStatusEffect(new StatusEffectInstance(poison, Math.max(20, ticks), 0, false, true, true), caster);
-        if (target.hasStatusEffect(poison)) credit.ssca$setBatPoisonOwner(owner);
+        if (target.hasStatusEffect(SscAddon.entry(poison)) && credit.ssca$getBatPoisonOwner() != null) owner = credit.ssca$getBatPoisonOwner();
+        target.addStatusEffect(new StatusEffectInstance(SscAddon.entry(poison), Math.max(20, ticks), 0, false, true, true), caster);
+        if (target.hasStatusEffect(SscAddon.entry(poison))) credit.ssca$setBatPoisonOwner(owner);
         return owner;
     }
 

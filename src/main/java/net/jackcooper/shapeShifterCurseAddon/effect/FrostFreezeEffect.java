@@ -123,6 +123,7 @@ public class FrostFreezeEffect extends StatusEffect {
 					0.01
 			);
 		}
-		return false;
+		// 1.21：false 会立刻移除效果，周期效果必须 true。
+		return true;
 	}
 }

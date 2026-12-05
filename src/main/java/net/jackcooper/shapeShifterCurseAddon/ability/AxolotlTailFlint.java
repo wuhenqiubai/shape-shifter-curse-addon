@@ -115,7 +115,7 @@ public final class AxolotlTailFlint implements AutoSyncedComponent {
                         player.getSoundCategory(), 1.0F, 1.0F);
                 player.emitGameEvent(GameEvent.ITEM_INTERACT_FINISH);
                 player.incrementStat(Stats.USED.getOrCreateStat(Items.FLINT_AND_STEEL));
-                player.getOffHandStack().damage(1, player, p -> p.sendToolBreakStatus(hand));
+                player.getOffHandStack().damage(1, player, net.minecraft.entity.EquipmentSlot.OFFHAND);
                 if (player.getOffHandStack().isEmpty()) state.mounted = false;
                 STATE.sync(serverPlayer);
             }
@@ -124,14 +124,14 @@ public final class AxolotlTailFlint implements AutoSyncedComponent {
     }
 
     @Override
-    public void readFromNbt(NbtCompound nbt) {
+    public void readFromNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
         mounted = nbt.getBoolean("Mounted");
         selfIgnited = nbt.getBoolean("SelfIgnited");
         panicUntil = nbt.getLong("PanicUntil");
     }
 
     @Override
-    public void writeToNbt(NbtCompound nbt) {
+    public void writeToNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
         if (mounted) nbt.putBoolean("Mounted", true);
         if (selfIgnited) nbt.putBoolean("SelfIgnited", true);
         if (panicUntil != 0) nbt.putLong("PanicUntil", panicUntil);

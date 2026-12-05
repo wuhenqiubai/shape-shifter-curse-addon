@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
 import net.minecraft.item.ItemStack;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.nbt.NbtCompound;
 
 /**
@@ -97,7 +98,7 @@ public final class FormationData {
 
 	/** 读取法阵系别（无绑定返回 null）。 */
 	public static FormationElement getElement(ItemStack stack) {
-		NbtCompound nbt = stack.getNbt();
+		NbtCompound nbt = ItemNbt.get(stack);
 		if (nbt == null || !nbt.contains(NBT_ELEMENT)) {
 			return null;
 		}
@@ -111,7 +112,7 @@ public final class FormationData {
 
 	/** 法阵等级（1-5；缺省 1，兼容旧存档）。 */
 	public static int getLevel(ItemStack stack) {
-		NbtCompound nbt = stack.getNbt();
+		NbtCompound nbt = ItemNbt.get(stack);
 		if (nbt != null && nbt.contains(NBT_LEVEL)) {
 			return Math.max(1, Math.min(MAX_FORMATION_LEVEL, nbt.getInt(NBT_LEVEL)));
 		}
@@ -120,7 +121,7 @@ public final class FormationData {
 
 	/** 写入法阵等级。 */
 	public static void setLevel(ItemStack stack, int level) {
-		stack.getOrCreateNbt().putInt(NBT_LEVEL, Math.max(1, Math.min(MAX_FORMATION_LEVEL, level)));
+		ItemNbt.edit(stack, nbt -> nbt.putInt(NBT_LEVEL, Math.max(1, Math.min(MAX_FORMATION_LEVEL, level))));
 	}
 
 	/** 等级对应品质（与卷轴一致：白/绿/蓝/紫/橙）。 */
@@ -142,14 +143,14 @@ public final class FormationData {
 	/** 新建一个指定系别、等级、变体的法阵（variant 仅通用系合法，非法时归 regen）。 */
 	public static ItemStack create(FormationElement element, int level, String variant) {
 		ItemStack stack = new ItemStack(net.jackcooper.shapeShifterCurseAddon.SscAddon.FORMATION);
-		stack.getOrCreateNbt().putString(NBT_ELEMENT, element.id);
+		ItemNbt.edit(stack, nbt -> nbt.putString(NBT_ELEMENT, element.id));
 		int lv = Math.max(1, Math.min(MAX_FORMATION_LEVEL, level == 0 ? 1 : level));
-		stack.getOrCreateNbt().putInt(NBT_LEVEL, lv);
+		ItemNbt.edit(stack, nbt -> nbt.putInt(NBT_LEVEL, lv));
 		// Newly created items provide a drawing reference; untagged saved items keep legacy recording.
-		stack.getOrCreateNbt().putInt("ResearchFormat", 1);
+		ItemNbt.edit(stack, nbt -> nbt.putInt("ResearchFormat", 1));
 		if (element == FormationElement.UNIVERSAL) {
 			String v = normalizeVariant(variant);
-			stack.getOrCreateNbt().putString(NBT_VARIANT, v != null ? v : VARIANT_REGEN);
+			ItemNbt.edit(stack, nbt -> nbt.putString(NBT_VARIANT, v != null ? v : VARIANT_REGEN));
 		}
 		return stack;
 	}
@@ -234,7 +235,7 @@ public final class FormationData {
 	 * 多枚叠加不封顶。
 	 */
 	public static float sumManaCostMultiplier(ItemStack book, FormationElement spellElement) {
-		return sumManaCostMultiplierNbt(book.getNbt(), spellElement);
+		return sumManaCostMultiplierNbt(ItemNbt.get(book), spellElement);
 	}
 
 	/** NBT 版法力消耗倍率（法阵条目从书 NBT Formations 直读，与 ItemStack 版同式）。 */
@@ -309,7 +310,7 @@ public final class FormationData {
 		if (getElement(stack) != FormationElement.UNIVERSAL) {
 			return null;
 		}
-		NbtCompound nbt = stack.getNbt();
+		NbtCompound nbt = ItemNbt.get(stack);
 		String v = (nbt != null && nbt.contains(NBT_VARIANT)) ? nbt.getString(NBT_VARIANT) : null;
 		return normalizeVariant(v) != null ? normalizeVariant(v) : VARIANT_REGEN;
 	}

@@ -25,6 +25,7 @@ import net.onixary.shapeShifterCurseFabric.networking.ModPackets;
 import net.onixary.shapeShifterCurseFabric.networking.ModPacketsS2C;
 
 import java.util.Map;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Configuration completion is the authenticated point at which local appearance can be uploaded. */
 @Environment(EnvType.CLIENT)
@@ -38,7 +39,7 @@ public final class ClientConfigurationSync {
         session = new ClientConfigurationSession(schema, ClientConfigurationSync::apply, completion -> {
             var ack = PacketByteBufs.create();
             ack.writeLong(completion.session()); ack.writeLong(completion.revision());
-            ClientPlayNetworking.send(BalanceIntegration.PACKET_BALANCE_ACK, ack);
+            ChannelPackets.sendToServer(BalanceIntegration.PACKET_BALANCE_ACK, ack);
             if (completion.refreshAppearance()) { appearancePending = true; appearanceDelay = 0; }
             net.jackcooper.shapeShifterCurseAddon.util.ClientResourceCache.invalidate();
         });
@@ -67,7 +68,7 @@ public final class ClientConfigurationSync {
     }
 
     private static void receive(Identifier channel, int maximum, ClientConfigurationSession.Part part) {
-        ClientPlayNetworking.registerGlobalReceiver(channel, (client, handler, buffer, sender) -> {
+        ChannelPackets.registerClientReceiver(channel, (client, handler, buffer, sender) -> {
             if (buffer.readableBytes() > maximum) {
                 client.execute(() -> fail(client, handler, "Configuration packet too large"));
                 return;
@@ -108,7 +109,7 @@ public final class ClientConfigurationSync {
             AdvancedColorBridge.sendColors(AdvancedColorBridge.snapshotFromConfig());
             Identifier repair = ClientPlayNetworking.canSend(SscAddonNetworking.PACKET_REQUEST_FORM_SYNC_V2)
                     ? SscAddonNetworking.PACKET_REQUEST_FORM_SYNC_V2 : SscAddonNetworking.PACKET_REQUEST_ALL_FORM_SYNC;
-            if (ClientPlayNetworking.canSend(repair)) ClientPlayNetworking.send(repair, PacketByteBufs.empty());
+            if (ClientPlayNetworking.canSend(repair)) ChannelPackets.sendToServer(repair, PacketByteBufs.empty());
             else if (ClientPlayNetworking.canSend(BalanceIntegration.PACKET_BALANCE_ACK)) {
                 appearanceDelay = 20;
                 return;

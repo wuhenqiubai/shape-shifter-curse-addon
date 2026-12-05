@@ -5,6 +5,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.FlyingItemEntity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.entity.projectile.ProjectileUtil;
@@ -79,7 +80,7 @@ public class FrostBallEntity extends ProjectileEntity implements FlyingItemEntit
 	}
 
 	@Override
-	protected void initDataTracker() {
+	protected void initDataTracker(DataTracker.Builder builder) {
 		// 不需要额外的数据追踪器
 	}
 
@@ -168,8 +169,7 @@ public class FrostBallEntity extends ProjectileEntity implements FlyingItemEntit
 				return;
 			}
 			// 施加霜降效果（带主人 source 供入梦拦截归因）
-			boolean applied=livingTarget.addStatusEffect(new StatusEffectInstance(
-					SscAddon.FROST_FALL,
+			boolean applied=livingTarget.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.FROST_FALL),
 					BAL.i("frost_fall_duration", FROST_FALL_DURATION),
 					0,
 					false,
@@ -260,8 +260,8 @@ public class FrostBallEntity extends ProjectileEntity implements FlyingItemEntit
 	}
 
 	@Override
-	public Packet<ClientPlayPacketListener> createSpawnPacket() {
-		return new EntitySpawnS2CPacket(this);
+	public Packet<ClientPlayPacketListener> createSpawnPacket(net.minecraft.server.network.EntityTrackerEntry entityTrackerEntry) {
+		return new EntitySpawnS2CPacket(this, entityTrackerEntry);
 	}
 
 	/**

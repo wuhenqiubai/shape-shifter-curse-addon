@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSync;
 import net.minecraft.client.MinecraftClient;
 import java.util.*;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class SkillCooldownClient {
     public record State(int phase, int remaining, int total, long anchor) {
@@ -24,7 +25,7 @@ public final class SkillCooldownClient {
     static void clear() { states = null; }
     public static long now() { return MinecraftClient.getInstance().world == null ? 0 : MinecraftClient.getInstance().world.getTime(); }
     public static void init() {
-        ClientPlayNetworking.registerGlobalReceiver(SkillCooldownSync.ID, (client, handler, buf, response) -> {
+        ChannelPackets.registerClientReceiver(SkillCooldownSync.ID, (client, handler, buf, response) -> {
             Map<String, State> received = new HashMap<>();
             for (var view : net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownPacket.read(buf)) {
                 received.put(view.skill(), new State(view.phase(), view.remaining(), view.total(), 0));

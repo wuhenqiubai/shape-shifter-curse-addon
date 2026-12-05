@@ -49,8 +49,8 @@ public class LunarMendSpell extends Spell {
 		int budget = level;
 		// 不同游戏进程的效果集合迭代顺序可能不同。用注册标识固定预算的分配顺序。
 		var harmful = caster.getStatusEffects().stream()
-				.filter(instance -> instance.getEffectType().getCategory() == StatusEffectCategory.HARMFUL)
-				.sorted(Comparator.comparing(instance -> Registries.STATUS_EFFECT.getId(instance.getEffectType())))
+				.filter(instance -> instance.getEffectType().value().getCategory() == StatusEffectCategory.HARMFUL)
+				.sorted(Comparator.comparing(instance -> Registries.STATUS_EFFECT.getId(instance.getEffectType().value())))
 				.toList();
 		for (StatusEffectInstance instance : harmful) {
 			if (budget <= 0) {

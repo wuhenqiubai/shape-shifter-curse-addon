@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Server-authorized visual leases. Gameplay still runs in the original ability/action. */
 public final class SustainedVisuals {
@@ -86,7 +87,7 @@ public final class SustainedVisuals {
         if (ACTIVE.isEmpty() && AUDIENCES.isEmpty()) return;
         Map<UUID, Collection<ServerPlayerEntity>> tracking = new HashMap<>();
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            if (!ServerPlayNetworking.canSend(player, STATE)) continue;
+            if (!ChannelPackets.canSend(player, STATE)) continue;
             List<View> visible = new ArrayList<>();
             for (Entry entry : ACTIVE.values()) {
                 // Include the effect's extent; the client applies the original distance test per particle batch.
@@ -119,7 +120,7 @@ public final class SustainedVisuals {
             buf.writeLong(player.getWorld().getTime());
             buf.writeVarInt(visible.size());
             visible.forEach(view -> view.write(buf));
-            ServerPlayNetworking.send(player, STATE, buf);
+            ChannelPackets.send(player, STATE, buf);
             if (visible.isEmpty()) AUDIENCES.remove(player.getUuid());
             else AUDIENCES.put(player.getUuid(), new Audience(player, player.getServerWorld(), tick, visible));
         }

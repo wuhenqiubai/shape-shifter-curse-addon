@@ -105,10 +105,10 @@ public class BatSonicWaveAbilityPower extends ActiveCooldownPower implements net
         if (entity instanceof net.minecraft.server.network.ServerPlayerEntity syncPlayer
                 && !net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration.isPlayerReady(syncPlayer)) return;
 		if (entity == null || entity.getWorld().isClient) return;
-		if (entity.hasStatusEffect(SscAddon.PURIFIED)) return;
+		if (entity.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) return;
 		if (!isInternalCooldownReady()) return;
 		// 雾化期间禁止释放，避免与雾化爆破节奏冲突
-		if (entity.hasStatusEffect(SscAddon.MIST_FORM) || entity.hasStatusEffect(SscAddon.MIST_CHARGING)) return;
+		if (entity.hasStatusEffect(SscAddon.entry(SscAddon.MIST_FORM)) || entity.hasStatusEffect(SscAddon.entry(SscAddon.MIST_CHARGING))) return;
 
 		fire();
 		applyCooldown();
@@ -152,7 +152,7 @@ public class BatSonicWaveAbilityPower extends ActiveCooldownPower implements net
 			target.addStatusEffect(new StatusEffectInstance(StatusEffects.NAUSEA, debuffTicks(), 0, false, true, true), entity);
 			// 失聪：玩家用自定义 DEAFEN（客户端静音）；非玩家附加短暂失明模拟听觉抽离
 			if (target instanceof PlayerEntity) {
-				target.addStatusEffect(new StatusEffectInstance(SscAddon.DEAFEN, debuffTicks(), 0, false, true, true), entity);
+				target.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.DEAFEN), debuffTicks(), 0, false, true, true), entity);
 			} else {
 				target.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, debuffTicks(), 0, false, true, true), entity);
 			}

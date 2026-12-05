@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.minecraft.util.Identifier;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.minecraft.entity.LivingEntity;
 
@@ -40,7 +41,7 @@ public class AllaySPJukebox {
 
     // 唱片机参数：默认与注释一致；运行时从 balance 快照读取（abilities.allay_sp_jukebox）
     public static final double RANGE = 20.0;
-    private static final UUID SPEED_MODIFIER_UUID = UUID.fromString("a3b4c5d6-e7f8-9012-3456-789abcdef012");
+    private static final Identifier SPEED_MODIFIER_UUID = Identifier.of("ssc_addon", "a3b4c5d6-e7f8-9012-3456-789abcdef012");
     private static final String SPEED_MODIFIER_NAME = "allay_jukebox_speed";
     private static final double SPEED_BONUS = 0.10; // 默认；10% speed
 
@@ -258,9 +259,8 @@ public class AllaySPJukebox {
 
         EntityAttributeModifier existing = speedAttr.getModifier(SPEED_MODIFIER_UUID);
         if (existing == null) {
-            speedAttr.addTemporaryModifier(new EntityAttributeModifier(
-                    SPEED_MODIFIER_UUID, SPEED_MODIFIER_NAME,
-                    BAL.d("speed_bonus", SPEED_BONUS), EntityAttributeModifier.Operation.MULTIPLY_TOTAL
+            speedAttr.addTemporaryModifier(new EntityAttributeModifier(SPEED_MODIFIER_UUID,
+                    BAL.d("speed_bonus", SPEED_BONUS), EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL
             ));
         }
     }

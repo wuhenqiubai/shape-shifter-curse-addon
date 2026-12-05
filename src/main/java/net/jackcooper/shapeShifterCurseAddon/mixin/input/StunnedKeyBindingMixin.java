@@ -58,8 +58,8 @@ public class StunnedKeyBindingMixin {
 		if (client == null || client.player == null) {
 			return false;
 		}
-		return client.player.hasStatusEffect(SscAddon.STUN)
-				|| client.player.hasStatusEffect(SscAddon.PLAYING_DEAD)
+		return client.player.hasStatusEffect(SscAddon.entry(SscAddon.STUN))
+				|| client.player.hasStatusEffect(SscAddon.entry(SscAddon.PLAYING_DEAD))
 				|| TransformManager.transformTimer >= 0;
 	}
 
@@ -67,7 +67,7 @@ public class StunnedKeyBindingMixin {
 	private boolean isPlayerSheep() {
 		MinecraftClient client = MinecraftClient.getInstance();
 		return client != null && client.player != null
-				&& client.player.hasStatusEffect(SscAddon.SHEEP_FORM);
+				&& client.player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM));
 	}
 
 	/** 变羊期间屏蔽的键（2026-09-29 用户定稿「羊能走但不能打/放技能」）：技能/攻击/使用/TACZ 枪械链，
@@ -97,7 +97,7 @@ public class StunnedKeyBindingMixin {
 	private boolean isPlayerRooted() {
 		// ROOTED：只锁移动/跳跃（不锁视角/技能键），荧光幼灵法阵激光蓄力/释放期使用
 		MinecraftClient client = MinecraftClient.getInstance();
-		return client != null && client.player != null && client.player.hasStatusEffect(SscAddon.ROOTED);
+		return client != null && client.player != null && client.player.hasStatusEffect(SscAddon.entry(SscAddon.ROOTED));
 	}
 
 	@Unique

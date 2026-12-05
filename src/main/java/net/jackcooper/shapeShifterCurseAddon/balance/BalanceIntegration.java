@@ -19,6 +19,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 
 import java.util.List;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * balance 同步层与 Fabric/MC 的接线（制作流程 §6.2 落地，阶段 3）。
@@ -174,7 +175,7 @@ public final class BalanceIntegration {
         lastSyncAttempt.put(player.getUuid(), System.nanoTime());
         var spells = SpellRegistry.INSTANCE.getRawJson();
         var routes = EvolutionRegistry.INSTANCE.getRawJson();
-        if (!ServerPlayNetworking.canSend(player, PACKET_BALANCE_S2C)
+        if (!ChannelPackets.canSend(player, PACKET_BALANCE_S2C)
                 || !JsonSnapshotSync.canSend(player, SscAddonNetworking.PACKET_SPELL_CONFIG_SYNC, spells)
                 || !JsonSnapshotSync.canSend(player, SscAddonNetworking.PACKET_EVO_ROUTES_SYNC, routes)) {
             // No partial transfer may unlock gameplay. Late channels are retried without kicking.
@@ -186,10 +187,10 @@ public final class BalanceIntegration {
         var header = ((BalanceWire.Hello) seq.get(0)).header();
         boolean scoped = JsonSnapshotSync.supportsScoped(player);
         var beginChannel = scoped ? JsonSnapshotSync.BEGIN_SCOPED : JsonSnapshotSync.BEGIN;
-        if (ServerPlayNetworking.canSend(player, beginChannel)) {
+        if (ChannelPackets.canSend(player, beginChannel)) {
             var begin = PacketByteBufs.create();
             begin.writeLong(header.sessionId()); begin.writeLong(header.revision());
-            ServerPlayNetworking.send(player, beginChannel, begin);
+            ChannelPackets.send(player, beginChannel, begin);
         }
         // Force both registries into this transfer, even if a previous connection or attempt received them.
         // Client application is queued before balance COMMIT, which confirms the complete configuration.
@@ -204,7 +205,7 @@ public final class BalanceIntegration {
             PacketByteBuf buf = PacketByteBufs.create();
             byte[] encoded = BalanceWire.encode(m);
             buf.writeBytes(encoded);
-            ServerPlayNetworking.send(player, PACKET_BALANCE_S2C, buf);
+            ChannelPackets.send(player, PACKET_BALANCE_S2C, buf);
         }
     }
 
@@ -221,7 +222,7 @@ public final class BalanceIntegration {
             });
         });
         // ACK：客户端确认后标记就绪（未 ACK 前服务端可拒绝依赖新配置的施法请求，阶段 4 接）
-        ServerPlayNetworking.registerGlobalReceiver(PACKET_BALANCE_ACK, (srv, player, handler, buf, rs) -> {
+        ChannelPackets.registerGlobalReceiver(PACKET_BALANCE_ACK, (srv, player, handler, buf, rs) -> {
             if (buf.readableBytes() != 16) return;
             long session = buf.readLong();
             long revision = buf.readLong();
@@ -233,7 +234,7 @@ public final class BalanceIntegration {
                 }
             });
         });
-        ServerPlayNetworking.registerGlobalReceiver(PACKET_BALANCE_RESYNC, (srv, player, handler, buf, rs) -> {
+        ChannelPackets.registerGlobalReceiver(PACKET_BALANCE_RESYNC, (srv, player, handler, buf, rs) -> {
             net.jackcooper.shapeShifterCurseAddon.network.ServerPacketExecutor.execute(srv, player, handler, () -> {
                 if (server == null || player.networkHandler != handler || player.isRemoved()) return;
                 long now = System.nanoTime();

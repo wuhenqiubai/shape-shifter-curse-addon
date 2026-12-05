@@ -67,7 +67,7 @@ public class AllaySPGroupHeal {
 		if (SkillBlocker.isSkillBlocked(player, "allay", "group_heal")) {
 			return;
 		}
-		if (player.hasStatusEffect(SscAddon.PURIFIED)) {
+		if (player.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) {
 			onPurified(player);
 			return;
 		}

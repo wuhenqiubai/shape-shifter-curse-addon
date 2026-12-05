@@ -16,8 +16,7 @@ final class WebMembraneLifetimes extends PersistentState {
     private final Map<Long, Long> deadlines = new HashMap<>();
 
     static WebMembraneLifetimes get(ServerWorld world) {
-        return world.getPersistentStateManager().getOrCreate(WebMembraneLifetimes::read,
-                WebMembraneLifetimes::new, ID);
+        return world.getPersistentStateManager().getOrCreate(new PersistentState.Type<>(WebMembraneLifetimes::new, WebMembraneLifetimes::read, net.minecraft.datafixer.DataFixTypes.LEVEL), ID);
     }
 
     static void placed(ServerWorld world, BlockPos pos, int lifetime) {
@@ -35,7 +34,7 @@ final class WebMembraneLifetimes extends PersistentState {
         if (state.deadlines.remove(pos.asLong()) != null) state.markDirty();
     }
 
-    static WebMembraneLifetimes read(NbtCompound nbt) {
+    static WebMembraneLifetimes read(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
         var state = new WebMembraneLifetimes();
         var entries = nbt.getList("Entries", NbtElement.COMPOUND_TYPE);
         for (int i = 0; i < entries.size(); i++) {
@@ -45,7 +44,7 @@ final class WebMembraneLifetimes extends PersistentState {
         return state;
     }
 
-    @Override public NbtCompound writeNbt(NbtCompound nbt) {
+    @Override public NbtCompound writeNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
         var entries = new NbtList();
         deadlines.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(deadline -> {
             var entry = new NbtCompound();

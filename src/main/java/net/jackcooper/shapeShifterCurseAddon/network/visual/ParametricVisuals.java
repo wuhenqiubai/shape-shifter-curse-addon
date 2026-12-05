@@ -21,6 +21,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Server-authorized cosmetic scenes. No damage, resources or collision are delegated to clients. */
 public final class ParametricVisuals {
@@ -164,9 +165,9 @@ public final class ParametricVisuals {
         for(ServerPlayerEntity viewer:world.getPlayers()) {
             double range=kind.range+radius+4;
             if(viewer.squaredDistanceTo(origin)>range*range)continue;
-            if(ServerPlayNetworking.canSend(viewer,ABILITY_BURST)) {
+            if(ChannelPackets.canSend(viewer,ABILITY_BURST)) {
                 var b=PacketByteBufs.create();b.writeIdentifier(world.getRegistryKey().getValue());v.write(b);
-                ServerPlayNetworking.send(viewer,ABILITY_BURST,b);
+                ChannelPackets.send(viewer,ABILITY_BURST,b);
                 burstPackets++;
             } else legacy(e,viewer);
         }
@@ -178,9 +179,9 @@ public final class ParametricVisuals {
         if (ACTIVE.isEmpty() && AUDIENCES.isEmpty()) return;
         Map<UUID, Collection<ServerPlayerEntity>> tracking = new HashMap<>();
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            boolean modern = ServerPlayNetworking.canSend(player, STATE) && ServerPlayNetworking.canSend(player, CIRCLE);
-            boolean mistForm = modern && ServerPlayNetworking.canSend(player, MIST_FORM_CAPABILITY);
-            boolean abilityVisuals = modern && ServerPlayNetworking.canSend(player, ABILITY_BURST);
+            boolean modern = ChannelPackets.canSend(player, STATE) && ChannelPackets.canSend(player, CIRCLE);
+            boolean mistForm = modern && ChannelPackets.canSend(player, MIST_FORM_CAPABILITY);
+            boolean abilityVisuals = modern && ChannelPackets.canSend(player, ABILITY_BURST);
             List<View> visible = new ArrayList<>();
             for (Entry e : ACTIVE.values()) {
                 View v = e.view; double range = v.key.kind.range + v.extent + 4;
@@ -197,7 +198,7 @@ public final class ParametricVisuals {
             if (visible.isEmpty() && (previous == null || previous.views.isEmpty())) continue;
             boolean full = !sameSession || tick - previous.lastFullTick < 0 || tick - previous.lastFullTick >= 20;
             boolean changed = !sameSession || !sameState(previous.views, visible);
-            if (full || changed && !ServerPlayNetworking.canSend(player, DELTA)) {
+            if (full || changed && !ChannelPackets.canSend(player, DELTA)) {
                 int sentSequence = sendSnapshot(player, visible);
                 if (visible.isEmpty()) AUDIENCES.remove(player.getUuid());
                 else {
@@ -221,7 +222,7 @@ public final class ParametricVisuals {
                 AUDIENCES.put(player.getUuid(), previous);
             }
             // Untracked persistent origins still need movement while unrelated projectiles churn.
-            if (tick % 5 == 0 && ServerPlayNetworking.canSend(player, MOTION)) {
+            if (tick % 5 == 0 && ChannelPackets.canSend(player, MOTION)) {
                 List<View> moving = new ArrayList<>();
                 for (View v : visible) {
                     Entry e = ACTIVE.get(v.key);
@@ -246,7 +247,7 @@ public final class ParametricVisuals {
             b.writeLong(player.getWorld().getTime()); b.writeInt(seq); b.writeVarInt(page); b.writeVarInt(pages);
             int from = page * PAGE_SIZE, to = Math.min(from + PAGE_SIZE, size);
             b.writeVarInt(to - from); for (int i = from; i < to; i++) views.get(i).write(b);
-            ServerPlayNetworking.send(player, STATE, b); statePackets++;
+            ChannelPackets.send(player, STATE, b); statePackets++;
         }
         return seq;
     }
@@ -263,7 +264,7 @@ public final class ParametricVisuals {
             from = Math.min(page * PAGE_SIZE, delta.removed.size());
             to = Math.min(from + PAGE_SIZE, delta.removed.size());
             b.writeVarInt(to - from); for (int i = from; i < to; i++) delta.removed.get(i).write(b);
-            ServerPlayNetworking.send(player, DELTA, b); deltaPackets++;
+            ChannelPackets.send(player, DELTA, b); deltaPackets++;
         }
         return seq;
     }
@@ -273,7 +274,7 @@ public final class ParametricVisuals {
             b.writeLong(player.getWorld().getTime()); int to = Math.min(from + PAGE_SIZE, views.size());
             b.writeVarInt(to - from);
             for (int i = from; i < to; i++) { View v = views.get(i); v.key.write(b); vector(b, v.position); motion(b, v.velocity); }
-            ServerPlayNetworking.send(player, MOTION, b); motionPackets++;
+            ChannelPackets.send(player, MOTION, b); motionPackets++;
         }
     }
     public static boolean sameState(List<View> a, List<View> b) {
@@ -358,9 +359,9 @@ public final class ParametricVisuals {
         double range = (force ? 512 : 32) + Math.abs(radius) + 4;
         for (ServerPlayerEntity viewer : world.getPlayers()) {
             if (viewer.squaredDistanceTo(circle.center) > range * range || audience != null && !audience.test(viewer)) continue;
-            if (ServerPlayNetworking.canSend(viewer, CIRCLE)) {
+            if (ChannelPackets.canSend(viewer, CIRCLE)) {
                 var b = PacketByteBufs.create(); b.writeIdentifier(world.getRegistryKey().getValue()); circle.write(b);
-                ServerPlayNetworking.send(viewer, CIRCLE, b); circlePackets++;
+                ChannelPackets.send(viewer, CIRCLE, b); circlePackets++;
             } else {
                 for (int i = 0; i < samples; i++) {
                     double angle = Math.PI * 2 * i / samples;

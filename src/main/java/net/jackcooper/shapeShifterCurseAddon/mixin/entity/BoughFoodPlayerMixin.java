@@ -25,16 +25,9 @@ abstract class BoughFoodPlayerMixin implements BoughFoodAccess {
     @Override public double ssca$woodRemainder() { return ssca$woodRemainder; }
     @Override public void ssca$setWoodRemainder(double value) { ssca$woodRemainder = value; }
 
-    @Inject(method = "initDataTracker", at = @At("TAIL"))
-    private void ssca$track(CallbackInfo ci) { ssca$self().getDataTracker().startTracking(SSCA_WOOD_HEARTS, 0f); }
+    @Inject(method = "initDataTracker(Lnet/minecraft/entity/data/DataTracker$Builder;)V", at = @At("TAIL"))
+    private void ssca$track(DataTracker.Builder builder, CallbackInfo ci) { builder.add(SSCA_WOOD_HEARTS, 0f); }
 
-    // Timed and otherwise external absorption is spent first. Only the slice that
-    // actually dips into the wooden reserve is debited from that reserve.
-    @Inject(method = "setAbsorptionAmount", at = @At("TAIL"))
-    private void ssca$consumeWood(float amount, CallbackInfo ci) {
-        float total = ssca$self().getAbsorptionAmount();
-        if (total < ssca$woodHearts()) ssca$setWoodHearts(total);
-    }
 
     @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
     private void ssca$save(NbtCompound data, CallbackInfo ci) {

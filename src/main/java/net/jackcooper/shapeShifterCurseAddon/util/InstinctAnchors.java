@@ -5,7 +5,6 @@ import net.jackcooper.shapeShifterCurseAddon.state.RegInstinctAnchorComponent;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
-import net.minecraft.potion.PotionUtil;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.TypedActionResult;
@@ -15,6 +14,7 @@ import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.InstinctUtils;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.PlayerFormComponent;
+import net.jackcooper.shapeShifterCurseAddon.util.PotionStacks;
 
 /** 服务端判定固定来源；无额外轮询、玩家缓存或逐 tick 网络包。 */
 public final class InstinctAnchors {
@@ -35,7 +35,7 @@ public final class InstinctAnchors {
                      "ssc_addon:evolution_stone" -> true;
                 default -> false;
             };
-            if (!changesForm) changesForm = PotionUtil.getPotionEffects(stack).stream()
+            if (!changesForm) changesForm = PotionStacks.effects(stack).stream()
                     .anyMatch(effect -> effect.getEffectType() instanceof BaseTransformativeStatusEffect);
             if (!changesForm) return TypedActionResult.pass(stack);
             if (!world.isClient) player.sendMessage(Text.translatable("message.ssc_addon.instinct_anchor.blocked_item"), true);

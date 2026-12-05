@@ -19,7 +19,7 @@ public final class AtomicNbtFile {
         Files.createDirectories(target.getParent());
         Path temporary = target.resolveSibling(target.getFileName() + "." + UUID.randomUUID() + ".tmp");
         try {
-            NbtIo.writeCompressed(nbt, temporary.toFile());
+            NbtIo.writeCompressed(nbt, temporary.toFile().toPath());
             try (FileChannel channel = FileChannel.open(temporary, StandardOpenOption.WRITE)) { channel.force(true); }
             Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } finally {

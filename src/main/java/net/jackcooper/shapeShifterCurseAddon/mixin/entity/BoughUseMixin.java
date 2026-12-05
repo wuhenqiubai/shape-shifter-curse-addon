@@ -23,7 +23,7 @@ abstract class BoughUseMixin {
         if (!((Object)this instanceof PlayerEntity player) || player.isUsingItem()) return;
         ssca$chargePhase = 0;
         ItemStack stack = player.getStackInHand(hand);
-        if ((stack.isFood() || stack.getUseAction() == UseAction.EAT) && BoughWoodFood.appliesTo(player)
+        if ((stack.contains(net.minecraft.component.DataComponentTypes.FOOD) || stack.getUseAction() == UseAction.EAT) && BoughWoodFood.appliesTo(player)
                 && ((BoughEatingStack)(Object)stack).ssca$eatingTicks() == 0) ci.cancel();
     }
 

@@ -15,9 +15,9 @@ import io.github.apace100.apoli.power.factory.PowerFactory;
 import io.github.apace100.apoli.util.HudRender;
 import io.github.apace100.calio.data.SerializableData;
 import io.github.apace100.calio.data.SerializableDataTypes;
-import net.minecraft.entity.EntityGroup;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffect;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.MobEntity;
@@ -46,6 +46,7 @@ import net.jackcooper.shapeShifterCurseAddon.ability.fruit.*;
 import net.jackcooper.shapeShifterCurseAddon.state.RegParasiticFruitStateComponent;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
+import net.minecraft.registry.tag.EntityTypeTags;
 
 /** Fruit effects and throw settlement; shared layers and input live in ability.fruit. */
 public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownHolder {
@@ -109,7 +110,7 @@ public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.
     @Override public void onUse() { }
     public boolean throwChargedSeed(ServerPlayerEntity caster, int ticks, FruitSelection selection) {
         if (!FruitSelection.canRelease(ticks) || !isActive() || !isInternalCooldownReady()
-                || AbilityUseGuard.blocked(caster) || caster.hasStatusEffect(SscAddon.PURIFIED)
+                || AbilityUseGuard.blocked(caster) || caster.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))
                 || !FormUtils.isForm(caster, FormIdentifiers.BAT_PARASITIC_FRUIT)) return false;
         boolean twinPod = TrinketUtils.isWearing(caster, SscAddon.TWIN_POD);
         int cost = BAL.i("energy_cost", ENERGY_COST) * (twinPod ? 2 : 1);
@@ -293,7 +294,7 @@ public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.
     private void healWithFx(LivingEntity target, ServerPlayerEntity caster, int hearts) {
         target.heal(hearts * 2.0f);
         // 专属「生命恢复」buff：立即回血由上面 heal 完成（血条动画），此 buff 仅显示图标、不周期回血（只回一次）
-        addEffect(target, SscAddon.BAT_REGEN, 60, hearts - 1, caster);
+        addEffect(target, SscAddon.entry(SscAddon.BAT_REGEN), 60, hearts - 1, caster);
     }
 
     private void applyEnemyFruit(LivingEntity target, EnemyFruit fruit, int divisor, int stack, ServerPlayerEntity caster) {
@@ -312,7 +313,7 @@ public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.
                 addEffect(target, StatusEffects.GLOWING, scaleDuration(80, divisor, 1.0f), 0, caster);
             }
             case ROTTEN -> {
-                if (target.getGroup() == EntityGroup.UNDEAD) {
+                if (target.getType().isIn(EntityTypeTags.SENSITIVE_TO_SMITE)) {
                     addEffect(target, StatusEffects.SLOWNESS, scaleDuration(70, divisor, 1.0f), amp, caster);
                     addEffect(target, StatusEffects.WEAKNESS, scaleDuration(70, divisor, 1.0f), amp, caster);
                 } else {
@@ -326,7 +327,7 @@ public class ParasiticFruitSeedPower extends ActiveCooldownPower implements net.
         }
     }
 
-    private void addEffect(LivingEntity target, StatusEffect effect, int duration, int amplifier, ServerPlayerEntity caster) {
+    private void addEffect(LivingEntity target, RegistryEntry<StatusEffect> effect, int duration, int amplifier, ServerPlayerEntity caster) {
         if (duration <= 0) return;
         // 带 caster source：供食梦魔「入梦」debuff/高光拦截归因（友方目标 caster 也是合法 source，不影响判定）
         target.addStatusEffect(new StatusEffectInstance(effect, duration, amplifier, false, true, true), caster);

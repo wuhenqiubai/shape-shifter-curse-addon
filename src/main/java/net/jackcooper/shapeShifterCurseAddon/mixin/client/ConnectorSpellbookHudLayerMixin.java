@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ConnectorSpellbookHudLayerMixin {
     @Inject(method = "renderChat", at = @At("HEAD"), remap = false)
     private void ssca$renderBeforeForgeChat(int width, int height, DrawContext context, CallbackInfo ci) {
-        float tickDelta = MinecraftClient.getInstance().getTickDelta();
+        float tickDelta = MinecraftClient.getInstance().getRenderTickCounter().getTickDelta(true);
         SpellbookHudRenderer.renderBeforeChat(context, tickDelta);
         NeoClient.renderPixelBarBeforeChat(context, tickDelta);
     }

@@ -4,6 +4,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.world.World;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 
 /**
  * 月尘魔法书的 NBT 数据读写工具（jackcooper）。全部数据存魔法书 ItemStack 自身 NBT，
@@ -85,13 +86,13 @@ public final class SpellbookData {
 	}
 
 	public static int getLevel(ItemStack book) {
-		NbtCompound nbt = book.getNbt();
+		NbtCompound nbt = ItemNbt.get(book);
 		int lv = (nbt != null && nbt.contains(NBT_LEVEL)) ? nbt.getInt(NBT_LEVEL) : 1;
 		return Math.max(1, Math.min(MAX_LEVEL, lv));
 	}
 
 	public static void setLevel(ItemStack book, int level) {
-		book.getOrCreateNbt().putInt(NBT_LEVEL, Math.max(1, Math.min(MAX_LEVEL, level)));
+		ItemNbt.edit(book, nbt -> nbt.putInt(NBT_LEVEL, Math.max(1, Math.min(MAX_LEVEL, level))));
 	}
 
 	public static int getSlotCount(ItemStack book) {
@@ -109,7 +110,7 @@ public final class SpellbookData {
 	}
 
 	public static int getMaxMana(ItemStack book) {
-		return getMaxManaNbt(book.getNbt());
+		return getMaxManaNbt(ItemNbt.get(book));
 	}
 
 	/** 书本装备提供的容量；玩家精通由新法术系统另外结算。 */
@@ -209,22 +210,25 @@ public final class SpellbookData {
 	}
 
 	public static int getMana(ItemStack book) {
-		return getManaNbt(book.getNbt(), getMaxMana(book));
+		return getManaNbt(ItemNbt.get(book), getMaxMana(book));
 	}
 
 	public static void setMana(ItemStack book, int mana) {
-		setManaNbt(book.getOrCreateNbt(), mana, getMaxMana(book));
+		ItemNbt.edit(book, nbt -> setManaNbt(nbt, mana, getMaxMana(book)));
 	}
 
 	/** 起手、临时降档和扣费统一使用 HUD 所显示的书能量，不用形态条替书补差。 */
 	public static boolean canPayMana(ItemStack book, int cost) {
-		return book != null && !book.isEmpty() && canPayManaNbt(book.getNbt(), getMaxMana(book), cost);
+		return book != null && !book.isEmpty() && canPayManaNbt(ItemNbt.get(book), getMaxMana(book), cost);
 	}
 
 	/** 尝试消耗法力，够则扣除返回 true；非法负数不能变成回能。 */
 	public static boolean consumeMana(ItemStack book, int cost) {
 		if (!canPayMana(book, cost)) return false;
-		return consumeManaNbt(book.getOrCreateNbt(), getMaxMana(book), cost);
+		NbtCompound nbt = ItemNbt.getOrNew(book);
+		boolean paid = consumeManaNbt(nbt, getMaxMana(book), cost);
+		if (paid) ItemNbt.set(book, nbt);
+		return paid;
 	}
 
 	// ---- 书能量 NBT 级核心（与 ItemStack 版同式；测试环境无注册表时直接验这条链） ----
@@ -264,7 +268,7 @@ public final class SpellbookData {
 	}
 
 	public static int getExpTen(ItemStack book) {
-		NbtCompound nbt = book.getNbt();
+		NbtCompound nbt = ItemNbt.get(book);
 		if (nbt != null && nbt.contains(NBT_EXP)) {
 			return Math.max(0, nbt.getInt(NBT_EXP));
 		}
@@ -286,9 +290,10 @@ public final class SpellbookData {
 
 	/** 写入经验（×10 整数内部值）。 */
 	public static void setExpTen(ItemStack book, int expTen) {
-		NbtCompound nbt = book.getOrCreateNbt();
-		nbt.remove("Exp"); // 顺带清旧键，防脏读回退
-		nbt.putInt(NBT_EXP, Math.max(0, expTen));
+		ItemNbt.edit(book, nbt -> {
+			nbt.remove("Exp"); // 顺带清旧键，防脏读回退
+			nbt.putInt(NBT_EXP, Math.max(0, expTen));
+		});
 	}
 
 	/** 累积经验（×10 整数增量，如 6.0 exp 传 60）。
@@ -340,7 +345,7 @@ public final class SpellbookData {
 	}
 
 	public static int getSelectedSlot(ItemStack book) {
-		NbtCompound nbt = book.getNbt();
+		NbtCompound nbt = ItemNbt.get(book);
 		int sel = (nbt != null && nbt.contains(NBT_SELECTED)) ? nbt.getInt(NBT_SELECTED) : 0;
 		int count = getSlotCount(book);
 		if (count <= 0) {
@@ -352,7 +357,7 @@ public final class SpellbookData {
 	public static void setSelectedSlot(ItemStack book, int slot) {
 		int count = getSlotCount(book);
 		int s = count <= 0 ? 0 : ((slot % count) + count) % count;
-		book.getOrCreateNbt().putInt(NBT_SELECTED, s);
+		ItemNbt.edit(book, nbt -> nbt.putInt(NBT_SELECTED, s));
 	}
 
 	// ---- 卷轴槽读写（与 PotionBag 相同的 Items NbtList 结构）----
@@ -396,7 +401,7 @@ public final class SpellbookData {
 	}
 
 	public static ItemStack getScroll(ItemStack book, int slot) {
-		NbtCompound nbt = book.getNbt();
+		NbtCompound nbt = ItemNbt.get(book);
 		if (nbt == null || !nbt.contains(NBT_ITEMS, 9)) {
 			return ItemStack.EMPTY;
 		}
@@ -404,14 +409,14 @@ public final class SpellbookData {
 		for (int i = 0; i < list.size(); ++i) {
 			NbtCompound tag = list.getCompound(i);
 			if ((tag.getByte("Slot") & 255) == slot) {
-				return ItemStack.fromNbt(tag);
+				return ItemStack.fromNbtOrEmpty(net.jackcooper.shapeShifterCurseAddon.util.RegistryAccess.get(), tag);
 			}
 		}
 		return ItemStack.EMPTY;
 	}
 
 	public static void setScroll(ItemStack book, int slot, ItemStack scroll) {
-		NbtCompound nbt = book.getOrCreateNbt();
+		NbtCompound nbt = ItemNbt.getOrNew(book);
 		NbtList list = nbt.contains(NBT_ITEMS, 9) ? nbt.getList(NBT_ITEMS, 10) : new NbtList();
 		for (int i = list.size() - 1; i >= 0; --i) {
 			if ((list.getCompound(i).getByte("Slot") & 255) == slot) {
@@ -421,16 +426,17 @@ public final class SpellbookData {
 		if (!scroll.isEmpty()) {
 			NbtCompound tag = new NbtCompound();
 			tag.putByte("Slot", (byte) slot);
-			scroll.writeNbt(tag);
+			ItemNbt.writeInto(scroll, tag);
 			list.add(tag);
 		}
 		nbt.put(NBT_ITEMS, list);
+		ItemNbt.set(book, nbt);
 	}
 
 	// ---- 每槽冷却（世界时间戳，双端一致）----
 
 	public static long getCooldownEnd(ItemStack book, int slot) {
-		NbtCompound nbt = book.getNbt();
+		NbtCompound nbt = ItemNbt.get(book);
 		if (nbt == null || !nbt.contains(NBT_COOLDOWNS)) {
 			return 0L;
 		}
@@ -440,10 +446,11 @@ public final class SpellbookData {
 	}
 
 	public static void setCooldownEnd(ItemStack book, int slot, long endTime) {
-		NbtCompound nbt = book.getOrCreateNbt();
-		NbtCompound cds = nbt.contains(NBT_COOLDOWNS) ? nbt.getCompound(NBT_COOLDOWNS) : new NbtCompound();
-		cds.putLong(String.valueOf(slot), endTime);
-		nbt.put(NBT_COOLDOWNS, cds);
+		ItemNbt.edit(book, nbt -> {
+			NbtCompound cds = nbt.contains(NBT_COOLDOWNS) ? nbt.getCompound(NBT_COOLDOWNS) : new NbtCompound();
+			cds.putLong(String.valueOf(slot), endTime);
+			nbt.put(NBT_COOLDOWNS, cds);
+		});
 	}
 
 	public static boolean isOnCooldown(ItemStack book, int slot, World world) {
@@ -459,13 +466,13 @@ public final class SpellbookData {
 	/** 读取书内全部法阵（跳过无效条目；无数据返回空列表）。 */
 	public static java.util.List<ItemStack> getFormations(ItemStack book) {
 		java.util.List<ItemStack> result = new java.util.ArrayList<>();
-		NbtCompound nbt = book.getNbt();
+		NbtCompound nbt = ItemNbt.get(book);
 		if (nbt == null || !nbt.contains(NBT_FORMATIONS, 9)) {
 			return result;
 		}
 		NbtList list = nbt.getList(NBT_FORMATIONS, 10);
 		for (int i = 0; i < list.size(); ++i) {
-			ItemStack stack = ItemStack.fromNbt(list.getCompound(i));
+			ItemStack stack = ItemStack.fromNbtOrEmpty(net.jackcooper.shapeShifterCurseAddon.util.RegistryAccess.get(), list.getCompound(i));
 			if (!stack.isEmpty()) {
 				result.add(stack);
 			}
@@ -475,7 +482,7 @@ public final class SpellbookData {
 
 	/** 读取指定法阵槽（空返回 EMPTY）。 */
 	public static ItemStack getFormation(ItemStack book, int slot) {
-		NbtCompound nbt = book.getNbt();
+		NbtCompound nbt = ItemNbt.get(book);
 		if (nbt == null || !nbt.contains(NBT_FORMATIONS, 9)) {
 			return ItemStack.EMPTY;
 		}
@@ -483,7 +490,7 @@ public final class SpellbookData {
 		for (int i = 0; i < list.size(); ++i) {
 			NbtCompound tag = list.getCompound(i);
 			if ((tag.getByte("Slot") & 255) == slot) {
-				return ItemStack.fromNbt(tag);
+				return ItemStack.fromNbtOrEmpty(net.jackcooper.shapeShifterCurseAddon.util.RegistryAccess.get(), tag);
 			}
 		}
 		return ItemStack.EMPTY;
@@ -504,7 +511,7 @@ public final class SpellbookData {
 	}
 
 	public static void setFormation(ItemStack book, int slot, ItemStack formation) {
-		NbtCompound nbt = book.getOrCreateNbt();
+		NbtCompound nbt = ItemNbt.getOrNew(book);
 		NbtList list = nbt.contains(NBT_FORMATIONS, 9) ? nbt.getList(NBT_FORMATIONS, 10) : new NbtList();
 		for (int i = list.size() - 1; i >= 0; --i) {
 			if ((list.getCompound(i).getByte("Slot") & 255) == slot) {
@@ -514,9 +521,10 @@ public final class SpellbookData {
 		if (!formation.isEmpty()) {
 			NbtCompound tag = new NbtCompound();
 			tag.putByte("Slot", (byte) slot);
-			formation.writeNbt(tag);
+			ItemNbt.writeInto(formation, tag);
 			list.add(tag);
 		}
 		nbt.put(NBT_FORMATIONS, list);
+		ItemNbt.set(book, nbt);
 	}
 }

@@ -23,6 +23,7 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class WrathMark {
     public static final Identifier OUTLINES=Identifier.of("ssc_addon","wrath_outlines");
@@ -47,7 +48,7 @@ public final class WrathMark {
     }
 
     public static boolean apply(ServerPlayerEntity caster,LivingEntity victim,int duration,float penalty) {
-        if(victim.hasStatusEffect(SscAddon.PURIFIED) || WhitelistUtils.isProtected(caster,victim)) return false;
+        if(victim.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED)) || WhitelistUtils.isProtected(caster,victim)) return false;
         purify(victim);
         var mark=new WrathMark(caster.getUuid(),duration,penalty);
         if(victim instanceof MobEntity mob && mob.getTarget()!=null) mark.previousTarget=mob.getTarget().getUuid();
@@ -73,7 +74,7 @@ public final class WrathMark {
         if(!(victim.getWorld() instanceof ServerWorld world)) return;
         var owner=world.getPlayerByUuid(caster);
         if(!(owner instanceof ServerPlayerEntity player) || !victim.isAlive()
-                || victim.hasStatusEffect(SscAddon.PURIFIED) || WhitelistUtils.isProtected(player,victim)) {
+                || victim.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED)) || WhitelistUtils.isProtected(player,victim)) {
             purify(victim);
             return;
         }
@@ -135,7 +136,7 @@ public final class WrathMark {
         buf.writeUuid(victim.getUuid());
         buf.writeVarInt(ticks);
         buf.writeCollection(ids,(b,id)->b.writeUuid(id));
-        ServerPlayNetworking.send(victim,OUTLINES,buf);
+        ChannelPackets.send(victim,OUTLINES,buf);
     }
     public static void clear(LivingEntity victim) {
         var access=(Access)victim;

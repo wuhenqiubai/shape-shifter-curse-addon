@@ -1,6 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.recipe;
 
-import net.minecraft.inventory.RecipeInputInventory;
+import net.minecraft.recipe.input.CraftingRecipeInput;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -8,7 +8,7 @@ import net.minecraft.recipe.RecipeSerializer;
 import net.minecraft.recipe.Ingredient;
 import net.minecraft.recipe.SpecialCraftingRecipe;
 import net.minecraft.recipe.book.CraftingRecipeCategory;
-import net.minecraft.registry.DynamicRegistryManager;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.screen.CraftingScreenHandler;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.util.Identifier;
@@ -31,12 +31,12 @@ public class UpgradeMoisturizerRecipe extends SpecialCraftingRecipe {
 	private final DefaultedList<Ingredient> ingredients;
 
 	/** The original data-pack serializer accepts either input level. */
-	public UpgradeMoisturizerRecipe(Identifier id, CraftingRecipeCategory category) {
-		this(id, category, 0);
+	public UpgradeMoisturizerRecipe(CraftingRecipeCategory category) {
+		this(category, 0);
 	}
 
-	public UpgradeMoisturizerRecipe(Identifier id, CraftingRecipeCategory category, int inputLevel) {
-		super(id, category);
+	public UpgradeMoisturizerRecipe(CraftingRecipeCategory category, int inputLevel) {
+		super(category);
 		this.inputLevel = inputLevel;
 		this.ingredients = inputLevel == 0 ? DefaultedList.of() : ingredientsForLevel(inputLevel);
 	}
@@ -79,24 +79,24 @@ public class UpgradeMoisturizerRecipe extends SpecialCraftingRecipe {
 	}
 
 	@Override
-	public ItemStack getOutput(DynamicRegistryManager registryManager) {
+	public ItemStack getResult(RegistryWrapper.WrapperLookup registryManager) {
 		return inputLevel == 0 ? ItemStack.EMPTY : PortableMoisturizerItem.preview(inputLevel + 1);
 	}
 
 	@Override
-	public boolean matches(RecipeInputInventory inventory, World world) {
-		if (inventory.getWidth() != 3 || inventory.getHeight() != 3) return false;
-		ItemStack center = inventory.getStack(4);
+	public boolean matches(CraftingRecipeInput input, World world) {
+		if (input.getWidth() != 3 || input.getHeight() != 3) return false;
+		ItemStack center = input.getStackInSlot(4);
 		if (center.getItem() != SscAddon.PORTABLE_MOISTURIZER) return false;
 		int level = PortableMoisturizerItem.getLevel(center);
 		if (!acceptsLevel(level)) return false;
-		for (int slot = 0; slot < 9; slot++) if (!inventory.getStack(slot).isOf(material(level, slot))) return false;
+		for (int slot = 0; slot < 9; slot++) if (!input.getStackInSlot(slot).isOf(material(level, slot))) return false;
 		return true;
 	}
 
 	@Override
-	public ItemStack craft(RecipeInputInventory inventory, DynamicRegistryManager registryManager) {
-		ItemStack center = inventory.getStack(4);
+	public ItemStack craft(CraftingRecipeInput input, RegistryWrapper.WrapperLookup registryManager) {
+		ItemStack center = input.getStackInSlot(4);
 		if (center.getItem() != SscAddon.PORTABLE_MOISTURIZER) return ItemStack.EMPTY;
 		int level = PortableMoisturizerItem.getLevel(center);
 		if (!acceptsLevel(level)) return ItemStack.EMPTY;

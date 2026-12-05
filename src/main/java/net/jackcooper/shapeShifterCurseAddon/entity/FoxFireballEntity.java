@@ -114,9 +114,9 @@ public class FoxFireballEntity extends ProjectileEntity implements net.minecraft
     }
 
     @Override
-    protected void initDataTracker() {
-        this.dataTracker.startTracking(EXPLODED, false);
-        this.dataTracker.startTracking(OWNER_UUID, java.util.Optional.empty());
+    protected void initDataTracker(DataTracker.Builder builder) {
+        builder.add(EXPLODED, false);
+        builder.add(OWNER_UUID, java.util.Optional.empty());
     }
 
     @Override
@@ -400,7 +400,7 @@ public class FoxFireballEntity extends ProjectileEntity implements net.minecraft
     /** 火球命中附加狐火灼烧 5 秒（每秒掉血），并记录施法者归属（供灼烧 DoT 归因）。 */
     private void applyFoxFireBurn(LivingEntity target) {
         // 带施法者 source 供食梦魔「入梦」debuff 拦截归因
-        target.addStatusEffect(new StatusEffectInstance(SscAddon.FOX_FIRE_BURN, 100, 0, false, true, true), this.getOwner());
+        target.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.FOX_FIRE_BURN), 100, 0, false, true, true), this.getOwner());
         if (this.getOwner() instanceof ServerPlayerEntity player) {
             KillEmpowerManager.trackBurn(player, target, 100, !empowered);
         }
@@ -496,7 +496,7 @@ public class FoxFireballEntity extends ProjectileEntity implements net.minecraft
     }
 
     @Override
-    public Packet<ClientPlayPacketListener> createSpawnPacket() {
-        return new EntitySpawnS2CPacket(this);
+    public Packet<ClientPlayPacketListener> createSpawnPacket(net.minecraft.server.network.EntityTrackerEntry entityTrackerEntry) {
+        return new EntitySpawnS2CPacket(this, entityTrackerEntry);
     }
 }

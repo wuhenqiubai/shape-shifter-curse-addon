@@ -111,7 +111,7 @@ public final class FamiliarFoxSpPerks {
 
     public static StatusEffectInstance levelOneWithOriginalDuration(StatusEffectInstance effect) {
         return SpellPoison.copyOwner(effect, new StatusEffectInstance(effect.getEffectType(), effect.getDuration(), 0, effect.isAmbient(),
-                effect.shouldShowParticles(), effect.shouldShowIcon(), null, effect.getFactorCalculationData()));
+                effect.shouldShowParticles(), effect.shouldShowIcon()));
     }
 
     public static boolean canUsePotionCharm(Identifier form) {

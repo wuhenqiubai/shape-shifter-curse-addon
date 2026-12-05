@@ -24,6 +24,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import org.jetbrains.annotations.Nullable;
 import net.onixary.shapeShifterCurseFabric.items.RegCustomItem;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 
 /**
  * 法术研究台方块实体（jackcooper）。五槽：0=空白法阵纸、1=油墨、2=月尘（学习耗材）、3=产出、4=月尘纯晶。
@@ -67,10 +68,10 @@ public class SpellResearchTableBlockEntity extends BlockEntity implements NamedS
 
 	// ---- NBT ----
 	@Override
-	public void readNbt(NbtCompound nbt) {
-		super.readNbt(nbt);
+	public void readNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+		super.readNbt(nbt, registryLookup);
 		items.clear();
-		Inventories.readNbt(nbt, items);
+		Inventories.readNbt(nbt, items, registryLookup);
 		// Keep the old slot indices; only move pending research products into the appended output.
 		if (items.get(SLOT_OUTPUT).isOf(net.jackcooper.shapeShifterCurseAddon.SscAddon.SPELL_FORMATION)
 				&& items.get(SLOT_RESEARCH_OUTPUT).isEmpty()) {
@@ -78,15 +79,15 @@ public class SpellResearchTableBlockEntity extends BlockEntity implements NamedS
 			items.set(SLOT_OUTPUT, ItemStack.EMPTY);
 		}
 		analysisTicks = Math.max(0, Math.min(ANALYSIS_TICKS, nbt.getInt("AnalysisTicks")));
-		analysisInput = ItemStack.fromNbt(nbt.getCompound("AnalysisInput"));
+		analysisInput = ItemStack.fromNbtOrEmpty(registryLookup, nbt.getCompound("AnalysisInput"));
 	}
 
 	@Override
-	public void writeNbt(NbtCompound nbt) {
-		super.writeNbt(nbt);
-		Inventories.writeNbt(nbt, items);
+	public void writeNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+		super.writeNbt(nbt, registryLookup);
+		Inventories.writeNbt(nbt, items, registryLookup);
 		nbt.putInt("AnalysisTicks", analysisTicks);
-		nbt.put("AnalysisInput", analysisInput.writeNbt(new NbtCompound()));
+		nbt.put("AnalysisInput", ItemNbt.encode(analysisInput));
 	}
 
 	public int getAnalysisTicks() { return analysisTicks; }
@@ -112,7 +113,7 @@ public class SpellResearchTableBlockEntity extends BlockEntity implements NamedS
 	}
 	public void advanceAnalysis(WorldRuneState language) {
 		ItemStack input = getStack(SLOT_ANALYSIS);
-		if (input.getNbt() != null && input.getNbt().contains(RuneScheme.KEY)
+		if (ItemNbt.get(input) != null && ItemNbt.get(input).contains(RuneScheme.KEY)
 				&& RuneScheme.authoritativeScroll(language, input) == null) { resetAnalysis(); return; }
 		RuneScheme.normalizeUnmodified(language, input);
 		if (analysisTicks == ANALYSIS_TICKS && ItemStack.areEqual(input, analysisInput)) return;

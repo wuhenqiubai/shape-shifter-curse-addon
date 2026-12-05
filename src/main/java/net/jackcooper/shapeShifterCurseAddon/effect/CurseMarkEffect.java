@@ -63,12 +63,13 @@ public class CurseMarkEffect extends StatusEffect {
 	}
 
 	@Override
-	public void applyUpdateEffect(LivingEntity entity, int amplifier) {
+	public boolean applyUpdateEffect(LivingEntity entity, int amplifier) {
 		// 周期粒子：暗紫咒纹环绕（服务端撒，天然多人同步）
 		if (entity.getWorld() instanceof net.minecraft.server.world.ServerWorld serverWorld
 				&& entity.age % 20 == 0) {
 			serverWorld.spawnParticles(net.minecraft.particle.ParticleTypes.WITCH,
 					entity.getX(), entity.getBodyY(0.5), entity.getZ(), 2, 0.3, 0.4, 0.3, 0.01);
 		}
+		return true;
 	}
 }

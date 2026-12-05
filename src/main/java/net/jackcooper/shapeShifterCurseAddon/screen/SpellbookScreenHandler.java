@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.screen;
 
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData;
 import net.minecraft.entity.player.PlayerEntity;
@@ -85,7 +86,7 @@ public class SpellbookScreenHandler extends ScreenHandler {
 
 		// Loading is a read: do not write a partial inventory back after each setStack.
 		loading = true;
-		loadFromNbt(bookStack.getNbt());
+		loadFromNbt(ItemNbt.get(bookStack));
 		loading = false;
 		inventory.onOpen(playerInv.player);
 
@@ -175,7 +176,7 @@ public class SpellbookScreenHandler extends ScreenHandler {
 				NbtCompound itemTag = list.getCompound(i);
 				int slot = itemTag.getByte("Slot") & 255;
 				if (slot >= 0 && slot < inventory.size()) {
-					inventory.setStack(slot, ItemStack.fromNbt(itemTag));
+					inventory.setStack(slot, ItemStack.fromNbtOrEmpty(net.jackcooper.shapeShifterCurseAddon.util.RegistryAccess.get(), itemTag));
 				}
 			}
 		}
@@ -190,11 +191,11 @@ public class SpellbookScreenHandler extends ScreenHandler {
 				if (!stack.isEmpty()) {
 					NbtCompound itemTag = new NbtCompound();
 					itemTag.putByte("Slot", (byte) i);
-					stack.writeNbt(itemTag);
+					ItemNbt.writeInto(stack, itemTag);
 					list.add(itemTag);
 				}
 			}
-			bookStack.getOrCreateNbt().put(SpellbookData.NBT_ITEMS, list);
+			ItemNbt.edit(bookStack, nbt -> nbt.put(SpellbookData.NBT_ITEMS, list));
 		}
 	}
 

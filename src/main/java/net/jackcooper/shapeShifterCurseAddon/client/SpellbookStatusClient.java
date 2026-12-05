@@ -8,6 +8,7 @@ import net.jackcooper.shapeShifterCurseAddon.network.SpellbookStatusSync;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellbookStatus;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 @Environment(EnvType.CLIENT)
 public final class SpellbookStatusClient {
@@ -19,7 +20,7 @@ public final class SpellbookStatusClient {
     private SpellbookStatusClient() {}
 
     public static void init() {
-        ClientPlayNetworking.registerGlobalReceiver(SpellbookStatusSync.STATE, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(SpellbookStatusSync.STATE, (client, handler, buf, sender) -> {
             var incoming = SpellbookStatusSync.Snapshot.read(buf);
             client.execute(() -> {
                 if (client.getNetworkHandler() != handler || client.world == null || client.player == null

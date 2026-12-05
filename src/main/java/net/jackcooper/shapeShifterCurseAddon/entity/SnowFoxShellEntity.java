@@ -25,9 +25,9 @@ public final class SnowFoxShellEntity extends Entity {
         noClip=true;
         setNoGravity(true);
     }
-    @Override protected void initDataTracker() {
-        dataTracker.startTracking(RADIUS,.75f);
-        dataTracker.startTracking(OWNER,-1);
+    @Override protected void initDataTracker(DataTracker.Builder builder) {
+        builder.add(RADIUS,.75f);
+        builder.add(OWNER,-1);
     }
     public void align(ServerPlayerEntity player,Vec3d feet,double radius) {
         dataTracker.set(OWNER,player.getId());

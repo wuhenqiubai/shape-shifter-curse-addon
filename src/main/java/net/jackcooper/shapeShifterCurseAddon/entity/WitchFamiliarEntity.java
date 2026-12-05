@@ -9,7 +9,6 @@ import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
-import net.minecraft.entity.EntityGroup;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.goal.*;
@@ -17,7 +16,7 @@ import net.minecraft.entity.attribute.DefaultAttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.damage.DamageType;
-import net.minecraft.enchantment.ProtectionEnchantment;
+import net.jackcooper.shapeShifterCurseAddon.util.ProtectionMath;
 import net.minecraft.entity.TntEntity;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.SweetBerryBushBlock;
@@ -264,7 +263,7 @@ private static final float FIRE_RING_DAMAGE = 6.0f;     // 瞬间伤害（受护
 
 		for (net.minecraft.entity.Entity targetEntity : entityList) {
 			// 跳过爆炸免疫实体
-			if (targetEntity.isImmuneToExplosion()) continue;
+			if (targetEntity.isImmuneToExplosion(null)) continue;
 			// 跳过非生物实体或不应受火环影响的实体
 			if (!(targetEntity instanceof LivingEntity living)) continue;
 			if (!shouldFireRingAffect(living)) continue;
@@ -291,7 +290,7 @@ private static final float FIRE_RING_DAMAGE = 6.0f;     // 瞬间伤害（受护
 			// 但应用爆炸击退
 			double knockbackIntensity;
 			if (targetEntity instanceof LivingEntity le) {
-				knockbackIntensity = ProtectionEnchantment.transformExplosionKnockback(le, intensity);
+				knockbackIntensity = ProtectionMath.blastKnockback(le, intensity);
 			} else {
 				knockbackIntensity = intensity;
 			}
@@ -372,11 +371,6 @@ private static final float FIRE_RING_DAMAGE = 6.0f;     // 瞬间伤害（受护
 	 * 使 SSC 的 MobEntityTeamMixin 能正确识别女巫使魔为劫掠阵营成员，
 	 * 从而让拥有 PillagerFriendlyPower 的使魔形态玩家被视为队友
 	 */
-	@Override
-	public EntityGroup getGroup() {
-		return EntityGroup.ILLAGER;
-	}
-
 	// ========== 免疫系统（与SP使魔形态一致） ==========
 
 	/**
@@ -385,7 +379,7 @@ private static final float FIRE_RING_DAMAGE = 6.0f;     // 瞬间伤害（受护
 	 */
 	@Override
 	public boolean canHaveStatusEffect(StatusEffectInstance effect) {
-		StatusEffect type = effect.getEffectType();
+		StatusEffect type = effect.getEffectType().value();
 		if (type == StatusEffects.POISON
 				|| type == StatusEffects.HUNGER
 				|| type == StatusEffects.SPEED

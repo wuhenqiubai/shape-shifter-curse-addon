@@ -17,7 +17,7 @@ public abstract class AxolotlTailFlintPoseMixin {
                                 float headYaw, float headPitch, CallbackInfo ci) {
         if (entity instanceof PlayerEntity player) {
             AxolotlTailFlintRenderer.pose((PlayerEntityModel<?>)(Object)this, player,
-                    MinecraftClient.getInstance().getTickDelta());
+                    MinecraftClient.getInstance().getRenderTickCounter().getTickDelta(true));
         }
     }
 }

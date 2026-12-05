@@ -40,10 +40,10 @@ public abstract class ParasiticAbsorptionMixin implements ParasiticAbsorptionAcc
     private void ssca$expire(CallbackInfo ci) {
         LivingEntity self = (LivingEntity) (Object) this;
         if (!self.getWorld().isClient && ssca$parasiticAbsorption != null && ssca$parasiticAbsorption.remaining() > 0
-                && (!self.hasStatusEffect(SscAddon.BAT_ABSORPTION)
+                && (!self.hasStatusEffect(SscAddon.entry(SscAddon.BAT_ABSORPTION))
                 || ssca$parasiticAbsorption.expired(self.getWorld().getTime()))) {
             ssca$parasiticAbsorption.remove(self);
-            self.removeStatusEffect(SscAddon.BAT_ABSORPTION);
+            self.removeStatusEffect(SscAddon.entry(SscAddon.BAT_ABSORPTION));
         }
     }
 }

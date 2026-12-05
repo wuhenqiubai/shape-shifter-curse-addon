@@ -43,9 +43,9 @@ public class FrostArmorSpell extends Spell {
 
 	@Override
 	public void cast(ServerPlayerEntity caster, float power, boolean solo) {
-		caster.addStatusEffect(new StatusEffectInstance(SscAddon.FROST_ARMOR,
+		caster.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.FROST_ARMOR),
 				RuneCastContext.current().duration(BAL.i("duration_ticks", DURATION_TICKS),RuneModifiers.Stat.SHIELD_DURATION), 0));
-		if (caster.hasStatusEffect(SscAddon.FROST_ARMOR)) ((FrostArmorAccess) caster).ssca$frostArmor().grant(caster, power);
+		if (caster.hasStatusEffect(SscAddon.entry(SscAddon.FROST_ARMOR))) ((FrostArmorAccess) caster).ssca$frostArmor().grant(caster, power);
 		// 演出：寒气缠绕 + 冰晶盾碎裂音效
 		if (caster.getWorld() instanceof ServerWorld serverWorld) {
 			net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(serverWorld, caster, ParticleTypes.SNOWFLAKE,

@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Main-thread content snapshots. Reliable play packets establish the baseline per connection. */
 public final class JsonSnapshotSync {
@@ -41,12 +42,12 @@ public final class JsonSnapshotSync {
     }
 
     public static boolean canSend(ServerPlayerEntity player, Identifier channel, Map<String, String> content) {
-        return supportsScoped(player) || ServerPlayNetworking.canSend(player, CHUNKS)
-                || ServerPlayNetworking.canSend(player, channel) && payload(channel, content).bytes.length <= JsonSnapshotWire.LEGACY_LIMIT;
+        return supportsScoped(player) || ChannelPackets.canSend(player, CHUNKS)
+                || ChannelPackets.canSend(player, channel) && payload(channel, content).bytes.length <= JsonSnapshotWire.LEGACY_LIMIT;
     }
 
     public static boolean supportsScoped(ServerPlayerEntity player) {
-        return ServerPlayNetworking.canSend(player, BEGIN_SCOPED) && ServerPlayNetworking.canSend(player, SCOPED_CHUNKS);
+        return ChannelPackets.canSend(player, BEGIN_SCOPED) && ChannelPackets.canSend(player, SCOPED_CHUNKS);
     }
 
     /** Called only by the complete configuration sender after its matching BEGIN. */
@@ -57,7 +58,7 @@ public final class JsonSnapshotSync {
         for (byte[] frame : JsonSnapshotWire.frames(kind, ++transferSequence, payload(channel, content).bytes)) {
             var out = PacketByteBufs.create();
             out.writeBytes(JsonSnapshotWire.scope(session, revision, frame));
-            ServerPlayNetworking.send(player, SCOPED_CHUNKS, out);
+            ChannelPackets.send(player, SCOPED_CHUNKS, out);
         }
     }
 
@@ -70,17 +71,17 @@ public final class JsonSnapshotSync {
         Sent previous = SENT.get(key);
         if (!force && previous != null && previous.player == player && previous.connection == player.networkHandler
                 && previous.payload == payload) return true;
-        if (payload.bytes.length <= JsonSnapshotWire.LEGACY_LIMIT && ServerPlayNetworking.canSend(player, channel)) {
+        if (payload.bytes.length <= JsonSnapshotWire.LEGACY_LIMIT && ChannelPackets.canSend(player, channel)) {
             var out = PacketByteBufs.create();
             out.writeBytes(payload.bytes);
-            ServerPlayNetworking.send(player, channel, out);
+            ChannelPackets.send(player, channel, out);
         } else {
             JsonSnapshotWire.Kind kind = channel.equals(SscAddonNetworking.PACKET_SPELL_CONFIG_SYNC)
                     ? JsonSnapshotWire.Kind.SPELLS : JsonSnapshotWire.Kind.EVOLUTION;
             for (byte[] frame : JsonSnapshotWire.frames(kind, ++transferSequence, payload.bytes)) {
                 var out = PacketByteBufs.create();
                 out.writeBytes(frame);
-                ServerPlayNetworking.send(player, CHUNKS, out);
+                ChannelPackets.send(player, CHUNKS, out);
             }
         }
         SENT.put(key, new Sent(player, player.networkHandler, payload));

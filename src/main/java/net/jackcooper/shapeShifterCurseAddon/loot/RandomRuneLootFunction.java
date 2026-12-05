@@ -1,7 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.loot;
 
-import com.google.gson.JsonDeserializationContext;
-import com.google.gson.JsonObject;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.List;
 import net.minecraft.item.ItemStack;
 import net.minecraft.loot.condition.LootCondition;
 import net.minecraft.loot.context.LootContext;
@@ -13,20 +14,26 @@ import net.minecraft.util.Identifier;
 
 /** Kept registered for old loot tables; natural scrolls no longer gain rune enhancements. */
 public final class RandomRuneLootFunction extends ConditionalLootFunction {
-    private static final LootFunctionType TYPE = Registry.register(Registries.LOOT_FUNCTION_TYPE,
-            Identifier.of("ssc_addon", "random_rune_formation"), new LootFunctionType(new Serializer()));
+    public static final MapCodec<RandomRuneLootFunction> CODEC = RecordCodecBuilder.mapCodec(instance ->
+            addConditionsField(instance).apply(instance, RandomRuneLootFunction::new));
 
-    private RandomRuneLootFunction(LootCondition[] conditions) { super(conditions); }
-    public static void register() { /* Initialize the type before loot tables are loaded. */ }
-    public static ConditionalLootFunction.Builder<?> builder() { return builder(RandomRuneLootFunction::new); }
-    @Override public LootFunctionType getType() { return TYPE; }
-    @Override protected ItemStack process(ItemStack stack, LootContext context) {
-        return stack;
+    public static final LootFunctionType<RandomRuneLootFunction> TYPE = Registry.register(
+            Registries.LOOT_FUNCTION_TYPE, Identifier.of("ssc_addon", "random_rune_formation"),
+            new LootFunctionType<>(CODEC));
+
+    private RandomRuneLootFunction(List<LootCondition> conditions) {
+        super(conditions);
     }
-    public static final class Serializer extends ConditionalLootFunction.Serializer<RandomRuneLootFunction> {
-        @Override public RandomRuneLootFunction fromJson(JsonObject json, JsonDeserializationContext context,
-                                                         LootCondition[] conditions) {
-            return new RandomRuneLootFunction(conditions);
-        }
+
+    public static void register() { /* Initialize the type before loot tables are loaded. */ }
+
+    @Override
+    public LootFunctionType<? extends ConditionalLootFunction> getType() {
+        return TYPE;
+    }
+
+    @Override
+    protected ItemStack process(ItemStack stack, LootContext context) {
+        return stack;
     }
 }

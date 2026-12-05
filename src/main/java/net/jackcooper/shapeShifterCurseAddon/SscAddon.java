@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.serializer.GsonConfigSerializer;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityTypeBuilder;
@@ -17,6 +18,7 @@ import net.minecraft.recipe.RecipeSerializer;
 import net.minecraft.recipe.SpecialRecipeSerializer;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.resource.featuretoggle.FeatureSet;
 import net.minecraft.screen.ScreenHandlerType;
 import net.minecraft.sound.SoundEvent;
@@ -60,7 +62,9 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.advancement.criterion.Criteria;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.MusicDiscItem;
+import net.minecraft.block.jukebox.JukeboxSong;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.resource.ResourceType;
 import net.minecraft.util.Rarity;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
@@ -95,10 +99,16 @@ import net.jackcooper.shapeShifterCurseAddon.event.StorySleepTimeGuardHandler;
 import net.jackcooper.shapeShifterCurseAddon.event.VillagerTradeGuardHandler;
 import net.jackcooper.shapeShifterCurseAddon.event.AxolotlShifterSpawnHandler;
 import net.jackcooper.shapeShifterCurseAddon.entity.AxolotlShifterEntity;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public class SscAddon implements ModInitializer {
 
 	// 存储玩家客户端语言设置，用于发送正确语言的消息
+
+	/** 1.21 的 hasStatusEffect/addStatusEffect 收 RegistryEntry，这里按需解析。 */
+	public static RegistryEntry<StatusEffect> entry(StatusEffect effect) {
+		return Registries.STATUS_EFFECT.getEntry(effect);
+	}
 	public static final ConcurrentHashMap<UUID, String> PLAYER_LANGUAGES = new ConcurrentHashMap<>();
 
 	public static final StatusEffect FOX_FIRE_BURN = new FoxFireBurnEffect();
@@ -206,7 +216,7 @@ public class SscAddon implements ModInitializer {
 	public static final EntityType<net.jackcooper.shapeShifterCurseAddon.entity.FrostArrayEntity> FROST_ARRAY_ENTITY =
 			registerEntity("frost_array", SpawnGroup.MISC, net.jackcooper.shapeShifterCurseAddon.entity.FrostArrayEntity::new, 0.3f, 0.3f, 64, 1);
 	// 寒棘狐蓄力「汇聚冰晶」粒子：匀速直线飞向中心、抵达即消失（自定义粒子保证精确几何）
-	public static final net.minecraft.particle.DefaultParticleType INWARD_ICE_PARTICLE =
+	public static final net.minecraft.particle.SimpleParticleType INWARD_ICE_PARTICLE =
 			Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "inward_ice"),
 					net.fabricmc.fabric.api.particle.v1.FabricParticleTypes.simple(true));
 	// red 狐火火球投射物
@@ -220,8 +230,16 @@ public class SscAddon implements ModInitializer {
 			registerEntity("parasitic_seed", SpawnGroup.MISC, ParasiticSeedProjectile::new, 0.25f, 0.25f, 64, 10);
 	public static final ScreenHandlerType<PotionBagScreenHandler> POTION_BAG_SCREEN_HANDLER = new ScreenHandlerType<>(PotionBagScreenHandler::new, FeatureSet.empty());
 	// 月尘魔法书配置界面（ExtendedScreenHandler：把卷轴槽数与等级/法力快照传给客户端）
+	/** 1.20.5+ ExtendedScreenHandlerType 需要 payload 的 PacketCodec；这里直接透传原始缓冲区。 */
+	public static final net.minecraft.network.codec.PacketCodec<net.minecraft.network.RegistryByteBuf, net.minecraft.network.PacketByteBuf> RAW_BUF_CODEC =
+			net.minecraft.network.codec.PacketCodec.of((value, buf) -> buf.writeBytes(value, value.readerIndex(), value.readableBytes()),
+					buf -> {
+						net.minecraft.network.PacketByteBuf copy = new net.minecraft.network.PacketByteBuf(io.netty.buffer.Unpooled.buffer());
+						copy.writeBytes(buf, buf.readerIndex(), buf.readableBytes());
+						return copy;
+					});
 	public static final ScreenHandlerType<net.jackcooper.shapeShifterCurseAddon.screen.SpellbookScreenHandler> SPELLBOOK_SCREEN_HANDLER =
-			new net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType<>((syncId, inv, buf) -> new net.jackcooper.shapeShifterCurseAddon.screen.SpellbookScreenHandler(syncId, inv, buf));
+			new net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType<>((syncId, inv, buf) -> new net.jackcooper.shapeShifterCurseAddon.screen.SpellbookScreenHandler(syncId, inv, buf), RAW_BUF_CODEC);
 	public static final EntityType<FrostStormEntity> FROST_STORM_ENTITY =
 			registerEntity("frost_storm", SpawnGroup.MISC, FrostStormEntity::new, 1.0f, 2.0f, 64, 10);
 	// 荧光幼灵 - 潮汐波动粒子球实体
@@ -253,8 +271,8 @@ public class SscAddon implements ModInitializer {
 	public static final Item TWIN_POD = new TwinPodItem(new Item.Settings().maxCount(1).fireproof());
 	public static final RecipeSerializer<RefillMoisturizerRecipe> REFILL_MOISTURIZER_SERIALIZER = new SpecialRecipeSerializer<>(RefillMoisturizerRecipe::new);
 	public static final RecipeSerializer<UpgradeMoisturizerRecipe> UPGRADE_MOISTURIZER_SERIALIZER = new SpecialRecipeSerializer<>(UpgradeMoisturizerRecipe::new);
-	public static final RecipeSerializer<UpgradeMoisturizerRecipe> MOISTURIZER_TO_2 = new SpecialRecipeSerializer<>((id, category) -> new UpgradeMoisturizerRecipe(id, category, 1));
-	public static final RecipeSerializer<UpgradeMoisturizerRecipe> MOISTURIZER_TO_3 = new SpecialRecipeSerializer<>((id, category) -> new UpgradeMoisturizerRecipe(id, category, 2));
+	public static final RecipeSerializer<UpgradeMoisturizerRecipe> MOISTURIZER_TO_2 = new SpecialRecipeSerializer<>((category) -> new UpgradeMoisturizerRecipe(category, 1));
+	public static final RecipeSerializer<UpgradeMoisturizerRecipe> MOISTURIZER_TO_3 = new SpecialRecipeSerializer<>((category) -> new UpgradeMoisturizerRecipe(category, 2));
 	public static final RecipeSerializer<ReloadSnowballLauncherRecipe> RELOAD_SNOWBALL_LAUNCHER_SERIALIZER = new SpecialRecipeSerializer<>(ReloadSnowballLauncherRecipe::new);
 	public static final RecipeSerializer<BlizzardTankRechargeRecipe> BLIZZARD_TANK_RECHARGE_SERIALIZER = new SpecialRecipeSerializer<>(BlizzardTankRechargeRecipe::new);
 	public static final RecipeSerializer<SpUpgradeRecipe> SP_UPGRADE_SERIALIZER = new SpecialRecipeSerializer<>(SpUpgradeRecipe::new);
@@ -342,8 +360,10 @@ public class SscAddon implements ModInitializer {
 	// 幻形之梦 音乐唱片（Shape Shifter's Dream）：流式音效 + vanilla 唱片物品，145 秒
 	public static final Identifier SHAPE_SHIFTERS_DREAM_ID = Identifier.of("ssc_addon", "shape_shifters_dream");
 	public static final SoundEvent SHAPE_SHIFTERS_DREAM_EVENT = SoundEvent.of(SHAPE_SHIFTERS_DREAM_ID);
-	public static final Item MUSIC_DISC_SHAPE_SHIFTERS_DREAM = new MusicDiscItem(
-			15, SHAPE_SHIFTERS_DREAM_EVENT, new Item.Settings().maxCount(1).rarity(Rarity.RARE), 145);
+	public static final RegistryKey<JukeboxSong> SHAPE_SHIFTERS_DREAM_SONG_KEY =
+			RegistryKey.of(RegistryKeys.JUKEBOX_SONG, SHAPE_SHIFTERS_DREAM_ID);
+	public static final Item MUSIC_DISC_SHAPE_SHIFTERS_DREAM = new Item(
+			new Item.Settings().maxCount(1).rarity(Rarity.RARE).jukeboxPlayable(SHAPE_SHIFTERS_DREAM_SONG_KEY));
 	public static final ItemGroup SSC_ADDON_GROUP = Registry.register(Registries.ITEM_GROUP,
 			Identifier.of("ssc_addon", "group"),
 			FabricItemGroup.builder()
@@ -454,15 +474,17 @@ public class SscAddon implements ModInitializer {
 	public static final SoundEvent FALSE_WITCHCRAFT_REFRESH_EVENT = SoundEvent.of(Identifier.of("ssc_addon", "false_witchcraft_refresh"));
 
 	// 附属形态切换成就触发器（统一一个 Criterion，不同 advancement JSON 用 form_id 条件区分）
-	public static final OnTransformAddonForm ON_TRANSFORM_ADDON_FORM =
-			Criteria.register(new OnTransformAddonForm());
+	public static final OnTransformAddonForm ON_TRANSFORM_ADDON_FORM = new OnTransformAddonForm();
 
 	@Override
 	public void onInitialize() {
+		ServerLifecycleEvents.SERVER_STARTING.register(server -> net.jackcooper.shapeShifterCurseAddon.util.RegistryAccess.set(server.getRegistryManager()));
 		net.jackcooper.shapeShifterCurseAddon.ability.BoughStance.register();
 		net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowFoxMotion.register();
 		net.jackcooper.shapeShifterCurseAddon.compat.DualAccessoryEquipment.init();
 		net.jackcooper.shapeShifterCurseAddon.network.NetworkCompatibility.init();
+		net.minecraft.registry.Registry.register(net.minecraft.registry.Registries.CRITERION,
+				net.minecraft.util.Identifier.of("ssc_addon", "on_transform_addon_form"), ON_TRANSFORM_ADDON_FORM);
 		registerConfig();
 		registerStatusEffects();
 		registerItems();
@@ -700,6 +722,7 @@ public class SscAddon implements ModInitializer {
 		SscAddonActions.register();
 		SscAddonConditions.register();
 		SscAddonPowers.register();
+		net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets.registerAll(SscAddonNetworking.class);
 		SscAddonNetworking.registerServerReceivers();
 		net.jackcooper.shapeShifterCurseAddon.tutorial.FormTutorialManager.register();
 		net.jackcooper.shapeShifterCurseAddon.spell.research.FormationResearchNetworking.register();

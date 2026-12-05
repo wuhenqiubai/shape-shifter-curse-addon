@@ -56,7 +56,7 @@ public final class FormEyeHeights {
     public static float correct(PlayerEntity player, EntityPose pose, float original) {
         if (pose != EntityPose.STANDING && pose != EntityPose.CROUCHING) return original;
         // Mist owns its own physical eye height while the normal model is hidden.
-        if (player.hasStatusEffect(SscAddon.MIST_FORM)) return original;
+        if (player.hasStatusEffect(SscAddon.entry(SscAddon.MIST_FORM))) return original;
         var form = FormUtils.getPlayerForm(player);
         if (form == null) return original;
         var profile = PROFILES.get(form.getFormID());

@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.client.hud;
 
 import net.fabricmc.api.EnvType;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
@@ -58,7 +59,7 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 	private Object lastWorld;
 
 	@Override
-	public void onHudRender(DrawContext context, float tickDelta) {
+	public void onHudRender(DrawContext context, net.minecraft.client.render.RenderTickCounter tickCounter) {
 		SSCAddonClientConfig config = SSCAddonConfig.client();
 		if (!config.showCdBar) return;
 		config.migrateSkillHudLayout();
@@ -180,7 +181,7 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 			if (formId.equals(FormIdentifiers.AXOLOTL_SP) && !skill.primary()
 					&& "form_axolotl_sp_play_dead_activate".equals(skill.cooldown().getPath())) {
 				// SP 美西螈次技能（假死）辅助栏：装死效果剩余时长倒数（自满格到零，6 秒）
-				var deadEffect = player.getStatusEffect(net.jackcooper.shapeShifterCurseAddon.SscAddon.PLAYING_DEAD);
+				var deadEffect = player.getStatusEffect(SscAddon.entry(net.jackcooper.shapeShifterCurseAddon.SscAddon.PLAYING_DEAD));
 				if (deadEffect != null) {
 					internalReady = Math.min(1.0, Math.max(1, deadEffect.getDuration())
 						/ (double) net.jackcooper.shapeShifterCurseAddon.action.SscAddonActions.PLAY_DEAD_DURATION_TICKS);

@@ -141,8 +141,7 @@ public class SnowFoxSpMeleeAbility {
 				DamageSource source = player.getDamageSources().playerAttack(player);
 				boolean damaged=target.damage(source, (float) BAL.d("damage", DAMAGE));
 
-				boolean frozen=target.addStatusEffect(new StatusEffectInstance(
-						SscAddon.FROST_FREEZE,
+				boolean frozen=target.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.FROST_FREEZE),
 						BAL.i("freeze_ticks", FROST_FREEZE_DURATION),
 						0,
 						false,

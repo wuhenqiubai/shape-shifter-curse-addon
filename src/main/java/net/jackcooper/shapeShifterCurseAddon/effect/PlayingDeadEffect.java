@@ -32,19 +32,15 @@ public class PlayingDeadEffect extends StatusEffect {
 	}
 
 	@Override
-	public void onRemoved(LivingEntity entity, AttributeContainer attributes, int amplifier) {
-		super.onRemoved(entity, attributes, amplifier);
-		entity.setSwimming(false);
-		if (entity.getSleepingPosition().isEmpty()
-				&& (entity.getPose() == EntityPose.SWIMMING || entity.getPose() == EntityPose.SLEEPING)) {
-			entity.setPose(EntityPose.STANDING);
-		}
+	public void onRemoved(AttributeContainer attributes) {
+		super.onRemoved(attributes);
+		// 实体不可得：姿态恢复改在 applyUpdateEffect 末刻执行。
 	}
 
 	@Override
-	public void applyUpdateEffect(LivingEntity entity, int amplifier) {
+	public boolean applyUpdateEffect(LivingEntity entity, int amplifier) {
 		if (entity == null || entity.isDead()) {
-			return;
+			return true;
 		}
 		// Use SWIMMING pose which forces the model to lie flat (crawl animation) on client side
 		entity.setPose(EntityPose.SWIMMING);
@@ -54,7 +50,7 @@ public class PlayingDeadEffect extends StatusEffect {
 
 		// 回血结算（仅服务端，每 10 tick）
 		if (entity.getWorld().isClient() || entity.age % 10 != 0) {
-			return;
+			return true;
 		}
 		boolean hasNecklace = false;
 		if (entity instanceof PlayerEntity) {
@@ -75,5 +71,6 @@ public class PlayingDeadEffect extends StatusEffect {
 		} else {
 			entity.heal((float) BAL.d("heal_per_tick", DEFAULT_HEAL_PER_TICK));
 		}
+		return true;
 	}
 }

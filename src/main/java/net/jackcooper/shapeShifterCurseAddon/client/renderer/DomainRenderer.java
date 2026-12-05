@@ -21,6 +21,7 @@ import org.joml.Matrix4f;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 @Environment(EnvType.CLIENT)
 public final class DomainRenderer {
@@ -46,7 +47,7 @@ public final class DomainRenderer {
 
 	public static void register() {
 		net.jackcooper.shapeShifterCurseAddon.client.DomainSound.register();
-		ClientPlayNetworking.registerGlobalReceiver(DomainManager.STATE, (client, handler, buf, sender) -> {
+		ChannelPackets.registerClientReceiver(DomainManager.STATE, (client, handler, buf, sender) -> {
 			var dimension = buf.readIdentifier();
 			int count = buf.readVarInt();
 			List<View> next = new ArrayList<>();
@@ -254,7 +255,7 @@ public final class DomainRenderer {
 		var matrices = context.matrixStack();
 		VertexConsumer vertices = context.consumers().getBuffer(RenderLayer.getDebugQuads());
 		for (View field : fields) {
-			float elapsed = field.elapsed + world.getTime() - receivedAt + context.tickDelta();
+			float elapsed = field.elapsed + world.getTime() - receivedAt + context.tickCounter().getTickDelta(true);
 			if (elapsed >= (field.active ? field.durationTicks() : field.chargeTicks() + 20)) continue;
 			matrices.push();
 			matrices.translate(field.center.x - camera.x, field.center.y - camera.y, field.center.z - camera.z);
@@ -325,7 +326,7 @@ public final class DomainRenderer {
 		if (CircleVertexBatch.drawDomainSphere(vertices, matrix, radius)) return;
 		for (int vertex = 0; vertex < DomainSphereGeometry.vertexCount(); vertex++) {
 			vertices.vertex(matrix, DomainSphereGeometry.x(vertex, radius), DomainSphereGeometry.y(vertex, radius),
-					DomainSphereGeometry.z(vertex, radius)).color(0, 0, 0, 255).next();
+					DomainSphereGeometry.z(vertex, radius)).color(0, 0, 0, 255);
 		}
 	}
 }

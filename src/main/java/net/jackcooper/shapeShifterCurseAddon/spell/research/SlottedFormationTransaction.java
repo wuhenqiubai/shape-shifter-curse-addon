@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.research;
 
 import net.jackcooper.shapeShifterCurseAddon.item.*;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.jackcooper.shapeShifterCurseAddon.block.SpellResearchTableBlockEntity;
 import net.jackcooper.shapeShifterCurseAddon.spell.FormationKnowledgeComponent;
 import net.jackcooper.shapeShifterCurseAddon.spell.*;
@@ -65,7 +66,7 @@ public final class SlottedFormationTransaction {
         if(level<2||spell==null||!spell.getId().getPath().equals(recipe.spell())
                 ||ScrollData.getLevel(main)!=level-1||main.getCount()!=1||ArcaneAnalysis.isUnanalyzed(main))
             return new Result("upgrade_input",-1);
-        if(main.getNbt()!=null&&main.getNbt().contains(RuneScheme.KEY)&&RuneScheme.authoritativeScroll(world,main)==null)
+        if(ItemNbt.get(main)!=null&&ItemNbt.get(main).contains(RuneScheme.KEY)&&RuneScheme.authoritativeScroll(world,main)==null)
             return new Result("invalid",-1);
         List<Take> plan=new ArrayList<>();
         if(!collect(table,backpack,SpellResearchTableBlockEntity.SLOT_INK,

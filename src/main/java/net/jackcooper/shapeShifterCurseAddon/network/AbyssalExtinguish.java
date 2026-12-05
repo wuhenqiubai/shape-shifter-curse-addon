@@ -12,6 +12,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 import java.util.Map;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class AbyssalExtinguish {
     public static final Identifier REQUEST = Identifier.of("ssc_addon", "abyssal_extinguish");
@@ -31,7 +32,7 @@ public final class AbyssalExtinguish {
     }
 
     public static void registerServerReceiver() {
-        ServerPlayNetworking.registerGlobalReceiver(REQUEST, (server, player, handler, buf, sender) ->
+        ChannelPackets.registerGlobalReceiver(REQUEST, (server, player, handler, buf, sender) ->
                 ServerPacketExecutor.execute(server, player, handler, () -> extinguish(player)));
     }
 

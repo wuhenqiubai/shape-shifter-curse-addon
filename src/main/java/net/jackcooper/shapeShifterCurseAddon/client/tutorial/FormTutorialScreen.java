@@ -173,7 +173,7 @@ public final class FormTutorialScreen extends Screen {
     }
 
     @Override public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context);
+        renderBackground(context, mouseX, mouseY, delta);
         FormTutorialTextures.window(context, left, top, panelWidth, panelHeight);
         context.drawText(textRenderer, textRenderer.trimToWidth(title.getString(), panelWidth - 90), left + 13, top + 9, 0xff404040, false);
         Text counter = text("page", page + 1, lessons.size());
@@ -236,7 +236,7 @@ public final class FormTutorialScreen extends Screen {
         FormTutorialTextures.scroll(context, x - 3, y, height, thumb, start - y);
     }
 
-    @Override public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
+    @Override public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double amount) {
         scroll(-Math.round((float) amount * (indexOpen ? 1 : 3)));
         return true;
     }

@@ -7,6 +7,7 @@ import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.networking.ModPackets;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Called once per online player from SSCA's existing end-of-server-tick handler. */
 public final class ForcedSneakSync {
@@ -15,14 +16,14 @@ public final class ForcedSneakSync {
     private ForcedSneakSync() {}
 
     public static void tick(ServerPlayerEntity player) {
-        if (!ServerPlayNetworking.canSend(player, ModPackets.SYNC_FORCE_SNEAK_STATE)) return;
+        if (!ChannelPackets.canSend(player, ModPackets.SYNC_FORCE_SNEAK_STATE)) return;
         boolean forced = SscForceSneak.required(player);
         var world = player.getWorld().getRegistryKey();
         State last = STATES.getOrDefault(player, null);
         if (last == null || last.forced() != forced || last.world() != world || player.age - last.sentAt() >= 100) {
             var packet = PacketByteBufs.create();
             packet.writeBoolean(forced);
-            ServerPlayNetworking.send(player, ModPackets.SYNC_FORCE_SNEAK_STATE, packet);
+            ChannelPackets.send(player, ModPackets.SYNC_FORCE_SNEAK_STATE, packet);
             STATES.put(player, new State(forced, player.age, world));
         }
     }

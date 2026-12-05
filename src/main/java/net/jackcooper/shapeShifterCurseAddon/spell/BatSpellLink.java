@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
 import net.jackcooper.shapeShifterCurseAddon.effect.SpellPoison;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.resource.*;
@@ -57,12 +58,12 @@ public final class BatSpellLink {
         public Cast(ServerPlayerEntity p,NeoState.Experiment record){id=UUID.fromString(record.id);owner=p.getUuid();radius=BAL.d("fruit_debuff_radius",3);dwell=BAL.i("fruit_debuff_dwell_ticks",50);children=BAL.i("fruit_debuff_children",2);generations=BAL.i("fruit_debuff_generations",3);npcBonus=net.jackcooper.shapeShifterCurseAddon.ability.NpcCombatEnhancements.fruitDebuffLevelBonus();}
         public NbtCompound write(){NbtCompound n=new NbtCompound();n.putUuid("Id",id);n.putUuid("Owner",owner);n.putDouble("Radius",radius);n.putInt("Dwell",dwell);n.putInt("Children",children);n.putInt("Generations",generations);n.putInt("NpcBonus",npcBonus);return n;}
         private boolean valid(){return id!=null&&owner!=null&&Double.isFinite(radius)&&radius>0&&radius<=16&&dwell>=1&&dwell<=1200&&children>=1&&children<=2&&generations>=1&&generations<=3&&npcBonus>=0&&npcBonus<=255;}
-        public static Cast read(NbtCompound n){if(!n.containsUuid("Id")||!n.containsUuid("Owner"))return null;Cast c=new Cast();c.id=n.getUuid("Id");c.owner=n.getUuid("Owner");c.radius=n.getDouble("Radius");c.dwell=n.getInt("Dwell");c.children=n.getInt("Children");c.generations=n.getInt("Generations");c.npcBonus=n.getInt("NpcBonus");return c.valid()?c:null;}
+        public static Cast read(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup){if(!n.containsUuid("Id")||!n.containsUuid("Owner"))return null;Cast c=new Cast();c.id=n.getUuid("Id");c.owner=n.getUuid("Owner");c.radius=n.getDouble("Radius");c.dwell=n.getInt("Dwell");c.children=n.getInt("Children");c.generations=n.getInt("Generations");c.npcBonus=n.getInt("NpcBonus");return c.valid()?c:null;}
     }
     private static final class Debuff {
         String type;int amplifier,npcBonus;long until;boolean ambient,particles,icon;
         Debuff() {}
-        Debuff(StatusEffectInstance e,long now){type=Registries.STATUS_EFFECT.getId(e.getEffectType()).toString();amplifier=e.getAmplifier();until=now+e.getDuration();ambient=e.isAmbient();particles=e.shouldShowParticles();icon=e.shouldShowIcon();}
+        Debuff(StatusEffectInstance e,long now){type=Registries.STATUS_EFFECT.getId(e.getEffectType().value()).toString();amplifier=e.getAmplifier();until=now+e.getDuration();ambient=e.isAmbient();particles=e.shouldShowParticles();icon=e.shouldShowIcon();}
         StatusEffect effect(){return Registries.STATUS_EFFECT.get(Identifier.tryParse(type));}
     }
     private static final class Node {
@@ -81,8 +82,8 @@ public final class BatSpellLink {
         final Map<UUID,Set<Node>> index=new HashMap<>();
         void index(Node node){index.computeIfAbsent(node.target,id->Collections.newSetFromMap(new IdentityHashMap<>())).add(node);}
         void unindex(Node node){var nodes=index.get(node.target);if(nodes!=null){nodes.remove(node);if(nodes.isEmpty())index.remove(node.target);}}
-        static Store get(MinecraftServer server){return server.getOverworld().getPersistentStateManager().getOrCreate(Store::read,Store::new,"ssca_bat_spell_links");}
-        static Store read(NbtCompound n){
+        static Store get(MinecraftServer server){return server.getOverworld().getPersistentStateManager().getOrCreate(new PersistentState.Type<>(Store::new, Store::read, net.minecraft.datafixer.DataFixTypes.LEVEL), "ssca_bat_spell_links");}
+        static Store read(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup){
             Store s=new Store();if(!n.contains("Data",NbtElement.BYTE_ARRAY_TYPE))return s;
             Saved saved=NeoState.JSON.fromJson(new String(n.getByteArray("Data"),StandardCharsets.UTF_8),Saved.class);
             if(saved==null||saved.groups==null)throw new IllegalArgumentException("Invalid bat spell state");
@@ -94,11 +95,11 @@ public final class BatSpellLink {
                 }
             }s.saved=saved;saved.groups.values().forEach(g->g.nodes.values().forEach(s::index));return s;
         }
-        @Override public NbtCompound writeNbt(NbtCompound n){n.putInt("Version",1);n.putByteArray("Data",NeoState.JSON.toJson(saved).getBytes(StandardCharsets.UTF_8));return n;}
+        @Override public NbtCompound writeNbt(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup){n.putInt("Version",1);n.putByteArray("Data",NeoState.JSON.toJson(saved).getBytes(StandardCharsets.UTF_8));return n;}
     }
     /** Called only after a spell successfully adds a harmful status; fire and native powers never enter here. */
     public static void applied(Cast cast,LivingEntity target,StatusEffectInstance applied,Entity source){
-        if(cast==null||applied==null||applied.getDuration()<=0||applied.getEffectType().getCategory()!=StatusEffectCategory.HARMFUL||!(target.getWorld() instanceof ServerWorld world))return;
+        if(cast==null||applied==null||applied.getDuration()<=0||applied.getEffectType().value().getCategory()!=StatusEffectCategory.HARMFUL||!(target.getWorld() instanceof ServerWorld world))return;
         ServerPlayerEntity owner=world.getServer().getPlayerManager().getPlayer(cast.owner);
         if(owner==null||!FormSpellStyle.legalTarget(owner,target))return;
         StatusEffectInstance active=target.getStatusEffect(applied.getEffectType());if(active==null)return;
@@ -116,7 +117,7 @@ public final class BatSpellLink {
         Iterator<Debuff> it=n.effects.values().iterator();
         while(it.hasNext()){
             var d=it.next();StatusEffect type=d.effect();if(type==null){it.remove();continue;}
-            StatusEffectInstance effect=source.getStatusEffect(type);
+            StatusEffectInstance effect=source.getStatusEffect(SscAddon.entry(type));
             if(effect==null||d.until<=now||effect.getDuration()<=0||effect.getAmplifier()<d.amplifier){it.remove();continue;}
             Debuff copy=new Debuff();copy.type=d.type;copy.amplifier=d.amplifier;copy.npcBonus=d.npcBonus;copy.until=Math.min(d.until,now+effect.getDuration());copy.ambient=d.ambient;copy.particles=d.particles;copy.icon=d.icon;active.add(copy);
         }return active;
@@ -152,8 +153,8 @@ public final class BatSpellLink {
                     long since=n.near.computeIfAbsent(target.getUuid(),id->now);if(now-since<=g.cast.dwell)continue;
                     attempts++;Node child=new Node();child.target=target.getUuid();child.generation=n.generation+1;
                     for(Debuff d:effects){int duration=(int)Math.min(Integer.MAX_VALUE,d.until-now);int base=Math.max(0,d.amplifier-d.npcBonus),bonus=target instanceof net.minecraft.entity.player.PlayerEntity?0:g.cast.npcBonus;int amplifier=base+bonus;
-                        if(duration>0&&copy(target,new StatusEffectInstance(d.effect(),duration,amplifier,d.ambient,d.particles,d.icon),owner)){
-                        StatusEffectInstance received=target.getStatusEffect(d.effect());
+                        if(duration>0&&copy(target,new StatusEffectInstance(SscAddon.entry(d.effect()),duration,amplifier,d.ambient,d.particles,d.icon),owner)){
+                        StatusEffectInstance received=target.getStatusEffect(SscAddon.entry(d.effect()));
                         if(received!=null){Debuff actual=new Debuff(received,now);actual.amplifier=Math.min(amplifier,received.getAmplifier());actual.npcBonus=Math.min(bonus,Math.max(0,actual.amplifier-base));actual.until=Math.min(d.until,actual.until);child.effects.put(actual.type,actual);}
                     }}
                     if(child.effects.isEmpty())continue;

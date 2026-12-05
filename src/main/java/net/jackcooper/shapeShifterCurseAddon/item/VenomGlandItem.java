@@ -1,10 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
-import net.minecraft.client.item.TooltipContext;
+import net.minecraft.item.Item.TooltipContext;
+import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.item.Item;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.Identifier;
 import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
@@ -28,11 +31,11 @@ public class VenomGlandItem extends AccessoryItem {
 
 	/** 废弃矿井（矿车箱子）战利品表 id。 */
 	private static final net.minecraft.util.Identifier MINESHAFT_LOOT =
-			new net.minecraft.util.Identifier("minecraft", "chests/abandoned_mineshaft");
+			Identifier.of("minecraft", "chests/abandoned_mineshaft");
 
 	/** 地牢（怪物房间）战利品表 id。 */
 	private static final net.minecraft.util.Identifier DUNGEON_LOOT =
-			new net.minecraft.util.Identifier("minecraft", "chests/simple_dungeon");
+			Identifier.of("minecraft", "chests/simple_dungeon");
 
 	public VenomGlandItem(Settings settings) {
 		super(settings);
@@ -42,11 +45,11 @@ public class VenomGlandItem extends AccessoryItem {
 	 * 注册毒液腺体到废弃矿井 / 地牢战利品表（矿井 15% + 地牢 10%，与蛛类栖息地契合）。
 	 */
 	public static void registerLootTable() {
-		net.fabricmc.fabric.api.loot.v2.LootTableEvents.MODIFY.register((resourceManager, lootManager, id, tableBuilder, source) -> {
+		net.fabricmc.fabric.api.loot.v3.LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
 			float chance;
-			if (MINESHAFT_LOOT.equals(id)) {
+			if (MINESHAFT_LOOT.equals(key.getValue())) {
 				chance = 0.15F;
-			} else if (DUNGEON_LOOT.equals(id)) {
+			} else if (DUNGEON_LOOT.equals(key.getValue())) {
 				chance = 0.10F;
 			} else {
 				return;
@@ -64,10 +67,10 @@ public class VenomGlandItem extends AccessoryItem {
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
+	public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType tooltipType) {
 		tooltip.add(Text.translatable("item.ssc_addon.venom_gland.tooltip_1").formatted(Formatting.DARK_GREEN));
 		tooltip.add(Text.translatable("item.ssc_addon.venom_gland.tooltip_2").formatted(Formatting.GRAY));
 		tooltip.add(Text.translatable("item.ssc_addon.venom_gland.tooltip_exclusive").formatted(Formatting.LIGHT_PURPLE));
-		super.appendTooltip(stack, world, tooltip, context);
+		super.appendTooltip(stack, context, tooltip, tooltipType);
 	}
 }

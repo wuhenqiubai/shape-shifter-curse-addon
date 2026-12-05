@@ -11,6 +11,7 @@ import net.jackcooper.shapeShifterCurseAddon.power.BeaconActivePower;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -27,6 +28,7 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.world.World;
+import net.minecraft.nbt.NbtCompound;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -146,8 +148,10 @@ public final class AllaySPPortableBeacon {
         }
         clearMarkers(player);
         Session session = new Session(stack);
-        stack.getOrCreateNbt().putUuid(SESSION_TAG, session.id);
-        stack.getOrCreateNbt().putUuid(OWNER_TAG, player.getUuid());
+        ItemNbt.edit(stack, nbt -> {
+            nbt.putUuid(SESSION_TAG, session.id);
+            nbt.putUuid(OWNER_TAG, player.getUuid());
+        });
         SESSIONS.put(player.getUuid(), session);
         PowerUtils.setResourceValueAndSync(player, ACTIVE, 1);
         player.getInventory().markDirty();
@@ -255,13 +259,15 @@ public final class AllaySPPortableBeacon {
     }
 
     public static boolean isActiveStack(ItemStack stack) {
-        return !stack.isEmpty() && stack.isOf(Items.BEACON) && stack.hasNbt()
-                && stack.getNbt().containsUuid(SESSION_TAG) && stack.getNbt().containsUuid(OWNER_TAG);
+        NbtCompound nbt = ItemNbt.get(stack);
+        return !stack.isEmpty() && stack.isOf(Items.BEACON) && nbt != null
+                && nbt.containsUuid(SESSION_TAG) && nbt.containsUuid(OWNER_TAG);
     }
 
     private static boolean belongsToSession(ItemStack stack, UUID owner, Session session) {
-        return isActiveStack(stack) && stack.getNbt().getUuid(OWNER_TAG).equals(owner)
-                && stack.getNbt().getUuid(SESSION_TAG).equals(session.id);
+        NbtCompound nbt = ItemNbt.get(stack);
+        return nbt != null && isActiveStack(stack) && nbt.getUuid(OWNER_TAG).equals(owner)
+                && nbt.getUuid(SESSION_TAG).equals(session.id);
     }
 
     private static void clearSessionStack(UUID owner, Session session) {
@@ -280,10 +286,11 @@ public final class AllaySPPortableBeacon {
 
     /** Clear only our visual marker; real enchantments and unrelated NBT remain intact. */
     public static void clearStack(ItemStack stack) {
-        if (stack.isOf(Items.BEACON) && stack.hasNbt()) {
-            stack.getNbt().remove(SESSION_TAG);
-            stack.getNbt().remove(OWNER_TAG);
-            if (stack.getNbt().isEmpty()) stack.setNbt(null);
+        if (stack.isOf(Items.BEACON) && ItemNbt.has(stack)) {
+            ItemNbt.edit(stack, nbt -> {
+                nbt.remove(SESSION_TAG);
+                nbt.remove(OWNER_TAG);
+            });
         }
     }
 }

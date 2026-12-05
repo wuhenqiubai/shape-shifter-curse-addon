@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.minecraft.util.Identifier;
 import net.jackcooper.shapeShifterCurseAddon.entity.FrostThornEntity;
 import net.jackcooper.shapeShifterCurseAddon.entity.FrostArrayEntity;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
@@ -41,8 +42,8 @@ public final class FrostSpikeManager {
 	private static final String SKILL_ID = "ssc_addon:form_snow_fox_frostspine_frost_spike";
 	// ===== 凝棘（次技能）蓄力 =====
 	private static final int SECONDARY_CONSUME_INTERVAL = 20;   // 默认每 1 秒消耗一个环绕冰锥强化
-	private static final double SECONDARY_SLOW_AMOUNT = -0.90;  // 默认蓄力时移速降为 10%（MULTIPLY_TOTAL -0.9）
-	private static final UUID SECONDARY_SLOW_UUID = UUID.fromString("f2a7c3d1-8b64-4e29-9a11-6c3d0f7e51ab");
+	private static final double SECONDARY_SLOW_AMOUNT = -0.90;  // 默认蓄力时移速降为 10%（ADD_MULTIPLIED_TOTAL -0.9）
+	private static final Identifier SECONDARY_SLOW_UUID = Identifier.of("ssc_addon", "f2a7c3d1-8b64-4e29-9a11-6c3d0f7e51ab");
 	// 环绕几何统一在 FrostThornEntity.hoverTarget/hoverYaw（服务端权威设置；客户端每 tick 按本地玩家自算贴合，平滑不卡顿）
 
 	private static final Map<UUID, State> STATES = new ConcurrentHashMap<>();
@@ -175,9 +176,8 @@ public final class FrostSpikeManager {
 		EntityAttributeInstance speed = player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
 		if (speed != null) {
 			speed.removeModifier(SECONDARY_SLOW_UUID);
-			speed.addTemporaryModifier(new EntityAttributeModifier(
-					SECONDARY_SLOW_UUID, "Frost Forge Charge Slow", BAL.d("secondary_slow_amount", SECONDARY_SLOW_AMOUNT),
-					EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
+			speed.addTemporaryModifier(new EntityAttributeModifier(SECONDARY_SLOW_UUID, BAL.d("secondary_slow_amount", SECONDARY_SLOW_AMOUNT),
+					EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 		}
 	}
 
@@ -206,7 +206,7 @@ public final class FrostSpikeManager {
 			if (s.charging) SscAddonNetworking.syncFrostSpikeChargeState(player, false);
 			s.charging = false; s.chargeTicks = 0; STATES.remove(player.getUuid()); return; }
 		// 净化：主人被 SP 悦灵净化 → 全部环绕冰锥碎裂（飞行中的由实体自身 tick 处理）
-		if (player.hasStatusEffect(SscAddon.PURIFIED)) { endSecondaryCharge(player, s); clearAll(s);
+		if (player.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) { endSecondaryCharge(player, s); clearAll(s);
 			if (s.charging) SscAddonNetworking.syncFrostSpikeChargeState(player, false);
 			s.charging = false; s.chargeTicks = 0; return; }
 		cleanupDead(s);

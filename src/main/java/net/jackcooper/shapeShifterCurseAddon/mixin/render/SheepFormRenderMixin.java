@@ -37,7 +37,7 @@ public abstract class SheepFormRenderMixin<T extends LivingEntity> {
 	                                VertexConsumerProvider vertexConsumers, int light, CallbackInfo ci) {
 		// 死亡放行（2026-09-29 用户定稿「倒地的模型应该是原来的」）：deathTime>0 后回落原版
 		// 渲染链——玩家 SSC 原形态模型/mob 原模型执行原版倒地旋转动画；羊模型只覆盖存活期。
-		if (!entity.hasStatusEffect(SscAddon.SHEEP_FORM) || entity.isInvisible() || entity.isSpectator()
+		if (!entity.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM)) || entity.isInvisible() || entity.isSpectator()
 				|| entity.deathTime > 0) {
 			return;
 		}

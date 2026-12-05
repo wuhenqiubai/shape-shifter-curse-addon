@@ -25,7 +25,7 @@ public final class OrcafisRockEntity extends ProjectileEntity implements FlyingI
 
     public OrcafisRockEntity(EntityType<? extends OrcafisRockEntity> type, World world) { super(type,world); }
     @Override public ItemStack getStack() { return ROCK; }
-    @Override protected void initDataTracker() { }
+    @Override protected void initDataTracker(net.minecraft.entity.data.DataTracker.Builder builder) { }
 
     public static Vec3d carriedCenter(Vec3d mouth,float yaw) {
         return mouth.add(Vec3d.fromPolar(0,yaw).multiply(.52)).add(0,.18,0);

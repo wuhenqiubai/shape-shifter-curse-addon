@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 风灵（月髓环豹猫） - 「疾风连爪」左键连击技能（服务端状态机）。
@@ -138,7 +139,7 @@ public final class WindSpiritClawManager {
             float progress = crosshairProgress(s);
             float step = s.phase == PHASE_OVERHEAT ? recoveryStep(player) : 0;
             long now = player.getWorld().getTime();
-            boolean legacy = !net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(player,
+            boolean legacy = !ChannelPackets.canSend(player,
                     net.jackcooper.shapeShifterCurseAddon.network.CountdownSync.STATE);
             if (legacy || s.sentPhase != s.phase || s.sentStep != step
                     || s.phase == PHASE_CLAW && s.sentProgress != progress || now - s.sentAt >= 20) {
@@ -261,7 +262,7 @@ public final class WindSpiritClawManager {
     private static void applySpeedSlow(ServerPlayerEntity player, float factor) {
         EntityAttributeInstance attr = player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
         if (attr == null) return;
-        double target = -factor; // MULTIPLY_TOTAL：-0.15 = 移速×0.85
+        double target = -factor; // ADD_MULTIPLIED_TOTAL：-0.15 = 移速×0.85
         EntityAttributeModifier existing = attr.getModifier(SPEED_MOD_UUID);
         if (existing != null) {
             if (Math.abs(existing.value() - target) < 1.0e-4) return;

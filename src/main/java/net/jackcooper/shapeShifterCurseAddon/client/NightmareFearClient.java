@@ -13,6 +13,7 @@ import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 食梦魔「恐惧」客户端状态 —— 仅恐惧目标本人的客户端持有。
@@ -41,7 +42,7 @@ public final class NightmareFearClient {
 	/** 显形窗口：梦魔 UUID -> 显形到期客户端时间（梦魔攻击恐惧目标时显形 1s，期间不隐匿）。 */
 	private static final Map<UUID, Long> REVEALED = new ConcurrentHashMap<>();
 	/** Only the exact local carrier inserted by fear may be removed when fear ends. */
-	private static Map<StatusEffect, StatusEffectInstance> blindnessEffects;
+	private static Map<net.minecraft.registry.entry.RegistryEntry<StatusEffect>, StatusEffectInstance> blindnessEffects;
 	private static StatusEffectInstance fearBlindness;
 
 	private NightmareFearClient() {
@@ -49,7 +50,7 @@ public final class NightmareFearClient {
 
 	public static void register() {
 		// 恐惧状态
-		ClientPlayNetworking.registerGlobalReceiver(SscAddonNetworking.PACKET_FEAR_STATE,
+		ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_FEAR_STATE,
 				(client, handler, buf, responseSender) -> {
 					int duration = buf.readVarInt();
 					client.execute(() -> {
@@ -66,7 +67,7 @@ public final class NightmareFearClient {
 					});
 				});
 		// 1 秒看不见窗口
-		ClientPlayNetworking.registerGlobalReceiver(SscAddonNetworking.PACKET_FEAR_HIDE,
+		ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_FEAR_HIDE,
 				(client, handler, buf, responseSender) -> {
 					UUID nightmareUuid = buf.readUuid();
 					int hideTicks = buf.readVarInt();
@@ -76,7 +77,7 @@ public final class NightmareFearClient {
 					});
 				});
 		// 梦魇显形窗口（攻击恐惧目标 → 显形 1s：清隐匿 + 压制新隐匿）
-		ClientPlayNetworking.registerGlobalReceiver(SscAddonNetworking.PACKET_FEAR_REVEAL,
+		ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_FEAR_REVEAL,
 				(client, handler, buf, responseSender) -> {
 					UUID nightmareUuid = buf.readUuid();
 					int revealTicks = buf.readVarInt();
@@ -150,7 +151,7 @@ public final class NightmareFearClient {
 		// 光影下失明雾的黑色问题由 IrisShaderPackMixin 解决（内存替换光影失明雾为粉色 12→16 格版）；
 		// 无光影时由 FearFogMixin 覆盖雾距/雾色。粉球壳 FearSphereWallRenderer 增强界限感。
 		if (client.player != null) {
-			Map<StatusEffect, StatusEffectInstance> effects =
+			Map<net.minecraft.registry.entry.RegistryEntry<StatusEffect>, StatusEffectInstance> effects =
 					client.player.getActiveStatusEffects();
 			updateBlindness(effects, feared);
 		} else {
@@ -159,7 +160,7 @@ public final class NightmareFearClient {
 		// Heartbeat timing and distance volume arrive through the server's ordinary targeted sound packets.
 	}
 
-	private static void updateBlindness(Map<StatusEffect, StatusEffectInstance> effects, boolean feared) {
+	private static void updateBlindness(Map<net.minecraft.registry.entry.RegistryEntry<StatusEffect>, StatusEffectInstance> effects, boolean feared) {
 		if (effects != blindnessEffects) {
 			clearFearBlindness();
 			blindnessEffects = effects;

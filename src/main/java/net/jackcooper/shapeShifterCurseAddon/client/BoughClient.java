@@ -11,6 +11,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.hit.HitResult;
 import net.onixary.shapeShifterCurseFabric.render.form_render.FormRenderUtils;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class BoughClient {
     private static boolean primaryDown;
@@ -26,15 +27,15 @@ public final class BoughClient {
         net.fabricmc.fabric.api.resource.ResourceManagerHelper.get(net.minecraft.resource.ResourceType.CLIENT_RESOURCES)
                 .registerReloadListener(BoughAttachments.INSTANCE);
         FormRenderUtils.register_MAS(BoughStance.UPRIGHT, BoughAnimation::new);
-        WorldRenderEvents.START.register(context -> BoughAnimation.playDueSounds(context.world(), context.tickDelta()));
+        WorldRenderEvents.START.register(context -> BoughAnimation.playDueSounds(context.world(), context.tickCounter().getTickDelta(true)));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.world != null && !client.isPaused()) BoughAnimation.playDueSounds(client.world, 0f);
             boolean down = client.player != null && BoughStance.isBough(client.player)
                     && SscAddonKeybindings.getPrimaryKey().isPressed();
-            if (down && !primaryDown) ClientPlayNetworking.send(BoughStance.TOGGLE, PacketByteBufs.empty());
+            if (down && !primaryDown) ChannelPackets.sendToServer(BoughStance.TOGGLE, PacketByteBufs.empty());
             primaryDown = down;
         });
-        ClientPlayNetworking.registerGlobalReceiver(BoughStance.ANIMATE, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(BoughStance.ANIMATE, (client, handler, buf, sender) -> {
             int id = buf.readVarInt();
             int attack = buf.readUnsignedByte();
             client.execute(() -> {
@@ -48,7 +49,7 @@ public final class BoughClient {
         var player = client.player;
         if (player != null && !player.isSpectator() && !player.isUsingItem() && BoughStance.hasHandAttack(player)
                 && client.crosshairTarget != null && client.crosshairTarget.getType() != HitResult.Type.BLOCK) {
-            ClientPlayNetworking.send(BoughStance.HAND_SWING, PacketByteBufs.empty());
+            ChannelPackets.sendToServer(BoughStance.HAND_SWING, PacketByteBufs.empty());
         }
     }
 
@@ -66,7 +67,7 @@ public final class BoughClient {
         nextTailAttack = client.player.age + (client.player.getAttackCooldownProgress(0) < 1
                 ? BoughStance.SLASH_RECOVERY_TICKS : Math.round(BoughTailStrike.THRUST_CONTACT * 20f) + 1);
         if (target.getType() == HitResult.Type.MISS || beyondVanillaReach) {
-            ClientPlayNetworking.send(BoughStance.MISS, PacketByteBufs.empty());
+            ChannelPackets.sendToServer(BoughStance.MISS, PacketByteBufs.empty());
             if (beyondVanillaReach) {
                 client.player.resetLastAttackedTicks();
                 client.player.swingHand(Hand.MAIN_HAND);

@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(TradeOfferList.class)
 public abstract class LibrarianTradeOfferListMixin implements MerchantSpellTrades.LibrarianOffers {
@@ -23,14 +22,19 @@ public abstract class LibrarianTradeOfferListMixin implements MerchantSpellTrade
 		MerchantSpellTrades.addLibrarianOffers((TradeOfferList) (Object) this, random);
 	}
 
-	// Keep even an empty roll with its offers across saves and zombie curing.
+	@Override
+	public boolean sscAddon$librarianScrollsRolled() {
+		return sscAddon$librarianScrollsRolled;
+	}
+
+	@Override
+	public void sscAddon$setLibrarianScrollsRolled(boolean rolled) {
+		sscAddon$librarianScrollsRolled = rolled;
+	}
+
+	// 1.21 起 TradeOfferList 用 CODEC 序列化、不再有 toNbt；持久化改由 MerchantEntityOffersNbtMixin 负责。
 	@Inject(method = "<init>(Lnet/minecraft/nbt/NbtCompound;)V", at = @At("RETURN"))
 	private void sscAddon$readLibrarianRoll(NbtCompound nbt, CallbackInfo ci) {
 		sscAddon$librarianScrollsRolled = nbt.getBoolean(SSC_ADDON_ROLLED);
-	}
-
-	@Inject(method = "toNbt", at = @At("RETURN"))
-	private void sscAddon$writeLibrarianRoll(CallbackInfoReturnable<NbtCompound> cir) {
-		if (sscAddon$librarianScrollsRolled) cir.getReturnValue().putBoolean(SSC_ADDON_ROLLED, true);
 	}
 }

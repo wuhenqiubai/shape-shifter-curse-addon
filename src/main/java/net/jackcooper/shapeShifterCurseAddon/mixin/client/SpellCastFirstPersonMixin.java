@@ -17,6 +17,7 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.math.RotationAxis;
 import net.onixary.shapeShifterCurseFabric.player_form.PlayerFormBodyType;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
@@ -42,7 +43,7 @@ public abstract class SpellCastFirstPersonMixin {
             // Keep the existing spear-then-casting transform order, including simultaneous states.
             if (spear) {
                 item = new ItemStack(SscAddon.WATER_SPEAR);
-                item.getOrCreateNbt().putInt("CustomModelData", 1);
+                ItemNbt.edit(item, nbt -> nbt.putInt("CustomModelData", 1));
                 matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-10.0F));
             }
             if (progress > 0.0F) {

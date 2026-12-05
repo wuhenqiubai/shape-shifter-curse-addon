@@ -11,6 +11,7 @@ import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 食梦魔「惊吓」客户端 —— 仅目标本人的客户端持有幽灵显形表。

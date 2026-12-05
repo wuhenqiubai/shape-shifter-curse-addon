@@ -52,7 +52,7 @@ public final class KillEmpowerManager {
 	public static void register() {
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(KillEmpowerManager::onTick);
 		net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup.register((handler, server) -> {
-			if (ACTIVE_RINGS.remove(handler.player.getUuid())) handler.player.removeStatusEffect(SscAddon.BLUE_FIRE_RING);
+			if (ACTIVE_RINGS.remove(handler.player.getUuid())) handler.player.removeStatusEffect(SscAddon.entry(SscAddon.BLUE_FIRE_RING));
 			if (isEmpowerForm(handler.player)) writeState(handler.player, new KillEmpowerState(0, 0));
 			BURNS.values().removeIf(burn -> burn.owner().equals(handler.player.getUuid()));
 		});
@@ -116,11 +116,11 @@ public final class KillEmpowerManager {
 	private static void onTick(net.minecraft.server.MinecraftServer server) {
 		BURNS.entrySet().removeIf(entry -> !entry.getKey().isAlive()
 				|| entry.getKey().age >= entry.getValue().expiresAtAge()
-				|| !entry.getKey().hasStatusEffect(SscAddon.FOX_FIRE_BURN));
+				|| !entry.getKey().hasStatusEffect(SscAddon.entry(SscAddon.FOX_FIRE_BURN)));
 		for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
 			if (!isEmpowerForm(player)) {
 				if (ACTIVE_RINGS.remove(player.getUuid())) {
-					player.removeStatusEffect(SscAddon.BLUE_FIRE_RING);
+					player.removeStatusEffect(SscAddon.entry(SscAddon.BLUE_FIRE_RING));
 					playExtinguish(player);	// 切出形态中断
 				}
 				continue;
@@ -138,16 +138,16 @@ public final class KillEmpowerManager {
 			}
 			if (!player.isAlive()) {
 				if (state.hasRing()) {
-					player.removeStatusEffect(SscAddon.BLUE_FIRE_RING);
+					player.removeStatusEffect(SscAddon.entry(SscAddon.BLUE_FIRE_RING));
 					playExtinguish(player);	// 死亡中断
 				}
 				writeState(player, new KillEmpowerState(0, 0));
 				continue;
 			}
-			var ringEffect = player.getStatusEffect(SscAddon.BLUE_FIRE_RING);
+			var ringEffect = player.getStatusEffect(SscAddon.entry(SscAddon.BLUE_FIRE_RING));
 			if (state.hasRing() && (ringEffect == null
-					|| player.hasStatusEffect(SscAddon.PURIFIED))) {
-				player.removeStatusEffect(SscAddon.BLUE_FIRE_RING);
+					|| player.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED)))) {
+				player.removeStatusEffect(SscAddon.entry(SscAddon.BLUE_FIRE_RING));
 				playExtinguish(player);	// 效果被外力清除 / 被净化中断
 				state = state.stopRing();
 			}
@@ -156,7 +156,7 @@ public final class KillEmpowerManager {
 				KillEmpowerCast.tickEmpowerRing(player);
 			}
 			if (state.hasRing() && !next.hasRing()) {
-				player.removeStatusEffect(SscAddon.BLUE_FIRE_RING);
+				player.removeStatusEffect(SscAddon.entry(SscAddon.BLUE_FIRE_RING));
 				playExtinguish(player);	// 自然到期结束
 			}
 			writeState(player, next);

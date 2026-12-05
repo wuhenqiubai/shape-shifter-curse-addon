@@ -200,7 +200,7 @@ public final class NeoEffects {
             Vec3d at=pos.add(i*.6,0,0);BlockPos block=BlockPos.ofFloored(at);
             if(!p.getWorld().getChunkManager().isChunkLoaded(block.getX()>>4,block.getZ()>>4)||!p.getWorld().getWorldBorder().contains(block)||!p.getWorld().canPlayerModifyAt(p,block))continue;
             WolfEntity wolf=EntityType.WOLF.create(p.getServerWorld());if(wolf==null)continue;
-            wolf.refreshPositionAndAngles(at.x,at.y,at.z,0,0);wolf.setTamed(true);wolf.setOwnerUuid(p.getUuid());
+            wolf.refreshPositionAndAngles(at.x,at.y,at.z,0,0);wolf.setTamed(true, true);wolf.setOwnerUuid(p.getUuid());
             var identity = a.anomaly == null ? anomaly(p,a) : a.anomaly;
             ((net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits.SummonedData)wolf).ssca$summonAnomaly(
                     new net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext(identity.spellId(), "summon",

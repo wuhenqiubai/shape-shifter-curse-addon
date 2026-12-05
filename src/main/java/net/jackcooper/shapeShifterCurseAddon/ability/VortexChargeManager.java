@@ -106,7 +106,7 @@ public final class VortexChargeManager {
 	/** Only an enemy NPC currently inside the actual pull area loses its damage against this caster. */
 	public static boolean suppressesNpcAttack(ServerPlayerEntity player, Entity attacker) {
 		return isCharging(player) && player.isAlive() && FormUtils.isAxolotlSP(player)
-				&& !player.hasStatusEffect(SscAddon.PURIFIED) && attacker instanceof LivingEntity npc
+				&& !player.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED)) && attacker instanceof LivingEntity npc
 				&& NpcCombatEnhancements.isEnemyNpc(player, npc) && getMovementForceScale(npc) > 0.0
 				&& player.getBoundingBox().expand(BAL.d("pull_radius", PULL_RADIUS)).intersects(npc.getBoundingBox());
 	}
@@ -131,7 +131,7 @@ public final class VortexChargeManager {
 	/** 客户端发「开始蓄力」包时调用。 */
 	public static void start(ServerPlayerEntity player) {
 		if (CHARGING.containsKey(player.getUuid())) return;
-		if (player.hasStatusEffect(SscAddon.PURIFIED)) return;
+		if (player.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) return;
 		if (!FormUtils.isAxolotlSP(player)) return;
 		if (!net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns.ready(player, SKILL_ID)) return;
 		if (player.getAir() < airPerHitForHud(player)) return; // 与HUD使用同一实际起手费用
@@ -156,7 +156,7 @@ public final class VortexChargeManager {
 	public static void tick(ServerPlayerEntity player) {
 		ChargeState s = CHARGING.get(player.getUuid());
 		if (s == null) return;
-		if (player.hasStatusEffect(SscAddon.PURIFIED)) {
+		if (player.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) {
 			onPurified(player);
 			return;
 		}
@@ -207,7 +207,7 @@ public final class VortexChargeManager {
 
 	/** 客户端发「释放」包 或 自动释放时调用。 */
 	public static void release(ServerPlayerEntity player) {
-		if (player.hasStatusEffect(SscAddon.PURIFIED)) {
+		if (player.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) {
 			onPurified(player);
 			return;
 		}

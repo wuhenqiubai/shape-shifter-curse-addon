@@ -67,7 +67,7 @@ public final class NpcCombatEnhancements {
         if (caster instanceof ServerPlayerEntity player && WhitelistUtils.isProtected(player, target)) return;
         boolean enhanced = isEnemyNpc(caster, target) && FormUtils.isWildCatSP((LivingEntity) caster);
         int actualTicks = enhanced ? duration(caster, target, ticks, "wild_cat_stun_duration_mul", 2.0) : ticks;
-        StatusEffectInstance stun = new StatusEffectInstance(SscAddon.STUN, actualTicks, 0, false, false, true);
+        StatusEffectInstance stun = new StatusEffectInstance(SscAddon.entry(SscAddon.STUN), actualTicks, 0, false, false, true);
         boolean applied = target.addStatusEffect(stun, caster);
         if (enhanced && markApplies(caster, target, stun, applied)) {
             state(target).markWildCat(caster.getUuid(), target.getWorld().getTime(), actualTicks);
@@ -83,11 +83,11 @@ public final class NpcCombatEnhancements {
         // The transmitted payload already includes the original cast's NPC enhancement.
         if (net.jackcooper.shapeShifterCurseAddon.spell.BatSpellLink.transmitting()) return effect;
         if (!isEnemyNpc(source, target) || !FormUtils.isForm((LivingEntity) source, FormIdentifiers.BAT_PARASITIC_FRUIT)
-                || effect.getEffectType().getCategory() != StatusEffectCategory.HARMFUL) return effect;
+                || effect.getEffectType().value().getCategory() != StatusEffectCategory.HARMFUL) return effect;
         var cast=net.jackcooper.shapeShifterCurseAddon.spell.BatSpellLink.current();
         return SpellPoison.copyOwner(effect, new StatusEffectInstance(effect.getEffectType(), effect.getDuration(),
                 effect.getAmplifier() + (cast==null?fruitDebuffLevelBonus():cast.npcBonus), effect.isAmbient(),
-                effect.shouldShowParticles(), effect.shouldShowIcon(), null, effect.getFactorCalculationData()));
+                effect.shouldShowParticles(), effect.shouldShowIcon()));
     }
 
     public static int fruitDebuffLevelBonus(){return BAL.i("fruit_debuff_level_bonus",1);}
@@ -139,14 +139,14 @@ public final class NpcCombatEnhancements {
                 if (FormUtils.isAnubisWolfSP(dealer) && AnubisWolfSpDeathDomain.containsForNpcCombat(dealer, target))
                     amount *= (float) value("anubis_domain_dealt", 1.2);
                 if (FormUtils.isForm(dealer, FormIdentifiers.SPIDER_MOON_WEAVER)
-                        && target.hasStatusEffect(RegOtherStatusEffects.ENTANGLED_FULL_EFFECT))
+                        && target.hasStatusEffect(SscAddon.entry(RegOtherStatusEffects.ENTANGLED_FULL_EFFECT)))
                     amount *= (float) value("moon_cocoon_dealt", 1.25);
             } else if (isFallenSummon(attacker, dealer)) {
                 amount *= (float) value("fallen_damage", 1.5);
             }
         }
         // Wild-cat exposure doubles all sources, including environment, once (multiple cats do not stack).
-        if (!(target instanceof PlayerEntity) && target.hasStatusEffect(SscAddon.STUN)
+        if (!(target instanceof PlayerEntity) && target.hasStatusEffect(SscAddon.entry(SscAddon.STUN))
                 && (dealer == null || !WhitelistUtils.isProtected(dealer, target))) {
             for (UUID casterId : state(target).wildCats(target.getWorld().getTime())) {
                 if (!WhitelistUtils.isProtected(casterId, (ServerWorld) target.getWorld(), target)) {

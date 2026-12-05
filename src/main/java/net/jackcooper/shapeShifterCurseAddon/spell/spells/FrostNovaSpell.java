@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
@@ -39,8 +40,8 @@ public class FrostNovaSpell extends Spell {
     public SpellBacklash.Effects backlashEffects(ServerPlayerEntity caster, float power, boolean solo, int level) {
         int ticks = negativeDuration(level);
         return SpellBacklash.Effects.debuffs(power,
-                new net.minecraft.entity.effect.StatusEffectInstance(net.minecraft.entity.effect.StatusEffects.SLOWNESS, ticks, 1),
-                new net.minecraft.entity.effect.StatusEffectInstance(net.jackcooper.shapeShifterCurseAddon.SscAddon.FROST_SHATTER, ticks, 0));
+                new StatusEffectInstance(StatusEffects.SLOWNESS, ticks, 1),
+                new StatusEffectInstance(SscAddon.entry(SscAddon.FROST_SHATTER), ticks, 0));
     }
 
     private static int negativeDuration(int level) { return RuneCastContext.current().duration(80 + (level >= 3 ? 20 : 0) + (level >= 5 ? 20 : 0),RuneModifiers.Stat.NEGATIVE); }
@@ -85,7 +86,7 @@ public class FrostNovaSpell extends Spell {
 			target.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, slowTicks, 1));
 			// 霜碎：护甲 -50%，时长与缓速同步（L1=3s → L5=5s）
 			target.addStatusEffect(new StatusEffectInstance(
-					net.jackcooper.shapeShifterCurseAddon.SscAddon.FROST_SHATTER, slowTicks, 0));
+					SscAddon.entry(SscAddon.FROST_SHATTER), slowTicks, 0));
 		}
 		// 演出：球形寒气粒子（双层雪花球面 + 内部云雾）+ 寒气音效（与烈焰新星同款球形演出）
 		net.jackcooper.shapeShifterCurseAddon.util.SpellFxUtils.sphere(serverWorld, caster,

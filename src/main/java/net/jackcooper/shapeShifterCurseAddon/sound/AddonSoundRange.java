@@ -31,13 +31,31 @@ public final class AddonSoundRange {
     }
 
     public static void play(PlayerEntity player, SoundEvent event, SoundCategory category, float volume, float pitch) {
-        SoundRangeRules.withActionScope(() -> player.playSound(event, category, volume, pitch));
+        SoundRangeRules.withActionScope(() -> player.playSound(event, volume, pitch));
     }
 
     public static void play(Entity source, SoundEvent event, float volume, float pitch) {
         SoundRangeRules.withActionScope(() -> source.playSound(event, volume, pitch));
     }
 
+    public static void play(World world, PlayerEntity except, double x, double y, double z,
+                            RegistryEntry<SoundEvent> event, SoundCategory category, float volume, float pitch) {
+        play(world, except, x, y, z, event.value(), category, volume, pitch);
+    }
+
+    public static void play(World world, PlayerEntity except, BlockPos pos,
+                            RegistryEntry<SoundEvent> event, SoundCategory category, float volume, float pitch) {
+        play(world, except, pos, event.value(), category, volume, pitch);
+    }
+
+    public static void play(PlayerEntity player, RegistryEntry<SoundEvent> event, SoundCategory category,
+                            float volume, float pitch) {
+        play(player, event.value(), category, volume, pitch);
+    }
+
+    public static void play(Entity source, RegistryEntry<SoundEvent> event, float volume, float pitch) {
+        play(source, event.value(), volume, pitch);
+    }
     public static PlaySoundS2CPacket positionedPacket(RegistryEntry<SoundEvent> event, SoundCategory category,
                                                       double x, double y, double z, float volume, float pitch, long seed) {
         return new PlaySoundS2CPacket(extend(event, volume), category, x, y, z, volume, pitch, seed);

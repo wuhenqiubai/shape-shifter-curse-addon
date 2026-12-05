@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.item;
 
 import net.jackcooper.shapeShifterCurseAddon.ability.AllaySPPortableBeacon;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
@@ -20,7 +21,7 @@ public abstract class PortableBeaconSlotMixin {
     private void ssca$clearStoredBeacon(ItemStack stack, CallbackInfo ci) {
         if (AllaySPPortableBeacon.isActiveStack(stack)
                 && (!(inventory instanceof PlayerInventory playerInventory)
-                || !stack.getNbt().getUuid("ssca_beacon_owner").equals(playerInventory.player.getUuid()))) {
+                || !ItemNbt.get(stack).getUuid("ssca_beacon_owner").equals(playerInventory.player.getUuid()))) {
             AllaySPPortableBeacon.clearStack(stack);
         }
         // 激活的不死图腾存入非玩家背包容器（箱子/发射器等）即失去激活（R3 离身失效）；

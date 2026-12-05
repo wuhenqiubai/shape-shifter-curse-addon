@@ -10,6 +10,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.gui.screen.ConfirmScreen;
 import net.minecraft.text.Text;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** 等待世界、加载遮罩与其它界面就绪；断线即丢弃本连接的待播请求。 */
 public final class SpellTutorialClient {
@@ -18,7 +19,7 @@ public final class SpellTutorialClient {
     private static int delay;
     private SpellTutorialClient() {}
     public static void register() {
-        ClientPlayNetworking.registerGlobalReceiver(SpellTutorialManager.OFFER,(client,handler,buf,sender)->{
+        ChannelPackets.registerClientReceiver(SpellTutorialManager.OFFER,(client,handler,buf,sender)->{
             if(buf.readableBytes()!=36)return;
             UUID nonce=buf.readUuid(),world=buf.readUuid();boolean automatic=buf.readBoolean();
             int[] glyphs={buf.readUnsignedByte(),buf.readUnsignedByte(),buf.readUnsignedByte()};
@@ -35,7 +36,7 @@ public final class SpellTutorialClient {
             Runnable acknowledge=()->{
                 if(!valid(client,shown)||!ClientPlayNetworking.canSend(SpellTutorialManager.ACTION))return;
                 var ack=PacketByteBufs.create();ack.writeByte(1);ack.writeUuid(shown.nonce);
-                ClientPlayNetworking.send(SpellTutorialManager.ACTION,ack);
+                ChannelPackets.sendToServer(SpellTutorialManager.ACTION,ack);
             };
             if(shown.automatic){
                 client.setScreen(new ConfirmScreen(confirmed->{
@@ -53,6 +54,6 @@ public final class SpellTutorialClient {
         MinecraftClient client=MinecraftClient.getInstance();
         if(client.player==null||!ClientPlayNetworking.canSend(SpellTutorialManager.ACTION))return;
         client.player.closeHandledScreen();
-        var packet=PacketByteBufs.create();packet.writeByte(0);ClientPlayNetworking.send(SpellTutorialManager.ACTION,packet);
+        var packet=PacketByteBufs.create();packet.writeByte(0);ChannelPackets.sendToServer(SpellTutorialManager.ACTION,packet);
     }
 }

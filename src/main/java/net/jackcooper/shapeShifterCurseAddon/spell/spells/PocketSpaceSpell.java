@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
 
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
 import net.jackcooper.shapeShifterCurseAddon.spell.pocket.PocketSpaceManager;
 import net.jackcooper.shapeShifterCurseAddon.spell.pocket.PocketSpaceStorage;
@@ -31,7 +32,7 @@ public final class PocketSpaceSpell extends Spell {
 			PocketSpaceManager.message(caster, "unavailable");
 			return false;
 		}
-		PocketSpaceManager.prepareRoom(caster, scroll.getNbt().getUuid(PocketSpaceStorage.SCROLL_ID));
+		PocketSpaceManager.prepareRoom(caster, ItemNbt.get(scroll).getUuid(PocketSpaceStorage.SCROLL_ID));
 		return true;
 	}
 
@@ -40,18 +41,18 @@ public final class PocketSpaceSpell extends Spell {
 
 	@Override
 	public boolean readyToRelease(ServerPlayerEntity caster, ItemStack scroll) {
-		return PocketSpaceManager.prepareRoom(caster, scroll.getNbt().getUuid(PocketSpaceStorage.SCROLL_ID));
+		return PocketSpaceManager.prepareRoom(caster, ItemNbt.get(scroll).getUuid(PocketSpaceStorage.SCROLL_ID));
 	}
 
 	@Override
 	public boolean canContinueCasting(ServerPlayerEntity caster, ItemStack scroll) {
 		return canCast(caster) && PocketSpaceStorage.findRoom(caster.getServer(),
-				scroll.getNbt().getUuid(PocketSpaceStorage.SCROLL_ID)) != null;
+				ItemNbt.get(scroll).getUuid(PocketSpaceStorage.SCROLL_ID)) != null;
 	}
 
 	@Override
 	public void cast(ServerPlayerEntity caster, float power, boolean solo, int level, ItemStack scroll) {
-		PocketSpaceManager.enterNow(caster, scroll.getNbt().getUuid(PocketSpaceStorage.SCROLL_ID));
+		PocketSpaceManager.enterNow(caster, ItemNbt.get(scroll).getUuid(PocketSpaceStorage.SCROLL_ID));
 	}
 
 }

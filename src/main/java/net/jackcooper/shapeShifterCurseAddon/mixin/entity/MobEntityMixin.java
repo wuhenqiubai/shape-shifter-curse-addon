@@ -80,11 +80,11 @@ public abstract class MobEntityMixin {
 				ci.cancel();
 				return;
 			}
-			if (target.hasStatusEffect(SscAddon.PLAYING_DEAD_ENTRY)) {
+			if (target.hasStatusEffect(SscAddon.entry(SscAddon.PLAYING_DEAD))) {
 				ci.cancel();
 				return;
 			}
-			if (target.hasStatusEffect(SscAddon.TRUE_INVISIBILITY_ENTRY)) {
+			if (target.hasStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY))) {
 				ci.cancel();
 				return;
 			}
@@ -149,7 +149,7 @@ public abstract class MobEntityMixin {
 		}
 
 		// 1. 眩晕逻辑
-		if (mob.hasStatusEffect(SscAddon.STUN_ENTRY)) {
+		if (mob.hasStatusEffect(SscAddon.entry(SscAddon.STUN))) {
 			ci.cancel();
 			return;
 		}
@@ -161,7 +161,7 @@ public abstract class MobEntityMixin {
 		}
 
 		// 2. 真隐身脱战
-		if (target.hasStatusEffect(SscAddon.TRUE_INVISIBILITY_ENTRY)) {
+		if (target.hasStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY))) {
 			mob.setTarget(null);
 			return;
 		}

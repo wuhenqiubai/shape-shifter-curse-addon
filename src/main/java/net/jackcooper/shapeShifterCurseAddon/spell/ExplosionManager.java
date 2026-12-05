@@ -18,6 +18,7 @@ import net.minecraft.util.math.Vec3d;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Target-bound charge visuals. Casting/payment stays in SpellChannelManager.
  * Each cast has its own ID; interruption removes all pending visual state.
@@ -287,7 +288,7 @@ public final class ExplosionManager {
 
 	private static void syncNow(MinecraftServer server) {
 		for (ServerPlayerEntity viewer : server.getPlayerManager().getPlayerList()) {
-			if (!ServerPlayNetworking.canSend(viewer, START)) continue;
+			if (!ChannelPackets.canSend(viewer, START)) continue;
 			var visible = SEQUENCES.values().stream().filter(sequence -> sequence.world == viewer.getWorld()
 					&& viewer.squaredDistanceTo(sequence.center) < ExplosionRules.audienceRange() * ExplosionRules.audienceRange()).toList();
             if (!AUDIENCE.shouldSend(viewer.getUuid(), viewer.networkHandler, !visible.isEmpty())) continue;
@@ -295,7 +296,7 @@ public final class ExplosionManager {
 			buf.writeIdentifier(viewer.getWorld().getRegistryKey().getValue());
 			buf.writeVarInt(visible.size());
 			for (Sequence sequence : visible) writeSequence(buf, sequence, sequence.realElapsed());
-			ServerPlayNetworking.send(viewer, START, buf);
+			ChannelPackets.send(viewer, START, buf);
             AUDIENCE.sent(viewer.getUuid(), viewer.networkHandler, !visible.isEmpty());
 		}
 	}

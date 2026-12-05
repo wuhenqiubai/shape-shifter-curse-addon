@@ -6,23 +6,19 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.jackcooper.shapeShifterCurseAddon.spell.ExplosionManager;
 import net.jackcooper.shapeShifterCurseAddon.spell.ExplosionRules;
-import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.*;
 import net.minecraft.client.world.ClientWorld;
 import net.jackcooper.shapeShifterCurseAddon.client.CastingVisualState;
 import net.jackcooper.shapeShifterCurseAddon.client.ExplosionEffects;
 import net.jackcooper.shapeShifterCurseAddon.client.WrathAimPreview;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 爆裂魔法世界视觉渲染器（jackcooper，2026-09-22）：
@@ -43,7 +39,6 @@ public final class ExplosionRenderer {
 	private static final Map<UUID, View> SEQUENCES = new HashMap<>();
 	private static final Map<UUID,Long> RANGE_SUPPRESSED = new HashMap<>();
 	private static ClientWorld world;
-	private static final BufferBuilder BUFFER = new BufferBuilder(65536);
 
 	/** 只缓存固定单位方向；半径、透明度与顶点提交顺序仍由原渲染流程决定。 */
 	static final class Geometry {
@@ -144,7 +139,7 @@ public final class ExplosionRenderer {
 	}
 
 	public static void register() {
-		ClientPlayNetworking.registerGlobalReceiver(ExplosionManager.START, (client, handler, buf, sender) -> {
+		ChannelPackets.registerClientReceiver(ExplosionManager.START, (client, handler, buf, sender) -> {
 			var dimension = buf.readIdentifier();
 			Map<UUID, View> parsed = readSequences(buf);
 			client.execute(() -> {
@@ -202,7 +197,7 @@ public final class ExplosionRenderer {
 	private static void render(WorldRenderContext context) {
 		if (context.world() == null) return;
 		Vec3d camera = context.camera().getPos();
-		Vec3d selected = net.jackcooper.shapeShifterCurseAddon.client.SpellcastClient.targetSelectionPreview(context.tickDelta());
+		Vec3d selected = net.jackcooper.shapeShifterCurseAddon.client.SpellcastClient.targetSelectionPreview(context.tickCounter().getTickDelta(true));
 		// 常态早退：无目标指针、无施法者法阵、无爆炸序列时不动渲染状态机，
 		// 直接 return（省 BUFFER.begin + 7 次 RenderSystem 切换 + 空绘制）。
 		boolean anyCaster = false;
@@ -213,8 +208,8 @@ public final class ExplosionRenderer {
 			}
 		}
 		if (selected == null && !anyCaster && (world == null || world != context.world() || SEQUENCES.isEmpty())) return;
-		BUFFER.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
-		VertexConsumer vertices = BUFFER;
+		BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+		VertexConsumer vertices = buffer;
 		if (selected != null) {
 			var matrices = context.matrixStack();
 			matrices.push();
@@ -229,12 +224,12 @@ public final class ExplosionRenderer {
 		// Spell ID travels with the shared casting visual state, including other players.
 		for (var player : context.world().getPlayers()) {
 			if (!player.isAlive() || player.isSpectator() || !CastingVisualState.isExplosion(player.getUuid())) continue;
-			Vec3d feet = player.getLerpedPos(context.tickDelta());
+			Vec3d feet = player.getLerpedPos(context.tickCounter().getTickDelta(true));
 			if (feet.squaredDistanceTo(camera) > ExplosionRules.VIEW_RANGE * ExplosionRules.VIEW_RANGE) continue;
 			var matrices = context.matrixStack();
 			matrices.push();
 			matrices.translate(feet.x - camera.x, feet.y + 0.025 - camera.y, feet.z - camera.z);
-			double rotation = (player.age + context.tickDelta()) * 0.02;
+			double rotation = (player.age + context.tickCounter().getTickDelta(true)) * 0.02;
 			float alpha = CastingVisualState.circleAlpha(player.getUuid());
 			CastingCircleRenderer.drawGround(vertices, matrices, 2, 0, rotation, alpha, MagicCircleGeometry.RED_PRIMARY);
 			matrices.pop();
@@ -242,12 +237,12 @@ public final class ExplosionRenderer {
 		if (world == context.world()) for (View view : SEQUENCES.values()) {
 			var listener = net.minecraft.client.MinecraftClient.getInstance().player;
 			if (listener == null || !ExplosionRules.visualsInRange(listener.squaredDistanceTo(view.center))) continue;
-			float age = view.age(context.tickDelta());
+			float age = view.age(context.tickCounter().getTickDelta(true));
 			var matrices = context.matrixStack();
 			matrices.push();
 			matrices.translate(view.center.x - camera.x, view.center.y - camera.y, view.center.z - camera.z);
 			if (view.suppressedAt >= 0) {
-				renderFinale(matrices, vertices, view.realAge(context.tickDelta()) - view.suppressedAt, view);
+				renderFinale(matrices, vertices, view.realAge(context.tickCounter().getTickDelta(true)) - view.suppressedAt, view);
 			} else if (!view.detonated) {
 				float elapsed = Math.min(ExplosionRules.EXPLODE_TICKS, age);
 				renderGroundCircle(matrices, vertices, elapsed);
@@ -268,7 +263,7 @@ public final class ExplosionRenderer {
 		RenderSystem.depthMask(false);
 		RenderSystem.setShader(GameRenderer::getPositionColorProgram);
 		try {
-			BufferRenderer.drawWithGlobalProgram(BUFFER.end());
+			BufferRenderer.drawWithGlobalProgram(buffer.end());
 		} finally {
 			RenderSystem.depthMask(true);
 			RenderSystem.enableDepthTest();
@@ -441,10 +436,10 @@ public final class ExplosionRenderer {
 	                         double x2, double y2, double z2, double x3, double y3, double z3,
 	                         int color, float alpha) {
 		int r = (color >> 16) & 255, g = (color >> 8) & 255, b = color & 255;
-		vertices.vertex(matrix, (float) x0, (float) y0, (float) z0).color(r / 255f, g / 255f, b / 255f, alpha).next();
-		vertices.vertex(matrix, (float) x1, (float) y1, (float) z1).color(r / 255f, g / 255f, b / 255f, alpha).next();
-		vertices.vertex(matrix, (float) x2, (float) y2, (float) z2).color(r / 255f, g / 255f, b / 255f, alpha).next();
-		vertices.vertex(matrix, (float) x3, (float) y3, (float) z3).color(r / 255f, g / 255f, b / 255f, alpha).next();
+		vertices.vertex(matrix, (float) x0, (float) y0, (float) z0).color(r / 255f, g / 255f, b / 255f, alpha);
+		vertices.vertex(matrix, (float) x1, (float) y1, (float) z1).color(r / 255f, g / 255f, b / 255f, alpha);
+		vertices.vertex(matrix, (float) x2, (float) y2, (float) z2).color(r / 255f, g / 255f, b / 255f, alpha);
+		vertices.vertex(matrix, (float) x3, (float) y3, (float) z3).color(r / 255f, g / 255f, b / 255f, alpha);
 	}
 
 	/** 球面条带四边形（红白球）。 */

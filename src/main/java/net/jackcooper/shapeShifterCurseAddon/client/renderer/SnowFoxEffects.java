@@ -135,7 +135,7 @@ public final class SnowFoxEffects {
         setWorld(ctx.world());
         var cam=ctx.camera().getPos();
         var ms=ctx.matrixStack();
-        float delta=ctx.tickDelta();
+        float delta=ctx.tickCounter().getTickDelta(true);
         if (!SPIKES.isEmpty()) {
             var ice=ctx.consumers().getBuffer(RenderLayer.getEntityCutoutNoCull(ICE));
             var sections = SPIKE_MODEL.sections();
@@ -173,10 +173,10 @@ public final class SnowFoxEffects {
                     // Two narrow crossed ribbons keep the vertical streak readable from either side.
                     for (int i=0;i<2;i++) {
                         var matrix=ms.peek().getPositionMatrix();
-                        layer.vertex(matrix,-.08f,0,0).color(167,235,255,215).next();
-                        layer.vertex(matrix,.08f,0,0).color(239,251,255,240).next();
-                        layer.vertex(matrix,.012f,1.8f,0).color(180,220,255,15).next();
-                        layer.vertex(matrix,-.012f,1.8f,0).color(177,221,255,15).next();
+                        layer.vertex(matrix,-.08f,0,0).color(167,235,255,215);
+                        layer.vertex(matrix,.08f,0,0).color(239,251,255,240);
+                        layer.vertex(matrix,.012f,1.8f,0).color(180,220,255,15);
+                        layer.vertex(matrix,-.012f,1.8f,0).color(177,221,255,15);
                         ms.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90));
                     }
                 }
@@ -209,7 +209,7 @@ public final class SnowFoxEffects {
                 float angle=corner<2?a:b;
                 float r=corner==0||corner==3?radius:radius-width;
                 buffer.vertex(matrix,MathHelper.cos(angle)*r,0,MathHelper.sin(angle)*r)
-                        .color(181,234,255,(int)((45+7*i)*(.4f+.6f*progress))).next();
+                        .color(181,234,255,(int)((45+7*i)*(.4f+.6f*progress)));
             }
         }
     }

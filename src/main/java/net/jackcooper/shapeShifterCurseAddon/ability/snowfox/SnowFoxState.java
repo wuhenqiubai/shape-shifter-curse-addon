@@ -222,12 +222,12 @@ public final class SnowFoxState implements AutoSyncedComponent, ServerTickingCom
         if (changed) PowerHolderComponent.KEY.sync(player);
     }
 
-    @Override public void writeToNbt(NbtCompound nbt) { }
-    @Override public void readFromNbt(NbtCompound nbt) { checkPowers = true; }
-    @Override public void writeSyncPacket(PacketByteBuf buf, ServerPlayerEntity recipient) {
+    @Override public void writeToNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) { }
+    @Override public void readFromNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) { checkPowers = true; }
+    @Override public void writeSyncPacket(net.minecraft.network.RegistryByteBuf buf, ServerPlayerEntity recipient) {
         buf.writeEnumConstant(phase); buf.writeLong(since); buf.writeFloat(displayMass);
     }
-    @Override public void applySyncPacket(PacketByteBuf buf) {
+    @Override public void applySyncPacket(net.minecraft.network.RegistryByteBuf buf) {
         phase = buf.readEnumConstant(Phase.class); since = buf.readLong(); displayMass = buf.readFloat();
     }
 }

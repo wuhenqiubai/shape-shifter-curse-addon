@@ -12,6 +12,7 @@ import net.minecraft.network.PacketByteBuf;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 @Environment(EnvType.CLIENT)
 public final class DeathDomainOutlineClient {
@@ -20,7 +21,7 @@ public final class DeathDomainOutlineClient {
     private DeathDomainOutlineClient() {}
 
     public static void register() {
-        ClientPlayNetworking.registerGlobalReceiver(SscAddonNetworking.PACKET_DEATH_DOMAIN_OUTLINES,
+        ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_DEATH_DOMAIN_OUTLINES,
                 (client, handler, buf, sender) -> {
                     var dimension = buf.readIdentifier();
                     int ownerId = buf.readVarInt();

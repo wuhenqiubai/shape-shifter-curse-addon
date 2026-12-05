@@ -21,6 +21,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
@@ -46,7 +47,7 @@ public class FrostArrayRenderer extends EntityRenderer<FrostArrayEntity> {
 		super(ctx);
 		this.itemRenderer = ctx.getItemRenderer();
 		this.previewThorn = new ItemStack(SscAddon.FROST_THORN);
-		this.previewThorn.getOrCreateNbt().putInt("CustomModelData", 1);
+		ItemNbt.edit(this.previewThorn, nbt -> nbt.putInt("CustomModelData", 1));
 	}
 
 	@Override
@@ -161,7 +162,7 @@ public class FrostArrayRenderer extends EntityRenderer<FrostArrayEntity> {
 
 	private void v(VertexConsumer buf, Matrix4f pose, Matrix3f nrm, float x, float y, float z, float[] c) {
 		buf.vertex(pose, x, y, z).color(c[0], c[1], c[2], c[3]).texture(0.5f, 0.5f)
-				.overlay(OverlayTexture.DEFAULT_UV).light(0xF000F0).normal(nrm, 0f, 0f, 1f).next();
+				.overlay(OverlayTexture.DEFAULT_UV).light(0xF000F0).normal(nrm, 0f, 0f, 1f);
 	}
 
 	@Override

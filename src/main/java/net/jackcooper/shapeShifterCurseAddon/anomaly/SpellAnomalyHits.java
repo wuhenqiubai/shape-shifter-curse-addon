@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.anomaly;
 
 import java.util.Objects;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
@@ -28,7 +29,7 @@ public final class SpellAnomalyHits {
         void ssca$summonAnomaly(SpellAnomalyContext context);
     }
 
-    public static boolean acceptedStatus(LivingEntity target, net.minecraft.entity.effect.StatusEffect effect,
+    public static boolean acceptedStatus(LivingEntity target, net.minecraft.registry.entry.RegistryEntry<net.minecraft.entity.effect.StatusEffect> effect,
                                          int duration, int amplifier, boolean applied) {
         if (applied) return true;
         if (!target.isAlive() || target.isRemoved() || target.isSpectator()

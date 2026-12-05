@@ -115,7 +115,7 @@ public class SpaceBlinkSpell extends Spell {
 		// 起点消散演出
 		net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(serverWorld, caster, ParticleTypes.PORTAL,
 				caster.getX(), caster.getBodyY(0.5), caster.getZ(), 20, 0.3, 0.5, 0.3, 0.1);
-		caster.teleport(dest.x, dest.y, dest.z);
+		caster.teleport(serverWorld, dest.x, dest.y, dest.z, caster.getYaw(), caster.getPitch());
 		// 终点汇聚演出
 		net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles.spawn(serverWorld, caster, ParticleTypes.END_ROD,
 				dest.x, dest.y + 1.0, dest.z, 16, 0.3, 0.5, 0.3, 0.05);
@@ -134,8 +134,8 @@ public class SpaceBlinkSpell extends Spell {
 		Vec3d start = caster.getPos();
 		Vec3d dir = caster.getRotationVec(1.0F).normalize();
 		double range = effectiveRange(level);
-		float width = caster.getDimensions(net.minecraft.entity.EntityPose.STANDING).width;
-		float height = caster.getDimensions(net.minecraft.entity.EntityPose.STANDING).height;
+		float width = caster.getWidth();
+		float height = caster.getHeight();
 
 		// ① 首选：最远合法落点（有地面 + 空间无阻挡；领域跨界候选不算合法——防 blink 逃出领域）
 		Vec3d best = null;

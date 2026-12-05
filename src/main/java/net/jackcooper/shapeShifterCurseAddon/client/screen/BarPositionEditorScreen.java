@@ -914,7 +914,7 @@ public class BarPositionEditorScreen extends Screen {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.world == null || mc.player == null) {
             // 主菜单等无世界场景：暗背景 + HUD 参照兑底
-            this.renderBackground(ctx);
+            this.renderBackground(ctx, mouseX, mouseY, delta);
             drawHudReference(ctx);
         }
 

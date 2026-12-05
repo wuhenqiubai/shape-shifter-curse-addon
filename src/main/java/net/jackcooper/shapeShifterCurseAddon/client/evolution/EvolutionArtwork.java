@@ -147,8 +147,7 @@ public final class EvolutionArtwork {
         RenderSystem.setShaderTexture(0, g.texture);
         RenderSystem.setShader(GameRenderer::getPositionTexProgram);
         var matrix = context.getMatrices().peek().getPositionMatrix();
-        var buffer = Tessellator.getInstance().getBuffer();
-        buffer.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE);
+        var buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE);
         int top = y, v = g.top;
         for (int row = 0; row < 3; row++) {
             int h = row == 1 ? height - 2 * dy : dy;
@@ -160,10 +159,10 @@ public final class EvolutionArtwork {
                 if (w > 0 && h > 0 && sw > 0 && sh > 0) {
                     float u0 = (float)u / g.width, u1 = (float)(u + sw) / g.width;
                     float v0 = (float)v / g.height, v1 = (float)(v + sh) / g.height;
-                    buffer.vertex(matrix, left, top, 0).texture(u0, v0).next();
-                    buffer.vertex(matrix, left, top + h, 0).texture(u0, v1).next();
-                    buffer.vertex(matrix, left + w, top + h, 0).texture(u1, v1).next();
-                    buffer.vertex(matrix, left + w, top, 0).texture(u1, v0).next();
+                    buffer.vertex(matrix, left, top, 0).texture(u0, v0);
+                    buffer.vertex(matrix, left, top + h, 0).texture(u0, v1);
+                    buffer.vertex(matrix, left + w, top + h, 0).texture(u1, v1);
+                    buffer.vertex(matrix, left + w, top, 0).texture(u1, v0);
                 }
                 left += w;
                 u += sw;

@@ -104,7 +104,7 @@ public final class AllaySpellLink {
             n.putDouble("Cost",cost);n.putDouble("Extra",extraRate);n.putDouble("Heal",healRate);n.putDouble("HealMinimum",healMinimum);n.putDouble("Radius",healRange);n.putDouble("Chain",chainRange);
             n.putBoolean("Charged",charged);n.putBoolean("Chained",chained);return n;
         }
-        public static Cast read(NbtCompound n) {
+        public static Cast read(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
             if(!n.containsUuid("Id")||!n.containsUuid("Owner"))return null;
             int kind=n.getInt("Kind");double cost=n.getDouble("Cost"),extra=n.getDouble("Extra"),heal=n.getDouble("Heal"),radius=n.getDouble("Radius"),chain=n.getDouble("Chain");
             double minimum=n.contains("HealMinimum",NbtElement.NUMBER_TYPE)?n.getDouble("HealMinimum"):BAL.d("allay_damage_heal_minimum",.25);
@@ -116,8 +116,8 @@ public final class AllaySpellLink {
     /** Kept outside player sync data; unloaded projectiles retain membership across restarts. */
     private static final class Store extends PersistentState {
         private final Map<UUID,Cast> casts=new HashMap<>();
-        static Store get(MinecraftServer server) {return server.getOverworld().getPersistentStateManager().getOrCreate(Store::read,Store::new,"ssca_allay_spell_links");}
-        static Store read(NbtCompound n) {
+        static Store get(MinecraftServer server) {return server.getOverworld().getPersistentStateManager().getOrCreate(new PersistentState.Type<>(Store::new, Store::read, net.minecraft.datafixer.DataFixTypes.LEVEL), "ssca_allay_spell_links");}
+        static Store read(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
             Store store=new Store();for(String key:n.getKeys()){
                 NbtCompound entry=n.getCompound(key);Cast cast=Cast.read(entry);if(cast==null)continue;
                 NbtList members=entry.getList("Members",NbtElement.STRING_TYPE);
@@ -125,7 +125,7 @@ public final class AllaySpellLink {
                 if(!cast.members.isEmpty())store.casts.put(cast.id,cast);
             }return store;
         }
-        @Override public NbtCompound writeNbt(NbtCompound n) {
+        @Override public NbtCompound writeNbt(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
             casts.forEach((id,cast)->{NbtCompound entry=cast.write();NbtList list=new NbtList();cast.members.forEach(p->list.add(NbtString.of(p.toString())));entry.put("Members",list);n.put(id.toString(),entry);});return n;
         }
         Cast join(Cast proposed,UUID projectile) {

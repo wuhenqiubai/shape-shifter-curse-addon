@@ -60,17 +60,17 @@ public final class BalanceLoader implements IdentifiableResourceReloadListener {
     List<BalanceMerge.Layer> readLayers(ResourceManager manager) {
         record Ranked(int rank, String id, BalanceMerge.Layer layer) {}
         Map<String, Integer> packOrder = new HashMap<>();
-        manager.streamResourcePacks().forEach(pack -> packOrder.put(pack.getName(), packOrder.size()));
+        manager.streamResourcePacks().forEach(pack -> packOrder.put(pack.getId(), packOrder.size()));
         List<Ranked> ranked = new ArrayList<>();
         for (Identifier fileId : manager.findResources(DIRECTORY,
                 id -> id.getNamespace().equals("ssc_addon") && id.getPath().endsWith(".json")).keySet()) {
             String relative = fileId.getPath().substring(DIRECTORY.length() + 1);
             for (Resource resource : manager.getAllResources(fileId)) {
-                String source = resource.getResourcePackName() + ":" + fileId;
+                String source = resource.getPackId() + ":" + fileId;
                 try (var input = resource.getInputStream()) {
                     var tree = BalanceDocuments.normalize(relative, source,
                             new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
-                    ranked.add(new Ranked(packOrder.getOrDefault(resource.getResourcePackName(), -1),
+                    ranked.add(new Ranked(packOrder.getOrDefault(resource.getPackId(), -1),
                             fileId.toString(), new BalanceMerge.Layer(source, tree)));
                 } catch (Exception e) {
                     throw new IllegalArgumentException("Invalid balance resource " + source, e);

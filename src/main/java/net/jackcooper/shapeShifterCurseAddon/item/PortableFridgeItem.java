@@ -1,6 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
-import net.minecraft.client.item.TooltipContext;
+import net.minecraft.item.Item.TooltipContext;
+import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.item.Item;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
@@ -10,6 +12,7 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -23,15 +26,15 @@ public class PortableFridgeItem extends AccessoryItem {
 	}
 
 	public static int getCharge(ItemStack stack) {
-		if (!stack.hasNbt()) return 0;
-		if (stack.getNbt() != null) {
-			return stack.getNbt().getInt("Charge");
+		if (!ItemNbt.has(stack)) return 0;
+		if (ItemNbt.has(stack)) {
+			return ItemNbt.getOrNew(stack).getInt("Charge");
 		}
 		return 0;
 	}
 
 	public static void setCharge(ItemStack stack, int amount) {
-		stack.getOrCreateNbt().putInt("Charge", Math.max(0, Math.min(amount, MAX_CHARGE)));
+		ItemNbt.edit(stack, nbt -> nbt.putInt("Charge", Math.max(0, Math.min(amount, MAX_CHARGE))));
 	}
 
 	@Override
@@ -92,10 +95,10 @@ public class PortableFridgeItem extends AccessoryItem {
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
+	public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType tooltipType) {
 		tooltip.add(Text.translatable("tooltip.ssc_addon.portable_fridge.desc").formatted(Formatting.AQUA));
 		tooltip.add(Text.translatable("tooltip.ssc_addon.portable_fridge.status", getCharge(stack), MAX_CHARGE).formatted(Formatting.GRAY));
 		tooltip.add(Text.translatable("tooltip.ssc_addon.portable_fridge.exclusive").formatted(Formatting.LIGHT_PURPLE));
-		super.appendTooltip(stack, world, tooltip, context);
+		super.appendTooltip(stack, context, tooltip, tooltipType);
 	}
 }

@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
@@ -27,7 +28,7 @@ public final class ClientSpellbookSlots {
     /** Called on selection checks and HUD tick updates. A server packet can edit the same book in place. */
     public static ClientSpellbookSlots forBook(ItemStack book) {
         int count = SpellbookData.getSlotCount(book);
-        var raw = book.getNbt() == null ? null : book.getNbt().get(SpellbookData.NBT_ITEMS);
+        var raw = ItemNbt.get(book) == null ? null : ItemNbt.get(book).get(SpellbookData.NBT_ITEMS);
         NbtList entries = raw instanceof NbtList list && list.getHeldType() == NbtElement.COMPOUND_TYPE ? list : null;
         if (cached == null || cached.slots.length != count || !Objects.equals(cached.entries, entries)) {
             cached = new ClientSpellbookSlots(book, count, entries);

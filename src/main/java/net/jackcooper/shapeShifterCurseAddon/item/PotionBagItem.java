@@ -1,6 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
-import net.minecraft.client.item.TooltipContext;
+import net.minecraft.item.Item.TooltipContext;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -8,13 +8,13 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.entity.projectile.thrown.PotionEntity;
 import net.minecraft.item.Item;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.LingeringPotionItem;
 import net.minecraft.item.PotionItem;
 import net.minecraft.item.SplashPotionItem;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.potion.PotionUtil;
 import net.minecraft.screen.NamedScreenHandlerFactory;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.sound.SoundCategory;
@@ -27,6 +27,8 @@ import net.minecraft.util.UseAction;
 import net.minecraft.world.World;
 import net.jackcooper.shapeShifterCurseAddon.screen.PotionBagScreenHandler;
 import net.onixary.shapeShifterCurseFabric.status_effects.RegOtherStatusEffects;
+import net.jackcooper.shapeShifterCurseAddon.util.PotionStacks;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 
 import java.util.List;
 import org.jetbrains.annotations.Nullable;
@@ -125,7 +127,7 @@ public class PotionBagItem extends Item {
 				if (!throwPotion(world, user, stack, potion)) return TypedActionResult.fail(stack);
 			}
 			// 双端记录投掷冷却结束时间（world.getTime 双端同步）；白色遮罩由 inventoryTick 同步
-			stack.getOrCreateNbt().putLong(NBT_THROW_END, world.getTime() + THROW_COOLDOWN);
+			ItemNbt.edit(stack, nbt -> nbt.putLong(NBT_THROW_END, world.getTime() + THROW_COOLDOWN));
 			return TypedActionResult.success(stack);
 		}
 
@@ -166,9 +168,9 @@ public class PotionBagItem extends Item {
 				}
 			} else if (isDrinkable(potion)) {
 				// 施加药水效果（瞬时效果立即结算，持续效果加为状态）
-				for (StatusEffectInstance effect : PotionUtil.getPotionEffects(potion)) {
-					if (effect.getEffectType().isInstant()) {
-						effect.getEffectType().applyInstantEffect(player, player, player, effect.getAmplifier(), 1.0);
+				for (StatusEffectInstance effect : PotionStacks.effects(potion)) {
+					if (effect.getEffectType().value().isInstant()) {
+						effect.getEffectType().value().applyInstantEffect(player, player, player, effect.getAmplifier(), 1.0);
 					} else {
 						player.addStatusEffect(new StatusEffectInstance(effect));
 					}
@@ -190,9 +192,9 @@ public class PotionBagItem extends Item {
 
 	/** 饮用读条时长：仅当快捷栏为饮用型药水时返回 {@link #DRINK_TIME}，否则 0（投掷型/空为即时/无动作）。 */
 	@Override
-	public int getMaxUseTime(ItemStack stack) {
+	public int getMaxUseTime(ItemStack stack, LivingEntity user) {
 		ItemStack potion = PotionBagScreenHandler.getStoredStack(stack, QUICK_SLOT);
-		if (PotionTestTubes.isFilledTube(potion) || potion.isOf(MoonDustReliefItem.BOTTLE)) return (int) Math.ceil(potion.getMaxUseTime() * 1.15);
+		if (PotionTestTubes.isFilledTube(potion) || potion.isOf(MoonDustReliefItem.BOTTLE)) return (int) Math.ceil(potion.getItem().getMaxUseTime(potion, user) * 1.15);
 		return isDrinkable(potion) ? DRINK_TIME : 0;
 	}
 
@@ -236,7 +238,7 @@ public class PotionBagItem extends Item {
 
 	/** 普通投掷药水是否仍在投掷间隔冷却中（基于药水袋 NBT 记录的结束世界时间）。 */
 	private static boolean isThrowCoolingDown(ItemStack bag, World world) {
-		NbtCompound nbt = bag.getNbt();
+		NbtCompound nbt = ItemNbt.get(bag);
 		return nbt != null && nbt.contains(NBT_THROW_END) && world.getTime() < nbt.getLong(NBT_THROW_END);
 	}
 
@@ -259,15 +261,15 @@ public class PotionBagItem extends Item {
 			if (potion.getItem() instanceof InfiniteEnergyPotionItem) {
 				endTime = InfiniteEnergyPotionItem.getRechargeEndTime(potion);
 			} else if (isThrowable(potion)) {
-				NbtCompound nbt = stack.getNbt();
+				NbtCompound nbt = ItemNbt.get(stack);
 				if (nbt != null && nbt.contains(NBT_THROW_END)) {
 					endTime = nbt.getLong(NBT_THROW_END);
 				}
 			}
 			long token = endTime > time ? endTime : 0L; // 已过期视为无冷却
-			long lastToken = stack.getNbt() != null ? stack.getNbt().getLong(NBT_CD_TOKEN) : 0L;
+			long lastToken = ItemNbt.getOrNew(stack).getLong(NBT_CD_TOKEN);
 			if (token != lastToken) {
-				stack.getOrCreateNbt().putLong(NBT_CD_TOKEN, token);
+				ItemNbt.edit(stack, nbt -> nbt.putLong(NBT_CD_TOKEN, token));
 				if (token > 0L) {
 					player.getItemCooldownManager().set(this, (int) (token - time));
 				} else {
@@ -279,11 +281,11 @@ public class PotionBagItem extends Item {
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, World world, List<Text> tooltip, TooltipContext context) {
+	public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType tooltipType) {
 		tooltip.add(Text.translatable("item.ssc_addon.potion_bag.tooltip").formatted(Formatting.GRAY));
 		tooltip.add(Text.translatable("tooltip.ssc_addon.test_tube_stack").formatted(Formatting.GRAY));
 		tooltip.add(Text.translatable("item.ssc_addon.potion_bag.tooltip.controls").formatted(Formatting.DARK_GRAY));
-		super.appendTooltip(stack, world, tooltip, context);
+		super.appendTooltip(stack, context, tooltip, tooltipType);
 	}
 
 	/**
@@ -353,7 +355,7 @@ public class PotionBagItem extends Item {
 		int inserted = 0;
 		for (int i = from; i < to && !source.isEmpty(); ++i) {
 			ItemStack slot = slots[i];
-			if (!slot.isEmpty() && slot.getCount() < perSlot && ItemStack.canCombine(slot, source)) {
+			if (!slot.isEmpty() && slot.getCount() < perSlot && ItemStack.areItemsAndComponentsEqual(slot, source)) {
 				int add = Math.min(perSlot - slot.getCount(), source.getCount());
 				slot.increment(add);
 				source.decrement(add);

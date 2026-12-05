@@ -80,7 +80,7 @@ public abstract class PlayerInventoryMixin {
 	private void ssc_addon$guardTubeInsertion(int slot, ItemStack incomingStack, CallbackInfoReturnable<Integer> cir) {
 		if (!PotionTestTubes.hasCustomStackLimit(incomingStack)) return;
 		ItemStack existingStack = this.getStack(slot);
-		if (!existingStack.isEmpty() && (!ItemStack.canCombine(existingStack, incomingStack)
+		if (!existingStack.isEmpty() && (!ItemStack.areItemsAndComponentsEqual(existingStack, incomingStack)
 				|| existingStack.getCount() >= PotionTestTubes.stackLimit(incomingStack, this.player))) {
 			cir.setReturnValue(incomingStack.getCount());
 		}

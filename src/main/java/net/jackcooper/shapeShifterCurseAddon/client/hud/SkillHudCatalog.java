@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.client.hud;
 
 import net.fabricmc.api.EnvType;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.fabricmc.api.Environment;
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
@@ -102,7 +103,7 @@ public final class SkillHudCatalog {
 
     /** 野猫SP震慑冲刺门槛：真实隐身中才可用（状态效果服务端同步，客机即时可见）。 */
     private static boolean wildCatInvisible(PlayerEntity p) {
-        return p.hasStatusEffect(net.jackcooper.shapeShifterCurseAddon.SscAddon.TRUE_INVISIBILITY);
+        return p.hasStatusEffect(SscAddon.entry(net.jackcooper.shapeShifterCurseAddon.SscAddon.TRUE_INVISIBILITY));
     }
 
     private static final Identifier ICON_INVISIBILITY =

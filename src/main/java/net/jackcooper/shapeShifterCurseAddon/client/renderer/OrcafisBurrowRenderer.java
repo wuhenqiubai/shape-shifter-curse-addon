@@ -86,7 +86,7 @@ final class OrcafisBurrowRenderer {
         buf.vertex(entry.getPositionMatrix(),p.x,y+p.rise+.012f,p.z)
                 .color(Math.round((color>>16&255)*shade),Math.round((color>>8&255)*shade),Math.round((color&255)*shade),255)
                 .texture(MathHelper.lerp(u,sprite.getMinU(),sprite.getMaxU()),MathHelper.lerp(v,sprite.getMinV(),sprite.getMaxV()))
-                .overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry.getNormalMatrix(),0,1,0).next();
+                .overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry,0,1,0);
     }
 
     private static void ripple(VertexConsumer buf, MatrixStack matrices, Point p, float y, float frame, int light) {

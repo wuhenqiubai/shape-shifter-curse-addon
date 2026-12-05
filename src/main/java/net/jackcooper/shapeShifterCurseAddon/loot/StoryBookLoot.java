@@ -4,11 +4,11 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.fabricmc.fabric.api.loot.v2.LootTableEvents;
+import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.minecraft.item.Items;
 import net.minecraft.loot.LootPool;
 import net.minecraft.loot.entry.ItemEntry;
-import net.minecraft.loot.function.SetNbtLootFunction;
+import net.minecraft.loot.function.SetCustomDataLootFunction;
 import net.minecraft.loot.provider.number.ConstantLootNumberProvider;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtList;
@@ -178,7 +178,7 @@ public class StoryBookLoot implements ConfigChangeListener {
 		}
 
 		for (BookData book : sourceBooks) {
-			if (book.id.equals(bookId)) {
+			if (book.id.equals(bookId.toString())) {
 				return createBookStack(book);
 			}
 		}
@@ -201,7 +201,7 @@ public class StoryBookLoot implements ConfigChangeListener {
 		}
 
 		for (BookData book : sourceBooks) {
-			if (book.id.equals(bookId)) {
+			if (book.id.equals(bookId.toString())) {
 				return book;
 			}
 		}
@@ -211,7 +211,7 @@ public class StoryBookLoot implements ConfigChangeListener {
 
 	private static net.minecraft.item.ItemStack createBookStack(BookData book) {
 		net.minecraft.item.ItemStack stack = new net.minecraft.item.ItemStack(Items.WRITTEN_BOOK);
-		stack.setNbt(createBookNbt(book));
+		net.jackcooper.shapeShifterCurseAddon.util.ItemNbt.set(stack, createBookNbt(book));
 		return stack;
 	}
 
@@ -233,8 +233,8 @@ public class StoryBookLoot implements ConfigChangeListener {
 
 	public static void init() {
 		ConfigChangeManager.register(new StoryBookLoot());
-		LootTableEvents.MODIFY.register((resourceManager, lootManager, id, tableBuilder, source) -> {
-			if (isTargetChest(id)) {
+		LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
+			if (isTargetChest(key.getValue())) {
 				loadConfig();
 				loadBooks();
 				LootPool.Builder poolBuilder = LootPool.builder()
@@ -263,11 +263,11 @@ public class StoryBookLoot implements ConfigChangeListener {
 				path.equals("chests/ruined_portal");
 	}
 
-	// 1.20.1 vanilla 中 SetNbtLootFunction.builder(NbtCompound) 是唯一可用重载，仍标记 @Deprecated 但无替代
+	// 1.20.1 vanilla 中 SetCustomDataLootFunction.builder(NbtCompound) 是唯一可用重载，仍标记 @Deprecated 但无替代
 	@SuppressWarnings("deprecation")
 	private static void addBookToPool(LootPool.Builder pool, BookData book) {
 		pool.with(ItemEntry.builder(Items.WRITTEN_BOOK)
-				.apply(SetNbtLootFunction.builder(createBookNbt(book)))
+				.apply(SetCustomDataLootFunction.builder(createBookNbt(book)))
 				.weight(1)); // Equal weight for each book
 	}
 

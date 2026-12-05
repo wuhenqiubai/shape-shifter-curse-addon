@@ -12,11 +12,12 @@ import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.minecraft.util.Identifier;
 
 /**
  * 蛛网缠身：非白名单生物踩过月织蛛的减速蛛网（web_membrane）时施加，或被蛛网弹爆炸范围波及时直接施加。
  * <ul>
- *   <li>大幅降低移速（-50%，MULTIPLY_TOTAL，属性修饰不显示图标）；</li>
+ *   <li>大幅降低移速（-50%，ADD_MULTIPLIED_TOTAL，属性修饰不显示图标）；</li>
  *   <li>挖掘疲劳 + 虚弱：在 effect 内持续刷新（vanilla 效果，随蜘网缠身联动，三者同进退）；</li>
  *   <li>喝牛奶不可解除（见 {@code MilkBucketWebBoundMixin}）；</li>
  *   <li>不在任何形态的 buff 免疫列表里（使魔等亦挡不住）；</li>
@@ -34,7 +35,7 @@ public class SpiderWebBoundEffect extends StatusEffect {
 	public SpiderWebBoundEffect() {
 		super(StatusEffectCategory.HARMFUL, 0xBFC4CC);
 		this.addAttributeModifier(EntityAttributes.GENERIC_MOVEMENT_SPEED,
-				"6C9E2A1F-8B3D-4A7E-9F21-3D5C7A0B1E44", -0.5D, EntityAttributeModifier.Operation.MULTIPLY_TOTAL);
+            Identifier.of("6C9E2A1F-8B3D-4A7E-9F21-3D5C7A0B1E44"), -0.5D, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 	}
 
 	@Override
@@ -43,7 +44,7 @@ public class SpiderWebBoundEffect extends StatusEffect {
 	}
 
 	@Override
-	public void applyUpdateEffect(LivingEntity entity, int amplifier) {
+	public boolean applyUpdateEffect(LivingEntity entity, int amplifier) {
 		if (entity.getWorld() instanceof ServerWorld sw) {
 			double spread = Math.max(0.15, entity.getWidth() * 0.35);
 			sw.spawnParticles(new BlockStateParticleEffect(ParticleTypes.BLOCK, Blocks.COBWEB.getDefaultState()),
@@ -54,5 +55,6 @@ public class SpiderWebBoundEffect extends StatusEffect {
 		int subDuration = BAL.i("sub_duration", SUB_DURATION);
 		entity.addStatusEffect(new StatusEffectInstance(StatusEffects.MINING_FATIGUE, subDuration, 0, false, false, false));
 		entity.addStatusEffect(new StatusEffectInstance(StatusEffects.WEAKNESS, subDuration, 0, false, false, false));
+		return true;
 	}
 }

@@ -34,7 +34,7 @@ public final class AnomalyBadgeRenderer {
         var camera = context.camera();
         var cameraPosition = camera.getPos();
         var right = RIGHT.set(-1, 0, 0).rotate(camera.getRotation());
-        float delta = context.tickDelta();
+        float delta = context.tickCounter().getTickDelta(true);
         VertexConsumer vertices = null;
 
         // This tick-cached list contains only synchronized targets, including NPCs; no world scan.
@@ -146,6 +146,6 @@ public final class AnomalyBadgeRenderer {
         vertices.vertex(m.m00() * x + m.m10() * y + m.m20() * z + m.m30(),
                         m.m01() * x + m.m11() * y + m.m21() * z + m.m31(),
                         m.m02() * x + m.m12() * y + m.m22() * z + m.m32())
-                .color(255, 255, 255, 255).texture(u, v).light(0xF000F0).next();
+                .color(255, 255, 255, 255).texture(u, v).light(0xF000F0);
     }
 }

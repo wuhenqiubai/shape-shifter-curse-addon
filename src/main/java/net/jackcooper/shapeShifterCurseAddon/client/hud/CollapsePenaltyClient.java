@@ -9,8 +9,10 @@ import net.jackcooper.shapeShifterCurseAddon.client.NeoClient;
 
 /** Visual carriers only: health loss is exclusively authoritative on the server. */
 public final class CollapsePenaltyClient {
-    private static Map<StatusEffect, StatusEffectInstance> effects;
-    private static final StatusEffect[] TYPES = {StatusEffects.NAUSEA, StatusEffects.BLINDNESS, StatusEffects.WITHER};
+    private static Map<net.minecraft.registry.entry.RegistryEntry<StatusEffect>, StatusEffectInstance> effects;
+    @SuppressWarnings("unchecked")
+    private static final net.minecraft.registry.entry.RegistryEntry<StatusEffect>[] TYPES =
+            new net.minecraft.registry.entry.RegistryEntry[]{StatusEffects.NAUSEA, StatusEffects.BLINDNESS, StatusEffects.WITHER};
     private static final StatusEffectInstance[] OWNED = new StatusEffectInstance[3];
     private CollapsePenaltyClient() {}
 

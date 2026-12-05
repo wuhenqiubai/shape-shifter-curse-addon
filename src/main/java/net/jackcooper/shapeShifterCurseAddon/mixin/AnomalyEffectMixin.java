@@ -25,19 +25,19 @@ public abstract class AnomalyEffectMixin implements AnomalyEffectAccess {
 
     @Inject(method = "onStatusEffectApplied", at = @At("TAIL"))
     private void ssca$anomalyApplied(StatusEffectInstance effect, Entity source, CallbackInfo ci) {
-        if (AnomalyEffects.isManaged(effect.getEffectType()))
+        if (AnomalyEffects.isManaged(effect.getEffectType().value()))
             AnomalyEffects.refresh((LivingEntity)(Object)this);
     }
 
     @Inject(method = "onStatusEffectUpgraded", at = @At("TAIL"))
     private void ssca$anomalyUpgraded(StatusEffectInstance effect, boolean reapply, Entity source, CallbackInfo ci) {
-        if (AnomalyEffects.isManaged(effect.getEffectType()))
+        if (AnomalyEffects.isManaged(effect.getEffectType().value()))
             AnomalyEffects.refresh((LivingEntity)(Object)this);
     }
 
     @Inject(method = "onStatusEffectRemoved", at = @At("TAIL"))
     private void ssca$anomalyRemoved(StatusEffectInstance effect, CallbackInfo ci) {
-        if (AnomalyEffects.isManaged(effect.getEffectType()))
+        if (AnomalyEffects.isManaged(effect.getEffectType().value()))
             AnomalyEffects.refresh((LivingEntity)(Object)this);
     }
 

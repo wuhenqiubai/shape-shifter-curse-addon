@@ -232,7 +232,7 @@ public final class SscAddonServerEvents {
 					// 不依赖变羊恢复快照；即使仍有 STUN，也先独立清除已结束的变羊修正。
 					net.jackcooper.shapeShifterCurseAddon.effect.SheepFormRestoreHandler
 							.clearOrphanedAttackModifier(player);
-					if (player.hasStatusEffect(SscAddon.STUN)) continue;
+					if (player.hasStatusEffect(SscAddon.entry(SscAddon.STUN))) continue;
 					EntityAttributeInstance atk =
 							player.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE);
 					if (atk != null && atk.getModifier(StunEffect.ATTACK_MODIFIER_UUID) != null) {

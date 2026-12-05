@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon;
 
 import net.minecraft.client.resource.language.I18n;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.PlayerEntity;
@@ -12,6 +13,8 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.*;
 import net.minecraft.world.World;
+import java.util.List;
+import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.data.StaticParams;
 import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
@@ -33,7 +36,7 @@ public class EvolutionStoneItem extends Item {
 	}
 
 	@Override
-	public int getMaxUseTime(ItemStack stack) {
+	public int getMaxUseTime(ItemStack stack, LivingEntity user) {
 		return 32;
 	}
 
@@ -122,7 +125,7 @@ public class EvolutionStoneItem extends Item {
 					// 带黑屏淡入淡出动画变身（startTransform），STUN 在动画期间定身
 					if (!TransformManager.startTransform(player, formBase, null)) return stack;
 					// 变身演出（黑屏淡入 IN + 淡出 OUT，共 160 tick）期间定身玩家，避免演出过程中走动
-					player.addStatusEffect(new StatusEffectInstance(SscAddon.STUN,
+					player.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.STUN),
 							StaticParams.TRANSFORM_FX_DURATION_IN + StaticParams.TRANSFORM_FX_DURATION_OUT, 0, false, false, false));
 					player.sendMessage(Text.translatable("message.ssc_addon.evolution_stone.success").formatted(Formatting.GREEN, Formatting.BOLD), false);
 					world.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 1.0F, 1.0F);
@@ -144,8 +147,8 @@ public class EvolutionStoneItem extends Item {
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, @org.jetbrains.annotations.Nullable World world, java.util.List<Text> tooltip, net.minecraft.client.item.TooltipContext context) {
-		super.appendTooltip(stack, world, tooltip, context);
+	public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType tooltipType) {
+		super.appendTooltip(stack, context, tooltip, tooltipType);
 		String key = "item.ssc_addon.evolution_stone.tooltip";
 		if (I18n.hasTranslation(key)) {
 			String translated = I18n.translate(key);

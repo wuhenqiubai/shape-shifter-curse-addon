@@ -21,6 +21,7 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import net.minecraft.entity.data.DataTracker;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.compat.FluorescentAxolotlPerks;
@@ -35,6 +36,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 荧光幼灵（Axolotl Fluorescent）主要技能「潮汐波动」粒子球实体。
@@ -154,11 +156,11 @@ public class TidalOrbEntity extends Entity implements net.minecraft.entity.Flyin
     }
 
     @Override
-    protected void initDataTracker() {
-        this.dataTracker.startTracking(TETHER_ACTIVE, false);
-        this.dataTracker.startTracking(TRACKED_OWNER, java.util.Optional.empty());
-        this.dataTracker.startTracking(TETHER_TOTAL, TETHER_DURATION_TICKS);
-        this.dataTracker.startTracking(TETHER_END, EntityDisplayClock.UNSET);
+    protected void initDataTracker(DataTracker.Builder builder) {
+        builder.add(TETHER_ACTIVE, false);
+        builder.add(TRACKED_OWNER, java.util.Optional.empty());
+        builder.add(TETHER_TOTAL, TETHER_DURATION_TICKS);
+        builder.add(TETHER_END, EntityDisplayClock.UNSET);
     }
 
     /** 飞行阶段：触发减速（玩家再次按键 / 飞满 8 秒自动）。 */
@@ -367,7 +369,7 @@ public class TidalOrbEntity extends Entity implements net.minecraft.entity.Flyin
             }
             // 35% 减速 12 秒（TIDAL_SLOW amplifier=2 → -0.35）；带主人 source 供入梦拦截归因
             t.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                    SscAddon.TIDAL_SLOW, 240, 2, false, false, true), owner);
+                    SscAddon.entry(SscAddon.TIDAL_SLOW), 240, 2, false, false, true), owner);
         }
         // 爆炸表现 + 立即破裂（跳过 8.5 秒拴人）
         sw.spawnParticles(ParticleTypes.EXPLOSION, cx, cy + 0.5, cz, 3, 0.3, 0.3, 0.3, 0.0);
@@ -469,7 +471,7 @@ public class TidalOrbEntity extends Entity implements net.minecraft.entity.Flyin
         net.minecraft.network.PacketByteBuf buf = net.fabricmc.fabric.api.networking.v1.PacketByteBufs.create();
         buf.writeVarInt(this.getId()); buf.writeVarInt(tetherSnapshot.length);
         for (int id : tetherSnapshot) buf.writeVarInt(id);
-        net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(player,
+        ChannelPackets.send(player,
                 net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking.PACKET_TIDAL_TETHER,buf);
         tetherAudiences.put(player.getUuid(),new TetherAudience(player,tetherSnapshotRevision,tick));
     }
@@ -645,7 +647,7 @@ public class TidalOrbEntity extends Entity implements net.minecraft.entity.Flyin
 
     private boolean isOwnerPurified(ServerWorld sw) {
         ServerPlayerEntity owner = getOwner(sw);
-        return owner != null && owner.hasStatusEffect(SscAddon.PURIFIED);
+        return owner != null && owner.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED));
     }
 
     /** 球消失时回调技能管理器，让其开始 CD。 */
@@ -717,7 +719,7 @@ public class TidalOrbEntity extends Entity implements net.minecraft.entity.Flyin
     }
 
     @Override
-    public Packet<ClientPlayPacketListener> createSpawnPacket() {
+    public Packet<ClientPlayPacketListener> createSpawnPacket(net.minecraft.server.network.EntityTrackerEntry entityTrackerEntry) {
         return new net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket(this);
     }
 

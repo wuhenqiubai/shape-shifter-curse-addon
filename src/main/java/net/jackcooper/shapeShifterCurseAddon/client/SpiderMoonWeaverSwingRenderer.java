@@ -44,7 +44,7 @@ public final class SpiderMoonWeaverSwingRenderer {
 		World world = MinecraftClient.getInstance().world;
 		if (world == null) return;
 
-		float tickDelta = ctx.tickDelta();
+		float tickDelta = ctx.tickCounter().getTickDelta(true);
 		Camera cam = ctx.camera();
 		Vec3d camPos = cam.getPos();
 		MatrixStack ms = ctx.matrixStack();
@@ -137,6 +137,6 @@ public final class SpiderMoonWeaverSwingRenderer {
 	                        float x, float y, float z, float u, float v,
 	                        float r, float g, float b, float a) {
 		vc.vertex(pose, x, y, z).color(r, g, b, a).texture(u, v)
-				.overlay(OverlayTexture.DEFAULT_UV).light(0xF000F0).normal(nrm, 0f, 1f, 0f).next();
+				.overlay(OverlayTexture.DEFAULT_UV).light(0xF000F0).normal(nrm, 0f, 1f, 0f);
 	}
 }

@@ -1,6 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.pocket;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
+import net.minecraft.util.Identifier;
 import net.fabricmc.fabric.api.entity.event.v1.EntitySleepEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
@@ -50,7 +52,7 @@ public final class PocketSpaceManager {
 	/** 已排队清空的槽位（逐 tick 分批清）。 */
 	private static final Map<Integer, Wipe> WIPES = new HashMap<>();
 	private static final Map<Integer, UUID> COMPLETED_WIPES = new HashMap<>();
-	private static final UUID CHANNEL_SLOW_ID = UUID.fromString("9d17b640-476a-4bdc-a396-8a729fbd5ced");
+	private static final Identifier CHANNEL_SLOW_ID = Identifier.of("ssc_addon", "9d17b640-476a-4bdc-a396-8a729fbd5ced");
 	private static boolean generating;
 	private static MinecraftServer activeServer;
 	private static boolean recoveredTasks;
@@ -78,8 +80,8 @@ public final class PocketSpaceManager {
 		EntityAttributeInstance speed = player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
 		if (speed != null) {
 			speed.removeModifier(CHANNEL_SLOW_ID);
-			speed.addTemporaryModifier(new EntityAttributeModifier(CHANNEL_SLOW_ID, "Pocket Space Channel",
-					PocketChannelRules.SPEED_MULTIPLIER - 1.0, EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
+			speed.addTemporaryModifier(new EntityAttributeModifier(CHANNEL_SLOW_ID,
+					PocketChannelRules.SPEED_MULTIPLIER - 1.0, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 		}
 		if (!room.initialized()) GENERATIONS.computeIfAbsent(room.layout().index(), ignored -> new Generation(room));
 		AddonSoundRange.play(player.getServerWorld(), null, player.getBlockPos(), SoundEvents.BLOCK_BEACON_ACTIVATE,
@@ -215,8 +217,8 @@ public final class PocketSpaceManager {
 		// 口袋维度观察距离压到 3：服务器只为玩家加载周围 7×7 区块（足以覆盖任意等级房间盒），
 		// 而非全视距 441 个区块——这是“进入卡很久”的主源。周期重设防全局视距变更把它改回去。
 		if (pocket.getTime() % 100 == 0) {
-			((net.jackcooper.shapeShifterCurseAddon.mixin.ThreadedAnvilChunkStorageAccessor)
-					pocket.getChunkManager().threadedAnvilChunkStorage).sscAddon$setViewDistance(3);
+			((net.jackcooper.shapeShifterCurseAddon.mixin.ServerChunkLoadingManagerAccessor)
+					pocket.getChunkManager().chunkLoadingManager).sscAddon$setViewDistance(3);
 		}
 		// Census records positive observations only. Missing observations never reclaim rooms.
 		if (server.getOverworld().getTime() % 100 == 0) census(server, pocket);
@@ -383,7 +385,7 @@ public final class PocketSpaceManager {
 
 	private static void collectScroll(ItemStack stack, Set<UUID> registered, Set<UUID> seen) {
 		if (stack.isEmpty()) return;
-		net.minecraft.nbt.NbtCompound nbt = stack.getNbt();
+		net.minecraft.nbt.NbtCompound nbt = ItemNbt.get(stack);
 		if (nbt == null) return;
 		if (nbt.containsUuid(PocketSpaceStorage.SCROLL_ID)) {
 			UUID id = nbt.getUuid(PocketSpaceStorage.SCROLL_ID);
@@ -393,7 +395,7 @@ public final class PocketSpaceManager {
 		if (seen.size() < registered.size() && nbt.contains(net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData.NBT_ITEMS, 9)) {
 			net.minecraft.nbt.NbtList list = nbt.getList(net.jackcooper.shapeShifterCurseAddon.spell.SpellbookData.NBT_ITEMS, 10);
 			for (int i = 0; i < list.size() && seen.size() < registered.size(); i++) {
-				collectScroll(ItemStack.fromNbt(list.getCompound(i)), registered, seen);
+				collectScroll(ItemStack.fromNbtOrEmpty(net.jackcooper.shapeShifterCurseAddon.util.RegistryAccess.get(), list.getCompound(i)), registered, seen);
 			}
 		}
 	}

@@ -37,7 +37,7 @@ public abstract class EntityTrackerEntryEffectSyncMixin {
 			for (StatusEffectInstance effect : living.getStatusEffects()) {
 				// Fabric START_TRACKING runs before the spawn packet; retain this post-spawn hook.
 				// Only SSCA-owned effects need our extra tracking synchronization.
-				var id = net.minecraft.registry.Registries.STATUS_EFFECT.getId(effect.getEffectType());
+				var id = net.minecraft.registry.Registries.STATUS_EFFECT.getId(effect.getEffectType().value());
 				if (id == null || !id.getNamespace().equals("ssc_addon")) continue;
 				player.networkHandler.sendPacket(new EntityStatusEffectS2CPacket(living.getId(), effect));
 			}

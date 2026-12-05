@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Sends deadline changes immediately and a sparse recovery snapshot; never predicts or changes mana. */
 public final class SpellbookStatusSync {
@@ -68,7 +69,7 @@ public final class SpellbookStatusSync {
     }
 
     public static void sync(ServerPlayerEntity player) {
-        if (player == null || !ServerPlayNetworking.canSend(player, STATE)) return;
+        if (player == null || !ChannelPackets.canSend(player, STATE)) return;
         var book = SpellCastManager.getEquippedBook(player);
         SpellbookStatus status = book == null || book.isEmpty() ? null
                 : new SpellbookStatus(FormCastingStyle.getNaturalRegenAt(player),
@@ -83,7 +84,7 @@ public final class SpellbookStatusSync {
                 player.getWorld().getTime(), status);
         PacketByteBuf buf = PacketByteBufs.create();
         snapshot.write(buf);
-        ServerPlayNetworking.send(player, STATE, buf);
+        ChannelPackets.send(player, STATE, buf);
         if (status == null) AUDIENCES.remove(player.getUuid());
         else AUDIENCES.put(player.getUuid(), new Audience(player, player.getServerWorld(), status, tick));
     }

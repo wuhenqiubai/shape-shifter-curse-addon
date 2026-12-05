@@ -9,7 +9,7 @@ import net.minecraft.entity.attribute.EntityAttributes;
 public final class FrozenEffect extends StatusEffect {
     public FrozenEffect() {
         super(StatusEffectCategory.HARMFUL, 0x9DE8FF);
-        addAttributeModifier(EntityAttributes.GENERIC_MOVEMENT_SPEED, "5175e13e-dd9a-4c37-8282-c150357ae65e",
-                -1, EntityAttributeModifier.Operation.MULTIPLY_TOTAL);
+        addAttributeModifier(EntityAttributes.GENERIC_MOVEMENT_SPEED, net.minecraft.util.Identifier.of("ssc_addon", "5175e13e-dd9a-4c37-8282-c150357ae65e"),
+                -1, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
     }
 }

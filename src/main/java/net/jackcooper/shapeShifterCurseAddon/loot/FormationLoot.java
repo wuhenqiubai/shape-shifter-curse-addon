@@ -74,10 +74,10 @@ public final class FormationLoot {
 				: new String[]{null};
 	}
 
-	// 1.20.1 中 SetNbtLootFunction.builder(NbtCompound) 是唯一可用重载（@Deprecated 但无替代，同 MagicScrollLoot）
+	// 1.20.1 中 SetCustomDataLootFunction.builder(NbtCompound) 是唯一可用重载（@Deprecated 但无替代，同 MagicScrollLoot）
 	@SuppressWarnings("deprecation")
 	private static net.minecraft.loot.entry.LootPoolEntry.Builder<?> formationEntry(FormationElement element, String variant, int level, int weight) {
-		NbtCompound nbt = createNaturalFormation(element, level, variant).getOrCreateNbt();
+		NbtCompound nbt = net.jackcooper.shapeShifterCurseAddon.util.ItemNbt.getOrNew(createNaturalFormation(element, level, variant));
 		return ItemEntry.builder(SscAddon.FORMATION)
 				.apply(SetCustomDataLootFunction.builder(nbt))
 				.weight(weight);

@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.minecraft.util.Identifier;
 import net.jackcooper.shapeShifterCurseAddon.network.ServerPacketExecutor;
 
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
@@ -29,6 +30,7 @@ import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class SpellChannelManager {
 	public static final Identifier STATE = Identifier.of("ssc_addon", "spell_channel_state");
@@ -43,7 +45,7 @@ public final class SpellChannelManager {
 	private static final java.util.Set<SpellCastingRules.Tier> NO_ARM_POSE_TIERS =
 			java.util.Set.of(SpellCastingRules.Tier.INSTANT,
 					SpellCastingRules.Tier.BASIC_1, SpellCastingRules.Tier.BASIC_2);
-	private static final UUID SLOW_ID = UUID.fromString("e178a586-4244-4fa7-a8b2-38a6a436d1d5");
+	private static final Identifier SLOW_ID = Identifier.of("ssc_addon", "e178a586-4244-4fa7-a8b2-38a6a436d1d5");
 	private static final Map<UUID, Channel> ACTIVE = new HashMap<>();
 	private static UUID clientImmobile;
 	/** 释放→起手全局间隔（GCD，2026-09-19 用户定稿 0.8s=16t）：释放生效后 16t 内拒绝新起手；
@@ -66,11 +68,11 @@ public final class SpellChannelManager {
 			if (ACTIVE.isEmpty()) return; // 常态（全服无人读条）零分配早退
 			for (Channel channel : java.util.List.copyOf(ACTIVE.values())) tick(channel);
 		});
-		ServerPlayNetworking.registerGlobalReceiver(RELEASE, (server, player, handler, buf, sender) -> {
+		ChannelPackets.registerGlobalReceiver(RELEASE, (server, player, handler, buf, sender) -> {
 			int token = buf.readVarInt();
 			ServerPacketExecutor.execute(server, player, handler, () -> release(player, token, false));
 		});
-		ServerPlayNetworking.registerGlobalReceiver(CANCEL_HOLD, (server, player, handler, buf, sender) -> {
+		ChannelPackets.registerGlobalReceiver(CANCEL_HOLD, (server, player, handler, buf, sender) -> {
 			int token = buf.readVarInt();
 			boolean held = buf.readBoolean();
 			ServerPacketExecutor.execute(server, player, handler, held, () -> {
@@ -204,7 +206,7 @@ public final class SpellChannelManager {
 			return false;
 		}
 		if (isCasting(player) || !player.isAlive() || player.isSpectator()) return false;
-		if (player.hasStatusEffect(SscAddon.PURIFIED)) {
+		if (player.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) {
 			player.sendMessage(Text.translatable("message.ssc_addon.spell.purified_blocked"), true);
 			return false;
 		}
@@ -328,16 +330,16 @@ public final class SpellChannelManager {
 			return false;
 		}
 		if (!channel.collapse.form.equals(net.jackcooper.shapeShifterCurseAddon.spell.NeoRuntime.form(channel.player))
-				|| channel.player.hasStatusEffect(net.jackcooper.shapeShifterCurseAddon.spell.NeoMagic.DISORDER)
-				|| channel.player.hasStatusEffect(net.jackcooper.shapeShifterCurseAddon.spell.NeoMagic.DISINTEGRATION)
-				|| channel.player.hasStatusEffect(net.jackcooper.shapeShifterCurseAddon.spell.NeoMagic.BREAKDOWN)) {
+				|| channel.player.hasStatusEffect(SscAddon.entry(net.jackcooper.shapeShifterCurseAddon.spell.NeoMagic.DISORDER))
+				|| channel.player.hasStatusEffect(SscAddon.entry(net.jackcooper.shapeShifterCurseAddon.spell.NeoMagic.DISINTEGRATION))
+				|| channel.player.hasStatusEffect(SscAddon.entry(net.jackcooper.shapeShifterCurseAddon.spell.NeoMagic.BREAKDOWN))) {
 			stop(channel.player,true);return false;
 		}
 		if (net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard.blocked(channel.player)) {
 			onFullyControlled(channel.player);
 			return false;
 		}
-		if (channel.player.hasStatusEffect(SscAddon.PURIFIED)) {
+		if (channel.player.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) {
 			onPurified(channel.player);
 			return false;
 		}
@@ -363,8 +365,8 @@ public final class SpellChannelManager {
 	/** One event at failure, shared by books, standalone scrolls and blueprint preparation. */
 	public static void sendSuppression(ServerPlayerEntity player,int color,UUID explosionSequence) {
 		var audience=new java.util.HashSet<>(net.fabricmc.fabric.api.networking.v1.PlayerLookup.tracking(player));audience.add(player);
-		for(ServerPlayerEntity viewer:audience)if(ServerPlayNetworking.canSend(viewer,SUPPRESSION))
-			ServerPlayNetworking.send(viewer,SUPPRESSION,suppressionPacket(player,color,explosionSequence));
+		for(ServerPlayerEntity viewer:audience)if(ChannelPackets.canSend(viewer,SUPPRESSION))
+			ChannelPackets.send(viewer,SUPPRESSION,suppressionPacket(player,color,explosionSequence));
 	}
 	public static PacketByteBuf suppressionPacket(ServerPlayerEntity player,int color,UUID explosionSequence) {
 		PacketByteBuf buf=PacketByteBufs.create();buf.writeIdentifier(player.getWorld().getRegistryKey().getValue());
@@ -482,10 +484,10 @@ public final class SpellChannelManager {
 		if (channel.progress.started() && channel.mode == SpellCastingRules.Mode.CONTINUOUS) {
 			channel.spell.endContinuousCast(player, channel.level, interrupted);
 		}
-		if (ServerPlayNetworking.canSend(player, STATE)) {
+		if (ChannelPackets.canSend(player, STATE)) {
 			PacketByteBuf buf = PacketByteBufs.create();
 			buf.writeBoolean(false);
-			ServerPlayNetworking.send(player, STATE, buf);
+			ChannelPackets.send(player, STATE, buf);
 		}
 		if (interrupted) {
 			if (!channel.domainSuppressed) playFailureSound(player);
@@ -529,7 +531,7 @@ public final class SpellChannelManager {
 
 	public static void applyMovement(ServerPlayerEntity player,double multiplier) {
 		var speed=player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
-		if(speed!=null){speed.removeModifier(SLOW_ID);speed.addTemporaryModifier(new EntityAttributeModifier(SLOW_ID,"Spell casting",multiplier-1,EntityAttributeModifier.Operation.MULTIPLY_TOTAL));}
+		if(speed!=null){speed.removeModifier(SLOW_ID);speed.addTemporaryModifier(new EntityAttributeModifier(SLOW_ID,multiplier-1,EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));}
 	}
 
 	public static void clearSlow(ServerPlayerEntity player) {
@@ -543,7 +545,7 @@ public final class SpellChannelManager {
 				new java.util.HashSet<>(net.fabricmc.fabric.api.networking.v1.PlayerLookup.tracking(channel.player));
 		audience.add(channel.player);
 		for (ServerPlayerEntity viewer : audience) {
-			if (!ServerPlayNetworking.canSend(viewer, CAST_VISUAL)) continue;
+			if (!ChannelPackets.canSend(viewer, CAST_VISUAL)) continue;
 			PacketByteBuf buf = PacketByteBufs.create();
 			buf.writeUuid(channel.player.getUuid());
 			buf.writeBoolean(active);
@@ -553,7 +555,7 @@ public final class SpellChannelManager {
 				buf.writeInt(channel.spell.getRarity(channel.level).color.getColorValue());
 				buf.writeIdentifier(channel.spell.getId());
 			}
-			ServerPlayNetworking.send(viewer, CAST_VISUAL, buf);
+			ChannelPackets.send(viewer, CAST_VISUAL, buf);
 		}
 	}
 
@@ -566,7 +568,7 @@ public final class SpellChannelManager {
 
 	/** 无周期守卫的校准包发送（周期校准与锁定转换补发共用）。 */
 	private static void sendCalibration(Channel channel) {
-		if (!ServerPlayNetworking.canSend(channel.player, STATE)) return;
+		if (!ChannelPackets.canSend(channel.player, STATE)) return;
 		PacketByteBuf buf = PacketByteBufs.create();
 		buf.writeBoolean(true);
 		buf.writeBoolean(false); // full=false：轻量校准包（客户端双格式分派标志，缺失会导致字段错位解包崩溃）
@@ -575,14 +577,14 @@ public final class SpellChannelManager {
 		buf.writeBoolean(channel.progress.released());
 		buf.writeVarInt(channel.cancelTicks);
 		buf.writeBoolean(channel.spell.isLockedIn(channel.player)); // 锁定态（进入后客户端红显且忽略取消）
-		ServerPlayNetworking.send(channel.player, STATE, buf);
+		ChannelPackets.send(channel.player, STATE, buf);
 	}
 
 	/** 全量首包（仅 start 时发一次）：静态字段（法术 ID/UUID/时长/模式/布尔组）+ 初始 elapsed。
 	 * 后续每 20t 只发轻量校准包（token+elapsed+标志位），elapsed 由客户端本地推进。 */
 	private static void syncFull(Channel channel) {
-		if (!ServerPlayNetworking.canSend(channel.player, STATE)) return;
-		ServerPlayNetworking.send(channel.player, STATE, fullStatePacket(channel));
+		if (!ChannelPackets.canSend(channel.player, STATE)) return;
+		ChannelPackets.send(channel.player, STATE, fullStatePacket(channel));
 	}
 
 	private static PacketByteBuf fullStatePacket(Channel channel) {

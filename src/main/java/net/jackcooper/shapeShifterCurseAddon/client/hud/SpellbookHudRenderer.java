@@ -19,6 +19,7 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Language;
 import net.onixary.shapeShifterCurseFabric.util.UIPositionUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 
 /** Three equal vanilla iron slots. The independent stability bar owns all cost/risk information. */
 @Environment(EnvType.CLIENT)
@@ -66,8 +67,8 @@ public class SpellbookHudRenderer implements HudRenderCallback {
     }
 
     /** Called once by InGameHud, immediately before vanilla chat. */
-    public static void renderBeforeChat(DrawContext context, float tickDelta) {
-        BEFORE_CHAT.onHudRender(context, tickDelta);
+    public static void renderBeforeChat(DrawContext context, float delta) {
+        BEFORE_CHAT.onHudRender(context, delta);
     }
 
     private record SlotView(ItemStack scroll, Spell spell, int rarity, boolean modified,
@@ -151,7 +152,7 @@ public class SpellbookHudRenderer implements HudRenderCallback {
                     Math.max(spell.getCooldownFloorTicks(), Math.round(levelCd * SpellNumbers.RELATIVE_CD_FLOOR)));
             total = RuneScheme.modifiers(mc.player, scroll, level).cooldown(total);
             int authoritative = SharedSpellCooldowns.getClientCooldownTotal(spell, ScrollData.getCooldownEnd(scroll),
-                    scroll.getNbt() == null ? 0 : scroll.getNbt().getInt("RuneCdTotal"));
+                    ItemNbt.getOrNew(scroll).getInt("RuneCdTotal"));
             if (authoritative > 0) total = authoritative;
             fraction = total > 0 ? Math.min(1, remaining / (float) total) : 1;
         }
@@ -171,7 +172,7 @@ public class SpellbookHudRenderer implements HudRenderCallback {
     }
 
     @Override
-    public void onHudRender(DrawContext context, float tickDelta) {
+    public void onHudRender(DrawContext context, net.minecraft.client.render.RenderTickCounter tickCounter) {
         MinecraftClient mc = MinecraftClient.getInstance();
         var cfg = SSCAddonConfig.client();
         if (!cfg.showSpellbookHud || mc.player == null || mc.world == null || mc.options.hudHidden) return;

@@ -64,7 +64,7 @@ abstract class BoughHeldItemsMixin {
         if (form == null) return false;
         var client = MinecraftClient.getInstance();
         var renderer = (PlayerEntityRenderer) client.getEntityRenderDispatcher().getRenderer(player);
-        float delta = client.getTickDelta();
+        float delta = client.getRenderTickCounter().getTickDelta(true);
         form.realModel.AnimationSystem.processAnimation(form, form.realModel, renderer, player,
                 player.limbAnimator.getPos(delta), player.limbAnimator.getSpeed(delta), delta, player.age + delta, 0, 0);
         var socket = form.realModel.getCachedGeoBone(mouth ? "bough_mouth_item" : "bough_back_item");

@@ -19,6 +19,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import java.util.*;
 import java.util.function.Consumer;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Empty gesture packets; elapsed time, costs and selection are owned by the server. */
 public final class ParasiticFruitAbility {
@@ -47,7 +48,7 @@ public final class ParasiticFruitAbility {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> { CHARGES.clear(); LAST_CYCLE.clear(); });
     }
     private static void receiver(Identifier id, Consumer<ServerPlayerEntity> action) {
-        ServerPlayNetworking.registerGlobalReceiver(id, (server, player, handler, buf, sender) -> {
+        ChannelPackets.registerGlobalReceiver(id, (server, player, handler, buf, sender) -> {
             if (buf.isReadable()) return;
             ServerPacketExecutor.execute(server, player, handler, () -> {
                 if (server.getPlayerManager().getPlayer(player.getUuid()) == player && player.networkHandler == handler)
@@ -58,7 +59,7 @@ public final class ParasiticFruitAbility {
     public static boolean allowed(ServerPlayerEntity player) {
         return player.isAlive() && !player.isSpectator() && !player.isRemoved()
                 && FormUtils.isForm(player, FormIdentifiers.BAT_PARASITIC_FRUIT)
-                && !AbilityUseGuard.blocked(player) && !player.hasStatusEffect(SscAddon.PURIFIED)
+                && !AbilityUseGuard.blocked(player) && !player.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))
                 && BalanceIntegration.isPlayerReady(player);
     }
     public static void start(ServerPlayerEntity player) {

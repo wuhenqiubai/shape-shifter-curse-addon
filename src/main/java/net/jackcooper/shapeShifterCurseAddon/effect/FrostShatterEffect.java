@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.effect;
 
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.util.Identifier;
 import net.minecraft.entity.attribute.AttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
@@ -24,7 +25,7 @@ import java.util.UUID;
 public class FrostShatterEffect extends StatusEffect {
 
 	/** 护甲修饰符 UUID（固定，防重复叠加）。 */
-	private static final UUID ARMOR_MODIFIER_UUID = UUID.fromString("a3b7c8d9-e0f1-4a2b-8c3d-4e5f60718293");
+	private static final Identifier ARMOR_MODIFIER_UUID = Identifier.of("ssc_addon", "a3b7c8d9-e0f1-4a2b-8c3d-4e5f60718293");
 	private static final String ARMOR_MODIFIER_NAME = "SSCA Frost Shatter Armor Break";
 
 	/** 护甲减半。 */
@@ -35,32 +36,12 @@ public class FrostShatterEffect extends StatusEffect {
 
 	public FrostShatterEffect() {
 		super(StatusEffectCategory.HARMFUL, 0x9FD8EF); // 浅冰蓝（比霜冻略淡）
+		// 1.21 的 onRemoved 拿不到实体，改用声明式修饰符：效果移除时由原版自动清理。
+		addAttributeModifier(EntityAttributes.GENERIC_ARMOR, ARMOR_MODIFIER_UUID,
+				BAL.d("armor_reduction", ARMOR_REDUCTION), EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 	}
 
-	@Override
-	public void onApplied(LivingEntity entity, AttributeContainer attributes, int amplifier) {
-		super.onApplied(entity, attributes, amplifier);
-		EntityAttributeInstance armorAttr = entity.getAttributeInstance(EntityAttributes.GENERIC_ARMOR);
-		if (armorAttr != null) {
-			// 先移除旧实例再添加（刷新施放不叠加，恒 -50%）
-			armorAttr.removeModifier(ARMOR_MODIFIER_UUID);
-			armorAttr.addTemporaryModifier(new EntityAttributeModifier(
-					ARMOR_MODIFIER_UUID,
-					ARMOR_MODIFIER_NAME,
-					BAL.d("armor_reduction", ARMOR_REDUCTION),
-					EntityAttributeModifier.Operation.MULTIPLY_TOTAL
-			));
-		}
-	}
 
-	@Override
-	public void onRemoved(LivingEntity entity, AttributeContainer attributes, int amplifier) {
-		super.onRemoved(entity, attributes, amplifier);
-		EntityAttributeInstance armorAttr = entity.getAttributeInstance(EntityAttributes.GENERIC_ARMOR);
-		if (armorAttr != null) {
-			armorAttr.removeModifier(ARMOR_MODIFIER_UUID);
-		}
-	}
 
 	@Override
 	public boolean canApplyUpdateEffect(int duration, int amplifier) {
@@ -68,7 +49,7 @@ public class FrostShatterEffect extends StatusEffect {
 	}
 
 	@Override
-	public void applyUpdateEffect(LivingEntity entity, int amplifier) {
+	public boolean applyUpdateEffect(LivingEntity entity, int amplifier) {
 		// 破甲期持续飘细碎冰晶（提示目标护甲已被击碎）
 		if (entity.getWorld() instanceof ServerWorld serverWorld) {
 			net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils.spawnParticles(serverWorld,
@@ -76,5 +57,6 @@ public class FrostShatterEffect extends StatusEffect {
 					entity.getX(), entity.getBodyY(0.6), entity.getZ(),
 					2, entity.getWidth() / 3.0, 0.15, entity.getWidth() / 3.0, 0.01);
 		}
+		return true;
 	}
 }

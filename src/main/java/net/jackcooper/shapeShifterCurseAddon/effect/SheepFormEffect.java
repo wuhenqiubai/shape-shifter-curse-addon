@@ -4,6 +4,7 @@ import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectCategory;
+import net.minecraft.util.Identifier;
 
 /**
  * 变羊状态（召唤系法术「羊了个羊 Beep Sheep」，jackcooper，2026-09-29 用户定稿）：
@@ -23,15 +24,14 @@ import net.minecraft.entity.effect.StatusEffectCategory;
  */
 public class SheepFormEffect extends StatusEffect {
 	// 固定 UUID：攻击力归零（同 StunEffect 命名规范，供孤儿修正清理按 UUID 精确移除）
-	public static final java.util.UUID ATTACK_MODIFIER_UUID =
-			java.util.UUID.fromString("A51E7C2D-9B34-4F5E-8D6A-3C0B7E1F9A24");
+	public static final Identifier ATTACK_MODIFIER_UUID = Identifier.of("ssc_addon", "a51e7c2d-9b34-4f5e-8d6a-3c0b7e1f9a24");
 
 	public SheepFormEffect() {
 		super(StatusEffectCategory.HARMFUL, 0xE8D8C0);
 		// 攻击伤害 -100%（变羊后无法造成任何攻击伤害；击退仍存在，符合「羊乱撞」的直觉）。
 		// 移速/血量上限不走 addAttributeModifier（需要动态系数与换血顺序控制），由 Handler 管理。
 		this.addAttributeModifier(net.minecraft.entity.attribute.EntityAttributes.GENERIC_ATTACK_DAMAGE,
-				ATTACK_MODIFIER_UUID.toString(), -1.0, net.minecraft.entity.attribute.EntityAttributeModifier.Operation.MULTIPLY_TOTAL);
+				ATTACK_MODIFIER_UUID, -1.0, net.minecraft.entity.attribute.EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 	}
 
 	@Override
@@ -40,7 +40,7 @@ public class SheepFormEffect extends StatusEffect {
 	}
 
 	@Override
-	public void applyUpdateEffect(LivingEntity entity, int amplifier) {
+	public boolean applyUpdateEffect(LivingEntity entity, int amplifier) {
 		// mob 侧「羊 AI」（2026-09-29 用户定稿）：变羊期间 AI 暂时变成羊——清仇恨 +
 		// 受惊远离施法者（SheepFormAiController 内 10t 节流寻路 + isImmobile 已改为不冻结 mob）。
 		if (!entity.getWorld().isClient) {
@@ -53,19 +53,24 @@ public class SheepFormEffect extends StatusEffect {
 					net.minecraft.sound.SoundCategory.NEUTRAL, 0.9f,
 					0.9f + entity.getRandom().nextFloat() * 0.2f);
 		}
+		// 1.21 的 onRemoved 不再携带实体，末刻在此恢复形态属性。
+		if (!entity.getWorld().isClient) {
+			var self = entity.getStatusEffect(net.minecraft.registry.Registries.STATUS_EFFECT.getEntry(this));
+			if (self != null && self.getDuration() <= 1) SheepFormRestoreHandler.onSheepEnd(entity);
+		}
+		return true;
 	}
 
 	@Override
-	public void onApplied(LivingEntity entity, net.minecraft.entity.attribute.AttributeContainer attributes, int amplifier) {
-		super.onApplied(entity, attributes, amplifier);
+	public void onApplied(LivingEntity entity, int amplifier) {
+		super.onApplied(entity, amplifier);
 		if (entity.getWorld().isClient) return;
 		SheepFormRestoreHandler.onSheepStart(entity);
 	}
 
 	@Override
-	public void onRemoved(LivingEntity entity, net.minecraft.entity.attribute.AttributeContainer attributes, int amplifier) {
-		super.onRemoved(entity, attributes, amplifier);
-		if (entity.getWorld().isClient) return;
-		SheepFormRestoreHandler.onSheepEnd(entity);
+	public void onRemoved(net.minecraft.entity.attribute.AttributeContainer attributes) {
+		super.onRemoved(attributes);
+		// 实体不可得：自然到期在 applyUpdateEffect 末刻恢复；提前移除（喝奶/净化）由调用方自行恢复。
 	}
 }

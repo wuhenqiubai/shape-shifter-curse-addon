@@ -17,6 +17,7 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
@@ -102,11 +103,11 @@ public class AnubisWolfSpDeathDomain {
 	/**
 	 * 血量减少修饰符UUID
 	 */
-	private static final UUID HEALTH_MODIFIER_UUID = UUID.fromString("a7b3c4d5-e6f7-4a8b-9c0d-1e2f3a4b5c6d");
+	private static final Identifier HEALTH_MODIFIER_UUID = Identifier.of("ssc_addon", "a7b3c4d5-e6f7-4a8b-9c0d-1e2f3a4b5c6d");
 	/**
 	 * 充能减速修饰符UUID
 	 */
-	private static final UUID CHARGE_SLOW_UUID = UUID.fromString("b8c4d5e6-f7a8-4b9c-0d1e-2f3a4b5c6d7e");
+	private static final Identifier CHARGE_SLOW_UUID = Identifier.of("ssc_addon", "b8c4d5e6-f7a8-4b9c-0d1e-2f3a4b5c6d7e");
 	// ==================== 状态追踪 ====================
 	private static final ConcurrentHashMap<UUID, DomainData> ACTIVE_DOMAINS = new ConcurrentHashMap<>();
 	/** 统一冷却服务的稳定技能 ID（= power 注册路径）。 */
@@ -992,9 +993,8 @@ public class AnubisWolfSpDeathDomain {
 
 		EntityAttributeModifier modifier = new EntityAttributeModifier(
 				HEALTH_MODIFIER_UUID,
-				"Death Domain Health Reduction",
 				reduction,
-				EntityAttributeModifier.Operation.ADDITION
+				EntityAttributeModifier.Operation.ADD_VALUE
 		);
 		healthAttr.addTemporaryModifier(modifier);
 
@@ -1034,9 +1034,8 @@ public class AnubisWolfSpDeathDomain {
 		speedAttr.removeModifier(CHARGE_SLOW_UUID);
 		EntityAttributeModifier modifier = new EntityAttributeModifier(
 				CHARGE_SLOW_UUID,
-				"Death Domain Charge Slow",
 				BAL.d("charge_slow_factor", CHARGE_SLOW_FACTOR) - 1.0, // -0.7 = 减速70%
-				EntityAttributeModifier.Operation.MULTIPLY_TOTAL
+				EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL
 		);
 		speedAttr.addTemporaryModifier(modifier);
 	}

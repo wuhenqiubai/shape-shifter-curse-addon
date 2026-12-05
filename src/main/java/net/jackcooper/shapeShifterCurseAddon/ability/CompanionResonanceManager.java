@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.util.Identifier;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
@@ -20,7 +21,7 @@ import java.util.UUID;
  */
 public final class CompanionResonanceManager {
 	/** 伤害增益修饰符固定 UUID（同一实体上幂等：重复施放覆盖数值）。 */
-	public static final UUID DAMAGE_BONUS_UUID = UUID.fromString("8d2f6a34-1b5c-4e7a-9d3f-0a1b2c3d4e5f");
+	public static final Identifier DAMAGE_BONUS_UUID = Identifier.of("ssc_addon", "8d2f6a34-1b5c-4e7a-9d3f-0a1b2c3d4e5f");
 
 	private static final List<Entry> ACTIVE = new ArrayList<>();
 
@@ -65,9 +66,8 @@ public final class CompanionResonanceManager {
 		if (attr == null) {
 			return; // 无攻击伤害属性的实体（部分被动生物）跳过
 		}
-		attr.addTemporaryModifier(new EntityAttributeModifier(DAMAGE_BONUS_UUID,
-				"ssc_addon.companion_resonance_damage", amount,
-				EntityAttributeModifier.Operation.ADDITION));
+		attr.addTemporaryModifier(new EntityAttributeModifier(DAMAGE_BONUS_UUID, amount,
+				EntityAttributeModifier.Operation.ADD_VALUE));
 		ACTIVE.add(new Entry(target, durationTicks));
 	}
 

@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.util.Identifier;
 import java.util.*;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Owner-only snapshots: state transitions immediately, running clocks every second. */
 public final class SkillCooldownSync {
@@ -67,7 +68,7 @@ public final class SkillCooldownSync {
             for (var player : server.getPlayerManager().getPlayerList()) {
                 // An already connected player must not retain a paused clock, even before pressing a key.
                 if (heartbeat) recoverOnlineClock(mgr, player, now);
-                if (!ServerPlayNetworking.canSend(player, ID)) continue;
+                if (!ChannelPackets.canSend(player, ID)) continue;
                 UUID owner = player.getUuid();
                 Audience audience = SENT.get(owner);
                 if (audience == null || audience.player != player || audience.world != player.getWorld()
@@ -82,7 +83,7 @@ public final class SkillCooldownSync {
                 // Optional context trailer: old clients consume the original list.
                 buf.writeVarInt(player.getId());
                 buf.writeIdentifier(player.getWorld().getRegistryKey().getValue());
-                ServerPlayNetworking.send(player, ID, buf);
+                ChannelPackets.send(player, ID, buf);
             }
         });
     }

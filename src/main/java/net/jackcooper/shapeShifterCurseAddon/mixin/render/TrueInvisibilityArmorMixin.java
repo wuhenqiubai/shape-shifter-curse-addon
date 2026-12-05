@@ -17,8 +17,8 @@ public class TrueInvisibilityArmorMixin {
 
 	@Inject(method = "render", at = @At("HEAD"), cancellable = true, require = 0)
 	private void ssca$hideWornArmor(MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, int i, LivingEntity livingEntity, float f, float g, float h, float j, float k, float l, CallbackInfo ci) {
-		if (livingEntity.hasStatusEffect(SscAddon.TRUE_INVISIBILITY)
-				|| livingEntity.hasStatusEffect(SscAddon.MIST_FORM)
+		if (livingEntity.hasStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY))
+				|| livingEntity.hasStatusEffect(SscAddon.entry(SscAddon.MIST_FORM))
 				|| (livingEntity instanceof PlayerEntity player && BoughStance.isBough(player))) {
 			ci.cancel();
 		}

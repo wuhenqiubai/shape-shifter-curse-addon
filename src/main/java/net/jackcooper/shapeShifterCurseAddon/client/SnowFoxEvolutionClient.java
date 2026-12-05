@@ -20,6 +20,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import java.util.ArrayList;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class SnowFoxEvolutionClient {
     private static boolean primary, secondary;
@@ -33,7 +34,7 @@ public final class SnowFoxEvolutionClient {
         WorldRenderEvents.AFTER_ENTITIES.register(SnowFoxEffects::render);
         HudRenderCallback.EVENT.register(SnowFoxEvolutionClient::hud);
         ClientTickEvents.END_CLIENT_TICK.register(SnowFoxEvolutionClient::tick);
-        ClientPlayNetworking.registerGlobalReceiver(SnowFoxMotion.SPIKES,(mc,handler,buf,sender) -> {
+        ChannelPackets.registerClientReceiver(SnowFoxMotion.SPIKES,(mc,handler,buf,sender) -> {
             var world = mc.world;
             int count = buf.readVarInt();
             if (count < 1 || count > 48) return;
@@ -57,7 +58,7 @@ public final class SnowFoxEvolutionClient {
         if (shell) {
             if (previous == null) {
                 previous = mc.options.getPerspective();
-                entry = CameraPose.current(mc.gameRenderer.getCamera(), p.getCameraPosVec(mc.getTickDelta()));
+                entry = CameraPose.current(mc.gameRenderer.getCamera(), p.getCameraPosVec(mc.getRenderTickCounter().getTickDelta(true)));
                 lastPose = entry;
                 lastX = lastZ = -200;
             }
@@ -72,8 +73,8 @@ public final class SnowFoxEvolutionClient {
         var b = SscAddonKeybindings.getSecondaryKey();
         boolean pressedA = mc.currentScreen == null && a != null && a.isPressed();
         boolean pressedB = mc.currentScreen == null && b != null && b.isPressed();
-        if (pressedA && !primary) ClientPlayNetworking.send(SnowFoxMotion.DIVE,PacketByteBufs.empty());
-        if (pressedB && !secondary) ClientPlayNetworking.send(SnowFoxMotion.ROLL,PacketByteBufs.empty());
+        if (pressedA && !primary) ChannelPackets.sendToServer(SnowFoxMotion.DIVE,PacketByteBufs.empty());
+        if (pressedB && !secondary) ChannelPackets.sendToServer(SnowFoxMotion.ROLL,PacketByteBufs.empty());
         primary=pressedA; secondary=pressedB;
     }
 
@@ -98,7 +99,7 @@ public final class SnowFoxEvolutionClient {
             if (x!=lastX || z!=lastZ || mc.player.age%10==0) {
                 var buf = PacketByteBufs.create();
                 buf.writeByte(MathHelper.clamp(x,-127,127)); buf.writeByte(MathHelper.clamp(z,-127,127));
-                ClientPlayNetworking.send(SnowFoxMotion.STEER,buf);
+                ChannelPackets.sendToServer(SnowFoxMotion.STEER,buf);
                 lastX=x; lastZ=z;
             }
         }
@@ -140,7 +141,7 @@ public final class SnowFoxEvolutionClient {
         return recoveryStart.blend(CameraPose.current(camera, eye), state.age(delta) / 6);
     }
 
-    private static void hud(DrawContext draw,float delta) {
+    private static void hud(DrawContext draw, net.minecraft.client.render.RenderTickCounter tickCounter) {
         var mc=MinecraftClient.getInstance();
         if (mc.player==null || mc.options.hudHidden) return;
         var state=SnowFoxMotion.STATE.get(mc.player);

@@ -23,21 +23,21 @@ public class SheepFormInputMixin {
 
 	@Inject(method = "doAttack", at = @At("HEAD"), cancellable = true)
 	private void ssca$sheepNoAttack(CallbackInfoReturnable<Boolean> cir) {
-		if (player != null && player.hasStatusEffect(SscAddon.SHEEP_FORM)) {
+		if (player != null && player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM))) {
 			cir.setReturnValue(false);
 		}
 	}
 
 	@Inject(method = "doItemUse", at = @At("HEAD"), cancellable = true)
 	private void ssca$sheepNoItemUse(CallbackInfo ci) {
-		if (player != null && player.hasStatusEffect(SscAddon.SHEEP_FORM)) {
+		if (player != null && player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM))) {
 			ci.cancel();
 		}
 	}
 
 	@Inject(method = "handleBlockBreaking", at = @At("HEAD"), cancellable = true)
 	private void ssca$sheepNoBreaking(boolean breaking, CallbackInfo ci) {
-		if (player != null && player.hasStatusEffect(SscAddon.SHEEP_FORM) && breaking) {
+		if (player != null && player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM)) && breaking) {
 			ci.cancel();
 		}
 	}

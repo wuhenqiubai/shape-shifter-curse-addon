@@ -81,9 +81,9 @@ public class SpellMoonlightArrowEntity extends ProjectileEntity {
 	}
 
 	@Override
-	protected void initDataTracker() {
+	protected void initDataTracker(DataTracker.Builder builder) {
 		// 不调 super（Entity 的抽象方法无法跨两级访问；dataTracker 由 Entity 构造器初始化，同冰锥写法）
-		this.dataTracker.startTracking(LEVEL, 1);
+		builder.add(LEVEL, 1);
 	}
 
 	/** 设置命中伤害。 */
@@ -162,7 +162,7 @@ public class SpellMoonlightArrowEntity extends ProjectileEntity {
 		Entity target = entityHitResult.getEntity();
 		if (target instanceof LivingEntity livingTarget && !this.getWorld().isClient) {
 			// 对亡灵生物（僵尸/骷髅/幽灵等）额外增伤：每级 +10%（L1=+10% … L5=+50%）
-			float finalDamage = livingTarget.isUndead() ? damage * (1.0f + 0.1f * getSpellLevel()) : damage;
+			float finalDamage = livingTarget.getType().isIn(net.minecraft.registry.tag.EntityTypeTags.UNDEAD) ? damage * (1.0f + 0.1f * getSpellLevel()) : damage;
 			// 公共命中结算（白名单豁免 → 法术伤害 → 经验补发 → 流派钩子）：见 SpellHitHelper
 			net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.HitResult hit =
 					net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper.projectileHit(
@@ -231,7 +231,7 @@ public class SpellMoonlightArrowEntity extends ProjectileEntity {
 	}
 
 	@Override
-	public Packet<ClientPlayPacketListener> createSpawnPacket() {
-		return new EntitySpawnS2CPacket(this);
+	public Packet<ClientPlayPacketListener> createSpawnPacket(net.minecraft.server.network.EntityTrackerEntry entityTrackerEntry) {
+		return new EntitySpawnS2CPacket(this, entityTrackerEntry);
 	}
 }

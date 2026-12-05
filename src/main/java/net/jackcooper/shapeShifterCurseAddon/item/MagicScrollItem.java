@@ -1,14 +1,16 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
 import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.tooltip.TooltipType;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
 import net.jackcooper.shapeShifterCurseAddon.spell.ArcaneAnalysis;
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellCastingRules;
-import net.minecraft.client.item.TooltipContext;
-import net.minecraft.client.item.TooltipData;
+import net.minecraft.item.Item.TooltipContext;
+import net.minecraft.item.tooltip.TooltipData;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -19,6 +21,7 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.world.World;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -104,7 +107,7 @@ public class MagicScrollItem extends Item {
 				target -> net.jackcooper.shapeShifterCurseAddon.spell.SpellCastManager.castSoloEffect(sp, spell, snapshot, level, damage, target),
 				duration -> {
 					long end = sp.getWorld().getTime() + duration;
-					stack.getOrCreateNbt().putInt("RuneCdTotal",duration);
+					ItemNbt.edit(stack, nbt -> nbt.putInt("RuneCdTotal",duration));
                     ScrollData.setCooldownEnd(stack, end);
 					net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns.record(sp, spell, end);
 				},
@@ -112,7 +115,7 @@ public class MagicScrollItem extends Item {
     }
 
 	@Override
-	public int getMaxUseTime(ItemStack stack) {
+	public int getMaxUseTime(ItemStack stack, LivingEntity user) {
 		return 72000;
 	}
 
@@ -184,7 +187,7 @@ public class MagicScrollItem extends Item {
 	}
 
 	@Override
-	public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
+	public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType tooltipType) {
 		if (ArcaneAnalysis.isUnanalyzed(stack)) {
 			tooltip.add(Text.translatable("message.ssc_addon.analysis.required").formatted(Formatting.GRAY));
 			return;

@@ -55,6 +55,6 @@ public final class PocketPortalRenderer implements BlockEntityRenderer<PocketSpa
 				.color(255, 255, 255, 255)
 				.texture(textureU, textureV).overlay(OverlayTexture.DEFAULT_UV)
 				.light(LightmapTextureManager.MAX_LIGHT_COORDINATE)
-				.normal(entry.getNormalMatrix(), 0, 1, 0).next();
+				.normal(entry, 0, 1, 0);
 	}
 }

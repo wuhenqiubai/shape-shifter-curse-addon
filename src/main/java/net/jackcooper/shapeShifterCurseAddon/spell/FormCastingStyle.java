@@ -229,7 +229,7 @@ public final class FormCastingStyle {
 	public static boolean hasHarmfulEffect(LivingEntity target) {
 		if (WrathMark.isActive(target)) return true;
 		for (var instance : target.getStatusEffects()) {
-			if (instance.getEffectType().getCategory() == net.minecraft.entity.effect.StatusEffectCategory.HARMFUL) {
+			if (instance.getEffectType().value().getCategory() == net.minecraft.entity.effect.StatusEffectCategory.HARMFUL) {
 				return true;
 			}
 		}
@@ -328,11 +328,12 @@ public final class FormCastingStyle {
 		java.util.UUID bookId = null;
 		if (book != null && !book.isEmpty()) {
 			// 书实例 UUID：首检测时生成并持久化到书 NBT（此后稳定；书挪槽不变，换书才变）
-			net.minecraft.nbt.NbtCompound nbt = book.getOrCreateNbt();
+			net.minecraft.nbt.NbtCompound nbt = net.jackcooper.shapeShifterCurseAddon.util.ItemNbt.getOrNew(book);
 			if (!nbt.containsUuid("ID")) {
 				nbt.putUuid("ID", java.util.UUID.randomUUID());
 			}
 			bookId = nbt.getUuid("ID");
+			net.jackcooper.shapeShifterCurseAddon.util.ItemNbt.set(book, nbt);
 		}
 		java.util.UUID prev = LAST_BOOK_ID.get(player.getUuid());
 		if (prev != null && bookId != null && !prev.equals(bookId)) {

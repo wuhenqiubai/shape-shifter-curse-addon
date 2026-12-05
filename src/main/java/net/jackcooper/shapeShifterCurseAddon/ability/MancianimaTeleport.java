@@ -19,6 +19,7 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
+import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.mana.ManaComponent;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
@@ -58,7 +59,7 @@ public final class MancianimaTeleport {
 	public static final int MANA_REGEN_PAUSE_TICKS = 100;
 	/** sp_mana_regen 的暂停计时子资源（apoli:multiple 子键 → power_id + "_" + sub_key） */
 	private static final net.minecraft.util.Identifier MANA_REGEN_PAUSE_RES =
-			new net.minecraft.util.Identifier("ssc_addon", "form_familiar_fox_sp_mana_regen_regen_pause_timer");
+			Identifier.of("ssc_addon", "form_familiar_fox_sp_mana_regen_regen_pause_timer");
 	// 阶段 5：运行时快照读取（abilities.mancianima_teleport；快照未初始化回退默认常量）。
 	// MANA_COST=5 与 RED_LINK_CD_TICKS=200 被 client/hud/SkillHudCatalog 引用——HUD 是展示阈值，
 	// 那两处保持常量引用不改；服务端消费一律走 BAL。
@@ -151,7 +152,7 @@ public final class MancianimaTeleport {
 				SoundEvents.ENTITY_ENDERMAN_TELEPORT, SoundCategory.PLAYERS, 1.0f, 1.2f);
 
 		// 执行传送（保留视角方向）
-		player.teleport(targetFeet.x, targetFeet.y, targetFeet.z);
+		player.teleport(world, targetFeet.x, targetFeet.y, targetFeet.z, player.getYaw(), player.getPitch());
 
 		// 落点粒子 + 音效（对周围所有玩家可见/可听）
 		ParticleUtils.spawnDecorationParticles(world, player, ParticleTypes.PORTAL,
@@ -231,7 +232,7 @@ public final class MancianimaTeleport {
 				marker.getX(), marker.getY() + 1.0, marker.getZ(),
 				40, 0.3, 0.8, 0.3, 0.6);
 		// 传送
-		marker.teleport(landing.x, landing.y, landing.z);
+		marker.teleport(world, landing.x, landing.y, landing.z, java.util.Set.of(), marker.getYaw(), marker.getPitch());
 		// 让契灵看向目标
 		double dx = target.getX() - landing.x;
 		double dz = target.getZ() - landing.z;

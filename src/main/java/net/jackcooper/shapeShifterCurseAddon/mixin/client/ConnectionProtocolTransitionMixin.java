@@ -24,8 +24,7 @@ public abstract class ConnectionProtocolTransitionMixin {
     }
 
     @Inject(method = "sendImmediately", at = @At("HEAD"), cancellable = true)
-    private void ssca$serializeProtocolTransition(Packet<?> packet, @Nullable PacketCallbacks callbacks,
-                                                  CallbackInfo ci) {
+    private void ssca$serializeProtocolTransition(Packet<?> packet, @Nullable PacketCallbacks callbacks, boolean flush, CallbackInfo ci) {
         // Vanilla disables auto-read on the caller thread before scheduling the write. During
         // login, that can clear OP_READ after the event loop has already re-enabled auto-read.
         // Queue the whole operation so its disable/change-protocol/enable sequence cannot race.

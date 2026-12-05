@@ -23,11 +23,11 @@ public final class OrcafisPartEntity extends Entity {
         setNoGravity(true);
     }
 
-    @Override protected void initDataTracker() {
-        dataTracker.startTracking(OWNER,-1);
-        dataTracker.startTracking(WIDTH,.1f);
-        dataTracker.startTracking(HEIGHT,.1f);
-        dataTracker.startTracking(DEPTH,.1f);
+    @Override protected void initDataTracker(DataTracker.Builder builder) {
+        builder.add(OWNER,-1);
+        builder.add(WIDTH,.1f);
+        builder.add(HEIGHT,.1f);
+        builder.add(DEPTH,.1f);
     }
 
     void attach(OrcafisEntity owner) {

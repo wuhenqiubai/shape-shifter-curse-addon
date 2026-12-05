@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.research;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.fabricmc.fabric.api.networking.v1.*;
 import net.jackcooper.shapeShifterCurseAddon.spell.*;
 import net.minecraft.nbt.NbtCompound;
@@ -8,6 +9,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.sound.*;
 import java.util.*;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class SlottedResearchManager {
     public static final int OPEN=20,SAVE=21,TEST=22,COMPLETE=23,TRAIN=24,INSPECT=25;
@@ -78,9 +80,9 @@ public final class SlottedResearchManager {
             state.putIntArray("Problems",evaluated.problems().stream().flatMapToInt(p->java.util.stream.IntStream.of(p.first(),p.second())).filter(v->v>=0).distinct().toArray());}
         state.putIntArray("Meanings",meanings);state.putIntArray("Schools",schools);
         if(action==OPEN||action==COMPLETE)state.put("UnlockedReferences",UnlockedSpellReferences.write(knowledge,world,level));
-        var packet=PacketByteBufs.create();packet.writeVarInt(syncId);packet.writeNbt(state);packet.writeText(text(key,arguments));
+        var packet=PacketByteBufs.create();packet.writeVarInt(syncId);packet.writeNbt(state);packet.writeString(Text.Serialization.toJsonString(text(key,arguments), player.getWorld().getRegistryManager()));
         packet.writeBoolean(key.equals("valid")||key.equals("completed"));packet.writeVarInt(-1);packet.writeVarInt(-1);packet.writeVarInt(0);
-        ServerPlayNetworking.send(player,FormationResearchNetworking.STATE,packet);
+        ChannelPackets.send(player,FormationResearchNetworking.STATE,packet);
     }
     /**
      * 阶段E惰性迁移（2026-10-01 获批·方案甲）：handle 入口统一执行——
@@ -100,7 +102,7 @@ public final class SlottedResearchManager {
         }
     }
     private static void migrateDiagramStack(net.minecraft.item.ItemStack stack,RuneLanguage language){
-        var nbt=stack.getNbt();
+        var nbt=ItemNbt.get(stack);
         if(nbt==null||nbt.getInt("Version")!=1||!stack.isOf(net.jackcooper.shapeShifterCurseAddon.SscAddon.ANALYZED_SPELL_DIAGRAM))return;
         int[] migrated=SlottedSpellRecipes.migrateIfLegacy(nbt.getString("Spell"),nbt.getInt("Level"),nbt.getIntArray("Slots"),language);
         if(migrated!=null)nbt.putIntArray("Slots",migrated);

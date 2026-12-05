@@ -31,6 +31,7 @@ import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 金沙岚SP - 侵蚀烙印（被动标记系统）
@@ -591,7 +592,7 @@ public class GoldenSandstormErosionBrand {
 			try {
 				PacketByteBuf buf = PacketByteBufs.create();
 				buf.writeInt(0);
-				ServerPlayNetworking.send(player, PACKET_BRAND_SYNC, buf);
+				ChannelPackets.send(player, PACKET_BRAND_SYNC, buf);
 			} catch (Exception ignored) {
 				// 发送失败时忽略
 			}
@@ -645,7 +646,7 @@ public class GoldenSandstormErosionBrand {
 		try {
 			PacketByteBuf buf = PacketByteBufs.create();
 			buf.writeInt(0);
-			ServerPlayNetworking.send(player, PACKET_BRAND_SYNC, buf);
+			ChannelPackets.send(player, PACKET_BRAND_SYNC, buf);
 		} catch (Exception ignored) {
 			// 玩家可能已断线，忽略发送失败
 		}
@@ -678,7 +679,7 @@ public class GoldenSandstormErosionBrand {
 			}
 		}
 		try {
-			ServerPlayNetworking.send(player, PACKET_BRAND_SYNC, buf);
+			ChannelPackets.send(player, PACKET_BRAND_SYNC, buf);
 		} catch (Exception ignored) {}
 		DIRTY_PLAYERS.remove(player.getUuid());
 	}
@@ -720,7 +721,7 @@ public class GoldenSandstormErosionBrand {
 			}
 		}
 
-		ServerPlayNetworking.send(player, PACKET_BRAND_SYNC, buf);
+		ChannelPackets.send(player, PACKET_BRAND_SYNC, buf);
 	}
 
 	/**
@@ -773,7 +774,7 @@ public class GoldenSandstormErosionBrand {
 		if (markerEffect != null) {
 			// ambient=false, showParticles=false, showIcon=true（显示对应层数图标）
 			target.addStatusEffect(new StatusEffectInstance(
-					markerEffect, duration, 0, false, false, true
+					SscAddon.entry(markerEffect), duration, 0, false, false, true
 			), owner);
 		}
 	}
@@ -782,9 +783,9 @@ public class GoldenSandstormErosionBrand {
 	 * 移除目标上的所有烙印标记效果
 	 */
 	private static void removeAllBrandMarkers(LivingEntity target) {
-		target.removeStatusEffect(SscAddon.EROSION_BRAND_MARKER_1);
-		target.removeStatusEffect(SscAddon.EROSION_BRAND_MARKER_2);
-		target.removeStatusEffect(SscAddon.EROSION_BRAND_MARKER_3);
+		target.removeStatusEffect(SscAddon.entry(SscAddon.EROSION_BRAND_MARKER_1));
+		target.removeStatusEffect(SscAddon.entry(SscAddon.EROSION_BRAND_MARKER_2));
+		target.removeStatusEffect(SscAddon.entry(SscAddon.EROSION_BRAND_MARKER_3));
 	}
 
 	/**

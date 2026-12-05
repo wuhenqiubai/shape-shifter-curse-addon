@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /** Batches explicitly opted-in Apoli countdowns. No prediction is inferred for mana or arbitrary resources. */
 public final class CountdownSync {
@@ -132,8 +133,8 @@ public final class CountdownSync {
 
     private static void markInternal(ServerPlayerEntity owner, VariableIntPower resource) {
         // Older clients retain the original authoritative path, including tracking observers.
-        boolean legacy = !ServerPlayNetworking.canSend(owner, STATE)
-                || PlayerLookup.tracking(owner).stream().anyMatch(p -> !ServerPlayNetworking.canSend(p, STATE));
+        boolean legacy = !ChannelPackets.canSend(owner, STATE)
+                || PlayerLookup.tracking(owner).stream().anyMatch(p -> !ChannelPackets.canSend(p, STATE));
         if (legacy) PowerHolderComponent.syncPower(owner, resource.getType());
         Key key = key(owner, resource);
         Entry entry = ACTIVE.get(key);
@@ -167,7 +168,7 @@ public final class CountdownSync {
         });
         // Include previous observers that just left tracking, to clear their predictions.
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            if (!ServerPlayNetworking.canSend(player, STATE)) continue;
+            if (!ChannelPackets.canSend(player, STATE)) continue;
             List<State> visible = visibleByPlayer.getOrDefault(player, List.of());
             Audience previous = AUDIENCES.get(player.getUuid());
             if (visible.isEmpty() && previous == null) continue;
@@ -178,7 +179,7 @@ public final class CountdownSync {
             buf.writeIdentifier(player.getWorld().getRegistryKey().getValue());
             buf.writeLong(player.getWorld().getTime()); buf.writeVarInt(visible.size());
             visible.forEach(state -> state.write(buf));
-            ServerPlayNetworking.send(player, STATE, buf);
+            ChannelPackets.send(player, STATE, buf);
             if (visible.isEmpty()) AUDIENCES.remove(player.getUuid());
             else AUDIENCES.put(player.getUuid(), new Audience(player, player.getServerWorld(), tick, visible));
         }

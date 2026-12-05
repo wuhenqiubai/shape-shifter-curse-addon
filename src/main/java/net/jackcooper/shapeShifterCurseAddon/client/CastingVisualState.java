@@ -10,11 +10,13 @@ import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Identifier;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 施法视觉状态客户端镜像（jackcooper）：接收服务端 {@code spell_cast_visual} S2C 包，
@@ -70,7 +72,7 @@ public final class CastingVisualState {
 		net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_ENTITIES.register(
 				net.jackcooper.shapeShifterCurseAddon.client.renderer.CastingCircleRenderer::render);
 		ClientTickEvents.END_CLIENT_TICK.register(CastingVisualState::tick);
-		ClientPlayNetworking.registerGlobalReceiver(SpellChannelManager.SUPPRESSION,(client,handler,buf,sender)->{
+		ChannelPackets.registerClientReceiver(SpellChannelManager.SUPPRESSION,(client,handler,buf,sender)->{
 			Suppression failure=readSuppression(buf);
 			client.execute(()->{
 				if(client.world==null||!client.world.getRegistryKey().getValue().equals(failure.dimension()))return;
@@ -84,15 +86,15 @@ public final class CastingVisualState {
 				ExplosionEffects.playSuppressionCues(failure.position());
 			});
 		});
-		ClientPlayNetworking.registerGlobalReceiver(SpellChannelManager.CAST_VISUAL, (client, handler, buf, sender) -> {
+		ChannelPackets.registerClientReceiver(SpellChannelManager.CAST_VISUAL, (client, handler, buf, sender) -> {
 			UUID uuid = buf.readUuid();
 			boolean active = buf.readBoolean();
 			boolean armPose = active && buf.readBoolean();
 			int schoolColor = active ? buf.readInt() : 0;
 			int rarityColor = active ? buf.readInt() : 0;
 			var spellId = active ? buf.readIdentifier() : null;
-			boolean explosion = spellId != null && spellId.equals(new net.minecraft.util.Identifier("ssc_addon", "explosion"));
-			boolean deathFinale = spellId != null && spellId.equals(new net.minecraft.util.Identifier("ssc_addon", "death_finale"));
+			boolean explosion = spellId != null && spellId.equals(Identifier.of("ssc_addon", "explosion"));
+			boolean deathFinale = spellId != null && spellId.equals(Identifier.of("ssc_addon", "death_finale"));
 			client.execute(() -> {
 				checkWorld(client);
 				if (client.world == null) return;

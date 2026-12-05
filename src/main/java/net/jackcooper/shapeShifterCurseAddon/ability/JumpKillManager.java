@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.minecraft.util.Identifier;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
@@ -82,7 +83,7 @@ public final class JumpKillManager {
 	private static final int RECALL_STALL_TICKS = 5; // 拉回连续 5t 距离不拉近 → 外力过强，丝断
 	private static final double OBSCURE_BREAK_BLOCKS = 1.5; // 丝线被实心方块遮挡累计阈值（采样 0.5 格/个：允许穿 1.5 格厚墙，≥2 格断）
 
-	private static final UUID SLOW_UUID = UUID.fromString("b7e2c9a4-3f81-4d6e-9a25-7c1e0f4d82ab");
+	private static final Identifier SLOW_UUID = Identifier.of("ssc_addon", "b7e2c9a4-3f81-4d6e-9a25-7c1e0f4d82ab");
 
 	// 阶段 5：服务端权威快照读取（快照未初始化回退默认常量）
 	private static final BalanceReader BAL = new BalanceReader("abilities.jump_kill");
@@ -487,7 +488,7 @@ public final class JumpKillManager {
 		dur = NpcCombatEnhancements.duration(player, target, dur, "salticidae_primary_duration", 2.0);
 		target.addStatusEffect(new StatusEffectInstance(StatusEffects.POISON, dur, amp, false, true, true), player);
 		int stunTicks = NpcCombatEnhancements.duration(player, target, BAL.i("stun_duration", STUN_DURATION), "salticidae_primary_duration", 2.0);
-		target.addStatusEffect(new StatusEffectInstance(SscAddon.STUN, stunTicks, 0, false, false, false), player);
+		target.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.STUN), stunTicks, 0, false, false, false), player);
         if(damaged)net.jackcooper.shapeShifterCurseAddon.spell.SpiderSpellLink.onJumpHit(player,target);
 		AddonSoundRange.play(sw, null, target.getX(), target.getY(), target.getZ(),
 				SoundEvents.ENTITY_PLAYER_ATTACK_CRIT, SoundCategory.PLAYERS, 1.0f, 0.9f);
@@ -667,8 +668,7 @@ public final class JumpKillManager {
 		EntityAttributeInstance speed = player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
 		if (speed != null) {
 			speed.removeModifier(SLOW_UUID);
-			speed.addTemporaryModifier(new EntityAttributeModifier(
-					SLOW_UUID, "Jump Kill Charge Slow", BAL.d("charge_slow", CHARGE_SLOW), EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
+			speed.addTemporaryModifier(new EntityAttributeModifier(SLOW_UUID, BAL.d("charge_slow", CHARGE_SLOW), EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 		}
 	}
 

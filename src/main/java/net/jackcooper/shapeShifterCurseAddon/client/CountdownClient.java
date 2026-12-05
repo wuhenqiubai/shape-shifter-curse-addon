@@ -17,6 +17,7 @@ import net.minecraft.nbt.NbtInt;
 
 import java.util.HashMap;
 import java.util.Map;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 @Environment(EnvType.CLIENT)
 public final class CountdownClient {
@@ -29,7 +30,7 @@ public final class CountdownClient {
     private CountdownClient() {}
 
     public static void init() {
-        ClientPlayNetworking.registerGlobalReceiver(CountdownSync.STATE, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(CountdownSync.STATE, (client, handler, buf, sender) -> {
             var dimension = buf.readIdentifier();
             long time = buf.readLong();
             var incoming = CountdownSync.readStates(buf, time);
@@ -93,7 +94,7 @@ public final class CountdownClient {
         applying = true;
         try {
             // fromTag mirrors native sync and does not execute ResourcePower min_action/max_action on the client.
-            prediction.power.fromTag(NbtInt.of(prediction.clock.at(prediction.owner.getWorld().getTime())));
+            prediction.power.fromTag(NbtInt.of(prediction.clock.at(prediction.owner.getWorld().getTime())), prediction.owner.getWorld().getRegistryManager());
         } finally { applying = false; }
     }
 

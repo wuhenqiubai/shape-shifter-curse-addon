@@ -5,7 +5,6 @@ import net.jackcooper.shapeShifterCurseAddon.spell.spells.TaotieSovereignSpell;
 
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityGroup;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.damage.DamageType;
@@ -43,6 +42,10 @@ import net.jackcooper.shapeShifterCurseAddon.effect.SheepFormRestoreHandler;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.jackcooper.shapeShifterCurseAddon.effect.FrostFreezeEffect;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.minecraft.registry.tag.EntityTypeTags;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.jackcooper.shapeShifterCurseAddon.power.EffectEfficiencyReductionPower;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
@@ -51,6 +54,7 @@ import net.jackcooper.shapeShifterCurseAddon.util.UndeadNeutralState;
 import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
 import net.jackcooper.shapeShifterCurseAddon.evolution.FamiliarFoxTree;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.enchantment.RegAddonEnchantments;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -101,7 +105,7 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 	@Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
 	private void ssca$saveNpcCombat(NbtCompound nbt, CallbackInfo ci) {
 		LivingEntity self = (LivingEntity) (Object) this;
-		if (ssca$batPoisonOwner != null && self.hasStatusEffect(SscAddon.BAT_POISON)) nbt.putUuid("SSCA.BatPoisonOwner", ssca$batPoisonOwner);
+		if (ssca$batPoisonOwner != null && self.hasStatusEffect(SscAddon.entry(SscAddon.BAT_POISON))) nbt.putUuid("SSCA.BatPoisonOwner", ssca$batPoisonOwner);
 		if (!(self instanceof PlayerEntity) && ssca$npcCombatState != null) {
 			NbtCompound state = ssca$npcCombatState.write(self.getWorld().getTime());
 			if (!state.getCompound("Fallen").isEmpty() || !state.getCompound("WildCat").isEmpty()) nbt.put("SSCA.NpcCombat", state);
@@ -111,7 +115,7 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 
 	@Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
 	private void ssca$loadNpcCombat(NbtCompound nbt, CallbackInfo ci) {
-		ssca$batPoisonOwner = nbt.containsUuid("SSCA.BatPoisonOwner") && ((LivingEntity)(Object)this).hasStatusEffect(SscAddon.BAT_POISON)
+		ssca$batPoisonOwner = nbt.containsUuid("SSCA.BatPoisonOwner") && ((LivingEntity)(Object)this).hasStatusEffect(SscAddon.entry(SscAddon.BAT_POISON))
 				? nbt.getUuid("SSCA.BatPoisonOwner") : null;
 		if (nbt.contains("SSCA.NpcCombat", NbtElement.COMPOUND_TYPE)) ssca$getNpcCombatState().read(nbt.getCompound("SSCA.NpcCombat"));
 		else ssca$npcCombatState = null;
@@ -184,7 +188,7 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 	 */
 	@Inject(method = "isImmobile", at = @At("RETURN"), cancellable = true)
 	private void ssca$stunImmobile(CallbackInfoReturnable<Boolean> cir) {
-		if (!cir.getReturnValueZ() && (((LivingEntity) (Object) this).hasStatusEffect(SscAddon.STUN)
+		if (!cir.getReturnValueZ() && (((LivingEntity) (Object) this).hasStatusEffect(SscAddon.entry(SscAddon.STUN))
 				|| net.jackcooper.shapeShifterCurseAddon.anomaly.FrozenControl.blocked((LivingEntity)(Object)this))) {
 			cir.setReturnValue(true);
 		}
@@ -368,16 +372,14 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 		if (!source.isOf(net.jackcooper.shapeShifterCurseAddon.spell.SpellDamageSource.SPELL_DAMAGE)
 				&& !net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyEffects.isReaction(source)) return amount;
 		LivingEntity self = (LivingEntity) (Object) this;
+		RegistryEntry<Enchantment> resist = RegAddonEnchantments.entry(self.getWorld());
 		int totalLevel = 0;
 		for (net.minecraft.entity.EquipmentSlot slot : ssca$ARMOR_SLOTS) {
-			totalLevel += net.minecraft.enchantment.EnchantmentHelper.getLevel(
-					net.jackcooper.shapeShifterCurseAddon.enchantment.RegAddonEnchantments.SPELL_RESISTANCE,
-					self.getEquippedStack(slot));
+			totalLevel += EnchantmentHelper.getLevel(resist, self.getEquippedStack(slot));
 		}
 		if (totalLevel <= 0) return amount;
-		totalLevel = Math.min(totalLevel,
-				net.jackcooper.shapeShifterCurseAddon.enchantment.SpellResistanceEnchantment.MAX_LEVEL);
-		return amount * (1.0F - net.jackcooper.shapeShifterCurseAddon.enchantment.SpellResistanceEnchantment.REDUCTION_PER_LEVEL * totalLevel);
+		totalLevel = Math.min(totalLevel, RegAddonEnchantments.MAX_LEVEL);
+		return amount * (1.0F - RegAddonEnchantments.REDUCTION_PER_LEVEL * totalLevel);
 	}
 
 	/** 法术抗性结算的四个护甲槽。 */
@@ -396,7 +398,7 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 		if (amount <= 0.0F || source == null) return amount;
 		LivingEntity self = (LivingEntity) (Object) this;
 		if (self.getWorld().isClient()) return amount;
-		StatusEffectInstance mark = self.getStatusEffect(SscAddon.CURSE_MARK);
+		StatusEffectInstance mark = self.getStatusEffect(SscAddon.entry(SscAddon.CURSE_MARK));
 		if (mark == null) return amount;
 		float multiplier = net.jackcooper.shapeShifterCurseAddon.effect.CurseMarkEffect.takenBase() + 1.0f
 				+ net.jackcooper.shapeShifterCurseAddon.effect.CurseMarkEffect.takenPerLevel() * mark.getAmplifier();
@@ -418,7 +420,7 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 		// 攻击者（被标记者）身上的 CURSE_MARK
 		if (!(source.getAttacker() instanceof LivingEntity attacker)) return amount;
 		if (attacker == self) return amount; // 自伤不叠
-		StatusEffectInstance mark = attacker.getStatusEffect(SscAddon.CURSE_MARK);
+		StatusEffectInstance mark = attacker.getStatusEffect(SscAddon.entry(SscAddon.CURSE_MARK));
 		if (mark == null) return amount;
 		float weaken = net.jackcooper.shapeShifterCurseAddon.effect.CurseMarkEffect.outputWeakenBase()
 				+ net.jackcooper.shapeShifterCurseAddon.effect.CurseMarkEffect.outputWeakenPerLevel() * mark.getAmplifier();
@@ -515,7 +517,7 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 			}
 		}
 		// 2. 冰霜冻结效果（物理/魔法伤害）+35%
-		StatusEffectInstance frostFreezeEffect = self.getStatusEffect(SscAddon.FROST_FREEZE);
+		StatusEffectInstance frostFreezeEffect = self.getStatusEffect(SscAddon.entry(SscAddon.FROST_FREEZE));
 		if (frostFreezeEffect != null && FrostFreezeEffect.isPhysicalOrMagicDamage(source)) {
 			modifiedAmount = modifiedAmount * (float) BAL_FROST_FREEZE.d("taken_mul", 1.35);
 		}
@@ -573,7 +575,7 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 		if (self instanceof MobEntity mob
 				&& source.getAttacker() instanceof PlayerEntity player) {
 			// 裁决者: 所有亡灵触发挑衅
-			if (mob.getGroup() == EntityGroup.UNDEAD
+			if (mob.getType().isIn(EntityTypeTags.SENSITIVE_TO_SMITE)
 					&& FormUtils.isForm(player, FormIdentifiers.ANUBIS_WOLF_SP)) {
 				UndeadNeutralState.PROVOKE_TIMESTAMPS.put(player.getUuid(), mob.getWorld().getTime());
 			}
@@ -690,7 +692,7 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 	 */
 	@Inject(method = "addStatusEffect(Lnet/minecraft/entity/effect/StatusEffectInstance;Lnet/minecraft/entity/Entity;)Z", at = @At("HEAD"), cancellable = true)
 	private void ssc_addon$blockDreamingDebuff(StatusEffectInstance effect, Entity source, CallbackInfoReturnable<Boolean> cir) {
-		net.minecraft.entity.effect.StatusEffect type = effect.getEffectType();
+		net.minecraft.entity.effect.StatusEffect type = effect.getEffectType().value();
 		boolean harmful = type.getCategory() == net.minecraft.entity.effect.StatusEffectCategory.HARMFUL;
 		boolean glowing = type == net.minecraft.entity.effect.StatusEffects.GLOWING;
 		if (!harmful && !glowing) return;
@@ -881,12 +883,12 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 
 	@ModifyVariable(method = "addStatusEffect(Lnet/minecraft/entity/effect/StatusEffectInstance;Lnet/minecraft/entity/Entity;)Z", at = @At("HEAD"), argsOnly = true)
 	private StatusEffectInstance modifyStatusEffect(StatusEffectInstance effect) {
-		if (!effect.getEffectType().isInstant()
+		if (!effect.getEffectType().value().isInstant()
 				&& net.jackcooper.shapeShifterCurseAddon.compat.FamiliarFoxSpPerks.preservesEffectDuration(
-					(LivingEntity) (Object) this, effect.getEffectType())) {
+					(LivingEntity) (Object) this, effect.getEffectType().value())) {
 			return net.jackcooper.shapeShifterCurseAddon.compat.FamiliarFoxSpPerks.levelOneWithOriginalDuration(effect);
 		}
-		if (!effect.getEffectType().isInstant() && PowerHolderComponent.hasPower((LivingEntity) (Object) this, EffectEfficiencyReductionPower.class)) {
+		if (!effect.getEffectType().value().isInstant() && PowerHolderComponent.hasPower((LivingEntity) (Object) this, EffectEfficiencyReductionPower.class)) {
 			int originalAmp = effect.getAmplifier();
 			int newDuration;
 
@@ -916,9 +918,7 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 					0, // Always force to Level 1 (amplifier 0)
 					effect.isAmbient(),
 					effect.shouldShowParticles(),
-					effect.shouldShowIcon(),
-					null,
-					effect.getFactorCalculationData()
+					effect.shouldShowIcon()
 			));
 		}
 		return effect;
