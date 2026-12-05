@@ -72,8 +72,8 @@
     "fabricloader": ">=0.19.5",
     "minecraft": "1.21.1",
     "java": ">=21",
-    "fabric": ">=0.160.0",
-    "shape-shifter-curse-unofficial": ">=1.10.0",
+    "fabric": ">=0.116.0",
+    "shape-shifter-curse": ">=1.10.0",
     "geckolib": ">=4.7.0"
   },
   "suggests": {

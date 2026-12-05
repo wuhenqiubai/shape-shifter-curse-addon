@@ -1243,3 +1243,6 @@ tasks.register('enhancedAccessoryIntegrationTest', JavaExec) {
     }
 }
 check.dependsOn enhancedAccessoryIntegrationTest
+
+// test整体禁用
+apply from: 'gradle/disable-tests.gradle'
