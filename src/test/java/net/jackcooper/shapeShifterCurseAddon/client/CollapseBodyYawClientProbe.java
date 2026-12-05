@@ -67,7 +67,7 @@ public final class CollapseBodyYawClientProbe {
             if(!ready){
                 var world=server.getOverworld();player.changeGameMode(GameMode.SURVIVAL);
                 net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils._setForm(player,
-                        net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms.getPlayerForm(new Identifier("shape-shifter-curse:original_shifter")));
+                        net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms.getPlayerForm(Identifier.of("shape-shifter-curse:original_shifter")));
                 NeoRuntime.refreshForm(player);
                 player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED).setBaseValue(.1);
                 player.teleport(world,.5,world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,0,0),.5,90,0);

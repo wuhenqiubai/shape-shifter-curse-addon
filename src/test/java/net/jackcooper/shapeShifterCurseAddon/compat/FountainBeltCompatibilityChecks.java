@@ -83,17 +83,17 @@ public final class FountainBeltCompatibilityChecks {
                 TrinketUtils.clearAccessoryPower();
                 TrinketUtils.loadAccessoryPowerData(reverse ? addon : original);
                 TrinketUtils.loadAccessoryPowerData(reverse ? original : addon);
-                var data = TrinketUtils.getAccessoryPower(new Identifier(item));
-                var originalPowers = data.layerPowerAddMap.get(new Identifier("origins:origin"))
-                        .get(new Identifier("shape-shifter-curse:form_axolotl_3"));
-                check(originalPowers.equals(List.of(new Identifier(originalPower))), "original axolotl keeps its fountain " + suffix);
-                check(List.of(new Identifier(addonPower)).equals(data.formPowerAdd.get(FormIdentifiers.AXOLOTL_SP)),
+                var data = TrinketUtils.getAccessoryPower(Identifier.of(item));
+                var originalPowers = data.layerPowerAddMap.get(Identifier.of("origins:origin"))
+                        .get(Identifier.of("shape-shifter-curse:form_axolotl_3"));
+                check(originalPowers.equals(List.of(Identifier.of(originalPower))), "original axolotl keeps its fountain " + suffix);
+                check(List.of(Identifier.of(addonPower)).equals(data.formPowerAdd.get(FormIdentifiers.AXOLOTL_SP)),
                         "SP receives only its replacement fountain " + suffix);
-                check(data.formPowerRemove.get(FormIdentifiers.AXOLOTL_SP).contains(new Identifier("ssc_addon:form_axolotl_sp_water_ball")),
+                check(data.formPowerRemove.get(FormIdentifiers.AXOLOTL_SP).contains(Identifier.of("ssc_addon:form_axolotl_sp_water_ball")),
                         "SP belt replaces its burst " + suffix);
-                check(data.layerPowerRemoveMap.get(new Identifier("origins:origin"))
-                        .get(new Identifier("shape-shifter-curse:form_axolotl_3"))
-                        .contains(new Identifier("shape-shifter-curse:form_axolotl_3_sprinting_sneaking_water_explode")),
+                check(data.layerPowerRemoveMap.get(Identifier.of("origins:origin"))
+                        .get(Identifier.of("shape-shifter-curse:form_axolotl_3"))
+                        .contains(Identifier.of("shape-shifter-curse:form_axolotl_3_sprinting_sneaking_water_explode")),
                         "original belt still removes the original burst " + suffix);
             }
         } finally {

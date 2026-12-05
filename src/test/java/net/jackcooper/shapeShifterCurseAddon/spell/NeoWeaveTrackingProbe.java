@@ -27,7 +27,7 @@ public final class NeoWeaveTrackingProbe {
 
     private static void castBeforeTracking(TestContext test) throws Exception {
         var caster = NeoFormCastingProbe.player(test, FormIdentifiers.SPIDER_MOON_WEAVER, 24);
-        ManaUtils.setManaTypeID(caster, new Identifier("shape-shifter-curse", "web_resource"));
+        ManaUtils.setManaTypeID(caster, Identifier.of("shape-shifter-curse", "web_resource"));
         ManaUtils.setPlayerMana(caster, 24);
         var world = caster.getServerWorld();
         var origin = caster.getPos();

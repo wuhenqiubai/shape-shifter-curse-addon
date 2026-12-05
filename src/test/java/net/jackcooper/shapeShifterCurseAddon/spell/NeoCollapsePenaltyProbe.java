@@ -65,7 +65,7 @@ public final class NeoCollapsePenaltyProbe {
             }
             check(CollapsePenalties.stage(4*n,n)==5,"Above 2N retains maximum penalty");
         }
-        var p=player(t,new Identifier("shape-shifter-curse:original_shifter"));
+        var p=player(t,Identifier.of("shape-shifter-curse:original_shifter"));
         var feedback = new FeedbackRecorder(p);
         p.networkHandler = feedback;
         var speed=p.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);speed.setBaseValue(.1);
@@ -127,7 +127,7 @@ public final class NeoCollapsePenaltyProbe {
         NeoRuntime.refreshForm(p);near(NeoRuntime.data(p).burden,0,"Changing form resets collapse");near(speed.getValue(),.1,"Changing form removes prior slow immediately");
         var immune=player(t,FormIdentifiers.GOLDEN_SANDSTORM_SP);immune.setHealth(10);burden(immune,1.9);ticks(immune,10);
         near(immune.getHealth(),8,"Wither-linked form cannot convert code wither into healing");CollapsePenalties.clear(immune);
-        var doomed=player(t,new Identifier("shape-shifter-curse:original_shifter"));doomed.setHealth(1);burden(doomed,1.9);ticks(doomed,10);
+        var doomed=player(t,Identifier.of("shape-shifter-curse:original_shifter"));doomed.setHealth(1);burden(doomed,1.9);ticks(doomed,10);
         check(!doomed.isAlive()&&doomed.getHealth()==0,"Lethal collapse reaches real vanilla death");CollapsePenalties.clear(doomed);
         var forms=new ArrayList<Map<String,Object>>();
         RegPlayerForms.playerForms.forEach((id,form)->forms.add(Map.of("id",id.toString(),"safety",NeoRules.profile(id.toString()).safety())));

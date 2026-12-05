@@ -1,8 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import com.mojang.authlib.GameProfile;
-import dev.onyxstudios.cca.api.v3.component.ComponentContainer;
-import dev.onyxstudios.cca.api.v3.component.ComponentProvider;
+import org.ladysnake.cca.api.v3.component.ComponentContainer;
+import org.ladysnake.cca.api.v3.component.ComponentProvider;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.serializer.GsonConfigSerializer;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
@@ -473,7 +473,7 @@ public final class NpcCombatIntegrationProbe {
         throw new AssertionError("missing applied Entity Mixin hook " + name);
     }
     private static void attach(TestPlayer player, String id, SkillCooldownSpec spec) {
-        Identifier key = new Identifier(id);
+        Identifier key = Identifier.of(id);
         if (!PowerTypeRegistry.contains(key)) PowerTypeRegistry.register(key, new PowerType<>(key, null));
         PowerType<?> type = PowerTypeRegistry.get(key);
         player.powerMap.put(type, new TestCooldownPower(type, player, spec));

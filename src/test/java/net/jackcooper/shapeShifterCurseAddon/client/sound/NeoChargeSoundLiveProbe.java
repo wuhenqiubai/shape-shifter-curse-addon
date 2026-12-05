@@ -27,7 +27,7 @@ public final class NeoChargeSoundLiveProbe {
     private static final Map<String,List<String>> sounds=new ConcurrentHashMap<>();
     private static void check(boolean value,String why){checks++;if(!value)throw new AssertionError(why);}
     private static class TimedSpell extends Spell {
-        final int duration;TimedSpell(int duration){this(duration,"frost_armor");}TimedSpell(int duration,String path){super(new Identifier("ssc_addon",path),SpellRarity.WHITE);this.duration=duration;}
+        final int duration;TimedSpell(int duration){this(duration,"frost_armor");}TimedSpell(int duration,String path){super(Identifier.of("ssc_addon",path),SpellRarity.WHITE);this.duration=duration;}
         @Override public SpellCastingRules.Profile getCastingProfile(ServerPlayerEntity p,int level,boolean solo){return new SpellCastingRules.Profile(duration,.8,false);}
         @Override public SpellCastingRules.Mode getCastingMode(){return SpellCastingRules.Mode.AUTOMATIC;}
         @Override public void cast(ServerPlayerEntity p,float power,boolean solo){}

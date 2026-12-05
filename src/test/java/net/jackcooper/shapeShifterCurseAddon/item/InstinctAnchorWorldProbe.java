@@ -53,8 +53,8 @@ public final class InstinctAnchorWorldProbe {
         try {
             config.curseMoonPhase = new int[]{0}; config.immediatelyTransform = true; config.enableCursedMoonTransform = true;
             world.setTimeOfDay(6000);
-            IForm base = RegPlayerForms.getPlayerForm(new Identifier("shape-shifter-curse", "familiar_fox_1"));
-            IForm other = RegPlayerForms.getPlayerForm(new Identifier("shape-shifter-curse", "familiar_fox_2"));
+            IForm base = RegPlayerForms.getPlayerForm(Identifier.of("shape-shifter-curse", "familiar_fox_1"));
+            IForm other = RegPlayerForms.getPlayerForm(Identifier.of("shape-shifter-curse", "familiar_fox_2"));
             check(base != null && other != null && !FormUtils.NoInstinct.hasFlag(base) && !FormUtils.LockInstinct.hasFlag(base), "本能可变的原生测试形态存在");
             var p = player(t, base); var q = player(t, base);
             var nativeState = PlayerFormComponent.COMPONENT.get(p);
@@ -63,12 +63,12 @@ public final class InstinctAnchorWorldProbe {
             check(InstinctAnchors.locked(p) && !InstinctAnchors.locked(q), "固定按玩家隔离");
             check(!InstinctUtils.playerInstinctLock.getOrDefault(p.getUuid(), false), "固定不写原版锁表");
             check(!use(p, SscAddon.INSTINCT_ANCHOR, 2) && held(p) == 2, "重复固定不消耗");
-            InstinctUtils.addInstinctEffect(p, new Identifier("ssc_addon", "probe"), 5, 1, true);
-            InstinctUtils.addInstinctEffect(p, new Identifier("ssc_addon", "probe"), -9, 1, true);
-            InstinctUtils.addInstinctEffect(p, new InstinctUtils.InstinctEffect(new Identifier("ssc_addon", "direct"), 8, 1), true);
+            InstinctUtils.addInstinctEffect(p, Identifier.of("ssc_addon", "probe"), 5, 1, true);
+            InstinctUtils.addInstinctEffect(p, Identifier.of("ssc_addon", "probe"), -9, 1, true);
+            InstinctUtils.addInstinctEffect(p, new InstinctUtils.InstinctEffect(Identifier.of("ssc_addon", "direct"), 8, 1), true);
             InstinctUtils.clearInstinct(p);
             near(nativeState.instinctValue, 23.75f, "即时增减和清零不能改变固定值");
-            InstinctUtils.addInstinctEffect(p, new Identifier("ssc_addon", "probe_sustained"), .1f, 20, false);
+            InstinctUtils.addInstinctEffect(p, Identifier.of("ssc_addon", "probe_sustained"), .1f, 20, false);
             float qBefore = PlayerFormComponent.COMPONENT.get(q).instinctValue;
             InstinctUtils.serverTick(p.getServer());
             near(nativeState.instinctValue, 23.75f, "持续本能效果与基础增长均被冻结");
@@ -132,8 +132,8 @@ public final class InstinctAnchorWorldProbe {
             check(!use(p, SscAddon.INSTINCT_ANCHOR, 2) && held(p) == 2, "没有本能条的形态不能新增固定");
             FormUtils._setForm(p, base);
             check(TransformManager.immediatelyTransform(p, other) && nativeState.nowForm.isEquals(other), "解除后原版变形入口恢复正常");
-            check(p.getServer().getRecipeManager().get(new Identifier("ssc_addon", "instinct_anchor")).isPresent()
-                    && p.getServer().getRecipeManager().get(new Identifier("ssc_addon", "instinct_release")).isPresent(), "两个配方已由真实资源加载器读取");
+            check(p.getServer().getRecipeManager().get(Identifier.of("ssc_addon", "instinct_anchor")).isPresent()
+                    && p.getServer().getRecipeManager().get(Identifier.of("ssc_addon", "instinct_release")).isPresent(), "两个配方已由真实资源加载器读取");
             System.out.println("INSTINCT_ANCHOR_WORLD_PASS checks=" + checks);
             t.complete();
         } catch (Throwable failure) {

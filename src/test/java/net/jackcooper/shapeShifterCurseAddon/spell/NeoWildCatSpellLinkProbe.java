@@ -22,14 +22,14 @@ public final class NeoWildCatSpellLinkProbe {
     private static void check(boolean ok,String why){checks++;if(!ok)throw new AssertionError(why);}
     private static ServerPlayerEntity player(TestContext t)throws Exception {
         var p=NeoFormCastingProbe.player(t,FormIdentifiers.WILD_CAT_SP,0);NeoRuntime.data(p).spellbookMasteryExpTen=120000;
-        var type=PowerTypeRegistry.get(new Identifier("ssc_addon","true_invisibility"));check(type!=null,"Real primary power registered");
-        PowerHolderComponent.KEY.get(p).addPower(type,new Identifier("ssc_addon","wild_cat_test"));return p;
+        var type=PowerTypeRegistry.get(Identifier.of("ssc_addon","true_invisibility"));check(type!=null,"Real primary power registered");
+        PowerHolderComponent.KEY.get(p).addPower(type,Identifier.of("ssc_addon","wild_cat_test"));return p;
     }
     private static TrueInvisibilityAbilityPower power(ServerPlayerEntity p){return PowerHolderComponent.getPowers(p,TrueInvisibilityAbilityPower.class).get(0);}
     private static void invisible(ServerPlayerEntity p){check(p.hasStatusEffect(SscAddon.TRUE_INVISIBILITY),"Actual primary invisibility active");}
     private static final class FixedSpell extends Spell {
         private final int duration;
-        FixedSpell(int ticks){super(new Identifier("ssc_addon","frost_armor"),SpellRarity.WHITE);duration=ticks;}
+        FixedSpell(int ticks){super(Identifier.of("ssc_addon","frost_armor"),SpellRarity.WHITE);duration=ticks;}
         @Override public SpellCastingRules.Profile getCastingProfile(ServerPlayerEntity p,int level,boolean solo){return new SpellCastingRules.Profile(duration,.8,false);}
         @Override public SpellCastingRules.Mode getCastingMode(){return SpellCastingRules.Mode.AUTOMATIC;}
         @Override public void cast(ServerPlayerEntity p,float value,boolean solo){}
@@ -52,7 +52,7 @@ public final class NeoWildCatSpellLinkProbe {
             var b=new Blueprint("cloak",Core.THERMAL,Carrier.PROJECTILE,List.of(),Core.THERMAL,1,80,20);
             NeoRuntime.data(blue).known.addAll(net.jackcooper.shapeShifterCurseAddon.spell.NeoTestFixtures.SAMPLES.keySet());var wand=new ItemStack(net.jackcooper.shapeShifterCurseAddon.spell.NeoTestFixtures.WAND);wand.getOrCreateNbt().putString("NeoBlueprint",NeoState.JSON.toJson(b));blue.setStackInHand(Hand.MAIN_HAND,wand);net.jackcooper.shapeShifterCurseAddon.spell.NeoTestFixtures.start(blue,Hand.MAIN_HAND);check(NeoRuntime.ACTIVE.containsKey(blue.getUuid()),"Actual blueprint channel accepted");
             ordinary.addStatusEffect(new StatusEffectInstance(SscAddon.TRUE_INVISIBILITY,200,1));check(cast(ordinary,false,new int[]{0}),"Non-primary invisibility may cast normally");
-            var invalid=new Spell(new Identifier("ssc_addon","missing_test_spell"),SpellRarity.WHITE){@Override public void cast(ServerPlayerEntity p,float value,boolean alone){}};
+            var invalid=new Spell(Identifier.of("ssc_addon","missing_test_spell"),SpellRarity.WHITE){@Override public void cast(ServerPlayerEntity p,float value,boolean alone){}};
             check(!SpellChannelManager.start(rejected,invalid,ScrollData.create("missing_test_spell"),1,false,442,10,80,()->true,at->{},cd->{}),"Rejected preflight never reserves invisibility");
             oldCover[0]=FormSpellStyle.plan(stale,SpellRegistry.get("frost_armor"),1,0,0);check(oldCover[0].pay(),"Old cast cover accepted");
             power(stale).onUse();check(!stale.hasStatusEffect(SscAddon.TRUE_INVISIBILITY)&&stale.hasStatusEffect(SscAddon.GUARANTEED_CRIT),"Manual primary cancellation keeps its original buffs");

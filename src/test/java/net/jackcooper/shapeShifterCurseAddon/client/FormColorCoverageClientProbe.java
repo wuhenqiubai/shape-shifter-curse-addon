@@ -319,8 +319,8 @@ public final class FormColorCoverageClientProbe {
                 "allay", "allay_sp", "wild_cat", "feral_cat_sp");
         for (var family : families.entrySet()) {
             if (form.getFormID().getPath().startsWith(family.getKey() + "_")) {
-                var id = new Identifier("shape-shifter-curse", "form_" + family.getValue());
-                return FormRenderUtils.getFormRenderer(new Identifier("origins", "origin"), id).realModel;
+                var id = Identifier.of("shape-shifter-curse", "form_" + family.getValue());
+                return FormRenderUtils.getFormRenderer(Identifier.of("origins", "origin"), id).realModel;
             }
         }
         throw new AssertionError("Missing SSC prototype for " + form.getFormID());

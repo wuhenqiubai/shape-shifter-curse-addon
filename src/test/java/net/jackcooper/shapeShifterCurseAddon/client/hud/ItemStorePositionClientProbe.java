@@ -51,7 +51,7 @@ import org.lwjgl.opengl.GL11;
 
 /** Pixel comparisons against the actual dependency's unmodified renderer in a disposable client world. */
 public final class ItemStorePositionClientProbe {
-    private static final Identifier SPIDER = new Identifier("shape-shifter-curse", "spider_3");
+    private static final Identifier SPIDER = Identifier.of("shape-shifter-curse", "spider_3");
     private static final List<Map<String, Object>> RESULTS = new ArrayList<>();
     private static final long START = System.nanoTime();
     private static boolean starting, finished;

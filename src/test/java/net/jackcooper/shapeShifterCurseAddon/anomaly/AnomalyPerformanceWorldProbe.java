@@ -101,7 +101,7 @@ public final class AnomalyPerformanceWorldProbe {
             FIXTURES.add(AnomalyProbeSupport.pig(test, POSITIONS[i], 1000));
             for (int element = 0; element < ELEMENTS.length; element++)
                 CONTEXTS[i][element] = new SpellAnomalyContext(
-                        new Identifier("ssc_addon", "configured".equals(AMOUNT_MODE)
+                        Identifier.of("ssc_addon", "configured".equals(AMOUNT_MODE)
                                 ? CONFIGURED_SPELLS[element] : "performance_" + ELEMENTS[element]), ELEMENTS[element],
                         "configured".equals(AMOUNT_MODE) ? SPELL_LEVEL : 5,
                         contribution(element), caster.getUuid(), UUID.randomUUID());

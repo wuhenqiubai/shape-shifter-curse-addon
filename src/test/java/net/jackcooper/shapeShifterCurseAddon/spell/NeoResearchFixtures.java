@@ -140,7 +140,7 @@ public final class NeoResearchFixtures {
         n.putDouble("FailureBasis",session==null?d.burden+q.actual():session.failureBasis);
         n.putInt("CD",d.cooldowns.getOrDefault(b.identity(),0));n.putBoolean("Stored",NeoEffects.hasStored(p.getUuid()));
         if(!legacyName.isEmpty()) {
-            var spell=net.jackcooper.shapeShifterCurseAddon.spell.SpellRegistry.get(new Identifier(legacyName));
+            var spell=net.jackcooper.shapeShifterCurseAddon.spell.SpellRegistry.get(Identifier.of(legacyName));
             if(spell!=null)n.putInt("CD",(int)Math.max(0,net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns.getCooldownEndOf(p,spell)-p.getWorld().getTime()));
         }
         n.putInt("Age",legacy!=null?legacy.age:a==null?-1:a.age);n.putInt("Prep",prep);n.putDouble("Paid",session==null?0:session.paid);

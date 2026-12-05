@@ -8,7 +8,6 @@ import io.github.apace100.apoli.power.factory.PowerFactory;
 import io.github.apace100.calio.data.SerializableData;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.potion.PotionUtil;
 import net.minecraft.potion.Potions;
 import net.minecraft.screen.GenericContainerScreenHandler;
 import net.minecraft.screen.slot.SlotActionType;
@@ -21,7 +20,7 @@ import net.onixary.shapeShifterCurseFabric.additional_power.ModifyPotionStackPow
 /** 真实服务端槽位和点击路径；不以直接调用容量helper代替物品移动验证。 */
 public final class PotionTubeStackWorldProbe {
     private static int checks;
-    private static final Identifier SOURCE = new Identifier("ssc_addon", "tube_stack_probe");
+    private static final Identifier SOURCE = Identifier.of("ssc_addon", "tube_stack_probe");
 
     private static void check(boolean ok, String why) {
         checks++;
@@ -35,8 +34,8 @@ public final class PotionTubeStackWorldProbe {
         var p = t.createMockCreativeServerPlayerInWorld();
         p.changeGameMode(GameMode.SURVIVAL);
         var holder = PowerHolderComponent.KEY.get(p);
-        var familiar = PowerTypeRegistry.get(new Identifier("shape-shifter-curse", "modify_potion_stack_8"));
-        var water = PowerTypeRegistry.get(new Identifier("shape-shifter-curse", "modify_water_potion_stack_16"));
+        var familiar = PowerTypeRegistry.get(Identifier.of("shape-shifter-curse", "modify_potion_stack_8"));
+        var water = PowerTypeRegistry.get(Identifier.of("shape-shifter-curse", "modify_water_potion_stack_16"));
         var ordinary = PotionTestTubes.FILLED.getDefaultStack();
         var moon = new ItemStack(MoonDustReliefItem.VIAL);
         check(ordinary.getMaxCount() == 3 && moon.getMaxCount() == 3, "两类装药试管的物品基础上限都是三管");
@@ -80,14 +79,14 @@ public final class PotionTubeStackWorldProbe {
         }
         holder.removePower(familiar, SOURCE);
         holder.addPower(water, SOURCE);
-        var waterTube = PotionTestTubes.divide(PotionUtil.setPotion(new ItemStack(Items.POTION), Potions.WATER));
+        var waterTube = PotionTestTubes.divide(net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(new ItemStack(Items.POTION), Potions.WATER));
         check(PotionTestTubes.stackLimit(waterTube, p) == 16, "水瓶限定power仅给装水试管资格");
         check(PotionTestTubes.stackLimit(ordinary, p) == 3 && PotionTestTubes.stackLimit(moon, p) == 3,
                 "水瓶限定power不提高治疗或月尘试管容量");
         for (var bottle : bottles) check(PotionTestTubes.stackLimit(bottle, p) == 1,
                 "水瓶限定power不提高月尘瓶装与支援药水容量");
         holder.removePower(water, SOURCE);
-        var id = new Identifier("ssc_addon", "tube_stack_probe_sixty_four");
+        var id = Identifier.of("ssc_addon", "tube_stack_probe_sixty_four");
         PowerFactory<ModifyPotionStackPower> factory = new PowerFactory<>(id, new SerializableData(),
                 data -> (type, entity) -> new ModifyPotionStackPower(type, entity, 64, false));
         var large = new PowerType<>(id, factory.read(new JsonObject()));

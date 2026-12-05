@@ -70,7 +70,7 @@ public final class AxolotlShifterAiProbe {
                     case "hasPower" -> false;
                     default -> null;
                 });
-        shifter.components = dev.onyxstudios.cca.api.v3.component.ComponentContainer.Factory.builder(TestShifter.class)
+        shifter.components = org.ladysnake.cca.api.v3.component.ComponentContainer.Factory.builder(TestShifter.class)
                 .component(io.github.apace100.apoli.component.PowerHolderComponent.KEY, entity -> entity.powers).build().createContainer(shifter);
         set(Entity.class, shifter, "type", EntityType.ZOMBIE);
         set(Entity.class, shifter, "dimensions", EntityDimensions.fixed(0.6f, 1.8f));
@@ -220,15 +220,15 @@ public final class AxolotlShifterAiProbe {
     }
     private static void check(boolean ok, String description) { checks++; if (!ok) throw new AssertionError(description); }
 
-    public static final class TestShifter extends AxolotlShifterEntity implements dev.onyxstudios.cca.api.v3.component.ComponentProvider {
+    public static final class TestShifter extends AxolotlShifterEntity implements org.ladysnake.cca.api.v3.component.ComponentProvider {
         TestWorld terrain; AttributeContainer attrs; Map<PathNodeType, Float> penalties;
         Random rng; EntityNavigation navigation; LivingEntity target; Vec3d velocity;
         AxolotlShifterEntity.ShifterMoveControl control;
         io.github.apace100.apoli.component.PowerHolderComponent powers;
-        dev.onyxstudios.cca.api.v3.component.ComponentContainer components;
+        org.ladysnake.cca.api.v3.component.ComponentContainer components;
         boolean inWater; int wetness;
         private TestShifter() { super(null, null); }
-        @Override public dev.onyxstudios.cca.api.v3.component.ComponentContainer getComponentContainer() { return components; }
+        @Override public org.ladysnake.cca.api.v3.component.ComponentContainer getComponentContainer() { return components; }
         void initializeTracker() throws Exception {
             set(Entity.class, this, "dataTracker", new net.minecraft.entity.data.DataTracker(this));
             Field flags = Entity.class.getDeclaredField("FLAGS"); flags.setAccessible(true);

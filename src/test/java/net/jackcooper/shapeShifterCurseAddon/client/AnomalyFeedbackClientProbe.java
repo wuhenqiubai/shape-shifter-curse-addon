@@ -254,7 +254,7 @@ public final class AnomalyFeedbackClientProbe {
     }
 
     private static void hit(String element, double amount) {
-        AnomalyManager.enqueue(new SpellAnomalyContext(new Identifier("ssc_addon", "feedback_probe"), element,
+        AnomalyManager.enqueue(new SpellAnomalyContext(Identifier.of("ssc_addon", "feedback_probe"), element,
                 1, amount, caster.getUuid(), UUID.randomUUID()), target);
         AnomalyManager.drain(caster.getServer());
     }

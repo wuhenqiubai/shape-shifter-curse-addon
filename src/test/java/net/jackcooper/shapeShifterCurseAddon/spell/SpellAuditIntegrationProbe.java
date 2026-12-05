@@ -3,7 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.spell;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
-import dev.onyxstudios.cca.api.v3.component.ComponentContainer;
+import org.ladysnake.cca.api.v3.component.ComponentContainer;
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
@@ -117,7 +117,7 @@ public final class SpellAuditIntegrationProbe {
 
     private static void spellProtection() throws Exception {
         var resistance = net.jackcooper.shapeShifterCurseAddon.enchantment.RegAddonEnchantments.SPELL_RESISTANCE;
-        if (!Registries.ENCHANTMENT.containsId(new Identifier("ssc_addon", "spell_resistance"))) {
+        if (!Registries.ENCHANTMENT.containsId(Identifier.of("ssc_addon", "spell_resistance"))) {
             net.jackcooper.shapeShifterCurseAddon.enchantment.RegAddonEnchantments.init();
         }
         check(resistance.getMaxLevel() == 5, "spell protection maximum level remains five");
@@ -482,7 +482,7 @@ public final class SpellAuditIntegrationProbe {
         near((double)method.invoke(null,state,snow,59L),.85,"Actual client ice preview uses authoritative preparation multiplier");
         near((double)method.invoke(null,state,snow,60L),1,"Client preparation expires at the same boundary as server");
         state.putDouble("FrostSpellMultiplier",.75);state.putString("Form",spine.toString());near((double)method.invoke(null,state,spine,120L),.75,"Thorn discount is independent of SP preparation expiry");
-        near((double)method.invoke(null,state,new Identifier("ssc_addon","familiar_fox_sp"),0L),1,"Stale frost HUD cannot grant another form the bonus");
+        near((double)method.invoke(null,state,Identifier.of("ssc_addon","familiar_fox_sp"),0L),1,"Stale frost HUD cannot grant another form the bonus");
         near((double)method.invoke(null,state,snow,0L),1,"A form packet arriving before its HUD cannot reuse the other snow form's multiplier");
         state.putDouble("FrostSpellMultiplier",Double.NaN);near((double)method.invoke(null,state,spine,0L),1,"Malformed nonfinite multiplier is ignored");
         state.putDouble("FrostSpellMultiplier",-1);near((double)method.invoke(null,state,spine,0L),1,"Negative multiplier is ignored");
@@ -560,7 +560,7 @@ public final class SpellAuditIntegrationProbe {
         private TestWorld() { super(null, null, null, null, World.OVERWORLD, null, null, false, 0, List.of(), false, null); }
         @Override public long getTime() { return 100; }
     }
-    public static final class TestPlayer extends ServerPlayerEntity implements dev.onyxstudios.cca.api.v3.component.ComponentProvider {
+    public static final class TestPlayer extends ServerPlayerEntity implements org.ladysnake.cca.api.v3.component.ComponentProvider {
         UUID id; World testWorld, nonVisualWorld; ItemStack stack; boolean purified; ComponentContainer components;
         java.util.Map<EquipmentSlot, ItemStack> equipment;
         private TestPlayer() { super(null, null, new GameProfile(UUID.randomUUID(), "spell-audit")); }

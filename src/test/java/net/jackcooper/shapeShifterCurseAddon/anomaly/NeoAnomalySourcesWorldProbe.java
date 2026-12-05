@@ -83,7 +83,7 @@ public final class NeoAnomalySourcesWorldProbe {
     }
 
     private static ServerPlayerEntity player(TestContext context) throws Exception {
-        return NeoFormCastingProbe.player(context, new Identifier("shape-shifter-curse", "original_shifter"), 0);
+        return NeoFormCastingProbe.player(context, Identifier.of("shape-shifter-curse", "original_shifter"), 0);
     }
 
     private static PigEntity pig(ServerPlayerEntity player, double x, double z) {
@@ -103,7 +103,7 @@ public final class NeoAnomalySourcesWorldProbe {
     }
 
     private static SpellAnomalyContext identity(ServerPlayerEntity player, String spell, String element, int level, double amount) {
-        return new SpellAnomalyContext(new Identifier("ssc_addon", spell), element, level, amount, player.getUuid(), UUID.randomUUID());
+        return new SpellAnomalyContext(Identifier.of("ssc_addon", spell), element, level, amount, player.getUuid(), UUID.randomUUID());
     }
 
     private static void cast(ServerPlayerEntity player, String spell, int level) {

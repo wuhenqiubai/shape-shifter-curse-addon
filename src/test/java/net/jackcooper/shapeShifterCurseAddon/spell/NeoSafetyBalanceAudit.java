@@ -42,7 +42,7 @@ public final class NeoSafetyBalanceAudit {
     }
     private static void clear(ItemStack book){for(int i=0;i<6;i++)SpellbookData.setFormation(book,i,ItemStack.EMPTY);}
     private static void sheep(ServerPlayerEntity p,ItemStack book){
-        for(var id:List.of(new Identifier("shape-shifter-curse:axolotl_0"),FormIdentifiers.FAMILIAR_FOX_RED,FormIdentifiers.GOLDEN_SANDSTORM_SP)){
+        for(var id:List.of(Identifier.of("shape-shifter-curse:axolotl_0"),FormIdentifiers.FAMILIAR_FOX_RED,FormIdentifiers.GOLDEN_SANDSTORM_SP)){
             FormUtils._setForm(p,RegPlayerForms.playerForms.get(id));NeoRuntime.refreshForm(p);clear(book);
             NeoRuntime.data(p).spellbookMasteryExpTen=6000;
             SpellbookData.setFormation(book,0,FormationData.create(FormationElement.UNIVERSAL,5,FormationData.VARIANT_MANA));
@@ -66,7 +66,7 @@ public final class NeoSafetyBalanceAudit {
     }
     private static void run(TestContext t)throws Exception{
         if(io.github.apace100.apoli.Apoli.config==null)io.github.apace100.apoli.Apoli.config=new io.github.apace100.apoli.util.ApoliConfig();
-        var p=NeoFormCastingProbe.player(t,new Identifier("shape-shifter-curse:original_shifter"),0);var book=book(p);sheep(p,book);
+        var p=NeoFormCastingProbe.player(t,Identifier.of("shape-shifter-curse:original_shifter"),0);var book=book(p);sheep(p,book);
         List<Map<String,Object>> rows=new ArrayList<>();List<Map<String,Object>> bodies=new ArrayList<>();
         for(var form:RegPlayerForms.playerForms.values()){
             String formId=form.getFormID().toString();if(formId.equals(FormIdentifiers.SHEEP_FORM.toString()))continue;

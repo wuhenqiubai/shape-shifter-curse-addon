@@ -56,7 +56,7 @@ public final class AnomalyFullDisplayClientProbe {
     }
 
     private static void hit(String element, double amount) {
-        var context = new SpellAnomalyContext(new Identifier("ssc_addon", "full_display_probe"), element, 1,
+        var context = new SpellAnomalyContext(Identifier.of("ssc_addon", "full_display_probe"), element, 1,
                 amount, caster.getUuid(), UUID.randomUUID());
         AnomalyManager.enqueue(context, target);
         AnomalyManager.drain(caster.getServer());

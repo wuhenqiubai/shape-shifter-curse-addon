@@ -30,7 +30,7 @@ public final class EvolutionTestRoutes {
 
     public static void loadServer(Map<String, String> raw) {
         Map<Identifier, Resource> resources = new LinkedHashMap<>();
-        raw.forEach((id, json) -> resources.put(new Identifier("ssc_addon", "ssca_evolution/routes/" + id + ".json"),
+        raw.forEach((id, json) -> resources.put(Identifier.of("ssc_addon", "ssca_evolution/routes/" + id + ".json"),
                 new Resource(null, () -> new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)))));
         ResourceManager manager = (ResourceManager) Proxy.newProxyInstance(ResourceManager.class.getClassLoader(),
                 new Class[]{ResourceManager.class}, (proxy, method, args) -> method.getName().equals("findResources") ? resources : null);

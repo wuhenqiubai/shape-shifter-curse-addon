@@ -8,11 +8,11 @@ import java.util.UUID;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
-import dev.onyxstudios.cca.api.v3.component.ComponentContainer;
-import dev.onyxstudios.cca.api.v3.component.ComponentProvider;
-import dev.onyxstudios.cca.api.v3.component.ComponentKey;
-import dev.onyxstudios.cca.api.v3.component.sync.AutoSyncedComponent;
-import dev.onyxstudios.cca.api.v3.component.sync.ComponentPacketWriter;
+import org.ladysnake.cca.api.v3.component.ComponentContainer;
+import org.ladysnake.cca.api.v3.component.ComponentProvider;
+import org.ladysnake.cca.api.v3.component.ComponentKey;
+import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
+import org.ladysnake.cca.api.v3.component.sync.ComponentPacketWriter;
 import io.netty.buffer.Unpooled;
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.component.PowerHolderComponentImpl;
@@ -39,7 +39,7 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.packet.s2c.play.CustomPayloadS2CPacket;
+import net.minecraft.network.packet.s2c.common.CustomPayloadS2CPacket;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.sound.SoundCategory;
@@ -155,10 +155,10 @@ public final class SkillHudIntegrationProbe {
                 && full.get(1).skill().cooldown().getPath().equals("form_upgrade_axolotl_vortex_guide")
                 && full.get(2).skill().equals(dash) && full.get(2).slot() == SkillHudLayout.Slot.LOWER,
                 "unlocking Vortex Guide never displaces the visible lower dash");
-        var perkId = new Identifier("ssc_addon", "perk_upgrade_axolotl_tidal_pull_charge");
+        var perkId = Identifier.of("ssc_addon", "perk_upgrade_axolotl_tidal_pull_charge");
         player.form.formPerkMap.put(net.onixary.shapeShifterCurseFabric.perk.RegPerks.T_Axolotl3PerkTree,
                 List.of(net.onixary.shapeShifterCurseFabric.perk.RegPerks.P_AxolotlTidalPull));
-        player.powers.addPower(PowerTypeRegistry.get(perkId), new Identifier("test", "dash_layout"));
+        player.powers.addPower(PowerTypeRegistry.get(perkId), Identifier.of("test", "dash_layout"));
         var withPerk = entries(player);
         check(withPerk.size() == 4 && withPerk.get(2).skill().equals(dash)
                 && withPerk.get(2).slot() == SkillHudLayout.Slot.LOWER
@@ -175,11 +175,11 @@ public final class SkillHudIntegrationProbe {
     }
 
     private static void evolvedAxolotlDashCooldown(TestPlayer player, SkillHudCatalog.Skill dash) throws Exception {
-        Identifier landId = new Identifier("ssc_addon", "form_upgrade_axolotl_dash_hud_land");
-        Identifier waterId = new Identifier("ssc_addon", "form_upgrade_axolotl_dash_hud_water");
+        Identifier landId = Identifier.of("ssc_addon", "form_upgrade_axolotl_dash_hud_land");
+        Identifier waterId = Identifier.of("ssc_addon", "form_upgrade_axolotl_dash_hud_water");
         var resources = data("ssc_addon/powers/form_upgrade_axolotl_dash_hud");
         for (String part : List.of("land", "water")) {
-            Identifier id = new Identifier("ssc_addon", "form_upgrade_axolotl_dash_hud_" + part);
+            Identifier id = Identifier.of("ssc_addon", "form_upgrade_axolotl_dash_hud_" + part);
             if (!PowerTypeRegistry.contains(id)) {
                 PowerFactory<?> factory = ResourcePower.createFactory();
                 PowerTypeRegistry.register(id, new PowerType<>(id, factory.read(resources.getAsJsonObject(part))));
@@ -187,7 +187,7 @@ public final class SkillHudIntegrationProbe {
         }
         PowerType<?> landType = PowerTypeRegistry.get(landId);
         PowerType<?> waterType = PowerTypeRegistry.get(waterId);
-        Identifier source = new Identifier("test", "dash_cooldown");
+        Identifier source = Identifier.of("test", "dash_cooldown");
         player.powers.addPower(landType, source);
         player.powers.addPower(waterType, source);
         var land = (io.github.apace100.apoli.power.VariableIntPower) player.powers.getPower(landType);
@@ -290,13 +290,13 @@ public final class SkillHudIntegrationProbe {
         } finally { EvolutionRegistry.CLIENT.applyClientSync(routes); }
         check(entries(player).stream().anyMatch(e -> "fire_ring".equals(e.skill().talent())), "route synchronization restores the skill without new acquisition");
         player.evolution.setUnlockAll(true);
-        player.form.nowForm = new NormalForm(new Identifier("ssc_addon", "axolotl_upgrade"));
+        player.form.nowForm = new NormalForm(Identifier.of("ssc_addon", "axolotl_upgrade"));
         check(!SkillHudCatalog.isAvailable(ring, player), "admin HUD follows the actual form");
         var axolotl = player(unsafe, client, EvolutionRegistry.CLIENT.getRoute("axolotl").startForm);
-        var perkId = new Identifier("ssc_addon", "perk_upgrade_axolotl_tidal_pull_charge");
+        var perkId = Identifier.of("ssc_addon", "perk_upgrade_axolotl_tidal_pull_charge");
         var tree = net.onixary.shapeShifterCurseFabric.perk.RegPerks.T_Axolotl3PerkTree;
         axolotl.form.formPerkMap.put(tree, List.of(net.onixary.shapeShifterCurseFabric.perk.RegPerks.P_AxolotlTidalPull));
-        axolotl.powers.addPower(PowerTypeRegistry.get(perkId), new Identifier("test", "evolution"));
+        axolotl.powers.addPower(PowerTypeRegistry.get(perkId), Identifier.of("test", "evolution"));
         check(entries(axolotl).stream().anyMatch(e -> perkId.equals(e.skill().cooldown())), "purchased mapped Perk is visible while its talent is active");
         try {
             EvolutionRegistry.CLIENT.applyClientSync(EvolutionTestRoutes.withoutNode(routes, "axolotl", "vortex_guide"));
@@ -314,7 +314,7 @@ public final class SkillHudIntegrationProbe {
             var timing = new JsonObject();
             for (String key : List.of("tier0_enable", "tier0_charge_time", "tier0_cooldown", "tier1_enable")) timing.add(key, charge.get(key));
             TestOwner owner = (TestOwner) unsafe.allocateInstance(TestOwner.class); owner.testWorld = server;
-            var type = new PowerType<>(new Identifier("ssc_addon", "tidal_timing_probe"), ChargePower.createFactory().read(timing));
+            var type = new PowerType<>(Identifier.of("ssc_addon", "tidal_timing_probe"), ChargePower.createFactory().read(timing));
             ChargePower power = (ChargePower) type.create(owner);
             power.ChargeTierList.get(0).use(power);
             check(power.nowCooldown == 20, "actual SSC release logic starts 20 ticks: " + path);
@@ -359,8 +359,8 @@ public final class SkillHudIntegrationProbe {
 
     private static void dynamicCatalog(sun.misc.Unsafe unsafe, TestWorld world,
                                        List<SkillHudCatalog.PerkSkill> registrations) throws Exception {
-        var factory = new PowerFactory<Power>(new Identifier("ssc_addon", "hud_probe"), new SerializableData(), data -> Power::new);
-        Identifier source = new Identifier("ssc_addon", "hud_probe");
+        var factory = new PowerFactory<Power>(Identifier.of("ssc_addon", "hud_probe"), new SerializableData(), data -> Power::new);
+        Identifier source = Identifier.of("ssc_addon", "hud_probe");
         for (var registration : registrations) {
             for (var formId : registration.forms()) {
                 TestPlayer player = player(unsafe, world, formId);
@@ -394,24 +394,24 @@ public final class SkillHudIntegrationProbe {
                 player.form.formPerkMap.clear();
                 check(entries(player).equals(base), "Perk reset removes the frame and background extension: " + formId);
                 player.form.formPerkMap.put(registration.tree(), List.of(registration.perk()));
-                player.form.nowForm = new NormalForm(new Identifier("ssc_addon", "wild_cat_moonlight_phantom"));
+                player.form.nowForm = new NormalForm(Identifier.of("ssc_addon", "wild_cat_moonlight_phantom"));
                 var switched = entries(player);
                 check(switched.size() == 3 && SkillHudLayout.extraCount(switched) == 1
                         && switched.stream().noneMatch(e -> e.skill().equals(registration.forForm(formId))), "unrelated forms cannot display lingering learned powers");
             }
         }
         // Retained powers from forms sharing the same Perk tree must not create duplicate extras.
-        TestPlayer player = player(unsafe, world, new Identifier("ssc_addon", "ocelot_wind_spirit"));
+        TestPlayer player = player(unsafe, world, Identifier.of("ssc_addon", "ocelot_wind_spirit"));
         for (var registration : registrations) {
             player.form.formPerkMap.computeIfAbsent(registration.tree(), ignored -> new ArrayList<>()).add(registration.perk());
             player.powers.addPower(PowerTypeRegistry.get(registration.skill().cooldown()), source);
         }
         check(entries(player).size() == 3, "all purchased Perks and stale powers still produce only the active form's third skill");
-        player.form.nowForm = new NormalForm(new Identifier("ssc_addon", "ocelot_nova"));
+        player.form.nowForm = new NormalForm(Identifier.of("ssc_addon", "ocelot_nova"));
         var nova = entries(player);
         check(nova.size() == 3 && nova.get(2).skill().cooldown().getPath().equals("perk_ocelot_nova_metabolic_overload"),
                 "switching between forms in one tree selects the current form's implementation");
-        TestPlayer rejoined = player(unsafe, world, new Identifier("ssc_addon", "ocelot_nova"));
+        TestPlayer rejoined = player(unsafe, world, Identifier.of("ssc_addon", "ocelot_nova"));
         check(entries(rejoined).size() == 2, "a new player entity does not inherit the previous entity's unlocked frame");
 
         var tidal = registrations.stream().filter(r -> r.skill().cooldown().getPath().equals("perk_axolotl_sp_tidal_pull_charge"))

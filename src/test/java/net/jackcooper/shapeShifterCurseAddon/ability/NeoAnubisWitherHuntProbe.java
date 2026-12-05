@@ -37,28 +37,28 @@ public final class NeoAnubisWitherHuntProbe {
     public static void start(TestContext t) {
         t.waitAndRun(70, () -> {
             try {
-                check(PowerTypeRegistry.contains(new Identifier(ROOT + "_wither_detected")), "Loaded multiple power uses the underscore child identifier");
-                check(!PowerTypeRegistry.contains(new Identifier(ROOT + "/wither_detected")), "The old slash reference is not a registered power");
+                check(PowerTypeRegistry.contains(Identifier.of(ROOT + "_wither_detected")), "Loaded multiple power uses the underscore child identifier");
+                check(!PowerTypeRegistry.contains(Identifier.of(ROOT + "/wither_detected")), "The old slash reference is not a registered power");
                 var p = NeoFormCastingProbe.player(t, FormIdentifiers.ANUBIS_WOLF_SP, 0);
                 p.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED).setBaseValue(.1);
                 BlockPos ground = p.getBlockPos().down();
                 p.getServerWorld().setBlockState(ground, Blocks.STONE.getDefaultState());
                 p.setPosition(ground.getX() + .5, ground.getY() + 1, ground.getZ() + .5); p.setOnGround(true);
-                FormUtils.applyPower(p, new Identifier(ROOT), new Identifier("ssc_addon", "wither_hunt_probe"));
+                FormUtils.applyPower(p, Identifier.of(ROOT), Identifier.of("ssc_addon", "wither_hunt_probe"));
                 settle(p); speed(p, .1, "No Wither target grants no speed");
                 var cow = EntityType.COW.create(p.getServerWorld()); cow.setAiDisabled(true); cow.setNoGravity(true);
                 cow.setPosition(p.getX() + 2, p.getY(), p.getZ());
                 cow.addStatusEffect(new StatusEffectInstance(StatusEffects.WITHER, 400, 0));
                 check(p.getServerWorld().spawnEntity(cow), "Actual Wither target spawned");
                 settle(p);
-                check(PowerUtils.getResourceValue(p, new Identifier(ROOT + "_wither_detected")) == 1, "Real area scan sets the detected resource");
+                check(PowerUtils.getResourceValue(p, Identifier.of(ROOT + "_wither_detected")) == 1, "Real area scan sets the detected resource");
                 speed(p, .12, "Nearby Wither grants twenty percent speed on ordinary ground");
                 p.getServerWorld().setBlockState(ground, Blocks.SOUL_SAND.getDefaultState()); settle(p);
                 speed(p, .1, "Soul sand does not stack the hunt bonus");
                 p.getServerWorld().setBlockState(ground, Blocks.STONE.getDefaultState()); settle(p); speed(p, .12, "Leaving soul sand restores the hunt bonus");
                 cow.setPosition(p.getX() + 30, p.getY(), p.getZ()); settle(p); speed(p, .1, "A Wither target outside twenty-four blocks does not grant speed");
                 cow.setPosition(p.getX() + 2, p.getY(), p.getZ()); cow.removeStatusEffect(StatusEffects.WITHER); settle(p);
-                check(PowerUtils.getResourceValue(p, new Identifier(ROOT + "_wither_detected")) == 0, "Removing Wither clears the scan resource");
+                check(PowerUtils.getResourceValue(p, Identifier.of(ROOT + "_wither_detected")) == 0, "Removing Wither clears the scan resource");
                 speed(p, .1, "Removing Wither clears the speed modifier"); cow.discard();
                 System.out.println("ANUBIS_WITHER_HUNT_PASS " + checks + " checks"); t.complete();
             } catch (Exception e) { throw new RuntimeException(e); }

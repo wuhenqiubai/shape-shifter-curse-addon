@@ -116,7 +116,7 @@ final class AnubisWolfSpPerkChecks {
         var spawn = AnubisWolfSpSummonWolves.class.getDeclaredMethod("spawnMinionWolf", net.minecraft.server.network.ServerPlayerEntity.class, pending.getClass());
         spawn.setAccessible(true); spawn.invoke(null, player, pending);
         check(player.minions.get(AnubisWolfMinionEntity.MinionID).size() == 7, "active spawn rechecks the exact seven-wolf cap before entity creation");
-        Identifier unrelated = new Identifier("ssc_addon", "test_other_minion");
+        Identifier unrelated = Identifier.of("ssc_addon", "test_other_minion");
         player.minions.put(unrelated, new ArrayList<>(List.of(UUID.randomUUID())));
         player.effects.put(StatusEffects.WITHER, new StatusEffectInstance(StatusEffects.WITHER, 200));
         var active = activeSummons();
@@ -174,7 +174,7 @@ final class AnubisWolfSpPerkChecks {
         return checks;
     }
 
-    private static Identifier original(String path) { return new Identifier("shape-shifter-curse", path); }
+    private static Identifier original(String path) { return Identifier.of("shape-shifter-curse", path); }
     private static void check(boolean value, String message) { checks++; if (!value) throw new AssertionError(message); }
     private static void set(Class<?> type, Object target, String name, Object value) throws Exception {
         var field = type.getDeclaredField(name); field.setAccessible(true); field.set(target, value);

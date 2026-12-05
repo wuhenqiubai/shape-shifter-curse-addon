@@ -101,7 +101,7 @@ public final class PotionTubeDoseWorldProbe {
     }
 
     private static StatusEffectInstance portion(Potion potion, StatusEffect type) {
-        var tube = PotionTestTubes.divide(PotionUtil.setPotion(new ItemStack(Items.POTION), potion));
+        var tube = PotionTestTubes.divide(net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(new ItemStack(Items.POTION), potion));
         return PotionTestTubes.doseEffects(tube).stream().filter(effect -> effect.getEffectType() == type).findFirst().orElseThrow();
     }
 

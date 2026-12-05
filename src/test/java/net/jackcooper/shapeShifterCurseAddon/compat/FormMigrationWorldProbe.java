@@ -66,7 +66,7 @@ public final class FormMigrationWorldProbe {
                 }
                 historySync(player);
                 net.jackcooper.shapeShifterCurseAddon.spell.NeoScaleWriteProbe.run(context);
-                IForm vanilla = RegPlayerForms.getPlayerForm(new Identifier("shape-shifter-curse", "allay_sp"));
+                IForm vanilla = RegPlayerForms.getPlayerForm(Identifier.of("shape-shifter-curse", "allay_sp"));
                 check(vanilla != null && vanilla.getFormID().getPath().equals("allay_sp"),
                         "SSC's own similarly named form is unchanged");
                 check(preservedPowers > 0 && preservedCooldowns > 0,
@@ -103,7 +103,7 @@ public final class FormMigrationWorldProbe {
             var tracker = new net.minecraft.advancement.PlayerAdvancementTracker(server.getDataFixer(),
                     server.getPlayerManager(), server.getAdvancementLoader(), file, player);
             try {
-                var advancement = server.getAdvancementLoader().get(new Identifier(id));
+                var advancement = server.getAdvancementLoader().get(Identifier.of(id));
                 check(advancement != null && tracker.getProgress(advancement).isDone(), "Read earned pre-upgrade advancement");
                 tracker.save();
                 var result = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file)).getAsJsonObject();
@@ -159,7 +159,7 @@ public final class FormMigrationWorldProbe {
         check(available.stream().filter(newId::equals).count() == 1 && !available.contains(oldId),
                 "selection/suggestions contain only one canonical form");
         check(commandForm(context, player, oldId) == form, "actual transformed command argument accepts legacy ID");
-        Identifier originId = new Identifier("ssc_addon", "form_" + oldId.getPath());
+        Identifier originId = Identifier.of("ssc_addon", "form_" + oldId.getPath());
         check(form.getFormLayer().getRight().equals(originId), "form uses its original Origin path in the unified namespace");
         check(OriginRegistry.get(originId) != null, "existing Origin resource is loaded");
 

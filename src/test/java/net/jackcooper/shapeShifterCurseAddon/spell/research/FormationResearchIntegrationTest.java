@@ -750,7 +750,7 @@ public final class FormationResearchIntegrationTest {
                 check(command.getRequirement().test(source)==(permission>=2),"command OP permission "+permission);
             }
         }
-        private static Item register(String name,Item item){return Registries.ITEM.getId(item).equals(Registries.ITEM.getDefaultId())?Registry.register(Registries.ITEM,new Identifier("research_test",name),item):item;}
+        private static Item register(String name,Item item){return Registries.ITEM.getId(item).equals(Registries.ITEM.getDefaultId())?Registry.register(Registries.ITEM,Identifier.of("research_test",name),item):item;}
         private static void checkSlotted(WorldRuneState world,List<Item> inks){
             Set<String> supported=new HashSet<>();
             for(var recipe:SlottedSpellRecipes.all()){

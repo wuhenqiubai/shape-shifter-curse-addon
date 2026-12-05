@@ -153,7 +153,7 @@ public final class FoodHabitClientProbe {
         check(eat(p, Items.BREAD, true, false) == 0, "enabled carnivore diet gives no bread nourishment");
         config(false);
         eat(p, Items.BREAD, true, true);
-        form(p, new Identifier("shape-shifter-curse", "spider_2"));
+        form(p, Identifier.of("shape-shifter-curse", "spider_2"));
         for (boolean enabled : new boolean[]{true, false, true, false}) {
             config(enabled);
             int gained = eat(p, Items.COOKED_BEEF, true, !enabled);

@@ -91,7 +91,7 @@ final class EvolutionTalentsIntegrationProbe {
             player.evolution.setRouteStartForm(axolotl.startForm.toString());
             check(!EvolutionTalents.isActive(player, "alchemy"), "repurposed route identity does not activate unrelated history");
             player.evolution.setRouteStartForm("ssc_addon:upgrade_familiar_fox");
-            player.form.nowForm = new NormalForm(new Identifier("ssc_addon", "upgrade_familiar_fox"));
+            player.form.nowForm = new NormalForm(Identifier.of("ssc_addon", "upgrade_familiar_fox"));
             check(EvolutionTalents.isActive(player, "alchemy"), "legacy form aliases retain eligibility");
             player.form.nowForm = null;
             check(!EvolutionTalents.isActive(player, "alchemy"), "missing actual form pauses talents");

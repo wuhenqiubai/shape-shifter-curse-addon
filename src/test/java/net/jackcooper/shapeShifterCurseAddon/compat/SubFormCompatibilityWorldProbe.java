@@ -104,7 +104,7 @@ public final class SubFormCompatibilityWorldProbe {
         // A native form borrowing an SSCA Origin must still bypass every SSCA repair entry point.
         var addon = RegPlayerForms.getPlayerForm(net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers.AXOLOTL_SP);
         var borrowed = addon.getFormLayer();
-        var nativeForm = new NormalForm(new Identifier("shape-shifter-curse", "compat_test_borrowed_origin")) {
+        var nativeForm = new NormalForm(Identifier.of("shape-shifter-curse", "compat_test_borrowed_origin")) {
             @Override public Pair<Identifier, Identifier> getFormLayer() { return borrowed; }
         }.perkTree(addon.getPerkTreeID());
         component.setForm(nativeForm);
@@ -166,7 +166,7 @@ public final class SubFormCompatibilityWorldProbe {
         }
 
         // Simulate an old contaminated Apoli save, including an independent source of the same power.
-        var foreign = new Identifier("compat_test", "accessory");
+        var foreign = Identifier.of("compat_test", "accessory");
         var shared = modifier.getRight().get(0);
         for (var id : modifier.getRight()) holder.addPower(type(id), source);
         holder.addPower(type(shared), foreign);
@@ -246,7 +246,7 @@ public final class SubFormCompatibilityWorldProbe {
                 verify(context, avali, RegPerks.P_AvaliEnvironmentalProtection_1, false);
                 verify(context, (ISubForm) RegPlayerForms.SNOW_FOX_3_SUB_MARBLED_POLECAT, RegPerks.P_MarbledPolecatPreciseMomentum, false);
                 // Reverse boundary: an SSCA form borrowing SSC's Origin keeps SSCA compatibility.
-                var addon = new NormalSubForm(new Identifier("ssc_addon", "compat_test_shared_origin"), avali.getMasterForm());
+                var addon = new NormalSubForm(Identifier.of("ssc_addon", "compat_test_shared_origin"), avali.getMasterForm());
                 addon.addPower(avali.getLayerModifier().getLeft().toArray(Identifier[]::new));
                 addon.removePower(avali.getLayerModifier().getRight().toArray(Identifier[]::new));
                 addon.perkTree(avali.getPerkTreeID());

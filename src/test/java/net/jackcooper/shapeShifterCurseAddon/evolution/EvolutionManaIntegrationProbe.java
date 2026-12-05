@@ -3,8 +3,8 @@ package net.jackcooper.shapeShifterCurseAddon.evolution;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
-import dev.onyxstudios.cca.api.v3.component.ComponentContainer;
-import dev.onyxstudios.cca.api.v3.component.ComponentProvider;
+import org.ladysnake.cca.api.v3.component.ComponentContainer;
+import org.ladysnake.cca.api.v3.component.ComponentProvider;
 import io.github.apace100.apoli.power.ModifyDamageTakenPower;
 import io.github.apace100.apoli.power.Power;
 import io.github.apace100.apoli.power.PowerType;
@@ -89,10 +89,10 @@ public final class EvolutionManaIntegrationProbe {
         near(player.mana.getMaxMana(), 103, "restored route re-enables bonuses without repurchasing");
 
         var stored = player.mana.MaxManaModifierPlayerSide.getModifiers().get(
-                new Identifier("ssc_addon", "upgrade_familiar_fox_spark_mana_boost"));
+                Identifier.of("ssc_addon", "upgrade_familiar_fox_spark_mana_boost"));
         tick(powers);
         check(stored == player.mana.MaxManaModifierPlayerSide.getModifiers().get(
-                new Identifier("ssc_addon", "upgrade_familiar_fox_spark_mana_boost")), "stable ticks do not rewrite identical modifiers");
+                Identifier.of("ssc_addon", "upgrade_familiar_fox_spark_mana_boost")), "stable ticks do not rewrite identical modifiers");
 
         player.evolution.reset();
         tick(powers);
@@ -140,7 +140,7 @@ public final class EvolutionManaIntegrationProbe {
         near(respawn.mana.getMaxMana(), 43, "respawn reconciles copied modifiers against copied talent state");
         ManaUtils.gainPlayerMana(respawn, 1000);
         near(respawn.mana.getMana(), 43, "mana gain clamps to corrected max");
-        var unrelated = new Identifier("other_mod", "mana_bonus");
+        var unrelated = Identifier.of("other_mod", "mana_bonus");
         ManaUtils.addMaxManaModifier(respawn, unrelated, new ManaUtils.Modifier(0, 1, 7), true);
         for (Power power : boosts(respawn)) power.onRemoved();
         near(respawn.mana.getMaxMana(), 40, "cleanup preserves base and unrelated modifiers");
@@ -157,7 +157,7 @@ public final class EvolutionManaIntegrationProbe {
         near(damage(shieldPlayer, shield, 10), 8.5, "shield reduces damage by15percent at exact threshold");
         shieldPlayer.mana.setMana(33);
         near(damage(shieldPlayer, shield, 20), 17, "shield stays15percent at full mana");
-        shieldPlayer.form.nowForm = new NormalForm(new Identifier("ssc_addon", "axolotl_upgrade"));
+        shieldPlayer.form.nowForm = new NormalForm(Identifier.of("ssc_addon", "axolotl_upgrade"));
         near(damage(shieldPlayer, shield, 20), 20, "JSON damage condition follows the actual form immediately");
         shieldPlayer.form.nowForm = new NormalForm(EvolutionRegistry.INSTANCE.getRoute("familiar_fox").startForm);
         near(damage(shieldPlayer, shield, 20), 17, "JSON damage condition resumes when eligibility returns");
@@ -174,7 +174,7 @@ public final class EvolutionManaIntegrationProbe {
 
     private static Power boost(TestPlayer player, String talent) {
         JsonObject json = boostJson(talent);
-        var factory = ApoliRegistries.POWER_FACTORY.get(new Identifier(json.get("type").getAsString()));
+        var factory = ApoliRegistries.POWER_FACTORY.get(Identifier.of(json.get("type").getAsString()));
         check(factory != null, "resource references registered factory: " + talent);
         Power power = power(factory, json, player, talent);
         check(power instanceof ConditionalManaAttributePower, "resource uses condition-aware power: " + talent);
@@ -189,7 +189,7 @@ public final class EvolutionManaIntegrationProbe {
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static Power power(PowerFactory factory, JsonObject json, TestPlayer player, String id) {
         var instance = factory.read(json);
-        var type = new PowerType(new Identifier("ssc_addon", "evolution_mana_test_" + id), instance);
+        var type = new PowerType(Identifier.of("ssc_addon", "evolution_mana_test_" + id), instance);
         return (Power) instance.apply(type, player);
     }
 

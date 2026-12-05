@@ -3,8 +3,8 @@ package net.jackcooper.shapeShifterCurseAddon.compat;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
-import dev.onyxstudios.cca.api.v3.component.ComponentContainer;
-import dev.onyxstudios.cca.api.v3.component.ComponentProvider;
+import org.ladysnake.cca.api.v3.component.ComponentContainer;
+import org.ladysnake.cca.api.v3.component.ComponentProvider;
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.component.PowerHolderComponentImpl;
 import io.github.apace100.apoli.data.ApoliDataTypes;
@@ -52,9 +52,9 @@ public final class AxolotlSpPerkIntegrationProbe {
     static TestWorld world;
     private static int checks;
     private static final Identifier TREE = RegPerks.T_Axolotl3PerkTree;
-    private static final PowerFactory<Power> DUMMY = new PowerFactory<>(new Identifier("ssc_addon", "perk_test"),
+    private static final PowerFactory<Power> DUMMY = new PowerFactory<>(Identifier.of("ssc_addon", "perk_test"),
             new SerializableData(), data -> Power::new);
-    private static final PowerFactory<Power> REFUND_TIMER = new PowerFactory<>(new Identifier("ssc_addon", "perk_test_refund_timer"),
+    private static final PowerFactory<Power> REFUND_TIMER = new PowerFactory<>(Identifier.of("ssc_addon", "perk_test_refund_timer"),
             new SerializableData().add("cooldown", SerializableDataTypes.INT),
             data -> (type, entity) -> new TestCooldown(type, entity, data.getInt("cooldown")));
 
@@ -335,11 +335,11 @@ public final class AxolotlSpPerkIntegrationProbe {
             }
             var unchanged = new ArrayList<>(List.of(original("form_snow_fox_3_keep_burn"), original("form_snow_fox_3_triple_jump")));
             if (formId.equals(FormIdentifiers.SNOW_FOX_SP)) {
-                unchanged.add(new Identifier("ssc_addon", "form_snow_fox_sp_hot_weakness"));
-                unchanged.add(new Identifier("ssc_addon", "form_snow_fox_sp_cold_strength"));
+                unchanged.add(Identifier.of("ssc_addon", "form_snow_fox_sp_hot_weakness"));
+                unchanged.add(Identifier.of("ssc_addon", "form_snow_fox_sp_cold_strength"));
             } else {
                 for (String path : List.of("form_snow_fox_frostspine_cold_metabolism", "form_snow_fox_frostspine_snow_stride",
-                        "form_snow_fox_frostspine_frost_spike", "form_snow_fox_frostspine_frost_forge")) unchanged.add(new Identifier("ssc_addon", path));
+                        "form_snow_fox_frostspine_frost_spike", "form_snow_fox_frostspine_frost_forge")) unchanged.add(Identifier.of("ssc_addon", path));
                 unchanged.add(original("form_snow_fox_3_desert_health"));
                 unchanged.add(original("form_snow_fox_3_plain_health"));
             }
@@ -633,7 +633,7 @@ public final class AxolotlSpPerkIntegrationProbe {
         player.form.nowPerkTree = form.getPerkTreeID();
         var base = resource(form.getFormID().getNamespace(), "origins/form_" + form.getFormID().getPath());
         for (var id : base.getAsJsonArray("powers")) {
-            Identifier key = new Identifier(id.getAsString());
+            Identifier key = Identifier.of(id.getAsString());
             if (!PowerTypeRegistry.contains(key)) register(key, null);
             player.powers.addPower(PowerTypeRegistry.get(key), form.getFormLayer().getRight());
         }
@@ -666,7 +666,7 @@ public final class AxolotlSpPerkIntegrationProbe {
         if (json != null && "apoli:multiple".equals(json.get("type").getAsString())) {
             var children = new ArrayList<Identifier>();
             for (var entry : json.entrySet()) if (entry.getValue().isJsonObject() && entry.getValue().getAsJsonObject().has("type")) {
-                Identifier child = new Identifier(id.getNamespace(), id.getPath() + "_" + entry.getKey());
+                Identifier child = Identifier.of(id.getNamespace(), id.getPath() + "_" + entry.getKey());
                 register(child, entry.getValue().getAsJsonObject()); children.add(child);
             }
             var type = new MultiplePowerType<Power>(id, factory); type.setSubPowers(children);
@@ -677,7 +677,7 @@ public final class AxolotlSpPerkIntegrationProbe {
     static boolean has(TestPlayer player, Identifier id) {
         return PowerTypeRegistry.contains(id) && player.powers.hasPower(PowerTypeRegistry.get(id));
     }
-    private static Identifier original(String path) { return new Identifier("shape-shifter-curse", path); }
+    private static Identifier original(String path) { return Identifier.of("shape-shifter-curse", path); }
     static JsonObject json(String namespace, String path) { return resource(namespace, "powers/" + path); }
     private static JsonObject resource(String namespace, String path) {
         try (var in = AxolotlSpPerkIntegrationProbe.class.getResourceAsStream("/data/" + namespace + "/" + path + ".json")) {

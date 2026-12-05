@@ -53,7 +53,7 @@ import org.lwjgl.glfw.GLFW;
 
 /** Native tutorial book, packets and controls in a disposable integrated-server world. */
 public final class FormTutorialClientProbe {
-    private static final Identifier ORIGINAL_FORM = new Identifier("shape-shifter-curse", "familiar_fox_1");
+    private static final Identifier ORIGINAL_FORM = Identifier.of("shape-shifter-curse", "familiar_fox_1");
     private static final Identifier CLOSED_BOOK_FORM = FormIdentifiers.WILD_CAT_SP;
     private static final List<String> SHOTS = new ArrayList<>();
     private static final long START = System.nanoTime();

@@ -118,7 +118,7 @@ public final class MoonDustPotionWorldProbe {
         var world=t.getWorld();
         var recipe=(net.jackcooper.shapeShifterCurseAddon.recipe.TestTubeFillingRecipe)world.getRecipeManager().get(new net.minecraft.util.Identifier("ssc_addon","test_tube_filling")).orElseThrow();
         var grid=new CraftingInventory(p.playerScreenHandler,3,3);
-        var bottle=PotionUtil.setPotion(new ItemStack(Items.POTION),Potions.LONG_SWIFTNESS);
+        var bottle=net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(new ItemStack(Items.POTION),Potions.LONG_SWIFTNESS);
         bottle.setCustomName(net.minecraft.text.Text.literal("NBT dose probe"));
         bottle.getOrCreateNbt().putInt("CustomPotionColor",0xC040FF);
         PotionUtil.setCustomPotionEffects(bottle,List.of(new StatusEffectInstance(StatusEffects.REGENERATION,903,1,true,false,true)));
@@ -127,7 +127,7 @@ public final class MoonDustPotionWorldProbe {
         check(recipe.matches(grid,world),"分装配方从数据包加载且接受任意四格");
         var tubes=recipe.craft(grid,world.getRegistryManager());
         check(tubes.isOf(PotionTestTubes.FILLED)&&tubes.getCount()==3,"每瓶只分装三管");
-        check(PotionUtil.getPotion(tubes)==Potions.LONG_SWIFTNESS&&PotionUtil.getCustomPotionEffects(tubes).get(0).getDuration()==903,"原瓶药水与自定义效果NBT完整保留");
+        check(net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.potionOrNull(tubes)==Potions.LONG_SWIFTNESS&&PotionUtil.getCustomPotionEffects(tubes).get(0).getDuration()==903,"原瓶药水与自定义效果NBT完整保留");
         check(tubes.getName().getString().equals("NBT dose probe")&&PotionUtil.getColor(tubes)==0xC040FF,"自定义名称和液体颜色保留");
         check(PotionTestTubes.FILLED.getMaxUseTime(tubes)==13,"原版32tick瓶的40%饮用时间为13tick");
         var effects=PotionTestTubes.doseEffects(tubes);
@@ -142,10 +142,10 @@ public final class MoonDustPotionWorldProbe {
         grid.setStack(5,new ItemStack(MoonDustReliefItem.BOTTLE,2));
         check(!recipe.matches(grid,world),"拒绝堆叠药水瓶，保证原格返还而不挤入背包");
         grid.setStack(5,tubes.copy());check(!recipe.matches(grid,world),"已装药试管不能再次分装复制药效");
-        grid.setStack(5,PotionUtil.setPotion(new ItemStack(Items.SPLASH_POTION),Potions.HEALING));
+        grid.setStack(5,net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(new ItemStack(Items.SPLASH_POTION),Potions.HEALING));
         check(!recipe.matches(grid,world),"喷溅与滞留药水不能冒充饮用药水分装");
         p.clearStatusEffects();p.setHealth(10);
-        var healing=PotionTestTubes.divide(PotionUtil.setPotion(new ItemStack(Items.POTION),Potions.HEALING));healing.setCount(1);
+        var healing=PotionTestTubes.divide(net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(new ItemStack(Items.POTION),Potions.HEALING));healing.setCount(1);
         var returned=PotionTestTubes.FILLED.finishUsing(healing,world,p);
         near(p.getHealth(),11,"真实饮用治疗试管只按原版四点治疗的三分之一剂量取整");
         check(returned.isOf(PotionTestTubes.EMPTY),"最后一管药水归还可复用空管");
@@ -164,11 +164,11 @@ public final class MoonDustPotionWorldProbe {
         for(int i=0;i<3;i++){
             check(stand.isValid(i,new ItemStack(MoonDustReliefItem.BOTTLE))&&screen.getSlot(i).canInsert(new ItemStack(MoonDustReliefItem.BOTTLE)),"瓶装药水同时接受自动化和GUI槽位"+i);
             check(!stand.isValid(i,moon)&&!stand.isValid(i,new ItemStack(PotionTestTubes.EMPTY))&&!screen.getSlot(i).canInsert(moon),"空管和药水管均不能进酿造槽"+i);
-            stand.setStack(i,PotionUtil.setPotion(new ItemStack(Items.POTION),Potions.AWKWARD));
+            stand.setStack(i,net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(new ItemStack(Items.POTION),Potions.AWKWARD));
         }
         var dust=new ItemStack(net.onixary.shapeShifterCurseFabric.items.RegCustomItem.UNTREATED_MOONDUST);
         check(stand.isValid(3,dust)&&screen.getSlot(3).canInsert(dust),"月尘可通过GUI及自动化放入材料槽");
-        check(!BrewingRecipeRegistry.hasRecipe(PotionUtil.setPotion(new ItemStack(Items.POTION),Potions.WATER),dust),"水瓶不能跳过粗制药水步骤");
+        check(!BrewingRecipeRegistry.hasRecipe(net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(new ItemStack(Items.POTION),Potions.WATER),dust),"水瓶不能跳过粗制药水步骤");
         stand.setStack(3,dust);stand.setStack(4,new ItemStack(Items.BLAZE_POWDER));
         for(int i=0;i<401;i++)BrewingStandBlockEntity.tick(world,brewPos,world.getBlockState(brewPos),stand);
         for(int i=0;i<3;i++)check(stand.getStack(i).isOf(MoonDustReliefItem.BOTTLE),"原版酿造台完整400tick流程产出瓶装月尘药水"+i);
@@ -176,23 +176,23 @@ public final class MoonDustPotionWorldProbe {
         stand.setStack(3,new ItemStack(Items.GUNPOWDER));
         for(int i=0;i<401;i++)BrewingStandBlockEntity.tick(world,brewPos,world.getBlockState(brewPos),stand);
         for(int i=0;i<3;i++)check(stand.getStack(i).isOf(MoonDustReliefItem.SPLASH),"原版酿造台火药转支援药水"+i);
-        var customPotion=PotionUtil.setPotion(new ItemStack(Items.POTION),net.onixary.shapeShifterCurseFabric.items.RegCustomPotions.CUSTOM_STATUE_FORM_POTION);
+        var customPotion=net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(new ItemStack(Items.POTION),net.onixary.shapeShifterCurseFabric.items.RegCustomPotions.CUSTOM_STATUE_FORM_POTION);
         var targetForm=new net.minecraft.util.Identifier("shape-shifter-curse","familiar_fox_1");
         net.onixary.shapeShifterCurseFabric.status_effects.CTPUtils.setCTPFormIDToNBT(customPotion.getOrCreateNbt(),targetForm);
         check(!PotionTestTubes.isBottle(customPotion)&&PotionTestTubes.divide(customPotion).isEmpty(),"一次性特殊变形药水禁止分装，不能触发多次完整变形");
         p.clearStatusEffects();net.onixary.shapeShifterCurseFabric.status_effects.CTPUtils.resetTransformativePotionForm(p);
         var examples=net.jackcooper.shapeShifterCurseAddon.compat.recipeviewer.SscViewerRecipes.examples(recipe);
         check(PotionTestTubes.moonDustStack().isOf(MoonDustReliefItem.VIAL),"月尘试管的展示与实际配方输出使用唯一专属物品");
-        check(!PotionTestTubes.isBottle(PotionUtil.setPotion(new ItemStack(Items.POTION),net.jackcooper.shapeShifterCurseAddon.effect.RegAddonEffects.UNIVERSAL_ENERGY_POTION)),"内部通用能量AOE载体不能伪装成可分装的普通瓶");
-        check(PotionTestTubes.viewerStacks().stream().noneMatch(s->PotionUtil.getPotion(s)==net.jackcooper.shapeShifterCurseAddon.effect.RegAddonEffects.UNIVERSAL_ENERGY_POTION),"内部通用能量载体不得出现在试管侧栏");
+        check(!PotionTestTubes.isBottle(net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(new ItemStack(Items.POTION),net.jackcooper.shapeShifterCurseAddon.effect.RegAddonEffects.UNIVERSAL_ENERGY_POTION)),"内部通用能量AOE载体不能伪装成可分装的普通瓶");
+        check(PotionTestTubes.viewerStacks().stream().noneMatch(s->net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.potionOrNull(s)==net.jackcooper.shapeShifterCurseAddon.effect.RegAddonEffects.UNIVERSAL_ENERGY_POTION),"内部通用能量载体不得出现在试管侧栏");
         check(examples.size()==PotionTestTubes.fillingBottles().size()&&examples.stream().allMatch(e->e.width()==2&&e.height()==2&&e.output().getCount()==3),"配方查看器展示所有药水的四格分装和三管产出");
-        var water=PotionTestTubes.divide(PotionUtil.setPotion(new ItemStack(Items.POTION),Potions.WATER));
+        var water=PotionTestTubes.divide(net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(new ItemStack(Items.POTION),Potions.WATER));
         var moonKey=PotionTestTubes.subtypeData(PotionTestTubes.moonDustStack());
         check(!moonKey.equals(PotionTestTubes.subtypeData(water)),"月尘与装水试管的子类型不同");
         var named=PotionTestTubes.moonDustStack();named.setCustomName(net.minecraft.text.Text.literal("custom"));named.getOrCreateNbt().putInt("CustomPotionColor",0xFF00AA);
         check(moonKey.equals(PotionTestTubes.subtypeData(named)),"改名和药液染色不改变配方所属药水");
-        check(PotionUtil.getPotion(PotionTestTubes.FILLED.getDefaultStack())==Potions.HEALING,"通用试管默认展示有效治疗药水");
-        check(PotionTestTubes.viewerStacks().stream().noneMatch(s->PotionUtil.getPotion(s)==Potions.WATER),"无药效水管不占用查看器默认侧栏");
+        check(net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.potionOrNull(PotionTestTubes.FILLED.getDefaultStack())==Potions.HEALING,"通用试管默认展示有效治疗药水");
+        check(PotionTestTubes.viewerStacks().stream().noneMatch(s->net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.potionOrNull(s)==Potions.WATER),"无药效水管不占用查看器默认侧栏");
         check(net.jackcooper.shapeShifterCurseAddon.compat.recipeviewer.SscViewerRecipes.brewing().stream().anyMatch(e->e.output().isOf(MoonDustReliefItem.BOTTLE)),"配方查看器包含瓶装月尘酿造路线");
         reset(p,100);p.getInventory().clear();
     }

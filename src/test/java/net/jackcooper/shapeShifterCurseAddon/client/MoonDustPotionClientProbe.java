@@ -94,9 +94,9 @@ public final class MoonDustPotionClientProbe {
                 var infiniteSprite=mc.getItemRenderer().getModel(new ItemStack(SscAddon.INFINITE_ENERGY_POTION),mc.world,mc.player,0).getParticleSprite().getContents().getId();
                 check(moonSprite.getNamespace().equals("ssc_addon")&&!moonSprite.equals(infiniteSprite),"月尘试管必须使用ssc_addon独立材质而非无限能量药水模型");
                 var normalDefault=PotionTestTubes.FILLED.getDefaultStack();
-                check(normalDefault.isOf(PotionTestTubes.FILLED)&&net.minecraft.potion.PotionUtil.getPotion(normalDefault)==net.minecraft.potion.Potions.HEALING,"普通试管默认显示治疗药水");
+                check(normalDefault.isOf(PotionTestTubes.FILLED)&&net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.potionOrNull(normalDefault)==net.minecraft.potion.Potions.HEALING,"普通试管默认显示治疗药水");
                 check(MoonDustReliefItem.VIAL.getMaxUseTime(moonStack)==16&&PotionTestTubes.FILLED.getMaxUseTime(normalDefault)==13,"月尘和原版药水的试管饮用时间分别为瓶装的40%");
-                var colored=net.minecraft.potion.PotionUtil.setPotion(PotionTestTubes.FILLED.getDefaultStack(),net.minecraft.potion.Potions.HEALING);
+                var colored=net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(PotionTestTubes.FILLED.getDefaultStack(),net.minecraft.potion.Potions.HEALING);
                 colored.getOrCreateNbt().putInt("CustomPotionColor",0xC040FF);
                 var provider=net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry.ITEM.get(PotionTestTubes.FILLED);
                 check(provider.getColor(colored,0)==0xC040FF&&provider.getColor(colored,1)==-1,"液体按NBT染色且玻璃不染色");
@@ -182,7 +182,7 @@ public final class MoonDustPotionClientProbe {
             ctx.fill(0,0,width,height,0xFF30343A);
             ctx.drawCenteredTextWithShadow(textRenderer,title,width/2,40,0xFFFFFF);
             var moon=PotionTestTubes.divide(new ItemStack(MoonDustReliefItem.BOTTLE));
-            var heal=PotionTestTubes.divide(net.minecraft.potion.PotionUtil.setPotion(new ItemStack(Items.POTION),net.minecraft.potion.Potions.HEALING));
+            var heal=PotionTestTubes.divide(net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(new ItemStack(Items.POTION),net.minecraft.potion.Potions.HEALING));
             var custom=heal.copy();custom.getOrCreateNbt().putInt("CustomPotionColor",0xC040FF);
             custom.setCustomName(net.minecraft.text.Text.literal("NBT #C040FF"));
             var items=List.of(new ItemStack(PotionTestTubes.EMPTY),moon,heal,custom,new ItemStack(MoonDustReliefItem.BOTTLE),new ItemStack(MoonDustReliefItem.SPLASH),

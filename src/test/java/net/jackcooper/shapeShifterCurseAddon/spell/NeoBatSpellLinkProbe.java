@@ -31,7 +31,7 @@ public final class NeoBatSpellLinkProbe {
     }
     private static void blood(ServerPlayerEntity p,int value){
         var type=PowerTypeRegistry.get(BarKeys.BAT_BLOOD.id);check(type!=null,"Actual bat blood power registered");
-        PowerHolderComponent.KEY.get(p).addPower(type,new Identifier("ssc_addon","bat_test"));ResourceBars.set(p,BarKeys.BAT_BLOOD,value);
+        PowerHolderComponent.KEY.get(p).addPower(type,Identifier.of("ssc_addon","bat_test"));ResourceBars.set(p,BarKeys.BAT_BLOOD,value);
     }
     private static FormSpellStyle seed(ServerPlayerEntity p,LivingEntity target,StatusEffect effect,int duration){
         var spell=SpellRegistry.get("curse_mark");var style=FormSpellStyle.plan(p,spell,1,0,0);check(style.pay(),"Fruit style accepted");

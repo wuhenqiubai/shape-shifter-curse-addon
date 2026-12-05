@@ -401,8 +401,8 @@ public final class EvolutionUiClientProbe {
         } finally { EvolutionTestRoutes.loadServer(routes); }
 
         var holder = PowerHolderComponent.KEY.get(player);
-        PowerType<?> chargeType = PowerTypeRegistry.get(new Identifier("ssc_addon", "perk_upgrade_axolotl_tidal_pull_charge"));
-        var source = new Identifier("test", "effective_talent_lifecycle");
+        PowerType<?> chargeType = PowerTypeRegistry.get(Identifier.of("ssc_addon", "perk_upgrade_axolotl_tidal_pull_charge"));
+        var source = Identifier.of("test", "effective_talent_lifecycle");
         holder.addPower(chargeType, source);
         // Manual fixture grants must publish the holder before SSC sends per-power charge NBT.
         PowerHolderComponent.sync(player);

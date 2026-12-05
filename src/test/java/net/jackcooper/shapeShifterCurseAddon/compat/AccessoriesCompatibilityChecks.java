@@ -114,7 +114,7 @@ public final class AccessoriesCompatibilityChecks {
         Class<?> type = Class.forName("io.wispforest.accessories.api.slot.SlotType");
         check(Integer.valueOf(1).equals(type.getMethod("amount").invoke(book)), "actual slot has one position");
         check("accessories.slot.trinket_group_moonlit-spellbook".equals(type.getMethod("translation").invoke(book)), "actual slot translation key");
-        check(new Identifier("ssc_addon:gui/slot/spellbook").equals(type.getMethod("icon").invoke(book)), "actual slot resolves its icon");
+        check(Identifier.of("ssc_addon:gui/slot/spellbook").equals(type.getMethod("icon").invoke(book)), "actual slot resolves its icon");
         loader = apply("SlotGroupLoader", "ssc_addon", "group/ssc_addon");
         Object group = loader.getClass().getMethod("getGroup", boolean.class, String.class).invoke(loader, false, "ssc_addon");
         check(group != null, "actual Accessories loader creates the spellbook group");
@@ -150,7 +150,7 @@ public final class AccessoriesCompatibilityChecks {
         Object loader = type.getField("INSTANCE").get(null);
         Method apply = type.getDeclaredMethod("apply", Map.class, ResourceManager.class, Profiler.class);
         apply.setAccessible(true);
-        apply.invoke(loader, Map.of(new Identifier("ssc_addon", name), json("data/ssc_addon/accessories/" + resource + ".json")), null, DummyProfiler.INSTANCE);
+        apply.invoke(loader, Map.of(Identifier.of("ssc_addon", name), json("data/ssc_addon/accessories/" + resource + ".json")), null, DummyProfiler.INSTANCE);
         return loader;
     }
 

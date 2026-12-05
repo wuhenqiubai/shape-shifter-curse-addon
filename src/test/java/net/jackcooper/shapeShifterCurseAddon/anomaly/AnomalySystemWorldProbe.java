@@ -59,7 +59,7 @@ public final class AnomalySystemWorldProbe {
     }
 
     private static SpellAnomalyContext context(String element, double amount) {
-        return new SpellAnomalyContext(new Identifier("ssc_addon", "test_" + element), element, 1,
+        return new SpellAnomalyContext(Identifier.of("ssc_addon", "test_" + element), element, 1,
                 amount, caster.getUuid(), UUID.randomUUID());
     }
 
@@ -166,7 +166,7 @@ public final class AnomalySystemWorldProbe {
     private static LunarSpiritBoltEntity summonSource(PigEntity victim) {
         var spirit = new LunarSpiritEntity(SscAddon.LUNAR_SPIRIT_ENTITY, test.getWorld());
         spirit.setOwnerUuid(caster.getUuid());
-        var source = new SpellAnomalyContext(new Identifier("ssc_addon", "summon_lunar_spirit_bolt"),
+        var source = new SpellAnomalyContext(Identifier.of("ssc_addon", "summon_lunar_spirit_bolt"),
                 "summon", 1, 25, caster.getUuid(), UUID.randomUUID());
         ((SpellAnomalyHits.SummonedData) spirit).ssca$summonAnomaly(source);
         var bolt = new LunarSpiritBoltEntity(test.getWorld(), spirit);
@@ -625,7 +625,7 @@ public final class AnomalySystemWorldProbe {
         target = pig(center);
         UUID secondCaster = UUID.randomUUID();
         AnomalyManager.enqueue(context("ice", 250), target);
-        AnomalyManager.enqueue(new SpellAnomalyContext(new Identifier("ssc_addon", "test_ice"), "ice", 1,
+        AnomalyManager.enqueue(new SpellAnomalyContext(Identifier.of("ssc_addon", "test_ice"), "ice", 1,
                 250, secondCaster, UUID.randomUUID()), target);
         AnomalyManager.drain(test.getWorld().getServer());
         CHECK.that(target.hasStatusEffect(SscAddon.FROZEN) && value(target, "ice") == 500,

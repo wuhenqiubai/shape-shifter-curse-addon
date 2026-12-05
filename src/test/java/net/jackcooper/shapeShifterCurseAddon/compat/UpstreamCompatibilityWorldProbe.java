@@ -9,7 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.minecraft.entity.EntityGroup;
 import net.minecraft.entity.EntityType;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -40,11 +39,11 @@ public final class UpstreamCompatibilityWorldProbe {
         if (io.github.apace100.apoli.Apoli.config == null)
             io.github.apace100.apoli.Apoli.config = new io.github.apace100.apoli.util.ApoliConfig();
         var world=t.getWorld();world.setTimeOfDay(6000);
-        var undead=PowerTypeRegistry.get(new Identifier("shape-shifter-curse","undead_group"));
+        var undead=PowerTypeRegistry.get(Identifier.of("shape-shifter-curse","undead_group"));
         for(var id:List.of(FormIdentifiers.ANUBIS_WOLF_SP,FormIdentifiers.GOLDEN_SANDSTORM_SP)){
             var p=player(t,id);var holder=PowerHolderComponent.KEY.get(p);
             var form=FormUtils.getPlayerForm(p);var source=form.getFormLayer().getRight();
-            check(p.getGroup()==EntityGroup.UNDEAD,"亡灵分组实际生效："+id);
+            check(p.getType().isIn(net.minecraft.registry.tag.EntityTypeTags.UNDEAD),"亡灵分组实际生效："+id);
             var resource=PowerHolderComponent.getPowers(p,VariableIntPower.class).stream().findFirst().orElseThrow();
             resource.setValue(7);int value=resource.getValue();
             var timer=PowerHolderComponent.getPowers(p,CooldownPower.class).stream().findFirst().orElseThrow();
@@ -56,11 +55,11 @@ public final class UpstreamCompatibilityWorldProbe {
             holder.removePower(undead,source);origins.readFromNbt(originSave);
             check(!holder.hasPower(undead,source),"旧能力存档确实缺少亡灵分组："+id);
             FormUtils._loadForm(p,form,false);
-            check(holder.hasPower(undead,source)&&p.getGroup()==EntityGroup.UNDEAD,"同形态非强制重载补回能力："+id);
+            check(holder.hasPower(undead,source)&&p.getType().isIn(net.minecraft.registry.tag.EntityTypeTags.UNDEAD),"同形态非强制重载补回能力："+id);
             check(holder.getPower(resource.getType())==resource&&resource.getValue()==value,"保留资源能力实例及数值："+id);
             check(holder.getPower(timer.getType())==timer&&timer.toTag().equals(timerTag),"保留正在运行的冷却："+id);
             check(p.getAir()==133&&p.getHealth()==health,"保留气量和生命值："+id);
-            var foreign=new Identifier("compat_test","external_item");holder.addPower(undead,foreign);
+            var foreign=Identifier.of("compat_test","external_item");holder.addPower(undead,foreign);
             PerkUtils.loadAllPerk(p,form.getPerkTreeID());
             check(holder.hasPower(undead,foreign),"不删除其它来源："+id);
             for(int i=0;i<3;i++)PerkUtils.loadAllPerk(p,form.getPerkTreeID());
@@ -80,7 +79,7 @@ public final class UpstreamCompatibilityWorldProbe {
             p.setHealth(2);
             net.minecraft.entity.effect.StatusEffects.INSTANT_DAMAGE.applyUpdateEffect(p,1);
             check(Math.abs(p.getHealth()-Math.min(p.getMaxHealth(),2+12*.67f))<.0001,"直接状态效果入口沿用旧治疗量："+id);
-            var reversal=PowerTypeRegistry.get(new Identifier("shape-shifter-curse","form_anubis_wolf_3_reverse_instant_damage"));
+            var reversal=PowerTypeRegistry.get(Identifier.of("shape-shifter-curse","form_anubis_wolf_3_reverse_instant_damage"));
             holder.removePower(reversal,source);p.setHealth(2);
             net.minecraft.entity.effect.StatusEffects.INSTANT_DAMAGE.applyInstantEffect(null,null,p,0,1);
             check(Math.abs(p.getHealth()-Math.min(p.getMaxHealth(),6))<.0001,"没有旧反转能力时遵守原版亡灵药水："+id);

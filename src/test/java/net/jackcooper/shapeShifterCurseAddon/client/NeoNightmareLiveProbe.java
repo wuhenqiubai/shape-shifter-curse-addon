@@ -89,7 +89,7 @@ public final class NeoNightmareLiveProbe {
                 var function=new TestFunction("nightmare","live","ssc_addon:empty",800,0,true,t->{});
                 var context=new TestContext(new GameTestState(function,BlockRotation.NONE,target.getServerWorld()));caster=context.createMockCreativeServerPlayerInWorld();casterId=caster.getUuid();caster.setNoGravity(true);caster.refreshPositionAndAngles(origin.x,origin.y,origin.z+8,180,0);
                 RegPlayerFormComponent.PLAYER_FORM.get(caster).nowForm=RegPlayerForms.playerForms.get(FormIdentifiers.WILD_CAT_NIGHTMARE);caster.addCommandTag(WhitelistUtils.WHITELIST_MOB_TAG_PREFIX+caster.getUuid());
-                net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils.applyLayer(caster,new Pair<>(new Identifier("origins","origin"),new Identifier("ssc_addon","form_wild_cat_nightmare")),false);
+                net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils.applyLayer(caster,new Pair<>(Identifier.of("origins","origin"),Identifier.of("ssc_addon","form_wild_cat_nightmare")),false);
                 RegPlayerFormComponent.PLAYER_FORM.sync(caster);net.onixary.shapeShifterCurseFabric.integration.origins.registry.ModComponents.ORIGIN.sync(caster);
                 slowBase=(float)target.getAttributeValue(EntityAttributes.GENERIC_MOVEMENT_SPEED);
             }

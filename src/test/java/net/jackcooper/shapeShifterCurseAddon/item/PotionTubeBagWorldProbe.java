@@ -27,7 +27,7 @@ import net.jackcooper.shapeShifterCurseAddon.spell.NeoRuntime;
 /** 药水袋真实槽位、shift、嵌套NBT与饮用入口回归。 */
 public final class PotionTubeBagWorldProbe {
     private static int checks;
-    private static final Identifier SOURCE = new Identifier("ssc_addon", "tube_bag_probe");
+    private static final Identifier SOURCE = Identifier.of("ssc_addon", "tube_bag_probe");
     private static void check(boolean ok, String why) { checks++; if (!ok) throw new AssertionError(why); }
     private static void near(double value, double expected, String why) { check(Math.abs(value - expected) < 1e-5, why + ": " + value); }
 
@@ -35,7 +35,7 @@ public final class PotionTubeBagWorldProbe {
         checks = 0;
         var p = t.createMockCreativeServerPlayerInWorld(); p.changeGameMode(GameMode.SURVIVAL); p.setNoGravity(true);
         var pos = t.getAbsolutePos(new BlockPos(10, 3, 10)).toCenterPos(); p.refreshPositionAndAngles(pos.x, pos.y, pos.z, 0, 0);
-        var normal = PotionTestTubes.divide(PotionUtil.setPotion(new ItemStack(Items.POTION), Potions.REGENERATION));
+        var normal = PotionTestTubes.divide(net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(new ItemStack(Items.POTION), Potions.REGENERATION));
         var moon = new ItemStack(MoonDustReliefItem.VIAL);
         var bottles = new ItemStack[]{new ItemStack(MoonDustReliefItem.BOTTLE), new ItemStack(MoonDustReliefItem.SPLASH)};
         check(PotionBagItem.isStorable(normal) && PotionBagItem.isStorable(moon), "普通与月尘试管均可入袋");
@@ -52,7 +52,7 @@ public final class PotionTubeBagWorldProbe {
             clickIntoBag(p, bottle, 1);
         }
 
-        var type = PowerTypeRegistry.get(new Identifier("shape-shifter-curse", "modify_potion_stack_8"));
+        var type = PowerTypeRegistry.get(Identifier.of("shape-shifter-curse", "modify_potion_stack_8"));
         check(type != null, "使用真实原版药水堆叠power");
         var powers = PowerHolderComponent.KEY.get(p); powers.addPower(type, SOURCE);
         check(PotionBagItem.maxPerSlot(normal, p) == 16 && PotionBagItem.maxPerSlot(moon, p) == 16, "符合power时袋内两类试管上限十六");
@@ -160,7 +160,7 @@ public final class PotionTubeBagWorldProbe {
         check(item.use(t.getWorld(), p, Hand.MAIN_HAND).getResult().isAccepted()
                 && PotionBagScreenHandler.getStoredStack(bag, 0).getCount() == 1, "创造模式袋内支援药水也不消耗数量");
         for (var projectile : t.getWorld().getEntitiesByClass(PotionEntity.class, p.getBoundingBox().expand(4), e -> e.getOwner() == p)) projectile.discard();
-        bag = equippedBag(p, PotionUtil.setPotion(new ItemStack(Items.POTION, 2), Potions.HEALING));
+        bag = equippedBag(p, net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(new ItemStack(Items.POTION, 2), Potions.HEALING));
         check(item.getMaxUseTime(bag) == 37, "原普通药水袋饮用时长仍为三十七tick");
         item.finishUsing(bag, t.getWorld(), p);
         check(PotionBagScreenHandler.getStoredStack(bag, 0).getCount() == 2 && p.getInventory().count(Items.GLASS_BOTTLE) == 0,
@@ -195,7 +195,7 @@ public final class PotionTubeBagWorldProbe {
         RegPlayerFormComponent.PLAYER_FORM.get(player).setForm(RegPlayerForms.getPlayerForm(FormIdentifiers.ALLAY_SP));
         for (int i = 0; i < inventory.main.size(); i++) inventory.setStack(i, new ItemStack(Items.STONE, 64));
         var bag = new ItemStack(SscAddon.POTION_BAG);
-        var contents = PotionUtil.setPotion(new ItemStack(Items.POTION, 3), Potions.HEALING);
+        var contents = net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(new ItemStack(Items.POTION, 3), Potions.HEALING);
         contents.getOrCreateNbt().putUuid("RecoveryTest", player.getUuid());
         PotionBagScreenHandler.setStoredStack(bag, 0, contents);
         inventory.setStack(0, bag);

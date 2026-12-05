@@ -1,8 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
 import com.mojang.authlib.GameProfile;
-import dev.onyxstudios.cca.api.v3.component.ComponentContainer;
-import dev.onyxstudios.cca.api.v3.component.ComponentProvider;
+import org.ladysnake.cca.api.v3.component.ComponentContainer;
+import org.ladysnake.cca.api.v3.component.ComponentProvider;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
@@ -39,7 +39,7 @@ public final class EnhancedAccessoryIntegrationTest {
     public static final class Probe {
         private static int checks;
         private static final AccessoryItem.SlotData SLOT = new AccessoryItem.SlotData(
-                new Identifier("trinket", "chest/necklace"), 0);
+                Identifier.of("trinket", "chest/necklace"), 0);
 
         public static void run() throws Exception {
             net.jackcooper.shapeShifterCurseAddon.compat.FountainBeltCompatibilityChecks.run();
@@ -72,13 +72,13 @@ public final class EnhancedAccessoryIntegrationTest {
                     FormIdentifiers.SPIDER_MOON_WEAVER, FormIdentifiers.SPIDER_SALTICIDAE,
                     FormIdentifiers.ALLAY_SP, FormIdentifiers.FALLEN_ALLAY_SP,
                     FormIdentifiers.WILD_CAT_SP, FormIdentifiers.WILD_CAT_NIGHTMARE,
-                    new Identifier("shape-shifter-curse", "bat_3"),
-                    new Identifier("shape-shifter-curse", "familiar_fox_3"),
-                    new Identifier("shape-shifter-curse", "snow_fox_3"),
-                    new Identifier("shape-shifter-curse", "axolotl_0"), new Identifier("shape-shifter-curse", "axolotl_1"),
-                    new Identifier("shape-shifter-curse", "axolotl_2"), new Identifier("shape-shifter-curse", "axolotl_3"),
-                    new Identifier("shape-shifter-curse", "ocelot_3"), new Identifier("shape-shifter-curse", "spider_3"),
-                    new Identifier("shape-shifter-curse", "anubis_wolf_3"));
+                    Identifier.of("shape-shifter-curse", "bat_3"),
+                    Identifier.of("shape-shifter-curse", "familiar_fox_3"),
+                    Identifier.of("shape-shifter-curse", "snow_fox_3"),
+                    Identifier.of("shape-shifter-curse", "axolotl_0"), Identifier.of("shape-shifter-curse", "axolotl_1"),
+                    Identifier.of("shape-shifter-curse", "axolotl_2"), Identifier.of("shape-shifter-curse", "axolotl_3"),
+                    Identifier.of("shape-shifter-curse", "ocelot_3"), Identifier.of("shape-shifter-curse", "spider_3"),
+                    Identifier.of("shape-shifter-curse", "anubis_wolf_3"));
             var wearable = new java.util.LinkedHashSet<Item>(accessories);
             wearable.add(RegCustomItem.CHARM_OF_NIGHT_CRYSTAL);
             for (var field : net.jackcooper.shapeShifterCurseAddon.SscAddon.class.getFields()) {
@@ -108,13 +108,13 @@ public final class EnhancedAccessoryIntegrationTest {
                             "form-specific effect override: " + itemId + " / " + form);
                 }
                 check(AccessoryFormEffects.allows(current, Registries.ITEM.getId(RegCustomItem.VENOM_SPINDLE_PLUS))
-                        == (form.equals(FormIdentifiers.SPIDER_MOON_WEAVER) || form.equals(new Identifier("shape-shifter-curse:spider_3"))),
+                        == (form.equals(FormIdentifiers.SPIDER_MOON_WEAVER) || form.equals(Identifier.of("shape-shifter-curse:spider_3"))),
                         "spindle web projectile effect");
-                check(AccessoryFormEffects.allows(current, new Identifier("ssc_addon:venom_gland"))
+                check(AccessoryFormEffects.allows(current, Identifier.of("ssc_addon:venom_gland"))
                         == form.equals(FormIdentifiers.SPIDER_SALTICIDAE), "jumping spider venom gland");
-                check(AccessoryFormEffects.allows(current, new Identifier("ssc_addon:erosion_sand_prism"))
+                check(AccessoryFormEffects.allows(current, Identifier.of("ssc_addon:erosion_sand_prism"))
                         == form.equals(FormIdentifiers.GOLDEN_SANDSTORM_SP), "sand prism");
-                check(AccessoryFormEffects.allows(current, new Identifier("ssc_addon:moon_dust_spellbook")),
+                check(AccessoryFormEffects.allows(current, Identifier.of("ssc_addon:moon_dust_spellbook")),
                         "universal spellbook");
                 check(AccessoryFormEffects.allows(current, Registries.ITEM.getId(RegCustomItem.CHARM_OF_NIGHT_CRYSTAL))
                         == !form.equals(FormIdentifiers.BAT_PARASITIC_FRUIT), "fruit bat night crystal");

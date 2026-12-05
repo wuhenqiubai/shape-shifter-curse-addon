@@ -30,7 +30,7 @@ public final class NeoOcelotSpellLinkProbe {
     }
     private static void novaResource(ServerPlayerEntity p,int lives){
         var id=FormIdentifiers.OCELOT_NOVA_NINE_LIVES;
-        PowerHolderComponent.KEY.get(p).addPower(PowerTypeRegistry.get(id),new Identifier("ssc_addon","probe_nine_lives"));
+        PowerHolderComponent.KEY.get(p).addPower(PowerTypeRegistry.get(id),Identifier.of("ssc_addon","probe_nine_lives"));
         PowerUtils.setResourceValueAndSync(p,id,lives);
         check(PowerUtils.getResourceValue(p,id)==lives,"Real loaded nine-lives resource is attached");
     }

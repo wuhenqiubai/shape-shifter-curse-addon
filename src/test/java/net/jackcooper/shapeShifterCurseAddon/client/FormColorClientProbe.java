@@ -144,7 +144,7 @@ public final class FormColorClientProbe {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("form", form.getFormID().toString());
         result.put("render_form", menu.getLayerID().toString());
-        var renderer = FormRenderUtils.getFormRenderer(new Identifier("origins", "origin"), menu.getLayerID());
+        var renderer = FormRenderUtils.getFormRenderer(Identifier.of("origins", "origin"), menu.getLayerID());
         if (renderer == null) {
             result.put("no_ssc_model", true);
             return result;

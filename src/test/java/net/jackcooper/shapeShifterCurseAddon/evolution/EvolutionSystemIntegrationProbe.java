@@ -1,8 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.evolution;
 
 import com.mojang.authlib.GameProfile;
-import dev.onyxstudios.cca.api.v3.component.ComponentContainer;
-import dev.onyxstudios.cca.api.v3.component.ComponentProvider;
+import org.ladysnake.cca.api.v3.component.ComponentContainer;
+import org.ladysnake.cca.api.v3.component.ComponentProvider;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.impl.networking.AbstractChanneledNetworkAddon;
 import net.fabricmc.fabric.impl.networking.NetworkHandlerExtensions;
@@ -19,7 +19,7 @@ import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.CustomPayloadS2CPacket;
+import net.minecraft.network.packet.s2c.common.CustomPayloadS2CPacket;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.resource.Resource;
@@ -70,8 +70,8 @@ public final class EvolutionSystemIntegrationProbe {
         for (EvolutionRoute route : EvolutionRegistry.INSTANCE.all().values()) {
             RegPlayerForms.registerPlayerForm(new NormalForm(route.startForm));
         }
-        if (!Registries.ITEM.containsId(new Identifier("ssc_addon", "psionic_orb"))) {
-            Registry.register(Registries.ITEM, new Identifier("ssc_addon", "psionic_orb"), SscAddon.PSIONIC_ORB);
+        if (!Registries.ITEM.containsId(Identifier.of("ssc_addon", "psionic_orb"))) {
+            Registry.register(Registries.ITEM, Identifier.of("ssc_addon", "psionic_orb"), SscAddon.PSIONIC_ORB);
         }
         ShapeShifterCurseFabric.commonConfig = new CommonConfig();
         ShapeShifterCurseFabric.commonConfig.immediatelyTransform = false;
@@ -374,7 +374,7 @@ public final class EvolutionSystemIntegrationProbe {
         check(!timeout.evolution.isJobChanging() && timeout.evolution.getEvoLevel() == 20, "lost callback settles once animation timeout observes target form");
         TestPlayer interrupted = trained(source);
         EvolutionManager.startJobChange(interrupted, target.startForm.toString());
-        interrupted.form.transformTargetForm = new NormalForm(new Identifier("audit", "other"));
+        interrupted.form.transformTargetForm = new NormalForm(Identifier.of("audit", "other"));
         EvolutionManager.tickPlayer(interrupted);
         check(!interrupted.evolution.isJobChanging() && interrupted.inv.getStack(0).getCount() == 2, "replacement transformation cancels job and refunds payment");
     }
@@ -393,7 +393,7 @@ public final class EvolutionSystemIntegrationProbe {
         Map<Identifier, Resource> resources = new LinkedHashMap<>();
         for (var entry : rawRoutes.entrySet()) {
             String content = entry.getKey().equals("axolotl") ? entry.getValue().replaceFirst("\"cost\": 1", "\"cost\": 2") : entry.getValue();
-            resources.put(new Identifier("ssc_addon", "ssca_evolution/routes/" + entry.getKey() + ".json"),
+            resources.put(Identifier.of("ssc_addon", "ssca_evolution/routes/" + entry.getKey() + ".json"),
                     new Resource(null, () -> new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8))));
         }
         ResourceManager manager = (ResourceManager) Proxy.newProxyInstance(ResourceManager.class.getClassLoader(), new Class[]{ResourceManager.class},
@@ -478,7 +478,7 @@ public final class EvolutionSystemIntegrationProbe {
         missingStart.remove("start_form");
         invalid.add(missingStart.toString());
         for (String json : invalid) {
-            var resources = Map.of(new Identifier("ssc_addon", "ssca_evolution/routes/familiar_fox.json"),
+            var resources = Map.of(Identifier.of("ssc_addon", "ssca_evolution/routes/familiar_fox.json"),
                     new Resource(null, () -> new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))));
             ResourceManager manager = (ResourceManager) Proxy.newProxyInstance(ResourceManager.class.getClassLoader(), new Class[]{ResourceManager.class},
                     (proxy, method, args) -> method.getName().equals("findResources") ? resources : null);
@@ -506,7 +506,7 @@ public final class EvolutionSystemIntegrationProbe {
         EvolutionManager.tickPlayer(player);
         check(before.equals(save(player)), "editing start_form cannot impersonate a real form departure");
         loadServerRoutes(Map.of());
-        player.form.nowForm = new NormalForm(new Identifier("audit", "different_form"));
+        player.form.nowForm = new NormalForm(Identifier.of("audit", "different_form"));
         EvolutionManager.tickPlayer(player);
         check(!player.evolution.isOnSscaRoute(), "actual form departure still resets progress while config is missing");
         loadServerRoutes(rawRoutes);
@@ -514,7 +514,7 @@ public final class EvolutionSystemIntegrationProbe {
 
     private static void loadServerRoutes(Map<String, String> raw) {
         Map<Identifier, Resource> resources = new LinkedHashMap<>();
-        raw.forEach((id, json) -> resources.put(new Identifier("ssc_addon", "ssca_evolution/routes/" + id + ".json"),
+        raw.forEach((id, json) -> resources.put(Identifier.of("ssc_addon", "ssca_evolution/routes/" + id + ".json"),
                 new Resource(null, () -> new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)))));
         ResourceManager manager = (ResourceManager) Proxy.newProxyInstance(ResourceManager.class.getClassLoader(), new Class[]{ResourceManager.class},
                 (proxy, method, args) -> method.getName().equals("findResources") ? resources : null);
@@ -722,7 +722,7 @@ public final class EvolutionSystemIntegrationProbe {
         EvolutionManager.tickPlayer(stone);
         check(stone.evolution.getBranch().equals("mancianima"), "trained familiar selected the evolution stone path");
         check(EvolutionManager.canUpgradeFoxEvolve(stone), "stone regression reaches its transform call");
-        Identifier sp = new Identifier("ssc_addon", "familiar_fox_mancianima");
+        Identifier sp = Identifier.of("ssc_addon", "familiar_fox_mancianima");
         var originalSp = RegPlayerForms.getPlayerForm(sp);
         RegPlayerForms.registerPlayerForm(new RejectedForm(sp));
         var stack = new ItemStack(net.minecraft.item.Items.DIAMOND, 2);

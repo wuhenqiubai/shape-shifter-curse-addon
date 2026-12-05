@@ -53,7 +53,7 @@ public final class NamespaceMigrationWorldChecks {
         layers.add(layer);
         savedOrigin.put("OriginLayers", layers);
         origin.readFromNbt(savedOrigin);
-        var actual = origin.getOrigin(OriginLayers.getLayer(new Identifier("origins:origin")));
+        var actual = origin.getOrigin(OriginLayers.getLayer(Identifier.of("origins:origin")));
         require(actual != null && actual.getIdentifier().toString().equals("ssc_addon:form_snow_fox_sp"),
                 "Previous SSC Origin layer resolves through the component reader");
 
@@ -64,10 +64,10 @@ public final class NamespaceMigrationWorldChecks {
         NbtCompound untouched = saved.copy();
         var holder = PowerHolderComponent.KEY.get(player);
         holder.readFromNbt(saved);
-        var type = PowerTypeRegistry.get(new Identifier("ssc_addon:form_snow_fox_sp_resource"));
+        var type = PowerTypeRegistry.get(Identifier.of("ssc_addon:form_snow_fox_sp_resource"));
         require(holder.getPower(type) instanceof VariableIntPower value && value.getValue() == 38,
                 "Previous Apoli Type restores the live power and resource value");
-        require(holder.hasPower(type, new Identifier("ssc_addon:form_snow_fox_sp")) && saved.equals(untouched),
+        require(holder.hasPower(type, Identifier.of("ssc_addon:form_snow_fox_sp")) && saved.equals(untouched),
                 "Source migration and immutable input");
 
         rows.add(0, power("ssc_addon:form_snow_fox_sp_resource", 77, "external:grant"));
@@ -96,10 +96,10 @@ public final class NamespaceMigrationWorldChecks {
     }
 
     private static void convertedPackSelection(ServerPlayerEntity player) {
-        var oldLayer = new Identifier("my_addon", "namespace_probe_layer");
-        var layerId = new Identifier("ssc_addon", oldLayer.getPath());
-        var oldOrigin = new Identifier("ssca_neomagic", "namespace_probe_origin");
-        var originId = new Identifier("ssc_addon", oldOrigin.getPath());
+        var oldLayer = Identifier.of("my_addon", "namespace_probe_layer");
+        var layerId = Identifier.of("ssc_addon", oldLayer.getPath());
+        var oldOrigin = Identifier.of("ssca_neomagic", "namespace_probe_origin");
+        var originId = Identifier.of("ssc_addon", oldOrigin.getPath());
         var current = new Origin(originId, ItemStack.EMPTY, Impact.NONE, 0, 0);
         var legacy = new Origin(oldOrigin, ItemStack.EMPTY, Impact.NONE, 0, 0);
         OriginLayer migratedLayer = layer(layerId, originId);
@@ -122,7 +122,7 @@ public final class NamespaceMigrationWorldChecks {
             grants.add(power("ssc_addon:form_snow_fox_sp_resource", 27, oldOrigin.toString()));
             grant.put("Powers", grants);
             var holder = PowerHolderComponent.KEY.get(player);
-            var type = PowerTypeRegistry.get(new Identifier("ssc_addon:form_snow_fox_sp_resource"));
+            var type = PowerTypeRegistry.get(Identifier.of("ssc_addon:form_snow_fox_sp_resource"));
             holder.readFromNbt(grant);
             require(holder.hasPower(type, originId), "A converted custom Origin retains ownership of its power");
 
@@ -160,8 +160,8 @@ public final class NamespaceMigrationWorldChecks {
     }
 
     private static void equipmentPower(ServerPlayerEntity player) {
-        var oldId = new Identifier("my_addon:form_snow_fox_sp_resource");
-        var id = new Identifier("ssc_addon", oldId.getPath());
+        var oldId = Identifier.of("my_addon:form_snow_fox_sp_resource");
+        var id = Identifier.of("ssc_addon", oldId.getPath());
         var helmet = new ItemStack(Items.IRON_HELMET);
         StackPowerUtil.addPower(helmet, EquipmentSlot.HEAD, oldId, true, false);
         var saved = helmet.writeNbt(new NbtCompound());
@@ -178,7 +178,7 @@ public final class NamespaceMigrationWorldChecks {
         try {
             var holder = PowerHolderComponent.KEY.get(stand);
             var type = PowerTypeRegistry.get(id);
-            var source = new Identifier("apoli:head");
+            var source = Identifier.of("apoli:head");
             stand.equipStack(EquipmentSlot.HEAD, restored);
             stand.tick();
             require(holder.hasPower(type, source), "Wearing the restored helmet grants the registered power");

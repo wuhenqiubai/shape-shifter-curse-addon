@@ -176,7 +176,7 @@ public final class OriginPowerReloadIntegrationProbe {
         System.out.println("Origin power reload integration: " + checks + " transformed CCA/Apoli checks passed; no world/server was started.");
     }
 
-    private static Identifier id(String path) { return new Identifier("ssc_addon", "reload_test_" + path); }
+    private static Identifier id(String path) { return Identifier.of("ssc_addon", "reload_test_" + path); }
     private static PowerType<Power> simple(String path) {
         var type = new PowerType<Power>(id(path), DUMMY.read(new JsonObject()));
         PowerTypeRegistry.register(type.getIdentifier(), type); return type;

@@ -44,7 +44,7 @@ public final class SpellBacklashWorldProbe {
             var state=(net.jackcooper.shapeShifterCurseAddon.balance.ServerBalanceState)field.get(null);
             state.buildSendSequence(p.getUuid(),"{}");state.playerAcked(p.getUuid(),state.revision());
         } catch(ReflectiveOperationException e) { throw new IllegalStateException(e); }
-        RegPlayerFormComponent.PLAYER_FORM.get(p).nowForm=RegPlayerForms.playerForms.get(new Identifier("shape-shifter-curse:original_shifter"));
+        RegPlayerFormComponent.PLAYER_FORM.get(p).nowForm=RegPlayerForms.playerForms.get(Identifier.of("shape-shifter-curse:original_shifter"));
         NeoRuntime.refreshForm(p);p.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH).setBaseValue(100);reset(p);
         return p;
     }

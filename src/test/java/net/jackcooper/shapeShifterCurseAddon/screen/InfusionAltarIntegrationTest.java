@@ -34,7 +34,7 @@ public final class InfusionAltarIntegrationTest {
 
 	public static final class Probe {
 		public static void run() {
-			Item bookItem = Registry.register(Registries.ITEM, new Identifier("altar_test", "book"),
+			Item bookItem = Registry.register(Registries.ITEM, Identifier.of("altar_test", "book"),
 					new MoonDustSpellbookItem(new Item.Settings().maxCount(1)));
 			ItemStack book = new ItemStack(bookItem);
 			checkPreviews(bookItem);

@@ -3,7 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
-import dev.onyxstudios.cca.api.v3.component.ComponentContainer;
+import org.ladysnake.cca.api.v3.component.ComponentContainer;
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.power.Power;
 import io.github.apace100.apoli.power.PowerType;
@@ -72,8 +72,8 @@ public final class Issue38IntegrationTest {
             var f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); f.setAccessible(true);
             unsafe = (sun.misc.Unsafe) f.get(null);
             world = alloc(TestWorld.class); world.entities = new ArrayList<>();
-            Registry.register(Registries.ITEM, new Identifier("ssc_addon", "moon_dust_spellbook"), SscAddon.MOON_DUST_SPELLBOOK);
-            Registry.register(Registries.ITEM, new Identifier("ssc_addon", "magic_scroll"), SscAddon.MAGIC_SCROLL);
+            Registry.register(Registries.ITEM, Identifier.of("ssc_addon", "moon_dust_spellbook"), SscAddon.MOON_DUST_SPELLBOOK);
+            Registry.register(Registries.ITEM, Identifier.of("ssc_addon", "magic_scroll"), SscAddon.MAGIC_SCROLL);
             net.jackcooper.shapeShifterCurseAddon.spell.SpellRegistry.init();
             bookTransactions();
             coral();
@@ -141,8 +141,8 @@ public final class Issue38IntegrationTest {
             tick.setAccessible(true);
             Method clear = AllaySPPortableBeacon.class.getDeclaredMethod("clearPlayer", ServerPlayerEntity.class);
             clear.setAccessible(true);
-            Identifier mana = new Identifier("ssc_addon", "form_allay_sp_mana_resource");
-            Identifier active = new Identifier("ssc_addon", "form_allay_sp_beacon_active");
+            Identifier mana = Identifier.of("ssc_addon", "form_allay_sp_mana_resource");
+            Identifier active = Identifier.of("ssc_addon", "form_allay_sp_beacon_active");
             TestPlayer owner = player(), ally = player(), outsider = player(), diagonal = player(), spectator = player();
             VariableIntPower energy = resource(owner, mana, 200, 10);
             VariableIntPower flag = resource(owner, active, 1, 0);
@@ -237,12 +237,12 @@ public final class Issue38IntegrationTest {
                 check(net.jackcooper.shapeShifterCurseAddon.util.PowerUtils.getResourceValue(owner, mana)
                         == energyBeforeToggles - (burst == 2 ? 1 : 0), "toggle cannot reset accumulated drain time: " + burst);
             }
-            VariableIntPower cooldown = resource(owner, new Identifier("ssc_addon", "form_allay_sp_mana_cooldown_resource"), 100, 0);
+            VariableIntPower cooldown = resource(owner, Identifier.of("ssc_addon", "form_allay_sp_mana_cooldown_resource"), 100, 0);
             var manaJson = JsonParser.parseString(new String(Issue38IntegrationTest.class.getResourceAsStream(
                     "/data/ssc_addon/powers/form_allay_sp_mana.json").readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
             var regenJson = manaJson.getAsJsonObject("regen").getAsJsonObject("condition");
             var regenFactory = io.github.apace100.apoli.registry.ApoliRegistries.ENTITY_CONDITION.get(
-                    new Identifier(regenJson.get("type").getAsString()));
+                    Identifier.of(regenJson.get("type").getAsString()));
             var canRegenerate = regenFactory.read(regenJson);
             check(canRegenerate.test(owner), "ordinary passive energy recovery is allowed while beacon is off");
             AllaySPPortableBeacon.toggleBeacon(owner);
@@ -458,7 +458,7 @@ public final class Issue38IntegrationTest {
         }
 
         public static final class TestFont extends net.minecraft.client.font.FontStorage {
-            private TestFont() { super(null, new Identifier("issue38", "metrics")); }
+            private TestFont() { super(null, Identifier.of("issue38", "metrics")); }
             @Override public net.minecraft.client.font.Glyph getGlyph(int codePoint, boolean validate) {
                 return new net.minecraft.client.font.Glyph() {
                     @Override public float getAdvance() { return 6; }
@@ -508,7 +508,7 @@ public final class Issue38IntegrationTest {
         private static void near(double actual, double expected, String message) { check(Math.abs(actual - expected) < 0.0001, message + " actual=" + actual); }
         private static void check(boolean ok, String message) { checks++; if (!ok) throw new AssertionError(message); }
 
-        public static final class TestPlayer extends ServerPlayerEntity implements dev.onyxstudios.cca.api.v3.component.ComponentProvider {
+        public static final class TestPlayer extends ServerPlayerEntity implements org.ladysnake.cca.api.v3.component.ComponentProvider {
             UUID id; PlayerInventory inv; PlayerAbilities abilities; DataTracker tracker;
             ComponentContainer components; Set<String> tags;
             Map<PowerType<?>, Power> powerMap; Map<StatusEffect, net.minecraft.entity.effect.StatusEffectInstance> effects;

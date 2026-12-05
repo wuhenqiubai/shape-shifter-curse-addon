@@ -31,7 +31,7 @@ public final class PotionTubeViewerClientProbe {
     private static ItemStack sidebarMoon;
     private static int sidebarMoonEntries;
     private static void check(boolean ok,String reason){checks++;if(!ok)throw new AssertionError(reason);}
-    private static ItemStack tube(Potion potion){return PotionTestTubes.divide(PotionUtil.setPotion(new ItemStack(Items.POTION),potion));}
+    private static ItemStack tube(Potion potion){return PotionTestTubes.divide(net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(new ItemStack(Items.POTION),potion));}
     public static void install(){
         viewer=FabricLoader.getInstance().isModLoaded("jei")?"jei":"rei";
         ClientLifecycleEvents.CLIENT_STARTED.register(mc->org.lwjgl.glfw.GLFW.glfwHideWindow(mc.getWindow().getHandle()));
@@ -53,7 +53,7 @@ public final class PotionTubeViewerClientProbe {
                 mc.setScreen(new InventoryScreen(mc.player));
                 check(tube(Potions.WATER).getName().getString().equals("装水试管"),"中文应为装水试管");
                 var normalDefault=PotionTestTubes.FILLED.getDefaultStack();
-                check(normalDefault.isOf(PotionTestTubes.FILLED)&&PotionUtil.getPotion(normalDefault)==Potions.HEALING,"普通试管默认条目应为有效治疗药水");
+                check(normalDefault.isOf(PotionTestTubes.FILLED)&&net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.potionOrNull(normalDefault)==Potions.HEALING,"普通试管默认条目应为有效治疗药水");
                 if(viewer.equals("jei"))Jei.verify();else Rei.verify();
                 // 从实际侧栏取得物品，再打开R对应的配方界面；不能重新构造标准月尘堆栈掩盖旧条目。
                 open(sidebarMoon);phase=1;ticks=0;
@@ -74,7 +74,7 @@ public final class PotionTubeViewerClientProbe {
             var stack=tube(potion);
             var recipes=search.apply(stack);
             check(recipes.size()==1,"应只找到一种对应的分装配方: "+stack.getName().getString()+" actual="+recipes.size());
-            check(recipes.get(0).output().isOf(PotionTestTubes.FILLED)&&PotionUtil.getPotion(recipes.get(0).output())==potion,"不能串到月尘专属物品或其它药水的配方");
+            check(recipes.get(0).output().isOf(PotionTestTubes.FILLED)&&net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.potionOrNull(recipes.get(0).output())==potion,"不能串到月尘专属物品或其它药水的配方");
             check(recipes.get(0).output().getCount()==3,"每瓶分装三管");
         }
         var custom=sidebarMoon.copy();custom.setCustomName(net.minecraft.text.Text.literal("Renamed moon dust"));
@@ -86,7 +86,7 @@ public final class PotionTubeViewerClientProbe {
             ||stack.isOf(PotionTestTubes.EMPTY)||stack.isOf(PotionTestTubes.FILLED);
     }
     private static boolean internalCarrierTube(ItemStack stack){
-        return stack.isOf(PotionTestTubes.FILLED)&&Registries.POTION.getId(PotionUtil.getPotion(stack)).toString().equals("ssc_addon:universal_energy");
+        return stack.isOf(PotionTestTubes.FILLED)&&Registries.POTION.getId(net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.potionOrNull(stack)).toString().equals("ssc_addon:universal_energy");
     }
     private static boolean internalVanillaCarrier(ItemStack stack){
         if(!(stack.isOf(Items.POTION)||stack.isOf(Items.SPLASH_POTION)||stack.isOf(Items.LINGERING_POTION)||stack.isOf(Items.TIPPED_ARROW))
@@ -118,8 +118,8 @@ public final class PotionTubeViewerClientProbe {
         check(entries.stream().noneMatch(PotionTubeViewerClientProbe::internalCarrierTube),"内部通用能量AOE载体不能出现在试管侧栏");
         check(entries.stream().noneMatch(PotionTubeViewerClientProbe::internalVanillaCarrier),"真实侧栏所有条目均不能包含内部原版药水瓶、喷溅瓶、滞留瓶或药箭载体");
         var normal=ours.stream().filter(s->s.isOf(PotionTestTubes.FILLED)).toList();
-        check(normal.stream().anyMatch(s->PotionUtil.getPotion(s)==Potions.POISON),"侧栏应包含真实剧毒试管");
-        check(normal.stream().noneMatch(s->PotionUtil.getPotion(s)==Potions.WATER),"无药效水管不占默认侧栏");
+        check(normal.stream().anyMatch(s->net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.potionOrNull(s)==Potions.POISON),"侧栏应包含真实剧毒试管");
+        check(normal.stream().noneMatch(s->net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.potionOrNull(s)==Potions.WATER),"无药效水管不占默认侧栏");
     }
     private static void verifyCatalogue(List<Crafting> recipes){
         var filling=recipes.stream().filter(recipe->recipe.note().equals("test_tube_filling")).toList();

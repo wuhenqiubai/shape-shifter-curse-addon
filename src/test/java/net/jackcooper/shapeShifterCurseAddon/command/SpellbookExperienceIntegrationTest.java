@@ -30,7 +30,7 @@ public final class SpellbookExperienceIntegrationTest {
         private static int checks;
         private static void check(boolean ok, String message) { checks++; if (!ok) throw new AssertionError(message); }
         public static void run() {
-            Item item = Registry.register(Registries.ITEM, new Identifier("test", "experience_book"), new MoonDustSpellbookItem(new Item.Settings()));
+            Item item = Registry.register(Registries.ITEM, Identifier.of("test", "experience_book"), new MoonDustSpellbookItem(new Item.Settings()));
             ItemStack main = new ItemStack(item), off = new ItemStack(item), worn = new ItemStack(item);
             check(SpellbookExperience.select(true, main, off, () -> worn) == worn, "equipped never chooses a held book");
             check(SpellbookExperience.select(true, main, off, () -> null) == null, "missing equipped never falls back to held");

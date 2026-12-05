@@ -35,7 +35,7 @@ public final class NeoCastRangeProbe {
     }
     private static final class FixedSpell extends Spell {
         Vec3d locked;double range;boolean protectedPhase;
-        FixedSpell(Vec3d point,double range){super(new Identifier("ssc_addon","frost_armor"),SpellRarity.WHITE);locked=point;this.range=range;}
+        FixedSpell(Vec3d point,double range){super(Identifier.of("ssc_addon","frost_armor"),SpellRarity.WHITE);locked=point;this.range=range;}
         @Override public SpellCastingRules.Profile getCastingProfile(ServerPlayerEntity p,int level,boolean solo){return new SpellCastingRules.Profile(80,.8,false);}
         @Override public SpellCastingRules.Mode getCastingMode(){return SpellCastingRules.Mode.RELEASE;}
         @Override public boolean requiresTargetBeforeChannel(){return true;}

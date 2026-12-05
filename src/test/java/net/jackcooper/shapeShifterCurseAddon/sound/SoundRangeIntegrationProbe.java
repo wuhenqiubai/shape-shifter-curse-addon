@@ -77,7 +77,7 @@ public final class SoundRangeIntegrationProbe {
             catch (ReflectiveOperationException e) { throw new AssertionError(e); }
         });
         check(commandSound[0].getDistanceToTravel(1.5f) == 48, "data playsound broadcasts to doubled radius without louder volume");
-        var factory = new ActionFactory<Object>(new Identifier("ssc_addon", "sound_range_test"), new SerializableData(),
+        var factory = new ActionFactory<Object>(Identifier.of("ssc_addon", "sound_range_test"), new SerializableData(),
                 (data, target) -> check(SoundRangeRules.inActionScope(), "nested Apoli effect retains inherited scope"));
         var json = new com.google.gson.JsonObject();
         json.addProperty("inverted", false);

@@ -83,7 +83,7 @@ public final class NeoAnomalyHitWorldProbe {
 
     private static void run(TestContext t)throws Exception {
         var oldResolver=SpellAnomalyHits.amountResolver();
-        var p=NeoFormCastingProbe.player(t,new Identifier("shape-shifter-curse","original_shifter"),0);
+        var p=NeoFormCastingProbe.player(t,Identifier.of("shape-shifter-curse","original_shifter"),0);
         SpellAnomalyHits.amountResolver((spell,level)->switch(spell.getId().getPath()){
             case "frost_spike"->7;case "ice_barrage"->11;default->0;
         });

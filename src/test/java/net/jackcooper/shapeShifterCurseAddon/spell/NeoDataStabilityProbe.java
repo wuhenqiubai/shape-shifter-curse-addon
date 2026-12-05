@@ -3,7 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.spell;
 import net.jackcooper.shapeShifterCurseAddon.network.NeoPayload;
 
 import net.minecraft.nbt.*;
-import net.minecraft.network.packet.s2c.play.CustomPayloadS2CPacket;
+import net.minecraft.network.packet.s2c.common.CustomPayloadS2CPacket;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import java.nio.file.*;
 import java.util.*;

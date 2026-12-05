@@ -26,7 +26,7 @@ public final class SpellbookStatusTest {
         check(new SpellbookStatus(0, 0, 0, false, 3).naturalRegenAllowed(0), "new player has no artificial delay");
 
         for (var status : new SpellbookStatus[]{waiting, casting, completed, interrupted, null}) {
-            var snapshot = new SpellbookStatusSync.Snapshot(new Identifier("minecraft", "overworld"), 42, 1000, status);
+            var snapshot = new SpellbookStatusSync.Snapshot(Identifier.of("minecraft", "overworld"), 42, 1000, status);
             PacketByteBuf buf = new PacketByteBuf(Unpooled.buffer());
             try {
                 snapshot.write(buf);

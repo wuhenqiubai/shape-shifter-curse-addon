@@ -89,17 +89,17 @@ public final class FormAnimationIntegrationTest {
                 player.tracker.startTracking(key, new NbtCompound());
             }
             var forms = List.of(
-                    new Form_Axolotl3(new Identifier("ssc_addon", "form_axolotl_sp")),
-                    new Form_Axolotl3(new Identifier("ssc_addon", "form_upgrade_axolotl")),
-                    new Form_AxolotlFluorescent(new Identifier("ssc_addon", "form_axolotl_fluorescent")),
-                    new Form_AxolotlFluorescent(new Identifier("ssc_addon", "form_axolotl_aling")),
-                    new Form_Allay(new Identifier("ssc_addon", "form_allay_sp")),
-                    new Form_FallenAllaySP(new Identifier("ssc_addon", "form_fallen_allay_sp")));
+                    new Form_Axolotl3(Identifier.of("ssc_addon", "form_axolotl_sp")),
+                    new Form_Axolotl3(Identifier.of("ssc_addon", "form_upgrade_axolotl")),
+                    new Form_AxolotlFluorescent(Identifier.of("ssc_addon", "form_axolotl_fluorescent")),
+                    new Form_AxolotlFluorescent(Identifier.of("ssc_addon", "form_axolotl_aling")),
+                    new Form_Allay(Identifier.of("ssc_addon", "form_allay_sp")),
+                    new Form_FallenAllaySP(Identifier.of("ssc_addon", "form_fallen_allay_sp")));
             List<ItemCase> items = new ArrayList<>();
             items.add(new ItemCase("stick", Items.STICK, false));
             items.add(new ItemCase("vanilla sword", Items.IRON_SWORD, false));
             items.add(new ItemCase("name lookalike", Registry.register(Registries.ITEM,
-                    new Identifier("ssca_animation_test", "slashblade"), new Item(new Item.Settings())), false));
+                    Identifier.of("ssca_animation_test", "slashblade"), new Item(new Item.Settings())), false));
             boolean bladeFixture = Boolean.getBoolean("formAnimation.expectSlashBladeFixture");
             if (bladeFixture) {
                 items.add(new ItemCase("SlashBlade class fixture", fixtureItem(
@@ -156,10 +156,10 @@ public final class FormAnimationIntegrationTest {
                     player.sneaking = false;
                     var flight = form.getAnimStateController(player, null, AnimRegistries.ANIM_STATE_FLYING);
                     flight.registerAnim(player, null);
-                    check(flight.getAnimation(player, null).animationID.equals(new Identifier("shape-shifter-curse", "axolotl_3_creative_flight")),
+                    check(flight.getAnimation(player, null).animationID.equals(Identifier.of("shape-shifter-curse", "axolotl_3_creative_flight")),
                             form.getFormID() + " keeps creative flight while standing");
                     player.sneaking = true;
-                    check(flight.getAnimation(player, null).animationID.equals(new Identifier("shape-shifter-curse", "axolotl_3_crawling_idle")),
+                    check(flight.getAnimation(player, null).animationID.equals(Identifier.of("shape-shifter-curse", "axolotl_3_crawling_idle")),
                             form.getFormID() + " selects the prone pose while sneaking in flight");
                     for (Identifier state : List.of(AnimRegistries.ANIM_STATE_SWIM, AnimRegistries.ANIM_STATE_SLEEP, AnimRegistries.ANIM_STATE_CRAWL)) {
                         check(form.getAnimStateController(player, null, state) != null, form.getFormID() + " has an explicit native special-pose controller");
@@ -189,7 +189,7 @@ public final class FormAnimationIntegrationTest {
         private static Item fixtureItem(String className, String id) throws Exception {
             Item item = (Item) Class.forName(className).getConstructor(Item.Settings.class)
                     .newInstance(new Item.Settings());
-            return Registry.register(Registries.ITEM, new Identifier("ssca_animation_test", id), item);
+            return Registry.register(Registries.ITEM, Identifier.of("ssca_animation_test", id), item);
         }
 
         private static void assertControllers(NormalForm form, TestPlayer player, List<Identifier> states,

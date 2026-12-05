@@ -6,7 +6,6 @@ import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.potion.PotionUtil;
 import net.minecraft.potion.Potions;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.Identifier;
@@ -29,12 +28,12 @@ public final class PotionTubeInventoryWorldProbe {
         player.changeGameMode(GameMode.SURVIVAL);
         var inventory = player.getInventory();
         var holder = PowerHolderComponent.KEY.get(player);
-        var power = PowerTypeRegistry.get(new Identifier("shape-shifter-curse", "modify_potion_stack_8"));
-        var source = new Identifier("ssc_addon", "potion_tube_inventory_probe");
+        var power = PowerTypeRegistry.get(Identifier.of("shape-shifter-curse", "modify_potion_stack_8"));
+        var source = Identifier.of("ssc_addon", "potion_tube_inventory_probe");
         check(power != null, "实际使魔药水堆叠power已加载");
         try {
             for (var template : new ItemStack[]{
-                    PotionTestTubes.divide(PotionUtil.setPotion(new ItemStack(Items.POTION), Potions.HEALING)),
+                    PotionTestTubes.divide(net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(new ItemStack(Items.POTION), Potions.HEALING)),
                     new ItemStack(MoonDustReliefItem.VIAL), new ItemStack(MoonDustReliefItem.BOTTLE),
                     new ItemStack(MoonDustReliefItem.SPLASH)}) {
                 int base = PotionTestTubes.isFilledTube(template) ? 3 : 1;

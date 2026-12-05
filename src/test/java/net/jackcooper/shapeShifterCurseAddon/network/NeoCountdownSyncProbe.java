@@ -9,7 +9,7 @@ import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.minecraft.entity.*;
 import net.minecraft.network.*;
 import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.CustomPayloadS2CPacket;
+import net.minecraft.network.packet.s2c.common.CustomPayloadS2CPacket;
 import net.minecraft.server.network.ServerPlayNetworkHandler;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.Identifier;
@@ -28,10 +28,10 @@ public final class NeoCountdownSyncProbe {
     }
     public static void run(TestContext t)throws Exception {
         var p=NeoFormCastingProbe.player(t,FormIdentifiers.ALLAY_SP,100);
-        var source=new Identifier("ssc_addon","sync_probe");int[] minActions={0},referenceActions={0};
-        var counterId=new Identifier("ssc_addon","probe_counter");
-        var nativeId=new Identifier("ssc_addon","probe_levitate");
-        var customId=new Identifier("ssc_addon","probe_custom_levitate");
+        var source=Identifier.of("ssc_addon","sync_probe");int[] minActions={0},referenceActions={0};
+        var counterId=Identifier.of("ssc_addon","probe_counter");
+        var nativeId=Identifier.of("ssc_addon","probe_levitate");
+        var customId=Identifier.of("ssc_addon","probe_custom_levitate");
         var counter=new PowerType<ResourcePower>(counterId,null){
             @Override public ResourcePower create(LivingEntity e){return new ResourcePower(this,e,HudRender.DONT_RENDER,0,0,10,x->minActions[0]++,null);}
         };

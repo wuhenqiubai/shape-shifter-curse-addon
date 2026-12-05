@@ -14,7 +14,6 @@ import net.jackcooper.shapeShifterCurseAddon.compat.BatEchoFeedback;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.TitleScreen;
-import net.minecraft.entity.EntityGroup;
 import net.minecraft.entity.EntityType;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.resource.DataConfiguration;
@@ -66,8 +65,8 @@ public final class UpstreamCompatibilityClientProbe {
                 }
                 if (!ready || mc.player == null || mc.world == null) return;
                 if (mc.currentScreen != null) mc.setScreen(null);
-                var group = mc.player.getGroup();
-                if (phase == 0 && group == EntityGroup.UNDEAD) {
+                var group = mc.player.getType().isIn(net.minecraft.registry.tag.EntityTypeTags.UNDEAD);
+                if (phase == 0 && group) {
                     check(true, "wolfSP undead power arrived on client"); phase = 1;
                     mc.getServer().execute(() -> {
                         try {
@@ -78,7 +77,7 @@ public final class UpstreamCompatibilityClientProbe {
                             PowerHolderComponent.KEY.sync(p);
                         } catch (Throwable e) { fail(e); }
                     });
-                } else if (phase == 1 && group != EntityGroup.UNDEAD) {
+                } else if (phase == 1 && !group) {
                     check(true, "client observes missing saved power"); phase = 2;
                     mc.getServer().execute(() -> {
                         try {
@@ -86,7 +85,7 @@ public final class UpstreamCompatibilityClientProbe {
                             FormUtils._loadForm(p, FormUtils.getPlayerForm(p), false);
                         } catch (Throwable e) { fail(e); }
                     });
-                } else if (phase == 2 && group == EntityGroup.UNDEAD) {
+                } else if (phase == 2 && group) {
                     check(true, "same-form repair sync reaches client"); phase = 3; ready = false;
                     mc.getServer().execute(() -> {
                         try {
@@ -98,7 +97,7 @@ public final class UpstreamCompatibilityClientProbe {
                             ready = true;
                         } catch (Throwable e) { fail(e); }
                     });
-                } else if (phase == 3 && group == EntityGroup.UNDEAD
+                } else if (phase == 3 && group
                         && FormUtils.getPlayerForm(mc.player).getFormID().equals(FormIdentifiers.GOLDEN_SANDSTORM_SP)) {
                     check(true, "golden form and power both synchronized");
                     Files.writeString(Path.of("upstream-client-result.json"), new Gson().toJson(Map.of("checks", checks, "real_client", true, "component_packets_applied", true)));

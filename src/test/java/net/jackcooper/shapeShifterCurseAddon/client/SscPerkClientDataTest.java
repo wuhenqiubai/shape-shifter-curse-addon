@@ -70,7 +70,7 @@ public final class SscPerkClientDataTest {
             check(RegPerks.getPerkDescription(RegPerks.P_AxolotlVegetation).equals(original.get(RegPerks.P_AxolotlVegetation).getDesc()),
                     "Unrelated tree retains original text");
         }
-        current.set(new NormalForm(new Identifier("other", "axolotl_sp")));
+        current.set(new NormalForm(Identifier.of("other", "axolotl_sp")));
         check(RegPerks.getPerkDescription(RegPerks.P_AxolotlVegetation).equals(original.get(RegPerks.P_AxolotlVegetation).getDesc()),
                 "A foreign form with the same path is unaffected");
         net.jackcooper.shapeShifterCurseAddon.client.hud.HudCustomizationIntegrationTest.run(SscPerkClientDataTest.class.getClassLoader());

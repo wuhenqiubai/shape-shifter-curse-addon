@@ -41,9 +41,9 @@ public final class RecipeViewerIntegrationTest {
                 SscAddon.PORTABLE_MOISTURIZER, SscAddon.SNOWBALL_LAUNCHER, SscAddon.PORTABLE_FRIDGE,
                 RegCustomItem.MORPHSCALE_CORE, RegCustomItem.MOONDUST_CRYSTAL_SHARD};
             for (int i = 0; i < items.length; i++) if (Registries.ITEM.getRawId(items[i]) < 0)
-                Registry.register(Registries.ITEM, new Identifier("viewer_test", "item_" + i), items[i]);
+                Registry.register(Registries.ITEM, Identifier.of("viewer_test", "item_" + i), items[i]);
             if (Registries.POTION.getRawId(RegCustomPotions.FEED_POTION) < 0)
-                Registry.register(Registries.POTION, new Identifier("viewer_test", "feed"), RegCustomPotions.FEED_POTION);
+                Registry.register(Registries.POTION, Identifier.of("viewer_test", "feed"), RegCustomPotions.FEED_POTION);
             var recipes = List.of(
                 new VenomGlandRecipe(id("venom"), CraftingRecipeCategory.MISC),
                 new InfiniteEnergyPotionRecipe(id("infinite"), CraftingRecipeCategory.MISC),
@@ -73,7 +73,7 @@ public final class RecipeViewerIntegrationTest {
             stateful((UpgradeMoisturizerRecipe) recipes.get(4), (RefillMoisturizerRecipe) recipes.get(3),
                 (ReloadSnowballLauncherRecipe) recipes.get(5), (BlizzardTankRechargeRecipe) recipes.get(6));
             transferEdges((VenomGlandRecipe) recipes.get(0));
-            var waterTube = PotionTestTubes.divide(PotionUtil.setPotion(new ItemStack(Items.POTION), Potions.WATER));
+            var waterTube = PotionTestTubes.divide(net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(new ItemStack(Items.POTION), Potions.WATER));
             var tooltip = new ArrayList<Text>();
             var tooltipContext = net.minecraft.client.item.TooltipContext.Default.BASIC;
             PotionTestTubes.FILLED.appendTooltip(waterTube, null, tooltip, tooltipContext);
@@ -112,7 +112,7 @@ public final class RecipeViewerIntegrationTest {
                 check(recipe.matches(inv, null), "actual recipe accepts poison variant");
                 check(ItemStack.areEqual(plan.result().get(4), renamed), "potion NBT retained");
             }
-            var wrong = PotionUtil.setPotion(new ItemStack(Items.POTION), Potions.HEALING);
+            var wrong = net.jackcooper.shapeShifterCurseAddon.util.PotionStacks.setPotion(new ItemStack(Items.POTION), Potions.HEALING);
             check(!SscViewerRecipes.matches(wrong, display.grid().get(4).get(0)), "unrelated potion rejected");
         }
         private static void moisturizerBook() {
@@ -236,7 +236,7 @@ public final class RecipeViewerIntegrationTest {
             for (var stack : stacks) if (!stack.isEmpty()) { var one = stack.copy(); one.setCount(1); result.merge(one.writeNbt(new NbtCompound()).toString(), stack.getCount(), Integer::sum); }
             return result;
         }
-        private static Identifier id(String path) { return new Identifier("viewer_test", path); }
+        private static Identifier id(String path) { return Identifier.of("viewer_test", path); }
         private static void check(boolean pass, String message) { checks++; if (!pass) throw new AssertionError(message); }
     }
     public static final class Input extends SimpleInventory implements RecipeInputInventory {
