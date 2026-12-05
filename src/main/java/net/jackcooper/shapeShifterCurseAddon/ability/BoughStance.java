@@ -33,7 +33,10 @@ import java.util.List;
 import java.util.Map;
 
 public final class BoughStance {
+    public static final String POUNCE_COOLDOWN = "ssc_addon:bough_pounce";
+    public static final String RISE_COOLDOWN = "ssc_addon:bough_rising_stride";
     public static final Identifier TOGGLE = Identifier.of("ssc_addon", "bough_toggle");
+    public static final Identifier STANCE_CHANGED = new Identifier("ssc_addon", "bough_stance_changed");
     public static final Identifier MISS = Identifier.of("ssc_addon", "bough_tail_miss");
     public static final Identifier ANIMATE = Identifier.of("ssc_addon", "bough_tail_attack");
     public static final Identifier ANIMATED_TRAIL = Identifier.of("ssc_addon", "bough_animated_trail");
@@ -73,10 +76,14 @@ public final class BoughStance {
             guards.swinging.remove(player);
             CombatState state = states.get(player);
             if (state != null) {
+                state.movement.clear(player);
                 if (state.parry != null && state.parry.reachable) guards.reserved.remove(state.parry.targetId);
                 state.parry = null;
                 state.ribbon = null;
                 state.guardPos = state.previousGuardPos = null;
+                state.refreshedThrust = false;
+                state.pendingAttack = 0;
+                state.sword = null;
                 if (state.seen != null) state.seen.clear();
             }
             return;
@@ -137,11 +144,6 @@ public final class BoughStance {
                     if (player.age - state.lastToggle < 4) return;
                     BoughForm.setProne(player, !isFeral(player));
                     state.lastToggle = player.age;
-                    state.secondSlash = false;
-                    state.secondHand = false;
-                    state.lastHandClick = -100;
-                    state.quickIntervals = state.nextRapidAnimation = 0;
-                    state.pendingAttack = 0;
                 }));
         ChannelPackets.registerGlobalReceiver(HAND_SWING, (server, player, handler, buf, sender) ->
                 server.execute(() -> handSwing(player)));
@@ -151,21 +153,62 @@ public final class BoughStance {
             for (ServerPlayerEntity player : world.getPlayers()) {
                 BoughFire.tick(player);
                 CombatState state = states.get(player);
+                if (state != null) state.movement.tick(player);
                 if (state != null && state.guardPos != null) {
                     state.previousGuardPos = state.guardPos;
                     state.guardPos = player.getPos();
                 }
                 if (state == null || state.pendingAttack == 0) continue;
-                if (!world.getRegistryKey().equals(state.attackWorld) || !canAct(player) || player.isSleeping() || !hasTailAttack(player)) {
+                if (!world.getRegistryKey().equals(state.attackWorld) || !canAct(player) || player.isSleeping()
+                    || !isFeral(player) || !sameTailWeapon(player, state)) {
                     state.pendingAttack = 0;
+                    state.sword = null;
                     continue;
                 }
                 if (world.getTime() < state.impactTick) continue;
                 int attack = state.pendingAttack;
                 state.pendingAttack = 0;
-                BoughTailStrike.resolve(player, attack, state.originalTarget, state.sweepPitch);
+                try {
+                    BoughTailStrike.resolve(player, attack, state.originalTarget, state.sweepPitch);
+                } finally {
+                    state.sword = null;
+                }
             }
         });
+    }
+
+    public static void stanceChanged(PlayerEntity player, boolean prone) {
+        CombatState state = states.computeIfAbsent(player, ignored -> new CombatState());
+        state.refreshedThrust = prone;
+        state.nextAttack = 0;
+        state.pendingAttack = 0;
+        state.sword = null;
+        state.secondSlash = state.secondHand = false;
+        state.lastHandClick = -100;
+        state.quickIntervals = state.nextRapidAnimation = 0;
+        if (player instanceof ServerPlayerEntity serverPlayer) {
+            state.movement.change(serverPlayer, prone);
+            if (ServerPlayNetworking.canSend(serverPlayer, STANCE_CHANGED)) {
+                var buf = PacketByteBufs.create();
+                buf.writeBoolean(prone);
+                ServerPlayNetworking.send(serverPlayer, STANCE_CHANGED, buf);
+            }
+        }
+    }
+
+    public static boolean thrustReady(PlayerEntity player) {
+        CombatState state = states.get(player);
+        return state != null && state.refreshedThrust && hasTailAttack(player);
+    }
+
+    public static void consumeThrust(PlayerEntity player) {
+        CombatState state = states.get(player);
+        if (state != null) state.refreshedThrust = false;
+    }
+
+    private static boolean sameTailWeapon(PlayerEntity player, CombatState state) {
+        return state.sword == null ? player.getMainHandStack().isEmpty()
+            : !state.sword.isEmpty() && state.sword == player.getMainHandStack();
     }
 
     public static boolean isLocked(ServerPlayerEntity player) {
@@ -186,12 +229,16 @@ public final class BoughStance {
         if (state.seen != null) state.seen.clear();
         long now = player.getWorld().getTime();
         state.nextBlock = now + TAIL_RECOVERY_TICKS + POST_ATTACK_BLOCK_DELAY;
+        state.sword = player.getMainHandStack().isEmpty() ? null : player.getMainHandStack();
+        state.swordCharge = player.getAttackCooldownProgress(0.5f);
+        state.swordSwept = false;
         int attack = 3;
         if (player.getAttackCooldownProgress(0) < 1f) {
             attack = state.secondSlash ? 2 : 1;
             state.secondSlash = !state.secondSlash;
             state.sweepPitch = BoughTailStrike.sweepPitch(player.getPitch());
         }
+        state.refreshedThrust = false;
         state.pendingAttack = attack;
         state.originalTarget = targetId;
         state.attackWorld = player.getWorld().getRegistryKey();

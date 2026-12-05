@@ -2,18 +2,12 @@ package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
 import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.item.AxeItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.RangedWeaponItem;
-import net.minecraft.item.SwordItem;
-import net.minecraft.item.ToolItem;
-import net.minecraft.item.TridentItem;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.*;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.registry.tag.TagKey;
@@ -36,16 +30,25 @@ public final class BoughWeapons {
     private static final ThreadLocal<Launch> LAUNCH = new ThreadLocal<>();
     private BoughWeapons() {}
 
+    public static boolean isSword(ItemStack stack) {
+        return stack.getItem() instanceof SwordItem || stack.isIn(ItemTags.SWORDS);
+    }
+
+    public static boolean hasTailSword(PlayerEntity player) {
+        return isSword(player.getMainHandStack()) && BoughForm.isProne(player);
+    }
+
     public static boolean penalized(LivingEntity user, ItemStack stack) {
         if (!(user instanceof PlayerEntity player) || stack.isEmpty()) return false;
+        if (stack == player.getMainHandStack() && hasTailSword(player)) return false;
         return isWeapon(stack) && PowerTypeRegistry.contains(FERAL_WEAPONS)
                 && PowerHolderComponent.KEY.get(player).hasPower(PowerTypeRegistry.get(FERAL_WEAPONS));
     }
 
     private static boolean isWeapon(ItemStack stack) {
         Item item = stack.getItem();
-        return item instanceof SwordItem || item instanceof AxeItem || item instanceof RangedWeaponItem
-                || item instanceof TridentItem || stack.isIn(ItemTags.SWORDS) || stack.isIn(ItemTags.AXES)
+        return isSword(stack) || item instanceof AxeItem || item instanceof RangedWeaponItem
+            || item instanceof TridentItem || stack.isIn(ItemTags.AXES)
                 || stack.isIn(WEAPONS);
     }
 

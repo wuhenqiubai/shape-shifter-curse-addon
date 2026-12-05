@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.AxolotlTailFlint;
+import net.jackcooper.shapeShifterCurseAddon.ability.BoughWeapons;
 import net.jackcooper.shapeShifterCurseAddon.client.CastingVisualState;
 import net.jackcooper.shapeShifterCurseAddon.client.UpgradeAxolotlSpearRenderState;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
@@ -29,6 +30,9 @@ public abstract class SpellCastFirstPersonMixin {
             Hand hand, float swingProgress, ItemStack item, float equipProgress, MatrixStack matrices,
             VertexConsumerProvider consumers, int light, Operation<Void> original) {
         if (hand == Hand.OFF_HAND && item.isOf(Items.FLINT_AND_STEEL) && AxolotlTailFlint.onTail(player)) {
+            item = ItemStack.EMPTY;
+        }
+        if (hand == Hand.MAIN_HAND && BoughWeapons.isSword(item) && BoughWeapons.hasTailSword(player)) {
             item = ItemStack.EMPTY;
         }
         boolean spear = player != null && hand == Hand.MAIN_HAND
