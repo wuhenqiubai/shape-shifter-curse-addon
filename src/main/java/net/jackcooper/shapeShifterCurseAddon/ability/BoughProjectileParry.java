@@ -63,7 +63,7 @@ final class BoughProjectileParry {
 
     static boolean flying(ProjectileEntity shot) {
         return !shot.isRemoved() && (flightStep(shot).lengthSquared() > 1e-6
-            || shot instanceof AbstractFireballEntity fire && (fire.powerX != 0 || fire.powerY != 0 || fire.powerZ != 0))
+            || shot instanceof AbstractFireballEntity fire && fire.accelerationPower != 0)
                 && !(shot instanceof PersistentProjectileEntity arrow && ((PersistentProjectileGroundAccessor) arrow).ssca$isEmbedded());
     }
 
@@ -77,7 +77,7 @@ final class BoughProjectileParry {
         Vec3d velocity = shot.getVelocity();
         if (velocity.lengthSquared() >= 2.5 * 2.5) return true;
         if (!(shot instanceof AbstractFireballEntity fire)) return false;
-        return velocity.add(fire.powerX, fire.powerY, fire.powerZ).multiply(fire.isTouchingWater() ? .8f : .95f)
+        return velocity.add(fire.getVelocity().normalize().multiply(fire.accelerationPower)).multiply(fire.isTouchingWater() ? .8f : .95f)
             .lengthSquared() >= 2.5 * 2.5;
     }
 
@@ -89,7 +89,7 @@ final class BoughProjectileParry {
         if (shot instanceof FoxFireballEntity fox) body = body.expand(fox.hitRadius());
         else warning += NEAR_PASS * Math.max(player.getWidth() / .6, player.getHeight() / 1.08);
         if (shot instanceof AbstractFireballEntity fire) {
-            double acceleration = Math.sqrt(fire.powerX * fire.powerX + fire.powerY * fire.powerY + fire.powerZ * fire.powerZ);
+            double acceleration = Math.abs(fire.accelerationPower);
             warning += .5 * acceleration * ticks * (ticks - 1);
         }
         return body.squaredMagnitude(shot.getPos()) <= warning * warning;
@@ -126,12 +126,12 @@ final class BoughProjectileParry {
             gravity = shot.hasNoGravity() || arrow.isNoClip() ? 0 : .05f;
             drag = shot.isTouchingWater() ? ((PersistentProjectileGroundAccessor) arrow).ssca$dragInWater() : .99f;
         } else if (shot instanceof ThrownEntity thrown) {
-            gravity = shot.hasNoGravity() ? 0 : ((ThrownEntityGravityAccessor) thrown).ssca$gravity();
+            gravity = shot.hasNoGravity() ? 0 : ((ThrownEntityGravityAccessor) shot).ssca$gravity();
             drag = shot.isTouchingWater() ? .8f : .99f;
         } else if (shot instanceof AbstractFireballEntity fire) {
             // Vanilla small/large fireballs move with v, then set v = (v + power) * drag.
             drag = fire.isTouchingWater() ? .8f : .95f;
-            acceleration = inGuardFrame(new Vec3d(fire.powerX, fire.powerY, fire.powerZ), sin, cos);
+            acceleration = inGuardFrame(fire.getVelocity().normalize().multiply(fire.accelerationPower), sin, cos);
         }
         Vec3d nearest = null;
         double nearestSquared = NEAR_PASS * NEAR_PASS, nearestTime = 0;

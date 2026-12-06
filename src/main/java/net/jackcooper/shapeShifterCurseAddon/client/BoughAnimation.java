@@ -317,7 +317,7 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
     static void parry(PlayerEntity player, BoughAction action, BoughParryVisual stroke) {
         Motion motion = PLAYERS.computeIfAbsent(player, key -> new Motion());
         if (motion.parry != null)
-            stroke.blendFromTail(motion.pose, player.age + MinecraftClient.getInstance().getTickDelta());
+            stroke.blendFromTail(motion.pose, player.age + MinecraftClient.getInstance().getRenderTickCounter().getTickDelta(true));
         motion.attack = null;
         motion.trail = null;
         motion.parry = stroke;
@@ -336,7 +336,7 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         Motion motion = PLAYERS.get(player);
         if (motion == null || motion.parry != stroke) return;
         if (motion.block != action) {
-            stroke.blendFromTail(motion.pose, player.age + MinecraftClient.getInstance().getTickDelta());
+            stroke.blendFromTail(motion.pose, player.age + MinecraftClient.getInstance().getRenderTickCounter().getTickDelta(true));
             motion.block = action;
             motion.blockSequence++;
         }

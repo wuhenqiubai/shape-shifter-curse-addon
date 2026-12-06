@@ -121,6 +121,7 @@
     "entity.SscAddonEntityIgnitionMixin",
     "entity.SscAddonLivingEntityMixin",
     "entity.SscWebBulletTrailMixin",
+    "entity.ThrownEntityGravityAccessor",
     "entity.WindSpiritHungerMixin",
     "entity.WrathMarkMixin",
     "entity.windspirit.WindSpiritProjectilePressureMixin",

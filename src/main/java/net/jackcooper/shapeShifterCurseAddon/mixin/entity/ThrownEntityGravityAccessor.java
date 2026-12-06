@@ -7,5 +7,5 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 @Mixin(ThrownEntity.class)
 public interface ThrownEntityGravityAccessor {
     @Invoker("getGravity")
-    float ssca$gravity();
+    double ssca$gravity();
 }

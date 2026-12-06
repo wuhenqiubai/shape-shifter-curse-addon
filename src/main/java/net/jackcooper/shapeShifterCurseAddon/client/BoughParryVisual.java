@@ -82,7 +82,7 @@ final class BoughParryVisual {
                 var active = ACTIVE.get(p);
                 if (target != null && active != null && active.impact != null && active.impact.projectileId == projectileId
                     && active.confirmedPoint == null) {
-                    float now = p.age + client.getTickDelta();
+                    float now = p.age + client.getRenderTickCounter().getTickDelta(true);
                     active.retarget(p, now, start, serverStart, new BoughParryStroke(anchor, direction), target);
                     return;
                 }
@@ -172,12 +172,12 @@ final class BoughParryVisual {
                     BoughFirstPersonTail.translateToViewCenter(matrices, 1f - scale);
                     matrices.scale(scale, scale, scale);
                     if (!p.isInvisible()) BoughAnimation.drawParryTail(ctx, client.player, stroke);
-                    stroke.draw(ctx, ticks);
+                    stroke.draw(ctx, p, ticks);
                 } finally {
                     matrices.pop();
                 }
             } else {
-                stroke.draw(ctx, ticks);
+                stroke.draw(ctx, p, ticks);
             }
             if (stroke.impact != null) stroke.impact.render(ctx, now);
         }
