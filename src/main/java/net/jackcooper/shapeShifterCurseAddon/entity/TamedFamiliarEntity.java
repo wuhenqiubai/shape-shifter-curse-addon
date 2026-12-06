@@ -176,6 +176,8 @@ public final class TamedFamiliarEntity extends TameableEntity implements Familia
 
     @Override
     public ActionResult interactMob(PlayerEntity player, Hand hand) {
+        ActionResult feeding = body.feedCatalyst(player, hand);
+        if (feeding.isAccepted()) return feeding;
         if (!isPlayerOwned() || !player.getStackInHand(hand).isEmpty()) return super.interactMob(player, hand);
         if (player instanceof ServerPlayerEntity owner && isOwner(owner)) {
             if (owner.isSneaking()) FamiliarNetworking.open(owner, this);
