@@ -67,7 +67,7 @@ public final class RegAddonEffects {
     }
 
     private static void registerEffect(String id, StatusEffect effect) {
-        Registry.register(Registries.STATUS_EFFECT, new Identifier("ssc_addon", id), effect);
+        Registry.register(Registries.STATUS_EFFECT, Identifier.of("ssc_addon", id), effect);
     }
 
 	public static void init() {

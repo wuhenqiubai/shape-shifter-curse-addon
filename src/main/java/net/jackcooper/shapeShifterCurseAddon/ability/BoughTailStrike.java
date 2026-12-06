@@ -4,19 +4,20 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.particle.SimpleParticleType;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.Identifier;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
@@ -42,7 +43,7 @@ public final class BoughTailStrike {
 
     public static final SimpleParticleType THRUST_BLADE = FabricParticleTypes.simple(true);
     public static final SimpleParticleType SWEEP_BLADE = FabricParticleTypes.simple(true);
-    public static final Identifier OWN_TRAIL = new Identifier("ssc_addon", "bough_own_trail");
+    public static final Identifier OWN_TRAIL = Identifier.of("ssc_addon", "bough_own_trail");
 
     private BoughTailStrike() {}
 
@@ -242,7 +243,7 @@ public final class BoughTailStrike {
                 packet.writeFloat((float)direction.x);
                 packet.writeFloat((float)direction.y);
                 packet.writeFloat((float)direction.z);
-                ServerPlayNetworking.send(attacker, OWN_TRAIL, packet);
+                ChannelPackets.send(attacker, OWN_TRAIL, packet);
             } else {
                 world.spawnParticles(viewer, type, false, origin.x, origin.y, origin.z, 0,
                         direction.x, direction.y, direction.z, 1);

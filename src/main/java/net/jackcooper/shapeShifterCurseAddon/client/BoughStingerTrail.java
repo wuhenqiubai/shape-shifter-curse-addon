@@ -19,7 +19,7 @@ import virtuoel.pehkui.util.ScaleUtils;
 
 /** A ribbon swept out by the terminal blade during the forward stroke of its authored clip. */
 final class BoughStingerTrail {
-    private static final Identifier MODEL = new Identifier("ssc_addon", "geo/form_bough.geo.json");
+    private static final Identifier MODEL = Identifier.of("ssc_addon", "geo/form_bough.geo.json");
     private static final float STEP = 1f / 160f;
     private static final float AFTERIMAGE = .15f;
     private static final Matrix4f VIEW_INVERSE = new Matrix4f();

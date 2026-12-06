@@ -26,14 +26,14 @@ abstract class BoughTravelPoseMixin {
     @Inject(method = "render(Lnet/minecraft/client/network/AbstractClientPlayerEntity;FFLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V", at = @At("RETURN"))
     private void ssca$endPlayerPass(CallbackInfo ci) { BoughAnimation.endPlayerRender(); }
 
-    @Inject(method = "setupTransforms(Lnet/minecraft/client/network/AbstractClientPlayerEntity;Lnet/minecraft/client/util/math/MatrixStack;FFF)V",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/network/AbstractClientPlayerEntity;getRoll()I"),
+    @Inject(method = "setupTransforms(Lnet/minecraft/client/network/AbstractClientPlayerEntity;Lnet/minecraft/client/util/math/MatrixStack;FFFF)V",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/network/AbstractClientPlayerEntity;getFallFlyingTicks()I"),
             cancellable = true)
     private void ssca$glideInAuthoredPose(AbstractClientPlayerEntity player, MatrixStack matrices, float age,
-                                          float bodyYaw, float delta, CallbackInfo ci) {
+                                          float bodyYaw, float delta, float leaning, CallbackInfo ci) {
         if (!BoughStance.isBough(player) || player.isUsingRiptide()) return;
         // The superclass has applied body yaw. This rig already lies along the direction of flight.
-        float ticks = player.getRoll() + delta;
+        float ticks = player.getFallFlyingTicks() + delta;
         float blend = MathHelper.clamp(ticks * ticks / 100f, 0f, 1f);
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-player.getPitch(delta) * blend));
         var look = player.getRotationVec(delta);

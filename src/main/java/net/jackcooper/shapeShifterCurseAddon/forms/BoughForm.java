@@ -6,23 +6,23 @@ import net.jackcooper.shapeShifterCurseAddon.ability.BoughStoredEffects;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
+import net.onixary.shapeShifterCurseFabric.event.SSCEvent;
 import net.onixary.shapeShifterCurseFabric.player_form.NormalForm;
 import net.onixary.shapeShifterCurseFabric.player_form.NormalGroup;
 import net.onixary.shapeShifterCurseFabric.player_form.PlayerFormBodyType;
 import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.PlayerFormComponent;
-import net.onixary.shapeShifterCurseFabric.event.SSCEvent;
 
 /** SSC asks for body type without a player argument. Both posture profiles share the one registered form ID. */
 public final class BoughForm extends NormalForm {
-    public static final Identifier ID = new Identifier("ssc_addon", "bough");
+    public static final Identifier ID = Identifier.of("ssc_addon", "bough");
     public static final String PRONE_TAG = "sscaBoughProne";
-    private static final Identifier POWER_SOURCE = new Identifier("ssc_addon", "bough_stance");
-    private static final Identifier STANDING_SPEED = new Identifier("ssc_addon", "bough_upright_speed");
-    private static final Identifier PRONE_SPEED = new Identifier("ssc_addon", "bough_feral_speed");
-    private static final Identifier PRONE_WEAPONS = new Identifier("ssc_addon", "bough_feral_weapons");
-    private static final Identifier BEAST_TAG = new Identifier("shape-shifter-curse", "beast_form_tag");
+    private static final Identifier POWER_SOURCE = Identifier.of("ssc_addon", "bough_stance");
+    private static final Identifier STANDING_SPEED = Identifier.of("ssc_addon", "bough_upright_speed");
+    private static final Identifier PRONE_SPEED = Identifier.of("ssc_addon", "bough_feral_speed");
+    private static final Identifier PRONE_WEAPONS = Identifier.of("ssc_addon", "bough_feral_weapons");
+    private static final Identifier BEAST_TAG = Identifier.of("shape-shifter-curse", "beast_form_tag");
     private static final BoughForm STANDING = new BoughForm(false);
     private static final BoughForm PRONE = new BoughForm(true);
 
@@ -35,7 +35,7 @@ public final class BoughForm extends NormalForm {
 
     public static void register() {
         RegPlayerForms.registerPlayerForm(STANDING);
-        var group = new NormalGroup(new Identifier("ssc_addon", "group_bough"));
+        var group = new NormalGroup(Identifier.of("ssc_addon", "group_bough"));
         group.registerForm(4, 1, STANDING);
         PRONE.setFormGroup(group, 4);
         RegPlayerForms.registerPlayerFormGroup(group);

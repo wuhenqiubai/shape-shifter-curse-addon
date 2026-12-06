@@ -1,7 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.jackcooper.shapeShifterCurseAddon.ability.ErosionBrandClientState;
 import net.jackcooper.shapeShifterCurseAddon.ability.GoldenSandstormErosionBrand;
 import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkClientState;
@@ -11,6 +10,7 @@ import net.jackcooper.shapeShifterCurseAddon.client.renderer.CurseMarkIconRender
 import net.jackcooper.shapeShifterCurseAddon.client.renderer.TidalTetherBeamRenderer;
 import net.jackcooper.shapeShifterCurseAddon.client.screen.WhitelistManageScreen;
 import net.jackcooper.shapeShifterCurseAddon.entity.SpiderSwingBullet;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
 import net.minecraft.network.PacketByteBuf;
@@ -36,7 +36,7 @@ final class AddonClientPackets {
     }
 
     static void registerTidalTether() {
-        ClientPlayNetworking.registerGlobalReceiver(
+        ChannelPackets.registerClientReceiver(
             SscAddonNetworking.PACKET_TIDAL_TETHER,
             (client, handler, buf, responseSender) -> {
                 int orbId = buf.readVarInt();
@@ -52,7 +52,7 @@ final class AddonClientPackets {
     }
 
     static void registerSpiderSwing() {
-        ClientPlayNetworking.registerGlobalReceiver(
+        ChannelPackets.registerClientReceiver(
             SscAddonNetworking.PACKET_SPIDER_MOON_WEAVER_SWING_STATE,
             (client, handler, buf, responseSender) -> {
                 UUID uuid = buf.readUuid();
@@ -71,7 +71,7 @@ final class AddonClientPackets {
     }
 
     static void registerEvolutionResult() {
-        ClientPlayNetworking.registerGlobalReceiver(
+        ChannelPackets.registerClientReceiver(
             SscAddonNetworking.PACKET_EVO_RESULT,
             (client, handler, buf, responseSender) -> {
                 int request = buf.readVarInt();
@@ -87,7 +87,7 @@ final class AddonClientPackets {
 
     static void registerMarks() {
         // 注册侵蚀烙印 S2C 同步包接收器
-        ClientPlayNetworking.registerGlobalReceiver(GoldenSandstormErosionBrand.PACKET_BRAND_SYNC, (client, handler, buf, responseSender) -> {
+        ChannelPackets.registerClientReceiver(GoldenSandstormErosionBrand.PACKET_BRAND_SYNC, (client, handler, buf, responseSender) -> {
             int count = buf.readInt();
             if (count < 0 || count > 10000) return;
             Map<UUID, String> brands = readMarkColors(buf, count);
@@ -100,7 +100,7 @@ final class AddonClientPackets {
         });
 
         // 注册契灵标记 S2C 同步包接收器
-        ClientPlayNetworking.registerGlobalReceiver(MancianimaMarkManager.PACKET_MARK_SYNC, (client, handler, buf, responseSender) -> {
+        ChannelPackets.registerClientReceiver(MancianimaMarkManager.PACKET_MARK_SYNC, (client, handler, buf, responseSender) -> {
             int count = buf.readInt();
             if (count < 0 || count > 10000) return;
             Map<UUID, String> marks = readMarkColors(buf, count);
@@ -129,7 +129,7 @@ final class AddonClientPackets {
 
     static void registerAbilityStates() {
         // 风灵「疾风连爪」：接收爪击阶段+准星条进度，更新客户端镜像
-        ClientPlayNetworking.registerGlobalReceiver(SscAddonNetworking.PACKET_CLAW_STATE, (client, handler, buf, responseSender) -> {
+        ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_CLAW_STATE, (client, handler, buf, responseSender) -> {
             int phase = buf.readInt();
             float progress = buf.readFloat();
             boolean timed = buf.isReadable();
@@ -142,7 +142,7 @@ final class AddonClientPackets {
         });
 
         // 风灵「风之冲刺」：接收阶段+目标悬浮Y，更新客户端镜像（驱动悬浮期绿色落点预览）
-        ClientPlayNetworking.registerGlobalReceiver(SscAddonNetworking.PACKET_DASH_STATE, (client, handler, buf, responseSender) -> {
+        ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_DASH_STATE, (client, handler, buf, responseSender) -> {
             int phase = buf.readInt();
             double targetY = buf.readDouble();
             double range = buf.readableBytes() >= 16 ? buf.readDouble() : 16.0;
@@ -155,7 +155,7 @@ final class AddonClientPackets {
         });
 
         // 朔望「灵跃闪身」：接收第 2 段窗口时长（>0 开启倒数锚，0 关闭），驱动次技能辅助栏
-        ClientPlayNetworking.registerGlobalReceiver(SscAddonNetworking.PACKET_NOVA_LEAP_WINDOW, (client, handler, buf, responseSender) -> {
+        ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_NOVA_LEAP_WINDOW, (client, handler, buf, responseSender) -> {
             int windowTicks = buf.readVarInt();
             var dimension = buf.isReadable() ? buf.readIdentifier() : null;
             int entityId = buf.isReadable() ? buf.readVarInt() : -1;
@@ -165,7 +165,7 @@ final class AddonClientPackets {
         });
 
         // 堕落悦灵「召唤恼鬼」：接收召唤物存活窗口（>0 开启倒数锚，0 关闭），驱动主技能辅助栏
-        ClientPlayNetworking.registerGlobalReceiver(SscAddonNetworking.PACKET_FALLEN_ALLAY_VEX_WINDOW, (client, handler, buf, responseSender) -> {
+        ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_FALLEN_ALLAY_VEX_WINDOW, (client, handler, buf, responseSender) -> {
             int windowTicks = buf.readVarInt();
             var dimension = buf.isReadable() ? buf.readIdentifier() : null;
             int entityId = buf.isReadable() ? buf.readVarInt() : -1;
@@ -174,7 +174,7 @@ final class AddonClientPackets {
         });
 
         // 进化美西螈「投掷水矛」蓄力期手持水矛渲染状态（主机 + 客机一致）
-        ClientPlayNetworking.registerGlobalReceiver(SscAddonNetworking.PACKET_SPEAR_CHARGE_STATE, (client, handler, buf, responseSender) -> {
+        ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_SPEAR_CHARGE_STATE, (client, handler, buf, responseSender) -> {
             UUID id = buf.readUuid();
             boolean charging = buf.readBoolean();
             var dimension = buf.isReadable() ? buf.readIdentifier() : null;
@@ -184,7 +184,7 @@ final class AddonClientPackets {
         });
 
         // 寒棘狐主技能蓄力状态（事件级）：客户端本地自算下个冰锥位汇聚流（零网络粒子包）
-        ClientPlayNetworking.registerGlobalReceiver(SscAddonNetworking.PACKET_FROST_SPIKE_CHARGE_STATE, (client, handler, buf, responseSender) -> {
+        ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_FROST_SPIKE_CHARGE_STATE, (client, handler, buf, responseSender) -> {
             UUID id = buf.readUuid();
             boolean charging = buf.readBoolean();
             var dimension = buf.isReadable() ? buf.readIdentifier() : null;
@@ -195,7 +195,7 @@ final class AddonClientPackets {
 
     static void registerScreenAndDebugPackets() {
         // 注册白名单 GUI S2C 同步包接收器：收到后打开/刷新 WhitelistManageScreen
-        ClientPlayNetworking.registerGlobalReceiver(SscAddonNetworking.PACKET_WHITELIST_GUI_SYNC, (client, handler, buf, responseSender) -> {
+        ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_WHITELIST_GUI_SYNC, (client, handler, buf, responseSender) -> {
             boolean customMode = buf.readBoolean();
             int playerCount = buf.readInt();
             if (playerCount < 0 || playerCount > 10000) return;
@@ -220,7 +220,7 @@ final class AddonClientPackets {
         });
 
         // 灵能宝珠转职：服务端通知打开「转职选择形态」界面（jackcooper 独立类，当前形态灰显不可选）
-        ClientPlayNetworking.registerGlobalReceiver(SscAddonNetworking.PACKET_OPEN_JOB_CHANGE, (client, handler, buf, responseSender) -> {
+        ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_OPEN_JOB_CHANGE, (client, handler, buf, responseSender) -> {
             client.execute(() -> {
                 if (client.getNetworkHandler() == handler) client.setScreen(
                     new JobChangeSelectScreen());
@@ -228,7 +228,7 @@ final class AddonClientPackets {
         });
 
         // 动画调试记录开关：/ssc_addon debug anim 指令触发，客户端切换本地日志记录
-        ClientPlayNetworking.registerGlobalReceiver(SscAddonNetworking.PACKET_ANIM_DEBUG_TOGGLE, (client, handler, buf, responseSender) -> {
+        ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_ANIM_DEBUG_TOGGLE, (client, handler, buf, responseSender) -> {
             client.execute(() -> {
                 if (client.getNetworkHandler() != handler) return;
                 boolean now = SpiderMoonWeaverAnimDebugHud.toggleRecording();

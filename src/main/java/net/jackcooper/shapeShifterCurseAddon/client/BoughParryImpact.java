@@ -36,7 +36,8 @@ final class BoughParryImpact {
             finish(world, now);
             return;
         }
-        if (lastDrawn == null) lastDrawn = interpolated(shot, MinecraftClient.getInstance().getTickDelta());
+        if (lastDrawn == null)
+            lastDrawn = interpolated(shot, MinecraftClient.getInstance().getRenderTickCounter().getTickDelta(true));
         duration = (float) MathHelper.clamp(lastDrawn.distanceTo(point) / Math.max(.05, velocity.length()), .15, 1.25);
     }
 
@@ -55,7 +56,7 @@ final class BoughParryImpact {
         findShot(ctx.world());
         if (shot == null) return;
         if (!shot.isRemoved()) {
-            lastDrawn = interpolated(shot, ctx.tickDelta());
+            lastDrawn = interpolated(shot, ctx.tickCounter().getTickDelta(true));
             if (contact != null && now - received > 3f) finish(ctx.world(), now);
             return;
         }
@@ -63,7 +64,7 @@ final class BoughParryImpact {
         float fraction = progress(now);
         Vec3d position = lastDrawn.lerp(contact, fraction).subtract(ctx.camera().getPos());
         var dispatcher = MinecraftClient.getInstance().getEntityRenderDispatcher();
-        float delta = ctx.tickDelta();
+        float delta = ctx.tickCounter().getTickDelta(true);
         float yaw = MathHelper.lerpAngleDegrees(delta, shot.prevYaw, shot.getYaw());
         dispatcher.render(shot, position.x, position.y, position.z, yaw, delta, ctx.matrixStack(), ctx.consumers(),
                 dispatcher.getLight(shot, delta));

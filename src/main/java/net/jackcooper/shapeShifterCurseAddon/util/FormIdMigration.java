@@ -1,15 +1,16 @@
 package net.jackcooper.shapeShifterCurseAddon.util;
 
-import java.util.LinkedHashMap;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.nbt.NbtString;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Pair;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /** Form names may change; the existing Origins, powers and their saved state must not. */
 public final class FormIdMigration {
@@ -46,7 +47,7 @@ public final class FormIdMigration {
         });
         // Prefer the newest representation when a partially migrated color save contains both.
         Map<Identifier, Identifier> saved = new LinkedHashMap<>(aliases);
-        saved.put(new Identifier("ssc_addon", "bough_feral"), new Identifier("ssc_addon", "bough"));
+        saved.put(Identifier.of("ssc_addon", "bough_feral"), Identifier.of("ssc_addon", "bough"));
         paths.put("bough_feral", "bough");
         for (Identifier id : List.of(FormIdentifiers.SHEEP_FORM, FormIdentifiers.AXOLOTL_SP,
                 FormIdentifiers.UPGRADE_AXOLOTL, FormIdentifiers.AXOLOTL_FLUORESCENT, FormIdentifiers.AXOLOTL_ALING,

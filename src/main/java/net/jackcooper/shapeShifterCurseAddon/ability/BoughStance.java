@@ -2,42 +2,41 @@ package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import com.google.common.collect.MapMaker;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
-import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
 import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
-import net.minecraft.entity.player.PlayerEntity;
+import net.jackcooper.shapeShifterCurseAddon.mixin.entity.BoughProjectileAccessor;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.world.World;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.Vec3d;
-import net.jackcooper.shapeShifterCurseAddon.mixin.entity.BoughProjectileAccessor;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.network.PacketByteBuf;
+import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.TypeFilter;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.WeakHashMap;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class BoughStance {
     public static final Identifier TOGGLE = Identifier.of("ssc_addon", "bough_toggle");
     public static final Identifier MISS = Identifier.of("ssc_addon", "bough_tail_miss");
     public static final Identifier ANIMATE = Identifier.of("ssc_addon", "bough_tail_attack");
     public static final Identifier ANIMATED_TRAIL = Identifier.of("ssc_addon", "bough_animated_trail");
-    public static final Identifier PARRY = new Identifier("ssc_addon", "bough_parry");
-    public static final Identifier PARRY_HIT = new Identifier("ssc_addon", "bough_parry_hit");
+    public static final Identifier PARRY = Identifier.of("ssc_addon", "bough_parry");
+    public static final Identifier PARRY_HIT = Identifier.of("ssc_addon", "bough_parry_hit");
 
     public static final Identifier HAND_SWING = Identifier.of("ssc_addon", "bough_hand_swing");
     public static final int HAND_1 = 8, HAND_2 = 9, HAND_3 = 10;
@@ -389,9 +388,9 @@ public final class BoughStance {
     }
 
     private static void sendParryTo(ServerPlayerEntity viewer, Identifier channel, PacketByteBuf out, PacketByteBuf legacy) {
-        if (ServerPlayNetworking.canSend(viewer, channel)) ServerPlayNetworking.send(viewer, channel, out);
+        if (ServerPlayNetworking.canSend(viewer, channel)) ChannelPackets.send(viewer, channel, out);
         else if (legacy != null && !ServerPlayNetworking.canSend(viewer, PARRY) && ServerPlayNetworking.canSend(viewer, ANIMATE)) {
-            ServerPlayNetworking.send(viewer, ANIMATE, legacy);
+            ChannelPackets.send(viewer, ANIMATE, legacy);
         }
     }
 }

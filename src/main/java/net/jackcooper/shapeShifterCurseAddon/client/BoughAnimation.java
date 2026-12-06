@@ -125,7 +125,7 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         var matrices = ctx.matrixStack();
         var pos = player.getLerpedPos(dt).subtract(ctx.camera().getPos());
         matrices.push();
-        form.setPlayer(player, "slim".equals(player.getModel()));
+        form.setPlayer(player, player.getSkinTextures().model() == net.minecraft.client.util.SkinTextures.Model.SLIM);
         try {
             matrices.translate(pos.x, pos.y, pos.z);
             var texture = form.realModel.getTextureResource(form.realAnimatable);
@@ -548,7 +548,7 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
                 : bodyLayer.previousAction ? bodyLayer.blend : 1f;
         float pitchFraction = 1f;
         if (p.isFallFlying()) {
-            float roll = p.getRoll() + delta;
+            float roll = p.getFallFlyingTicks() + delta;
             pitchFraction -= MathHelper.clamp(roll * roll / 100f, 0f, 1f);
         } else if (p.isSwimming()) {
             pitchFraction -= p.getLeaningPitch(delta);

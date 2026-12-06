@@ -32,7 +32,7 @@ final class AddonItemRendering {
     }
 
     static void registerTooltips() {
-        ItemTooltipCallback.EVENT.register((stack, context, lines) -> {
+        ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
             if (stack.getItem() == SscAddon.CORAL_BALL) {
                 addSplitTooltip(lines, "item.ssc_addon.coral_ball.tooltip");
             }
@@ -72,12 +72,12 @@ final class AddonItemRendering {
         );
 
         // HUD 和背包中的水矛使用平面图标，即使该物品正在手中蓄力。
-        ModelPredicateProviderRegistry.register(SscAddon.WATER_SPEAR, new Identifier("ssc_addon", "held"), (stack, world, entity, seed) ->
+        ModelPredicateProviderRegistry.register(SscAddon.WATER_SPEAR, Identifier.of("ssc_addon", "held"), (stack, world, entity, seed) ->
             RenderContextTracker.isGuiContext() ? 0.0F :
                 (entity != null && (entity.getMainHandStack() == stack || entity.getOffHandStack() == stack) ? 1.0F : 0.0F)
         );
 
-        ModelPredicateProviderRegistry.register(SscAddon.WATER_SPEAR, new Identifier("ssc_addon", "throwing"), (stack, world, entity, seed) ->
+        ModelPredicateProviderRegistry.register(SscAddon.WATER_SPEAR, Identifier.of("ssc_addon", "throwing"), (stack, world, entity, seed) ->
             RenderContextTracker.isGuiContext() ? 0.0F :
                 (entity != null && entity.isUsingItem() && entity.getActiveItem() == stack ? 1.0F : 0.0F)
         );
@@ -89,11 +89,11 @@ final class AddonItemRendering {
             }
             return InfiniteEnergyPotionItem.isEmptyByNbt(stack) ? 1.0F : 0.0F;
         };
-        ModelPredicateProviderRegistry.register(SscAddon.INFINITE_ENERGY_POTION, new Identifier("ssc_addon", "empty"), infiniteEnergyEmptyPredicate);
-        ModelPredicateProviderRegistry.register(SscAddon.INFINITE_ENERGY_POTION_SPLASH, new Identifier("ssc_addon", "empty"), infiniteEnergyEmptyPredicate);
-        ModelPredicateProviderRegistry.register(SscAddon.INFINITE_ENERGY_POTION_LINGERING, new Identifier("ssc_addon", "empty"), infiniteEnergyEmptyPredicate);
+        ModelPredicateProviderRegistry.register(SscAddon.INFINITE_ENERGY_POTION, Identifier.of("ssc_addon", "empty"), infiniteEnergyEmptyPredicate);
+        ModelPredicateProviderRegistry.register(SscAddon.INFINITE_ENERGY_POTION_SPLASH, Identifier.of("ssc_addon", "empty"), infiniteEnergyEmptyPredicate);
+        ModelPredicateProviderRegistry.register(SscAddon.INFINITE_ENERGY_POTION_LINGERING, Identifier.of("ssc_addon", "empty"), infiniteEnergyEmptyPredicate);
 
-        ModelPredicateProviderRegistry.register(SscAddon.FORMATION, new Identifier("ssc_addon", "universal"),
+        ModelPredicateProviderRegistry.register(SscAddon.FORMATION, Identifier.of("ssc_addon", "universal"),
             (stack, world, entity, seed) ->
                 FormationData.getElement(stack) == FormationElement.UNIVERSAL ? 1.0F : 0.0F);
 

@@ -1,10 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.jackcooper.shapeShifterCurseAddon.ability.BoughStance;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughTailStrike;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.particle.ParticleTextureSheet;
 import net.minecraft.client.particle.SpriteBillboardParticle;
@@ -15,7 +16,6 @@ import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.player.PlayerEntity;
-import net.jackcooper.shapeShifterCurseAddon.ability.BoughStance;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -48,7 +48,7 @@ final class BoughBladeParticle extends SpriteBillboardParticle {
             return (type, world, x, y, z, dx, signedPitch, dz) -> new BoughBladeParticle(world, sprites,
                     x, y, z, new Vec3d(dx, Math.abs(signedPitch) - 1, dz), signedPitch > 0 ? 1 : -1, null);
         });
-        ClientPlayNetworking.registerGlobalReceiver(BoughTailStrike.OWN_TRAIL, (client, handler, packet, sender) -> {
+        ChannelPackets.registerClientReceiver(BoughTailStrike.OWN_TRAIL, (client, handler, packet, sender) -> {
             int attack = packet.readUnsignedByte();
             Vec3d origin = new Vec3d(packet.readDouble(), packet.readDouble(), packet.readDouble());
             Vec3d direction = new Vec3d(packet.readFloat(), packet.readFloat(), packet.readFloat());
@@ -87,7 +87,7 @@ final class BoughBladeParticle extends SpriteBillboardParticle {
         var layer = BoughFirstPersonTail.trailLayer();
         localView = ctx.matrixStack().peek();
         try {
-            tracked.draw(this, ctx.consumers().getBuffer(layer), ctx.camera(), attacker, ctx.tickDelta());
+            tracked.draw(this, ctx.consumers().getBuffer(layer), ctx.camera(), attacker, ctx.tickCounter().getTickDelta(true));
         } finally {
             localView = null;
         }
@@ -228,7 +228,7 @@ final class BoughBladeParticle extends SpriteBillboardParticle {
         } else {
             out.vertex(localView.getPositionMatrix(), (float)point.x, (float)point.y, (float)point.z)
                     .color(1f, 1f, 1f, alpha).texture(u, v).overlay(OverlayTexture.DEFAULT_UV)
-                    .light(0xF000F0).normal(localView.getNormalMatrix(), 0, 1, 0).next();
+                .light(0xF000F0).normal(localView, 0, 1, 0);
         }
     }
 }

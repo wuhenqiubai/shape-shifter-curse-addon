@@ -117,7 +117,7 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
     // Mixin Annotation Processor
-    annotationProcessor "net.fabricmc:fabric-mixin-compile-extensions:0.6.0"
+//    annotationProcessor "net.fabricmc:fabric-mixin-compile-extensions:0.6.0"
 
     // Fabric API
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"

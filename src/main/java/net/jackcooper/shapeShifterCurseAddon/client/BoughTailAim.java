@@ -163,7 +163,7 @@ final class BoughTailAim {
             float alpha = smooth((float)(depth / scale - face.radius - .30) / .18f);
             if (alpha <= 0) continue;
             matrices.push();
-            renderer.renderCube(matrices, face.cube, buffer, light, overlay, 1, 1, 1, alpha);
+            renderer.renderCube(matrices, face.cube, buffer, light, overlay, 0xFFFFFFFF);
             matrices.pop();
         }
         matrices.pop();
@@ -177,7 +177,7 @@ final class BoughTailAim {
             matrices.push();
             matrices.multiplyPositionMatrix(boneMatrix);
             matrices.peek().getNormalMatrix().mul(boneMatrix.normal(boneNormal));
-            renderer.renderCubesOfBone(matrices, chain[i], buffer, light, overlay, 1f, 1f, 1f, 1f);
+            renderer.renderCubesOfBone(matrices, chain[i], buffer, light, overlay, 0xFFFFFFFF);
             matrices.pop();
         }
     }

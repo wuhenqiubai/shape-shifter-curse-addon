@@ -4,13 +4,13 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughTailStrike;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.entity.PlayerEntityRenderer;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.texture.SpriteAtlasTexture;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileUtil;
@@ -25,8 +25,8 @@ import virtuoel.pehkui.util.ScaleUtils;
 final class BoughFirstPersonTail {
     private static final float MAX_VIEW_SWEEP_YAW = 12f;
     static final float VIEW_SCALE = .20f;
-    private static final Identifier ORIGIN_LAYER = new Identifier("origins", "origin");
-    private static final Identifier FORM_MODEL = new Identifier("ssc_addon", "form_bough");
+    private static final Identifier ORIGIN_LAYER = Identifier.of("origins", "origin");
+    private static final Identifier FORM_MODEL = Identifier.of("ssc_addon", "form_bough");
     private static final Matrix4f ROOT = new Matrix4f();
     private static final Matrix4f CLIP_TO_WORLD = new Matrix4f();
     private static boolean contactView;
@@ -102,17 +102,17 @@ final class BoughFirstPersonTail {
         if (form == null || rig == null || !rig.canTrace(BoughClips.INSTANCE.bones) || strike == null) return;
         var renderer = (PlayerEntityRenderer) MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(player);
         var matrices = ctx.matrixStack();
-        Vec3d pos = player.getLerpedPos(ctx.tickDelta()).subtract(ctx.camera().getPos());
-        root(ROOT, player, ctx.camera(), ctx.tickDelta(), action, sweepPitch);
+        Vec3d pos = player.getLerpedPos(ctx.tickCounter().getTickDelta(true)).subtract(ctx.camera().getPos());
+        root(ROOT, player, ctx.camera(), ctx.tickCounter().getTickDelta(true), action, sweepPitch);
         matrices.push();
-        form.setPlayer(player, "slim".equals(player.getModel()));
+        form.setPlayer(player, player.getSkinTextures().model() == net.minecraft.client.util.SkinTextures.Model.SLIM);
         try {
             matrices.translate(pos.x, pos.y, pos.z);
             var texture = form.realModel.getTextureResource(form.realAnimatable);
             var buffer = ctx.consumers().getBuffer(contactView ? BoughContactLayers.TAIL.apply(texture)
                     : RenderLayer.getEntityTranslucent(texture));
             int overlay = OverlayTexture.packUv(0, OverlayTexture.getV(player.hurtTime > 0));
-            rig.drawFirstPerson(strike, seconds, ROOT, form, matrices, buffer, renderer.getLight(player, ctx.tickDelta()), overlay);
+            rig.drawFirstPerson(strike, seconds, ROOT, form, matrices, buffer, renderer.getLight(player, ctx.tickCounter().getTickDelta(true)), overlay);
         } finally {
             form.clearPlayer();
             matrices.pop();

@@ -9,6 +9,7 @@ import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 
@@ -17,8 +18,8 @@ import java.util.List;
 import java.util.Set;
 
 public final class BoughPotions {
-    private static final Identifier VANILLA = new Identifier("shape-shifter-curse", "form_familiar_fox_3_no_buff_effect");
-    private static final Identifier OPTIONAL = new Identifier("shape-shifter-curse", "form_familiar_fox_3_no_buff_effect_other");
+    private static final Identifier VANILLA = Identifier.of("shape-shifter-curse", "form_familiar_fox_3_no_buff_effect");
+    private static final Identifier OPTIONAL = Identifier.of("shape-shifter-curse", "form_familiar_fox_3_no_buff_effect_other");
     private static final int TRANSFER_TICKS = 15 * 20;
     private record Immunities(PowerType<?> vanilla, PowerType<?> optional, Set<StatusEffect> effects) {}
     private static volatile Immunities cached;
@@ -74,7 +75,7 @@ public final class BoughPotions {
     }
 
     private static int addDose(ServerPlayerEntity source, LivingEntity target, StatusEffectInstance effect, int share) {
-        StatusEffect type = effect.getEffectType();
+        RegistryEntry<StatusEffect> type = effect.getEffectType();
         StatusEffectInstance active = target.getActiveStatusEffects().get(type);
         StatusEffectInstance layer = active;
         while (layer != null && layer.getAmplifier() != effect.getAmplifier())

@@ -1,11 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughParryStroke;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughStance;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
@@ -23,7 +23,7 @@ import java.util.WeakHashMap;
 final class BoughParryVisual {
     private static final WeakHashMap<PlayerEntity, BoughParryVisual> ACTIVE = new WeakHashMap<>();
     private static final RenderLayer RIBBON =
-            RenderLayer.getEntityTranslucentEmissive(new Identifier("ssc_addon", "textures/particle/bough_blade.png"));
+        RenderLayer.getEntityTranslucentEmissive(Identifier.of("ssc_addon", "textures/particle/bough_blade.png"));
     final int direction;
     final float start;
     final Vec3d anchor;
@@ -53,7 +53,7 @@ final class BoughParryVisual {
             for (var stroke : ACTIVE.values()) if (stroke.impact != null) stroke.impact.finish(null, stroke.start);
             ACTIVE.clear();
         });
-        ClientPlayNetworking.registerGlobalReceiver(BoughStance.PARRY, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(BoughStance.PARRY, (client, handler, buf, sender) -> {
             int id = buf.readVarInt(), direction = buf.readUnsignedByte();
             double serverStart = buf.readDouble();
             float yaw = buf.readFloat();
@@ -72,7 +72,7 @@ final class BoughParryVisual {
                 BoughAnimation.parry(p, action, stroke);
             });
         });
-        ClientPlayNetworking.registerGlobalReceiver(BoughStance.PARRY_HIT, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(BoughStance.PARRY_HIT, (client, handler, buf, sender) -> {
             int id = buf.readVarInt();
             Vec3d point = new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble());
             int projectileId = buf.isReadable() ? buf.readVarInt() : -1;
@@ -90,7 +90,7 @@ final class BoughParryVisual {
                     BoughParryImpact.feedback(client.world, point);
                     return;
                 }
-                float now = player.age + client.getTickDelta();
+                float now = player.age + client.getRenderTickCounter().getTickDelta(true);
                 stroke.impact.confirm(client.world, point, velocity, stroke.keyframe((float)(serverHit - stroke.serverStart)),
                         now, stroke.keyframe(now - stroke.start));
             });
@@ -107,7 +107,7 @@ final class BoughParryVisual {
             default -> new Vec3d(0, .6, 1.1);
         };
         var client = MinecraftClient.getInstance();
-        var stroke = new BoughParryVisual(id, player.age + client.getTickDelta(), player.bodyYaw, anchor, 0, 0);
+        var stroke = new BoughParryVisual(id, player.age + client.getRenderTickCounter().getTickDelta(true), player.bodyYaw, anchor, 0, 0);
         ACTIVE.put(player, stroke);
         BoughAnimation.parry(player, direction, stroke);
         if (client.world != null) BoughAction.playBlockSound(client.world, player.getPos());
@@ -158,7 +158,7 @@ final class BoughParryVisual {
             var row = it.next();
             PlayerEntity p = row.getKey();
             var stroke = row.getValue();
-            float dt = ctx.tickDelta(), now = p.age + dt, ticks = stroke.phase(now);
+            float dt = ctx.tickCounter().getTickDelta(true), now = p.age + dt, ticks = stroke.phase(now);
             if (p.getWorld() != ctx.world() || ticks >= BoughParryStroke.END_TICK || !p.isAlive() || p.isSleeping()
                     || !BoughStance.isFeral(p)) {
                 if (p.getWorld() == ctx.world() && stroke.impact != null) stroke.impact.finish(ctx.world(), now);
@@ -173,10 +173,19 @@ final class BoughParryVisual {
         }
     }
 
+    private static void vertex(VertexConsumer out, MatrixStack.Entry view, Vec3d point, float u, float v, float alpha) {
+        out.vertex(view.getPositionMatrix(), (float) point.x, (float) point.y, (float) point.z)
+                .color(.22f, .53f, 1f, alpha)
+                .texture(u, v)
+                .overlay(OverlayTexture.DEFAULT_UV)
+                .light(0xF000F0)
+            .normal(view, 0, 1, 0);
+    }
+
     private void draw(WorldRenderContext ctx, PlayerEntity p, float ticks) {
         float end = Math.min(4.45f, ticks), begin = Math.max(2.8f, ticks - 1.75f);
         if (begin >= end) return;
-        Vec3d origin = p.getLerpedPos(ctx.tickDelta()).subtract(ctx.camera().getPos());
+        Vec3d origin = p.getLerpedPos(ctx.tickCounter().getTickDelta(true)).subtract(ctx.camera().getPos());
         var entry = ctx.matrixStack().peek();
         var out = ctx.consumers().getBuffer(RIBBON);
         float alpha = MathHelper.clamp((6.15f - ticks) / 1.55f, 0, 1);
@@ -195,15 +204,5 @@ final class BoughParryVisual {
             a = b;
             ai = bi;
         }
-    }
-
-    private static void vertex(VertexConsumer out, MatrixStack.Entry view, Vec3d point, float u, float v, float alpha) {
-        out.vertex(view.getPositionMatrix(), (float) point.x, (float) point.y, (float) point.z)
-                .color(.22f, .53f, 1f, alpha)
-                .texture(u, v)
-                .overlay(OverlayTexture.DEFAULT_UV)
-                .light(0xF000F0)
-                .normal(view.getNormalMatrix(), 0, 1, 0)
-                .next();
     }
 }
