@@ -47,6 +47,17 @@ public final class SkillHudCatalog {
     private static final Predicate<PlayerEntity> SNOW_30 =
                 p -> hasResource(p, FormIdentifiers.SNOW_FOX_RESOURCE, balanceInt("abilities.snow_fox_sp_frost_storm", "mana_cost", 30));
 
+    private static final Identifier ICON_INVISIBILITY =
+        Identifier.of("ssc_addon", "textures/gui/skill_icons/invisibility.png");
+    private static final Identifier ICON_WEAKNESS =
+        Identifier.of("ssc_addon", "textures/gui/skill_icons/weakness_spot.png");
+    private static final Identifier ICON_WEB_BRIDGE =
+        Identifier.of("ssc_addon", "textures/gui/skill_icons/moon_web_mode_bridge.png");
+    private static final Identifier ICON_WEB_ATTACK =
+        Identifier.of("ssc_addon", "textures/gui/skill_icons/moon_web_mode_attack.png");
+
+    private static final Map<String, List<Skill>> FORMS = new HashMap<>();
+
     static {
         FORMS.put("familiar_fox_sp", List.of(
                 skill("blue_fire_ring", "form_familiar_fox_sp_blue_fire_ring_key_activation",
@@ -156,21 +167,11 @@ public final class SkillHudCatalog {
         return snapshot == null ? fallback : (int) snapshot.getInt(scope, parameter);
     }
 
-    private static final Identifier ICON_INVISIBILITY =
-            Identifier.of("ssc_addon", "textures/gui/skill_icons/invisibility.png");
-    private static final Identifier ICON_WEAKNESS =
-            Identifier.of("ssc_addon", "textures/gui/skill_icons/weakness_spot.png");
-    private static final Identifier ICON_WEB_BRIDGE =
-            Identifier.of("ssc_addon", "textures/gui/skill_icons/moon_web_mode_bridge.png");
-    private static final Identifier ICON_WEB_ATTACK =
-            Identifier.of("ssc_addon", "textures/gui/skill_icons/moon_web_mode_attack.png");
-
     private static boolean moonWeaverAttackMode(PlayerEntity player) {
         return RegSpiderMoonWeaverStateComponent.SPIDER_MOON_WEAVER_STATE.get(player).getMode()
                 == SpiderMoonWeaverStateComponent.MODE_ATTACK;
     }
 
-    private static final Map<String, List<Skill>> FORMS = new HashMap<>();
     /** Require the purchase record and granted power, restricted to the matching form. */
     record PerkSkill(Skill skill, Identifier tree, Identifier perk, List<Identifier> forms) {
         boolean isLearned(Identifier form, PlayerFormComponent component, PowerHolderComponent holder) {

@@ -9,7 +9,6 @@ import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.compat.FamiliarFoxSpPerks;
 import net.jackcooper.shapeShifterCurseAddon.effect.*;
 import net.jackcooper.shapeShifterCurseAddon.enchantment.RegAddonEnchantments;
-import net.jackcooper.shapeShifterCurseAddon.enchantment.SpellResistanceEnchantment;
 import net.jackcooper.shapeShifterCurseAddon.event.LoginHealthRestoreHandler;
 import net.jackcooper.shapeShifterCurseAddon.event.LoginResourceRestoreHandler;
 import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
@@ -373,13 +372,13 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 		int totalLevel = 0;
         for (EquipmentSlot slot : ssca$ARMOR_SLOTS) {
             totalLevel += EnchantmentHelper.getLevel(
-                RegAddonEnchantments.SPELL_RESISTANCE,
+                resist,
                 self.getEquippedStack(slot));
 		}
 		if (totalLevel <= 0) return amount;
         totalLevel = Math.min(totalLevel,
-            SpellResistanceEnchantment.MAX_LEVEL);
-        return amount * (1.0F - SpellResistanceEnchantment.REDUCTION_PER_LEVEL * totalLevel);
+            RegAddonEnchantments.MAX_LEVEL);
+        return amount * (1.0F - RegAddonEnchantments.REDUCTION_PER_LEVEL * totalLevel);
 	}
 
 	/** 法术抗性结算的四个护甲槽。 */

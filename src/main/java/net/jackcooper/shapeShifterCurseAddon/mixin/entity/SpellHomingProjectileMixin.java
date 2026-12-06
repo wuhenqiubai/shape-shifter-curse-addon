@@ -176,7 +176,7 @@ public abstract class SpellHomingProjectileMixin implements FormSpellStyle.Homin
         ssca$weave.read(nbt);
         ssca$allay=nbt.contains("SscaAllayLink")?AllaySpellLink.Cast.read(nbt.getCompound("SscaAllayLink"), self.getWorld().getRegistryManager()):null;
         ssca$bat = nbt.contains("SscaBatLink") ? BatSpellLink.Cast.read(nbt.getCompound("SscaBatLink"), self.getWorld().getRegistryManager()) : null;
-        ssca$court = nbt.contains("SscaCourtLink") ? CourtSpellLink.Cast.read(nbt.getCompound("SscaCourtLink"), self.getWorld().getRegistryManager()) : null;
+        ssca$court = nbt.contains("SscaCourtLink") ? CourtSpellLink.Cast.read(nbt.getCompound("SscaCourtLink")) : null;
         if(!nbt.contains("SscaHomingRemaining"))return;
         double remaining=nbt.getDouble("SscaHomingRemaining");
         ssca$remaining=Double.isFinite(remaining)?Math.max(0,remaining):0;ssca$previous=self.getPos();

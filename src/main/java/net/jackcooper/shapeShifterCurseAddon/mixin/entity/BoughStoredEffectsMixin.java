@@ -37,7 +37,7 @@ abstract class BoughStoredEffectsMixin implements BoughStoredEffects {
     @Shadow private boolean effectsChanged;
 
     @Unique
-    private Set<StatusEffect> ssca$dormant;
+    private Set<RegistryEntry<StatusEffect>> ssca$dormant;
     @Unique
     private boolean ssca$hadStorageRules;
 
@@ -64,7 +64,7 @@ abstract class BoughStoredEffectsMixin implements BoughStoredEffects {
 
     @ModifyReturnValue(method = "getStatusEffect", at = @At("RETURN"))
     private StatusEffectInstance ssca$activeInstance(StatusEffectInstance original, RegistryEntry<StatusEffect> type) {
-        return BoughPotions.dormant((LivingEntity) (Object) this, type.value()) ? null : original;
+        return original != null && BoughPotions.dormant((LivingEntity) (Object) this, original) ? null : original;
     }
 
     // A saved effect or a forced replacement can already contain weaker hidden doses.
@@ -72,7 +72,7 @@ abstract class BoughStoredEffectsMixin implements BoughStoredEffects {
         "setStatusEffect"}, at = @At("HEAD"), argsOnly = true)
     private StatusEffectInstance ssca$orderIncomingChain(StatusEffectInstance effect) {
         if (((BoughEffectInstanceAccessor) (Object) effect).ssca$hiddenEffect() != null
-            && BoughPotions.canStore((LivingEntity) (Object) this, effect.getEffectType())) {
+            && BoughPotions.canStore((LivingEntity) (Object) this, effect.getEffectType().value())) {
             BoughEffectLayers.reconcile(effect, true);
         }
         return effect;
@@ -81,7 +81,7 @@ abstract class BoughStoredEffectsMixin implements BoughStoredEffects {
     @WrapOperation(method = "addStatusEffect(Lnet/minecraft/entity/effect/StatusEffectInstance;Lnet/minecraft/entity/Entity;)Z",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/effect/StatusEffectInstance;upgrade(Lnet/minecraft/entity/effect/StatusEffectInstance;)Z"))
     private boolean ssca$mergeStoredDose(StatusEffectInstance active, StatusEffectInstance incoming, Operation<Boolean> original) {
-        if (BoughPotions.canStore((LivingEntity) (Object) this, incoming.getEffectType())) {
+        if (BoughPotions.canStore((LivingEntity) (Object) this, incoming.getEffectType().value())) {
             return BoughEffectLayers.upgrade(active, incoming);
         }
         return original.call(active, incoming);

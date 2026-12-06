@@ -41,7 +41,7 @@ public class AllayJukeboxItem extends Item {
 	}
 
 	public static int getCharge(ItemStack stack) {
-        return stack.hasNbt() ? stack.getNbt().getInt("Charge") : 0;
+        return ItemNbt.has(stack) ? ItemNbt.get(stack).getInt("Charge") : 0;
 	}
 
 	public static void setCharge(ItemStack stack, int amount) {
@@ -49,7 +49,7 @@ public class AllayJukeboxItem extends Item {
 	}
 
 	public static boolean isActive(ItemStack stack) {
-        return stack.hasNbt() && stack.getNbt().getBoolean("Active");
+        return ItemNbt.has(stack) && ItemNbt.get(stack).getBoolean("Active");
 	}
 
 	public static void setActive(ItemStack stack, boolean active) {
@@ -57,7 +57,7 @@ public class AllayJukeboxItem extends Item {
 	}
 
 	public static int getMode(ItemStack stack) {
-        return stack.hasNbt() ? stack.getNbt().getInt("Mode") : MODE_SPEED;
+        return ItemNbt.has(stack) ? ItemNbt.get(stack).getInt("Mode") : MODE_SPEED;
 	}
 
 	public static void setMode(ItemStack stack, int mode) {

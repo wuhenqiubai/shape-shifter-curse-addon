@@ -9,6 +9,7 @@ import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectCategory;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
+import net.minecraft.util.Identifier;
 
 /**
  * 旧存档和数据包使用的三个崩解状态效果。
@@ -23,8 +24,9 @@ public final class CollapseStatusEffects {
         }
 
         @Override
-        public void applyUpdateEffect(LivingEntity entity, int amplifier) {
+        public boolean applyUpdateEffect(LivingEntity entity, int amplifier) {
             entity.damage(entity.getDamageSources().magic(), 2 + amplifier);
+            return false;
         }
     };
 
@@ -40,8 +42,8 @@ public final class CollapseStatusEffects {
     public static class MovementPenalty extends StatusEffect {
         protected MovementPenalty(int color, double slow) {
             super(StatusEffectCategory.HARMFUL, color);
-            addAttributeModifier(EntityAttributes.GENERIC_MOVEMENT_SPEED, "2a36537d-c648-48b2-9bd1-6d420f2fdf7b",
-                -slow, EntityAttributeModifier.Operation.MULTIPLY_TOTAL);
+            addAttributeModifier(EntityAttributes.GENERIC_MOVEMENT_SPEED, Identifier.of("2a36537d-c648-48b2-9bd1-6d420f2fdf7b"),
+                -slow, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         }
     }
 }

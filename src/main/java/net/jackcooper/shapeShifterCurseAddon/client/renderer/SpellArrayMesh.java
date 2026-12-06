@@ -54,6 +54,6 @@ final class SpellArrayMesh {
     private static void vertex(VertexConsumer vertices, Matrix4f pose, Matrix3f normal,
                                float x, float y, float z, float[] color) {
         vertices.vertex(pose, x, y, z).color(color[0], color[1], color[2], color[3]).texture(0.5f, 0.5f)
-            .overlay(OverlayTexture.DEFAULT_UV).light(0xF000F0).normal(normal, 0f, 0f, 1f).next();
+            .overlay(OverlayTexture.DEFAULT_UV).light(0xF000F0).normal(0f, 0f, 1f);
     }
 }

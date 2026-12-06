@@ -44,6 +44,6 @@ public final class NovaPerks {
     public static int singleCooldown(int base, boolean enhanced) { return enhanced ? (int) Math.round(base * 5.0 / 6.0) : base; }
 
     private static Identifier addon(String path) {
-        return new Identifier("ssc_addon", path);
+        return Identifier.of("ssc_addon", path);
     }
 }

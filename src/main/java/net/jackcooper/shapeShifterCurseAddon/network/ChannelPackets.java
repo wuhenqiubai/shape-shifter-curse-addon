@@ -54,6 +54,11 @@ public final class ChannelPackets {
 		ClientPlayNetworking.send(new BytePayload(BytePayload.id(channel), buf));
 	}
 
+    public static boolean canSendToServer(Identifier channel) {
+        BytePayload.registerC2S(channel);
+        return ClientPlayNetworking.canSend(BytePayload.id(channel));
+    }
+
 	public static boolean canSend(ServerPlayerEntity player, Identifier channel) {
         BytePayload.registerS2C(channel);
 		return ServerPlayNetworking.canSend(player, BytePayload.id(channel));

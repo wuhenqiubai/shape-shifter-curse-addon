@@ -1,12 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.entity;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughPotions;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -27,12 +27,12 @@ abstract class BoughEffectTickMixin implements BoughEffectLayers.Origin {
     @Unique
     private boolean ssca$boughPriority;
 
-    @Inject(method = "fromNbt(Lnet/minecraft/entity/effect/StatusEffect;Lnet/minecraft/nbt/NbtCompound;)Lnet/minecraft/entity/effect/StatusEffectInstance;",
+    @Inject(method = "fromNbt(Lnet/minecraft/nbt/NbtCompound;)Lnet/minecraft/entity/effect/StatusEffectInstance;",
         at = @At("RETURN"))
-    private static void ssca$readOrigin(StatusEffect type, NbtCompound nbt, CallbackInfoReturnable<StatusEffectInstance> cir) {
-        BoughEffectLayers.Origin origin = (BoughEffectLayers.Origin) cir.getReturnValue();
-        origin.ssca$setAbilityEffect(nbt.getBoolean("SSCA.AbilityEffect")
-            || type == StatusEffects.POISON && nbt.containsUuid("SscaSpellPoisonCaster"));
+    private static void ssca$readOrigin(NbtCompound nbt, CallbackInfoReturnable<StatusEffectInstance> cir) {
+        if (!(cir.getReturnValue() instanceof BoughEffectLayers.Origin origin)) return;
+        boolean poison = "minecraft:poison".equals(nbt.getString("id")) && nbt.containsUuid("SscaSpellPoisonCaster");
+        origin.ssca$setAbilityEffect(nbt.getBoolean("SSCA.AbilityEffect") || poison);
         origin.ssca$setBoughPriority(nbt.getBoolean("SSCA.BoughPriority"));
     }
 
@@ -84,9 +84,11 @@ abstract class BoughEffectTickMixin implements BoughEffectLayers.Origin {
         if (!BoughEffectLayers.isAbility(hiddenEffect)) ssca$boughPriority = false;
     }
 
-    @Inject(method = "writeTypelessNbt", at = @At("TAIL"))
-    private void ssca$writeOrigin(NbtCompound nbt, CallbackInfo ci) {
+    @ModifyReturnValue(method = "writeNbt", at = @At("RETURN"))
+    private NbtElement ssca$writeOrigin(NbtElement original) {
+        if (!(original instanceof NbtCompound nbt)) return original;
         if (ssca$abilityEffect) nbt.putBoolean("SSCA.AbilityEffect", true);
         if (ssca$boughPriority) nbt.putBoolean("SSCA.BoughPriority", true);
+        return nbt;
     }
 }

@@ -24,7 +24,7 @@ public class PortableFridgeItem extends AccessoryItem {
 	}
 
 	public static int getCharge(ItemStack stack) {
-        return stack.hasNbt() ? stack.getNbt().getInt("Charge") : 0;
+        return ItemNbt.has(stack) ? ItemNbt.get(stack).getInt("Charge") : 0;
 	}
 
 	public static void setCharge(ItemStack stack, int amount) {

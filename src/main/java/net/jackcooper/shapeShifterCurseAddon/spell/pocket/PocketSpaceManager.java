@@ -11,7 +11,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyEffects;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyTeleportGuard;
 import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
-import net.jackcooper.shapeShifterCurseAddon.mixin.ThreadedAnvilChunkStorageAccessor;
+import net.jackcooper.shapeShifterCurseAddon.mixin.ChunkLoadingManagerAccessor;
 import net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellCastManager;
@@ -226,8 +226,7 @@ public final class PocketSpaceManager {
 		// 口袋维度观察距离压到 3：服务器只为玩家加载周围 7×7 区块（足以覆盖任意等级房间盒），
 		// 而非全视距 441 个区块——这是“进入卡很久”的主源。周期重设防全局视距变更把它改回去。
 		if (pocket.getTime() % 100 == 0) {
-            ((ThreadedAnvilChunkStorageAccessor)
-					pocket.getChunkManager().chunkLoadingManager).sscAddon$setViewDistance(3);
+            ((ChunkLoadingManagerAccessor) pocket.getChunkManager().chunkLoadingManager).sscAddon$setViewDistance(3);
 		}
 		// Census records positive observations only. Missing observations never reclaim rooms.
 		if (server.getOverworld().getTime() % 100 == 0) census(server, pocket);

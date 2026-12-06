@@ -18,7 +18,7 @@ public final class NeoStabilityHud {
     private static final int JADE=0xFF8CD6C0, AMBER=0xFFF0BE80, ROSE=0xFFED8D9C;
     private NeoStabilityHud(){}
 
-    public static void render(DrawContext context, float tickDelta) {
+    public static void render(DrawContext context, net.minecraft.client.render.RenderTickCounter tickCounter) {
         var client = MinecraftClient.getInstance();
         if (client.player == null || client.options.hudHidden || !NeoClient.hud.getBoolean("Visible")) return;
         if (SSCAddonConfig.client().showDisintegrationDebugBar) {

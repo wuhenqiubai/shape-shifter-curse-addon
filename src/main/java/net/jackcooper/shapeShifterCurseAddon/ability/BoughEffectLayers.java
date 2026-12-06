@@ -12,7 +12,7 @@ public final class BoughEffectLayers {
     }
 
     public static StatusEffectInstance fromAbility(StatusEffectInstance effect) {
-        if (effect.getEffectType().getCategory() == StatusEffectCategory.HARMFUL)
+        if (effect.getEffectType().value().getCategory() == StatusEffectCategory.HARMFUL)
             ((Origin) effect).ssca$setAbilityEffect(true);
         return effect;
     }

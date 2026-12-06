@@ -11,6 +11,8 @@ import net.jackcooper.shapeShifterCurseAddon.spell.FormationData;
 import net.jackcooper.shapeShifterCurseAddon.spell.FormationElement;
 import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
+import net.jackcooper.shapeShifterCurseAddon.util.PotionStacks;
 import net.jackcooper.shapeShifterCurseAddon.util.RenderContextTracker;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.item.ClampedModelPredicateProvider;
@@ -33,10 +35,10 @@ final class AddonItemRendering {
     static void registerPotionColors() {
         ColorProviderRegistry.ITEM.register((stack, tint) -> {
             if (tint != 0) return -1;
-            return stack.hasNbt() && stack.getNbt().contains("CustomPotionColor")
-                ? PotionUtil.getColor(stack) : MoonDustReliefItem.COLOR;
+            return ItemNbt.has(stack) && ItemNbt.get(stack).contains("CustomPotionColor")
+                ? PotionStacks.color(stack) : MoonDustReliefItem.COLOR;
         }, MoonDustReliefItem.VIAL, MoonDustReliefItem.BOTTLE, MoonDustReliefItem.SPLASH);
-        ColorProviderRegistry.ITEM.register((stack, tint) -> tint == 0 ? PotionUtil.getColor(stack) : -1,
+        ColorProviderRegistry.ITEM.register((stack, tint) -> tint == 0 ? PotionStacks.color(stack) : -1,
             PotionTestTubes.FILLED);
     }
 

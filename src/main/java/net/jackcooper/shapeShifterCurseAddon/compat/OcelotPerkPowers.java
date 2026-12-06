@@ -13,10 +13,10 @@ import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormCompon
  * 风灵与新星共用豹猫购买记录，各自替换成当前形态的能力。
  */
 record OcelotPerkPowers(Identifier metabolism1, Identifier metabolism2, Identifier overload, Identifier longPounce) {
-    private static final Identifier ORIGINAL_METABOLISM_1 = new Identifier("shape-shifter-curse", "perks/ocelot_metabolism_1");
-    private static final Identifier ORIGINAL_METABOLISM_2 = new Identifier("shape-shifter-curse", "perks/ocelot_metabolism_2");
-    private static final Identifier ORIGINAL_OVERLOAD = new Identifier("shape-shifter-curse", "perks/ocelot_metabolic_overload");
-    private static final Identifier ORIGINAL_LONG_POUNCE = new Identifier("shape-shifter-curse", "perks/ocelot_long_pounce");
+    private static final Identifier ORIGINAL_METABOLISM_1 = Identifier.of("shape-shifter-curse", "perks/ocelot_metabolism_1");
+    private static final Identifier ORIGINAL_METABOLISM_2 = Identifier.of("shape-shifter-curse", "perks/ocelot_metabolism_2");
+    private static final Identifier ORIGINAL_OVERLOAD = Identifier.of("shape-shifter-curse", "perks/ocelot_metabolic_overload");
+    private static final Identifier ORIGINAL_LONG_POUNCE = Identifier.of("shape-shifter-curse", "perks/ocelot_long_pounce");
 
     Identifier effectivePower(Identifier power) {
         if (ORIGINAL_METABOLISM_1.equals(power)) return metabolism1;

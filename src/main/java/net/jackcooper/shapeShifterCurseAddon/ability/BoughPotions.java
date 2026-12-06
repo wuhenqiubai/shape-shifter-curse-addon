@@ -56,7 +56,7 @@ public final class BoughPotions {
     }
 
     public static boolean dormant(LivingEntity bearer, StatusEffectInstance effect) {
-        return effect != null && !BoughEffectLayers.isAbility(effect) && canStore(bearer, effect.getEffectType());
+        return effect != null && !BoughEffectLayers.isAbility(effect) && canStore(bearer, effect.getEffectType().value());
     }
 
     static void transfer(ServerPlayerEntity player, List<LivingEntity> hits) {
@@ -92,7 +92,7 @@ public final class BoughPotions {
         RegistryEntry<StatusEffect> type = effect.getEffectType();
         StatusEffectInstance active = target.getActiveStatusEffects().get(type);
         StatusEffectInstance layer = active;
-        boolean storing = canStore(target, type);
+        boolean storing = canStore(target, type.value());
         while (layer != null && layer.getAmplifier() != effect.getAmplifier()
             && (!storing || BoughEffectLayers.isAbility(layer)))
             layer = ((BoughEffectInstanceAccessor)(Object)layer).ssca$hiddenEffect();

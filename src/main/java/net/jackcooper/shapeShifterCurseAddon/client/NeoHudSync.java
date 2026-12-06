@@ -1,9 +1,9 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.client.hud.CollapsePenaltyClient;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.network.NeoHudPacket;
 import net.jackcooper.shapeShifterCurseAddon.network.NeoNetwork;
 import net.jackcooper.shapeShifterCurseAddon.spell.NeoModel.Profile;
@@ -35,7 +35,7 @@ final class NeoHudSync {
     }
 
     static void registerReceivers() {
-        ClientPlayNetworking.registerGlobalReceiver(NeoNetwork.HUD, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(NeoNetwork.HUD, (client, handler, buf, sender) -> {
             NbtCompound state = buf.readNbt();
             client.execute(() -> {
                 if (client.getNetworkHandler() != handler) return;
@@ -43,7 +43,7 @@ final class NeoHudSync {
                 accept(state);
             });
         });
-        ClientPlayNetworking.registerGlobalReceiver(NeoNetwork.HUD_V2, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(NeoNetwork.HUD_V2, (client, handler, buf, sender) -> {
             NeoHudPacket.Update update = NeoHudPacket.read(buf);
             client.execute(() -> {
                 if (client.getNetworkHandler() != handler) return;
@@ -58,9 +58,9 @@ final class NeoHudSync {
                 } else if (result == NeoHudPacket.Receiver.Result.MISSING_BASE) {
                     long now = System.nanoTime();
                     if ((lastResync == Long.MIN_VALUE || now - lastResync >= 1_000_000_000L)
-                        && ClientPlayNetworking.canSend(NeoNetwork.HUD_RESYNC_V2)) {
+                        && ChannelPackets.canSendToServer(NeoNetwork.HUD_RESYNC_V2)) {
                         lastResync = now;
-                        ClientPlayNetworking.send(NeoNetwork.HUD_RESYNC_V2, PacketByteBufs.empty());
+                        ChannelPackets.sendToServer(NeoNetwork.HUD_RESYNC_V2, PacketByteBufs.empty());
                     }
                 }
             });

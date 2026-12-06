@@ -104,18 +104,18 @@ public class FrostArrayRenderer extends EntityRenderer<FrostArrayEntity> {
 		float r = 0.5f;          // 圈小一点
 		float spin = age * 0.02f;
 		float w = 0.02f;
-        SpellArrayMesh.ring(buf, entry, r, w * 1.3f, 48, spin, ICE_CYAN);
-        SpellArrayMesh.ring(buf, entry, r * 0.55f, w, 36, -spin * 1.4f, ICE_BLUE);
+        SpellArrayMesh.ring(buf, entry.getPositionMatrix(), entry.getNormalMatrix(), r, w * 1.3f, 48, spin, ICE_CYAN);
+        SpellArrayMesh.ring(buf, entry.getPositionMatrix(), entry.getNormalMatrix(), r * 0.55f, w, 36, -spin * 1.4f, ICE_BLUE);
 		for (int i = 0; i < 6; i++) {
 			double a = spin + Math.PI * 2 * i / 6;
 			float tx = (float) Math.cos(a) * r * 0.92f, ty = (float) Math.sin(a) * r * 0.92f;
-            SpellArrayMesh.line(buf, entry, 0f, 0f, tx, ty, w * 0.8f, ICE_WHITE); // 主枝
+            SpellArrayMesh.line(buf, entry.getPositionMatrix(), entry.getNormalMatrix(), 0f, 0f, tx, ty, w * 0.8f, ICE_WHITE); // 主枝
 			// 分叉点在主枝 55% 处，向两侧各出 45° 小枝（雪花形）
 			float bx = (float) Math.cos(a) * r * 0.55f, by = (float) Math.sin(a) * r * 0.55f;
 			float br = r * 0.26f;
 			double a1 = a + Math.PI / 4, a2 = a - Math.PI / 4;
-            SpellArrayMesh.line(buf, entry, bx, by, bx + (float) Math.cos(a1) * br, by + (float) Math.sin(a1) * br, w * 0.55f, ICE_WHITE);
-            SpellArrayMesh.line(buf, entry, bx, by, bx + (float) Math.cos(a2) * br, by + (float) Math.sin(a2) * br, w * 0.55f, ICE_WHITE);
+            SpellArrayMesh.line(buf, entry.getPositionMatrix(), entry.getNormalMatrix(), bx, by, bx + (float) Math.cos(a1) * br, by + (float) Math.sin(a1) * br, w * 0.55f, ICE_WHITE);
+            SpellArrayMesh.line(buf, entry.getPositionMatrix(), entry.getNormalMatrix(), bx, by, bx + (float) Math.cos(a2) * br, by + (float) Math.sin(a2) * br, w * 0.55f, ICE_WHITE);
         }
 	}
 

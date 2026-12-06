@@ -149,7 +149,8 @@ public final class FruitStatusOverlay {
     }
 
     private static void merge(LivingEntity target, StatusEffectInstance current, StatusEffectInstance incoming) {
-        if (BoughPotions.canStore(target, incoming.getEffectType())) BoughEffectLayers.upgrade(current, incoming);
+        if (BoughPotions.canStore(target, incoming.getEffectType().value()))
+            BoughEffectLayers.upgrade(current, incoming);
         else current.upgrade(incoming);
     }
 
