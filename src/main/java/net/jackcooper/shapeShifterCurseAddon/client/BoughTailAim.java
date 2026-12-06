@@ -14,7 +14,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.cache.object.GeoCube;
-import software.bernie.geckolib.util.RenderUtils;
+import software.bernie.geckolib.util.RenderUtil;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -67,9 +67,9 @@ final class BoughTailAim {
                 Vector3f min = new Vector3f(Float.POSITIVE_INFINITY);
                 Vector3f max = new Vector3f(Float.NEGATIVE_INFINITY);
                 stack.push();
-                RenderUtils.translateToPivotPoint(stack, cube);
-                RenderUtils.rotateMatrixAroundCube(stack, cube);
-                RenderUtils.translateAwayFromPivotPoint(stack, cube);
+                RenderUtil.translateToPivotPoint(stack, cube);
+                RenderUtil.rotateMatrixAroundCube(stack, cube);
+                RenderUtil.translateAwayFromPivotPoint(stack, cube);
                 for (var quad : cube.quads()) {
                     if (quad == null) continue;
                     for (var vertex : quad.vertices()) {
@@ -100,7 +100,7 @@ final class BoughTailAim {
     void renderedBlade(Matrix4f root, Vector3f tip, Vector3f base) {
         renderedBones.push();
         renderedBones.peek().getPositionMatrix().set(root);
-        for (GeoBone bone : chain) RenderUtils.prepMatrixForBone(renderedBones, bone);
+        for (GeoBone bone : chain) RenderUtil.prepMatrixForBone(renderedBones, bone);
         var transform = renderedBones.peek().getPositionMatrix();
         transform.transformPosition(bladeTip, tip);
         transform.transformPosition(bladeRoot, base);

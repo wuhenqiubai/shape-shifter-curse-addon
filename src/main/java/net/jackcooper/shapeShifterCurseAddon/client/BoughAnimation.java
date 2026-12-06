@@ -3,8 +3,9 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 import com.google.common.collect.MapMaker;
 import com.google.gson.JsonObject;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.jackcooper.shapeShifterCurseAddon.ability.BoughStance;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughParryStroke;
+import net.jackcooper.shapeShifterCurseAddon.ability.BoughStance;
+import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
@@ -19,7 +20,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Arm;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
 import net.onixary.shapeShifterCurseFabric.render.form_render.*;
 import net.onixary.shapeShifterCurseFabric.util.ClientUtils;
 import org.joml.Matrix4f;
@@ -111,10 +111,11 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
     static void drawParryTail(WorldRenderContext ctx, AbstractClientPlayerEntity player, BoughParryVisual stroke) {
         var form = FormRenderUtils.searchFirstRenderer(player, f -> f.realModel.AnimationSystem instanceof BoughAnimation);
         Motion motion = PLAYERS.get(player);
-        if (form == null || motion == null || motion.parry != stroke || motion.visibleAction(player.age + ctx.tickDelta()) != motion.block) return;
+        if (form == null || motion == null || motion.parry != stroke || motion.visibleAction(player.age + ctx.tickCounter().getTickDelta(true)) != motion.block)
+            return;
         var animation = (BoughAnimation)form.realModel.AnimationSystem;
         var renderer = (PlayerEntityRenderer)MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(player);
-        float dt = ctx.tickDelta();
+        float dt = ctx.tickCounter().getTickDelta(true);
         float now = player.age + dt;
         if (stroke.sampledTime != now || stroke.sampledPhase != stroke.phase(now) || animation.tailAim == null) {
             animation.pose(form, form.realModel, renderer, player, player.limbAnimator.getSpeed(dt), dt, null);
@@ -148,7 +149,7 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         if (player == null || ctx.consumers() == null) return;
         Motion motion = PLAYERS.get(player);
         if (motion == null || motion.trail == null && (motion.attack == null || !motion.attack.isTailStrike())) return;
-        float now = player.age + ctx.tickDelta();
+        float now = player.age + ctx.tickCounter().getTickDelta(true);
         BoughAction action = motion.visibleAction(now);
         if (motion.trail != null) {
             if (action != motion.trail.action) motion.trail.stop(now);
@@ -163,7 +164,7 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         try {
             if (ownView) {
                 BoughFirstPersonTail.centerOnView(matrices);
-                BoughFirstPersonTail.setContactView(BoughFirstPersonTail.needsContactView(player, ctx.camera(), ctx.tickDelta()));
+                BoughFirstPersonTail.setContactView(BoughFirstPersonTail.needsContactView(player, ctx.camera(), ctx.tickCounter().getTickDelta(true)));
                 if (striking && !player.isInvisible()) {
                     BoughFirstPersonTail.draw(ctx, player, (now - motion.attackStarted) / 20f, action, motion.sweepPitch);
                 }
@@ -385,7 +386,7 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         var client = MinecraftClient.getInstance();
         boolean sameRender = inPlayerRender && sampledPass == renderPass && sampledMotion == PLAYERS.get(player)
                 && sampledAge == player.age;
-        float delta = sameRender ? sampledDelta : client.getTickDelta();
+        float delta = sameRender ? sampledDelta : client.getRenderTickCounter().getTickDelta(true);
         var renderer = (PlayerEntityRenderer) client.getEntityRenderDispatcher().getRenderer(clientPlayer);
         var socket = pose(form, formModel, renderer, player,
                 sameRender ? sampledDistance : player.limbAnimator.getSpeed(delta), delta, "Head");

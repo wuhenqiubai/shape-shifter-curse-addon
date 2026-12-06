@@ -1,8 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
-import com.jamieswhiteshirt.reachentityattributes.ReachEntityAttributes;
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
+import net.minecraft.advancement.criterion.Criteria;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -17,10 +17,8 @@ import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.stat.Stats;
-import net.minecraft.advancement.criterion.Criteria;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.hit.HitResult;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
 
@@ -32,7 +30,7 @@ import java.util.WeakHashMap;
 public final class BoughWoodFood {
     public static final float MAX_WOOD_HEARTS = 24;
     private static final Identifier DIET = Identifier.of("ssc_addon", "bough_diet");
-    private static final TagKey<Item> BARK_BLOCKS = TagKey.of(RegistryKeys.ITEM, new Identifier("ssc_addon", "bough_bark_blocks"));
+    private static final TagKey<Item> BARK_BLOCKS = TagKey.of(RegistryKeys.ITEM, Identifier.of("ssc_addon", "bough_bark_blocks"));
     private static final Map<RecipeManager, Map<Item, Double>> MENUS = new WeakHashMap<>();
 
     private BoughWoodFood() {}
@@ -125,9 +123,10 @@ public final class BoughWoodFood {
     }
 
     public static boolean canEatAtTarget(PlayerEntity player) {
-        if (lookingDown(player)) return true;
-        double reach = ReachEntityAttributes.getReachDistance(player, player.getAbilities().creativeMode ? 5 : 4.5);
-        return player.raycast(reach, 1, false).getType() == HitResult.Type.MISS;
+//        if (lookingDown(player)) return true;
+//        double reach = ReachEntityAttributes.getReachDistance(player, player.getAbilities().creativeMode ? 5 : 4.5);
+//        return player.raycast(reach, 1, false).getType() == HitResult.Type.MISS;
+        return false;
     }
 
     public static boolean start(PlayerEntity player, Hand hand) {
