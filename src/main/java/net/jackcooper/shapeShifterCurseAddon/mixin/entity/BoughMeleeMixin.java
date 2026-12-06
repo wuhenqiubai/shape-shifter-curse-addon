@@ -2,17 +2,29 @@ package net.jackcooper.shapeShifterCurseAddon.mixin.entity;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
 import com.llamalad7.mixinextras.sugar.ref.LocalFloatRef;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughStance;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughWeapons;
+import net.jackcooper.shapeShifterCurseAddon.item.BoughTailWeaponItem;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
+import net.minecraft.util.Hand;
 import net.minecraft.world.World;
+import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
+import net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -27,13 +39,16 @@ import java.util.List;
 abstract class BoughMeleeMixin {
     @Inject(method = "getAttackCooldownProgressPerTick", at = @At("HEAD"), cancellable = true)
     private void ssca$boughCharge(CallbackInfoReturnable<Float> cir) {
-        if (BoughStance.hasTailAttack((PlayerEntity) (Object) this)) cir.setReturnValue((float) BoughStance.CHARGE_TICKS);
+        PlayerEntity player = (PlayerEntity) (Object) this;
+        if (BoughStance.hasTailAttack(player)) cir.setReturnValue(BoughStance.chargeTicks(player));
     }
 
     @Inject(method = "getAttackCooldownProgressPerTick", at = @At("RETURN"), cancellable = true)
     private void ssca$weaponRecovery(CallbackInfoReturnable<Float> cir) {
         PlayerEntity player = (PlayerEntity)(Object)this;
-        if (BoughWeapons.penalized(player, player.getMainHandStack())) cir.setReturnValue(cir.getReturnValue() * 1.2f);
+        if (!BoughStance.hasTailAttack(player) && BoughWeapons.penalized(player, player.getMainHandStack())) {
+            cir.setReturnValue(cir.getReturnValue() * 1.2f);
+        }
     }
 
     @Inject(method = "getAttackCooldownProgress", at = @At("HEAD"), cancellable = true)
@@ -57,7 +72,7 @@ abstract class BoughMeleeMixin {
     private void ssca$windUpTail(Entity target, CallbackInfo ci, @Share("tailDamage") LocalFloatRef damage) {
         PlayerEntity player = (PlayerEntity) (Object) this;
         if (!BoughStance.hasTailAttack(player)
-            || !(target instanceof LivingEntity) && player.getMainHandStack().isEmpty()) return;
+            || !(target instanceof LivingEntity) && !BoughWeapons.hasArmedTail(player)) return;
         damage.set(BoughStance.impactDamage(player, target));
         if (damage.get() > 0) return;
         if (player instanceof ServerPlayerEntity serverPlayer) BoughStance.beginAttack(serverPlayer, target.getId());
@@ -77,11 +92,67 @@ abstract class BoughMeleeMixin {
         return !BoughStance.hasTailAttack((PlayerEntity) (Object) this);
     }
 
+    // Vanilla's fire aspect, knockback, looting and postHit resolve the attacker's main-hand equipment.
+    // Expose the actual equipped blade for this contact only; the player's inventory is never swapped.
+    @Inject(method = "getEquippedStack", at = @At("HEAD"), cancellable = true)
+    private void ssca$contactWeapon(EquipmentSlot slot, CallbackInfoReturnable<ItemStack> cir) {
+        if (slot == EquipmentSlot.MAINHAND) {
+            ItemStack blade = BoughStance.contactAccessory((PlayerEntity) (Object) this);
+            if (blade != null) cir.setReturnValue(blade);
+        }
+    }
+
+    @ModifyExpressionValue(method = "attack", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/entity/player/PlayerEntity;getAttributeValue(Lnet/minecraft/registry/entry/RegistryEntry;)D", ordinal = 0))
+    private double ssca$bladeAttackAttribute(double ordinary, @Share("tailDamage") LocalFloatRef damage,
+                                             @Share("tailBase") LocalFloatRef base) {
+        if (damage.get() <= 0) {
+            base.set((float) ordinary);
+            return ordinary;
+        }
+        Item weapon = ((PlayerEntity) (Object) this).getMainHandStack().getItem();
+        float value = weapon instanceof BoughTailWeaponItem tail ? tail.bonusDamage : (float) ordinary;
+        base.set(value);
+        return value;
+    }
+
+    // 1.21.1 的附魔攻击加成由 ServerPlayerEntity.getDamageAgainst 里的 EnchantmentHelper.getDamage 提供，
+    // 这里等价于上游在 attack 里捕获 EnchantmentHelper.getAttackDamage：附魔值 = 返回值 - 基准攻击值。
+    @ModifyExpressionValue(method = "attack", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/entity/player/PlayerEntity;getDamageAgainst(Lnet/minecraft/entity/Entity;FLnet/minecraft/entity/damage/DamageSource;)F"))
+    private float ssca$rememberEnchantment(float result, @Share("tailBase") LocalFloatRef base,
+                                           @Share("tailEnchant") LocalFloatRef enchant) {
+        enchant.set(result - base.get());
+        return result;
+    }
+
+    @ModifyExpressionValue(method = "attack", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/item/ItemStack;getItem()Lnet/minecraft/item/Item;", ordinal = 0))
+    private Item ssca$allowBladeSweep(Item item, @Share("weakerSpearSweep") LocalBooleanRef weakerSweep) {
+        if (!(item instanceof BoughTailWeaponItem weapon)) return item;
+        PlayerEntity player = (PlayerEntity) (Object) this;
+        if (weapon.head == BoughTailWeaponItem.Head.SPEAR) {
+            if (FormUtils.getPlayerForm(player).getFormGroup() == RegPlayerForms.BASE_FORM) return item;
+            weakerSweep.set(!BoughStance.isBough(player));
+            return Items.IRON_SWORD;
+        }
+        return BoughStance.hasTailAttack(player) ? Items.IRON_SWORD : item;
+    }
+
+    @WrapWithCondition(method = "attack", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/entity/player/PlayerEntity;setStackInHand(Lnet/minecraft/util/Hand;Lnet/minecraft/item/ItemStack;)V"))
+    private boolean ssca$keepHeldItemWhenBeltBladeBreaks(PlayerEntity player, Hand hand, ItemStack empty) {
+        return BoughStance.contactAccessory(player) == null;
+    }
+
     @ModifyArg(method = "attack", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/entity/Entity;damage(Lnet/minecraft/entity/damage/DamageSource;F)Z"), index = 1)
-    private float ssca$physicalDamage(float original, @Share("tailDamage") LocalFloatRef damage) {
+    private float ssca$physicalDamage(float original, @Share("tailDamage") LocalFloatRef damage, @Share("tailEnchant") LocalFloatRef enchant) {
         if (damage.get() <= 0) return ssca$weaponHit(original);
         PlayerEntity player = (PlayerEntity) (Object) this;
+        if (player.getMainHandStack().getItem() instanceof BoughTailWeaponItem blade) {
+            return damage.get() + blade.bonusDamage + enchant.get();
+        }
         return player.getMainHandStack().isEmpty() ? damage.get() : original + damage.get();
     }
 
@@ -93,9 +164,17 @@ abstract class BoughMeleeMixin {
         return landed;
     }
 
-    @ModifyArg(method = "attack", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/entity/LivingEntity;damage(Lnet/minecraft/entity/damage/DamageSource;F)Z"), index = 1)
-    private float ssca$sweepingDamage(float original) { return ssca$weaponHit(original); }
+    @WrapOperation(method = "attack", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/entity/LivingEntity;damage(Lnet/minecraft/entity/damage/DamageSource;F)Z"))
+    private boolean ssca$sweepingDamage(LivingEntity nearby, DamageSource source, float amount,
+                                        Operation<Boolean> hit, @Share("weakerSpearSweep") LocalBooleanRef weakerSweep) {
+        float damage = ssca$weaponHit(amount);
+        if (weakerSweep.get()) {
+            damage -= 3f;
+            if (damage <= 0f) return false;
+        }
+        return hit.call(nearby, source, damage);
+    }
 
     @Unique
     private float ssca$weaponHit(float original) {

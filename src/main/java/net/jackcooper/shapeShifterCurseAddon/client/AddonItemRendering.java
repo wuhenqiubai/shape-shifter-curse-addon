@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.TooltipComponentCallback;
+import net.fabricmc.loader.api.FabricLoader;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.client.tooltip.AddonTooltipFormatter;
 import net.jackcooper.shapeShifterCurseAddon.client.tooltip.SpellIconTooltipComponent;
@@ -19,6 +20,7 @@ import net.minecraft.client.item.ClampedModelPredicateProvider;
 import net.minecraft.client.item.CompassAnglePredicateProvider;
 import net.minecraft.client.item.ModelPredicateProviderRegistry;
 import net.minecraft.client.resource.language.I18n;
+import net.minecraft.item.Item;
 import net.minecraft.item.SpawnEggItem;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
@@ -72,7 +74,21 @@ final class AddonItemRendering {
         }
     }
 
+    private static void registerTailWeaponRenderers() {
+        if (!FabricLoader.getInstance().isModLoaded("accessories")) return;
+        // Accessories otherwise draws a second copy of the item on the belt of every form.
+        try {
+            var registry = Class.forName("io.wispforest.accessories.api.client.AccessoriesRendererRegistry");
+            var hideBelt = registry.getMethod("registerNoRenderer", Item.class);
+            for (var spear : RegAddonItems.TAIL_BLADES) hideBelt.invoke(null, spear);
+            hideBelt.invoke(null, RegAddonItems.METEOR_HAMMER);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Could not register SSCA tail weapons with AccessoriesRendererRegistry", e);
+        }
+    }
+
     static void registerModelsAndColors() {
+        registerTailWeaponRenderers();
         ModelPredicateProviderRegistry.register(RegAddonItems.SOUL_COMPASS, Identifier.of("angle"),
             new CompassAnglePredicateProvider((world, stack, holder) -> SoulCompassItem.target(stack, holder)));
         ColorProviderRegistry.ITEM.register(

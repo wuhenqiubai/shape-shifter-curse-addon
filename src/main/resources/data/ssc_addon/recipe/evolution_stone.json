@@ -1,5 +1,7 @@
 {
-  "type": "minecraft:crafting_shapeless",
+  "type": "shape-shifter-curse:altar_shapeless",
+  "time": 100,
+  "fuel_cost": 40,
   "ingredients": [
     {
       "item": "minecraft:amethyst_shard"
@@ -30,7 +32,7 @@
     }
   ],
   "result": {
-    "count": 1,
-    "id": "ssc_addon:evolution_stone"
+    "item": "ssc_addon:evolution_stone",
+    "count": 1
   }
 }
