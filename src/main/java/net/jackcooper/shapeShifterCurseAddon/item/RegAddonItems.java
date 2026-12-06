@@ -3,11 +3,11 @@ package net.jackcooper.shapeShifterCurseAddon.item;
 import net.jackcooper.shapeShifterCurseAddon.EvolutionStoneItem;
 import net.jackcooper.shapeShifterCurseAddon.SpUpgradeItem;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.sound.RegAddonSounds;
 import net.minecraft.item.Item;
-import net.minecraft.item.MusicDiscItem;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Rarity;
 
@@ -116,8 +116,9 @@ public final class RegAddonItems {
         new Item.Settings().maxCount(1), WitherPotionItem.Type.SPLASH);
     public static final Item WITHER_POTION_LINGERING = new WitherPotionItem(
         new Item.Settings().maxCount(1), WitherPotionItem.Type.LINGERING);
-    public static final Item MUSIC_DISC_SHAPE_SHIFTERS_DREAM = new MusicDiscItem(
-        15, RegAddonSounds.SHAPE_SHIFTERS_DREAM_EVENT, new Item.Settings().maxCount(1).rarity(Rarity.RARE), 145);
+    public static final Item MUSIC_DISC_SHAPE_SHIFTERS_DREAM = new Item(
+        new Item.Settings().maxCount(1).rarity(Rarity.RARE).jukeboxPlayable(
+            RegistryKey.of(RegistryKeys.JUKEBOX_SONG, SscAddon.SHAPE_SHIFTERS_DREAM_ID)));
     private RegAddonItems() {
     }
 
@@ -140,7 +141,7 @@ public final class RegAddonItems {
         registerItem("water_spear", WATER_SPEAR);
         registerItem("frost_thorn", FROST_THORN);
         registerItem("potion_bag", POTION_BAG);
-        Registry.register(Registries.SCREEN_HANDLER, new Identifier("ssc_addon", "potion_bag"), SscAddon.POTION_BAG_SCREEN_HANDLER);
+        Registry.register(Registries.SCREEN_HANDLER, Identifier.of("ssc_addon", "potion_bag"), SscAddon.POTION_BAG_SCREEN_HANDLER);
         registerItem("moon_dust_spellbook", MOON_DUST_SPELLBOOK);
         registerItem("magic_scroll", MAGIC_SCROLL);
         registerItem("moonlight_arrow_render", MOONLIGHT_ARROW_RENDER);
@@ -157,7 +158,7 @@ public final class RegAddonItems {
         registerItem("formation_ink_summon", FORMATION_INK_SUMMON);
         registerItem("formation_ink_void", FORMATION_INK_VOID);
         registerItem("formation_ink_space", FORMATION_INK_SPACE);
-        Registry.register(Registries.SCREEN_HANDLER, new Identifier("ssc_addon", "spellbook"), SscAddon.SPELLBOOK_SCREEN_HANDLER);
+        Registry.register(Registries.SCREEN_HANDLER, Identifier.of("ssc_addon", "spellbook"), SscAddon.SPELLBOOK_SCREEN_HANDLER);
         registerItem("evolution_stone", EVOLUTION_STONE);
         registerItem("psionic_orb", PSIONIC_ORB);
         registerItem("coral_ball", CORAL_BALL);
@@ -198,6 +199,6 @@ public final class RegAddonItems {
     }
 
     private static void registerItem(String id, Item item) {
-        Registry.register(Registries.ITEM, new Identifier("ssc_addon", id), item);
+        Registry.register(Registries.ITEM, Identifier.of("ssc_addon", id), item);
     }
 }

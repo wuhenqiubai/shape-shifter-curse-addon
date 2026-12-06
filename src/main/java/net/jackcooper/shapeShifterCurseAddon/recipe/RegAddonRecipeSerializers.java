@@ -12,9 +12,9 @@ public final class RegAddonRecipeSerializers {
     public static final RecipeSerializer<UpgradeMoisturizerRecipe> UPGRADE_MOISTURIZER_SERIALIZER =
         new SpecialRecipeSerializer<>(UpgradeMoisturizerRecipe::new);
     public static final RecipeSerializer<UpgradeMoisturizerRecipe> MOISTURIZER_TO_2 =
-        new SpecialRecipeSerializer<>((id, category) -> new UpgradeMoisturizerRecipe(id, category, 1));
+        new SpecialRecipeSerializer<>((category) -> new UpgradeMoisturizerRecipe(category, 1));
     public static final RecipeSerializer<UpgradeMoisturizerRecipe> MOISTURIZER_TO_3 =
-        new SpecialRecipeSerializer<>((id, category) -> new UpgradeMoisturizerRecipe(id, category, 2));
+        new SpecialRecipeSerializer<>((category) -> new UpgradeMoisturizerRecipe(category, 2));
     public static final RecipeSerializer<ReloadSnowballLauncherRecipe> RELOAD_SNOWBALL_LAUNCHER_SERIALIZER =
         new SpecialRecipeSerializer<>(ReloadSnowballLauncherRecipe::new);
     public static final RecipeSerializer<BlizzardTankRechargeRecipe> BLIZZARD_TANK_RECHARGE_SERIALIZER =
@@ -42,6 +42,6 @@ public final class RegAddonRecipeSerializers {
     }
 
     private static void register(String id, RecipeSerializer<?> serializer) {
-        Registry.register(Registries.RECIPE_SERIALIZER, new Identifier("ssc_addon", id), serializer);
+        Registry.register(Registries.RECIPE_SERIALIZER, Identifier.of("ssc_addon", id), serializer);
     }
 }
