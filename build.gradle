@@ -16,6 +16,15 @@ loom {
     mixin {
         add sourceSets.main, "ssc-addon.refmap.json"
     }
+    // 固定 dev 启动身份，避免每次随机 Player### 变成新玩家（抄 SSCU 的 runs 配置）
+    runs {
+        client {
+            programArgs([
+                    "--username", "Dev",
+                    "--uuid", "12345678-1234-1234-1234-123456789012"
+            ])
+        }
+    }
 }
 
 repositories {
