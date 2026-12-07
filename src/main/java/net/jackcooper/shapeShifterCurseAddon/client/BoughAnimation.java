@@ -205,7 +205,7 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
             return false;
         var form = FormRenderUtils.searchFirstRenderer(player, f -> f.realModel.AnimationSystem instanceof BoughAnimation);
         if (form == null) return false;
-        float delta = client.getTickDelta();
+        float delta = client.getRenderTickCounter().getTickDelta(true);
         var animation = (BoughAnimation) form.realModel.AnimationSystem;
         var palm = animation.attachmentTransform(form, renderer, player, player.limbAnimator.getSpeed(delta), delta, gripBone(side));
         if (palm == null) return false;
@@ -235,7 +235,7 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
 
     static void pounce(PlayerEntity player) {
         Motion motion = PLAYERS.computeIfAbsent(player, ignored -> new Motion());
-        motion.pounceStarted = player.age + MinecraftClient.getInstance().getTickDelta();
+        motion.pounceStarted = player.age + MinecraftClient.getInstance().getRenderTickCounter().getTickDelta(true);
         motion.revision++;
         updateLocomotion(player, motion);
     }
