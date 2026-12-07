@@ -233,6 +233,13 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         return BoughStance.isFeral(player) || player.isInSneakingPose() ? 1.05 : 0.68;
     }
 
+    static void pounce(PlayerEntity player) {
+        Motion motion = PLAYERS.computeIfAbsent(player, ignored -> new Motion());
+        motion.pounceStarted = player.age + MinecraftClient.getInstance().getTickDelta();
+        motion.revision++;
+        updateLocomotion(player, motion);
+    }
+
     static void attack(PlayerEntity player, int id, float sweepPitch) {
         BoughAction attack = BoughAction.byId(id);
         if (attack == null) return;
@@ -374,6 +381,16 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
             motion.crouchSince = -1;
         }
         float clipAge = transforming ? Math.max(0, transformAge) : -1f;
+        if (motion.pounceStarted >= 0) {
+            var clip = CLIPS.get("pounce");
+            float elapsed = Math.max(0f, now - motion.pounceStarted);
+            if (clip == null || elapsed >= clip.length * 20f || !p.isAlive() || p.isSleeping() || p.hasVehicle()) {
+                motion.pounceStarted = -1;
+            } else if (feral && !transforming) {
+                base = "pounce";
+                clipAge = elapsed;
+            }
+        }
         if (base != null || p.isTouchingWater() || p.isInLava()) {
             motion.jump.leave();
             if (base == null) base = groundGait(p, feral, distance);
@@ -605,7 +622,11 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         // A moving wielder keeps its stride while loading the shoulders and hips for the hammer.
         boolean hammerOnGait = !fullBody && !firstPersonTail && action != null && action.isHammer() && p.isOnGround();
         int actionLayer = action == null ? -1 : action.isHand() ? ARMS : TAIL;
-        float gaitBlend = base.equals("jump_fall") ? 8f : LOCOMOTION_BLEND_TICKS;
+        float gaitBlend = switch (base) {
+            case "pounce" -> 2f;
+            case "jump_fall" -> 8f;
+            default -> LOCOMOTION_BLEND_TICKS;
+        };
         float windupBlend = action != null && action.isHammer() ? HAMMER_BLEND_TICKS : ACTION_BLEND_TICKS;
         if (motion.hammerBlend(now) < 1f) windupBlend = 0f;
         for (int layer = BODY; layer <= TAIL; layer++) {
@@ -848,6 +869,7 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         BoughParryVisual parry;
         int actionSequence, blockSequence;
         int revision;
+        float pounceStarted = -1;
         BoughAction attack, block;
         BoughAction returningHammer;
         float returningStarted, returningPitch;

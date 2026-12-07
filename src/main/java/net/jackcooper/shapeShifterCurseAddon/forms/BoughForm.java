@@ -4,6 +4,7 @@ import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughStance;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughStoredEffects;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
@@ -63,9 +64,12 @@ public final class BoughForm extends NormalForm {
     public static void setProne(ServerPlayerEntity player, boolean prone) {
         var component = PlayerFormComponent.COMPONENT.get(player);
         var next = prone ? PRONE : STANDING;
-        if (!ID.equals(component.nowFormID) || component.nowForm == next) return;
+        String cooldown = BoughStance.TOGGLE.toString();
+        if (!ID.equals(component.nowFormID) || component.nowForm == next || SkillCooldowns.remaining(player, cooldown) > 0)
+            return;
         component.setForm(next);
         if (component.nowForm != next) return;
+        SkillCooldowns.force(player, cooldown, 30);
         next.applyScale(player);
         next.afterApplyLayer(player);
         component.sync();

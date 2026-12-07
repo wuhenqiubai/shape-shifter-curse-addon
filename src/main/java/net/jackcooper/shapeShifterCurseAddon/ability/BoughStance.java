@@ -48,6 +48,7 @@ public final class BoughStance {
     public static final Identifier HAND_SWING = Identifier.of("ssc_addon", "bough_hand_swing");
     public static final int HAND_1 = 8, HAND_2 = 9, HAND_3 = 10;
     public static final int HAMMER_LEFT = 11, HAMMER_RIGHT = 12, HAMMER_SLAM = 13;
+    public static final int POUNCE = 14;
     public static final int HAMMER_RECOVERY = 22, HAMMER_CONTACT = 12, SLAM_CONTACT = 14;
 
     public static boolean hammerSlash(int attack) {
@@ -70,7 +71,7 @@ public final class BoughStance {
     public static final int TAIL_RECOVERY_TICKS = 17;
     private static final int POST_ATTACK_BLOCK_DELAY = 10;
 
-    // Respawn reuses the numeric entity ID. Swing and toggle timers belong to this player's lifetime.
+    // Respawn reuses the numeric entity ID. Pending swings belong to this player's lifetime.
     private static final Map<PlayerEntity, CombatState> states = new MapMaker().weakKeys().makeMap();
 
     public static boolean isFeral(PlayerEntity player) {
@@ -119,10 +120,7 @@ public final class BoughStance {
         ChannelPackets.registerGlobalReceiver(TOGGLE, (server, player, handler, buf, sender) ->
                 server.execute(() -> {
                     if (!canAct(player) || !isBough(player)) return;
-                    CombatState state = states.computeIfAbsent(player, ignored -> new CombatState());
-                    if (player.age - state.lastToggle < 4) return;
                     BoughForm.setProne(player, !isFeral(player));
-                    state.lastToggle = player.age;
                 }));
         ChannelPackets.registerGlobalReceiver(HAND_SWING, (server, player, handler, buf, sender) ->
                 server.execute(() -> handSwing(player)));
@@ -385,7 +383,7 @@ public final class BoughStance {
         }
     }
 
-    private static void sendAnimation(ServerPlayerEntity player, int attack) {
+    static void sendAnimation(ServerPlayerEntity player, int attack) {
         PacketByteBuf out = PacketByteBufs.create();
         out.writeVarInt(player.getId());
         // Older clients read the ordinary stroke and pitch. Current clients also read the hammer variant.
@@ -581,7 +579,6 @@ public final class BoughStance {
         BoughParryRibbon ribbon;
         long lastCutTick = Long.MIN_VALUE;
         IntOpenHashSet seen, entered;
-        int lastToggle = -5;
         boolean secondSlash;
         int lastHandClick = -100, quickIntervals, nextRapidAnimation;
         boolean secondHand;
