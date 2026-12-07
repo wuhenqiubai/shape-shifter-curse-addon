@@ -11,12 +11,10 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 
-import java.util.UUID;
-
 public final class BoughTakeRootPower extends Power {
     private static final EntityAttributeModifier RESISTANCE = new EntityAttributeModifier(
-            UUID.fromString("83563049-d3f7-4cf1-813b-1964756780ae"), "Bough roots", 1,
-            EntityAttributeModifier.Operation.ADDITION);
+        Identifier.of("83563049-d3f7-4cf1-813b-1964756780ae"), 1,
+        EntityAttributeModifier.Operation.ADD_VALUE);
     private Vec3d previousPosition;
 
     private BoughTakeRootPower(PowerType<?> type, LivingEntity entity) {
@@ -24,19 +22,9 @@ public final class BoughTakeRootPower extends Power {
         setTicking(true);
     }
 
-    @Override
-    public void tick() {
-        if (entity.getWorld().isClient) return;
-        // Remote players move by position packets. Their velocity can be zero while walking.
-        Vec3d position = entity.getPos();
-        boolean still = previousPosition == null
-                ? position.squaredDistanceTo(entity.prevX, entity.prevY, entity.prevZ) == 0
-                : position.equals(previousPosition);
-        previousPosition = position;
-        boolean rooted = isActive() && still && entity.isOnGround() && !entity.hasVehicle() && hasSupport();
-        var resistance = entity.getAttributeInstance(EntityAttributes.GENERIC_KNOCKBACK_RESISTANCE);
-        if (rooted && !resistance.hasModifier(RESISTANCE)) resistance.addTemporaryModifier(RESISTANCE);
-        if (!rooted && resistance.hasModifier(RESISTANCE)) resistance.removeModifier(RESISTANCE);
+    public static PowerFactory<Power> createFactory() {
+        return new PowerFactory<Power>(Identifier.of("ssc_addon", "bough_take_root"),
+                new SerializableData(), data -> BoughTakeRootPower::new).allowCondition();
     }
 
     private boolean hasSupport() {
@@ -52,8 +40,18 @@ public final class BoughTakeRootPower extends Power {
         }
     }
 
-    public static PowerFactory<Power> createFactory() {
-        return new PowerFactory<Power>(new Identifier("ssc_addon", "bough_take_root"),
-                new SerializableData(), data -> BoughTakeRootPower::new).allowCondition();
+    @Override
+    public void tick() {
+        if (entity.getWorld().isClient) return;
+        // Remote players move by position packets. Their velocity can be zero while walking.
+        Vec3d position = entity.getPos();
+        boolean still = previousPosition == null
+                ? position.squaredDistanceTo(entity.prevX, entity.prevY, entity.prevZ) == 0
+                : position.equals(previousPosition);
+        previousPosition = position;
+        boolean rooted = isActive() && still && entity.isOnGround() && !entity.hasVehicle() && hasSupport();
+        var resistance = entity.getAttributeInstance(EntityAttributes.GENERIC_KNOCKBACK_RESISTANCE);
+        if (rooted && !resistance.hasModifier(RESISTANCE.id())) resistance.addTemporaryModifier(RESISTANCE);
+        if (!rooted && resistance.hasModifier(RESISTANCE.id())) resistance.removeModifier(RESISTANCE);
     }
 }

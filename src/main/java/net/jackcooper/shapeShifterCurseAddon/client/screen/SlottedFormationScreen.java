@@ -1,7 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.client.screen;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.block.SpellResearchTableBlockEntity;
@@ -170,7 +169,8 @@ public final class SlottedFormationScreen extends HandledScreen<SpellResearchTab
     }
     private void save(){drafts.put(level,slots.clone());send(SlottedResearchManager.SAVE);}
     private void send(int action){
-        if(client==null||client.player==null||client.player.currentScreenHandler!=handler||!ClientPlayNetworking.canSend(FormationResearchNetworking.ACTION))return;
+        if (client == null || client.player == null || client.player.currentScreenHandler != handler || !ChannelPackets.canSendToServer(FormationResearchNetworking.ACTION))
+            return;
         if(world==null)action=SlottedResearchManager.OPEN;
         if(busy&&action!=SlottedResearchManager.SAVE)return;
         NbtCompound request=new NbtCompound();request.putInt("Action",action);request.putInt("Level",level);request.putInt("Revision",revision);

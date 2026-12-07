@@ -14,7 +14,7 @@ public final class FamiliarFollowOwnerGoal extends FollowOwnerGoal {
     private final TamedFamiliarEntity fox;
 
     public FamiliarFollowOwnerGoal(TamedFamiliarEntity fox) {
-        super(fox, 1.0, START_DISTANCE, 2.0f, false);
+        super(fox, 1.0, START_DISTANCE, 2.0f);
         this.fox = fox;
     }
 

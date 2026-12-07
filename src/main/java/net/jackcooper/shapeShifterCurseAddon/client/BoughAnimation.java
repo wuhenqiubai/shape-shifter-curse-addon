@@ -210,7 +210,7 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
     public static void alignStandingHeldItem(MatrixStack matrices, LivingEntity entity) {
         if (entity instanceof PlayerEntity player && BoughForm.isStanding(player)
                 && LongNeckRenderUtils.isFirstPersonModelActiveForSelf(player)) {
-            // The player's hand feature uses vanilla axes. SSC turns the form model 180° around X first.
+            // The player's hand feature uses vanilla axes. SSC turns the form model 180掳 around X first.
             matrices.translate(0, 0, firstPersonBodyDistance(player));
         }
     }
@@ -252,36 +252,8 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
             if (heightChange > 0.005) return "climb";
             if (!p.isOnGround()) return "climb_idle";
         }
-        String[] names;
-        final BoughGait gait = new BoughGait();
-        int crouchSince = -1;
-        float[] pose, previous;
-        float attackStarted;
-        BoughParryVisual parry;
-        int actionSequence, blockSequence;
-        int revision;
-        BoughAction attack, block;
-        BoughStingerTrail trail;
-        float sweepPitch;
-        final BoughTailTurn tailTurn = new BoughTailTurn();
-        final Transition[] layers = {new Transition(), new Transition(), new Transition()};
-
-        BoughAction visibleAction ( float now){
-            if (attack != null) {
-                BoughClips.Clip swing = CLIPS.get(attack.clip);
-                if (swing != null && now - attackStarted < swing.length * 20f) return attack;
-                attack = null;
-            }
-            if (block != null) {
-                float elapsed = parry.phase(now);
-                if (elapsed >= 0 && elapsed < BoughParryStroke.END_TICK) return block;
-                if (elapsed >= BoughParryStroke.END_TICK) {
-                    block = null;
-                    parry = null;
-                }
-            }
-            return null;
-        }
+        if (p.isTouchingWater() && !p.isOnGround()) return "float";
+        return null;
     }
 
     private static String groundGait(PlayerEntity p, boolean feral, float distance) {
@@ -349,16 +321,6 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
 
     @Override public void loadConfig(JsonObject config) {}
 
-    static void tickMotion(ClientWorld world) {
-        for (PlayerEntity p : world.getPlayers()) {
-            if (!BoughStance.isBough(p)) {
-                PLAYERS.remove(p);
-                continue;
-            }
-            updateLocomotion(p, PLAYERS.computeIfAbsent(p, key -> new Motion()));
-        }
-    }
-
     private static void updateLocomotion(PlayerEntity p, Motion motion) {
         boolean feral = BoughStance.isFeral(p);
         float now = p.age;
@@ -366,7 +328,7 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         String base = specialLocomotion(p);
         if (feral && base == null && p.isSneaking() && p.isOnGround() && p.isAlive() && !p.isSpectator()
             && !p.isTouchingWater() && !p.isInLava() && p.squaredDistanceTo(p.prevX, p.prevY, p.prevZ) < 1.0e-8) {
-                if (motion.crouchSince < 0) motion.crouchSince = p.age;
+            if (motion.crouchSince < 0) motion.crouchSince = p.age;
         } else {
             motion.crouchSince = -1;
         }
@@ -390,6 +352,77 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         }
         if (CLIPS.get(base) == null) base = feral ? "idle_ctrl" : "idle";
         motion.gait.select(base, now, motion.jump.clock(now), clipAge);
+    }
+
+    static void prepareUnrenderedTrail(PlayerEntity player, BoughStingerTrail trail, float delta) {
+        Motion motion = PLAYERS.get(player);
+        if (motion == null || motion.trail != trail) return;
+        float now = player.age + delta;
+        if (motion.visibleAction(now) != trail.action) trail.stop(now);
+        if (motion.gait.name == null) updateLocomotion(player, motion);
+        trail.setPose(null, motion.gait, motion.gait.name.equals("idle_ctrl") && !motion.jump.airborne(), motion.jump);
+    }
+
+    static void tickMotion(ClientWorld world) {
+        for (PlayerEntity p : world.getPlayers()) {
+            if (!BoughStance.isBough(p)) {
+                PLAYERS.remove(p);
+                continue;
+            }
+            updateLocomotion(p, PLAYERS.computeIfAbsent(p, key -> new Motion()));
+        }
+    }
+
+    static void readJointAngles(Quaternionf local, Matrix3f rotation, Vector3f out) {
+        // Matrix decomposition retains the inverted binding frames in the JOML shipped by 1.20.1.
+        local.normalize().get(rotation);
+        double horizontal = Math.hypot(rotation.m00(), rotation.m01());
+        double cosZ = horizontal > 1e-6 ? rotation.m00() / horizontal : 1;
+        double sinZ = horizontal > 1e-6 ? rotation.m01() / horizontal : 0;
+        // Undo Z first so extracting X still has unit-length inputs when Y approaches +/-90掳.
+        out.set((float) Math.atan2(sinZ * rotation.m20() - cosZ * rotation.m21(),
+                cosZ * rotation.m11() - sinZ * rotation.m10()),
+            (float) Math.atan2(-rotation.m02(), horizontal), (float) Math.atan2(sinZ, cosZ));
+    }
+
+    @Override
+    public void processAnimation(FormRenderer form, FormModel model, PlayerEntityRenderer renderer, PlayerEntity p,
+                                 float limbAngle, float distance, float delta, float progress, float headYaw, float headPitch) {
+        pose(form, model, renderer, p, distance, delta, null);
+    }
+
+    public Matrix4f attachmentTransform(FormRenderer form, PlayerEntityRenderer renderer, PlayerEntity player,
+                                        float distance, float delta, String socketName) {
+        var socket = pose(form, form.realModel, renderer, player, distance, delta, socketName);
+        return socket == null ? null : FormRenderUtils.computeModelMatrixStack(socket).peek().getPositionMatrix();
+    }
+
+    @Override
+    public void modifyHeadPart(PlayerEntity player, BipedEntityModel<?> model, FormModel formModel) {
+        // The first-person body pass hides its head. Leave that pass's equipment visibility to FPM.
+        if (!(player instanceof AbstractClientPlayerEntity clientPlayer)
+            || LongNeckRenderUtils.isFirstPersonModelActiveForSelf(player)) return;
+        var form = currentForm;
+        if (form == null || form.realModel != formModel) {
+            form = FormRenderUtils.searchFirstRenderer(player, candidate -> candidate.realModel == formModel);
+        }
+        if (form == null) return;
+        var client = MinecraftClient.getInstance();
+        boolean sameRender = inPlayerRender && sampledPass == renderPass && sampledMotion == PLAYERS.get(player)
+            && sampledAge == player.age;
+        float delta = sameRender ? sampledDelta : client.getRenderTickCounter().getTickDelta(true);
+        var renderer = (PlayerEntityRenderer) client.getEntityRenderDispatcher().getRenderer(clientPlayer);
+        var socket = pose(form, formModel, renderer, player,
+            sameRender ? sampledDistance : player.limbAnimator.getSpeed(delta), delta, "Head");
+        if (socket == null) return;
+        if (sampledHeadAttachment == null) {
+            sampledHeadAttachment = FormRenderUtils.computeModelMatrixStack(socket).peek().getPositionMatrix();
+            sampledHeadAttachment.getEulerAnglesZYX(wearableHeadAngles);
+        }
+        // SSC's long-neck head equipment bridge converts model pixels back to vanilla's head part.
+        var part = model.getHead();
+        part.setPivot(sampledHeadAttachment.m30(), 24f - sampledHeadAttachment.m31(), -sampledHeadAttachment.m32());
+        part.setAngles(wearableHeadAngles.x, -wearableHeadAngles.y, -wearableHeadAngles.z);
     }
 
     private GeoBone pose(FormRenderer form, FormModel model, PlayerEntityRenderer renderer, PlayerEntity p,
@@ -573,6 +606,15 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         return socket;
     }
 
+    private static void applyWeaponArms(FormModel model, PlayerEntityRenderer renderer) {
+        GeoBone shoulders = model.getCachedGeoBone("BipedArms");
+        if (shoulders != null) {
+            var parentInverse = FormRenderUtils.computeModelMatrixStack(shoulders).peek().getPositionMatrix().invert(new Matrix4f());
+            followVanillaArm(model, renderer, Arm.RIGHT, parentInverse);
+            followVanillaArm(model, renderer, Arm.LEFT, parentInverse);
+        }
+    }
+
     private static final class Motion {
         final BoughHeadLook.State look = new BoughHeadLook.State();
         final BoughJumpMotion jump = new BoughJumpMotion();
@@ -584,10 +626,10 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
             return inventoryLook;
         }
         String[] names;
-        String baseClip;
+        final BoughGait gait = new BoughGait();
         int crouchSince = -1;
         float[] pose, previous;
-        float started, attackStarted;
+        float attackStarted;
         BoughParryVisual parry;
         int actionSequence, blockSequence;
         int revision;
@@ -613,85 +655,6 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
             }
             return null;
         }
-    }
-
-    @Override
-    public void processAnimation(FormRenderer form, FormModel model, PlayerEntityRenderer renderer, PlayerEntity p,
-                                 float limbAngle, float distance, float delta, float progress, float headYaw, float headPitch) {
-        pose(form, model, renderer, p, distance, delta, null);
-    }
-
-    public Matrix4f attachmentTransform(FormRenderer form, PlayerEntityRenderer renderer, PlayerEntity player,
-                                        float distance, float delta, String socketName) {
-        var socket = pose(form, form.realModel, renderer, player, distance, delta, socketName);
-        return socket == null ? null : FormRenderUtils.computeModelMatrixStack(socket).peek().getPositionMatrix();
-    }
-
-    @Override
-    public void modifyHeadPart(PlayerEntity player, BipedEntityModel<?> model, FormModel formModel) {
-        // The first-person body pass hides its head. Leave that pass's equipment visibility to FPM.
-        if (!(player instanceof AbstractClientPlayerEntity clientPlayer)
-                || LongNeckRenderUtils.isFirstPersonModelActiveForSelf(player)) return;
-        var form = currentForm;
-        if (form == null || form.realModel != formModel) {
-            form = FormRenderUtils.searchFirstRenderer(player, candidate -> candidate.realModel == formModel);
-        }
-        if (form == null) return;
-        var client = MinecraftClient.getInstance();
-        boolean sameRender = inPlayerRender && sampledPass == renderPass && sampledMotion == PLAYERS.get(player)
-                && sampledAge == player.age;
-        float delta = sameRender ? sampledDelta : client.getRenderTickCounter().getTickDelta(true);
-        var renderer = (PlayerEntityRenderer) client.getEntityRenderDispatcher().getRenderer(clientPlayer);
-        var socket = pose(form, formModel, renderer, player,
-                sameRender ? sampledDistance : player.limbAnimator.getSpeed(delta), delta, "Head");
-        if (socket == null) return;
-        if (sampledHeadAttachment == null) {
-            sampledHeadAttachment = FormRenderUtils.computeModelMatrixStack(socket).peek().getPositionMatrix();
-            sampledHeadAttachment.getEulerAnglesZYX(wearableHeadAngles);
-        }
-        // SSC's long-neck head equipment bridge converts model pixels back to vanilla's head part.
-        var part = model.getHead();
-        part.setPivot(sampledHeadAttachment.m30(), 24f - sampledHeadAttachment.m31(), -sampledHeadAttachment.m32());
-        part.setAngles(wearableHeadAngles.x, -wearableHeadAngles.y, -wearableHeadAngles.z);
-    }
-
-    static void readJointAngles(Quaternionf local, Matrix3f rotation, Vector3f out) {
-        // Matrix decomposition retains the inverted binding frames in the JOML shipped by 1.20.1.
-        local.normalize().get(rotation);
-        double horizontal = Math.hypot(rotation.m00(), rotation.m01());
-        double cosZ = horizontal > 1e-6 ? rotation.m00() / horizontal : 1;
-        double sinZ = horizontal > 1e-6 ? rotation.m01() / horizontal : 0;
-        // Undo Z first so extracting X still has unit-length inputs when Y approaches +/-90°.
-        out.set((float) Math.atan2(sinZ * rotation.m20() - cosZ * rotation.m21(),
-                cosZ * rotation.m11() - sinZ * rotation.m10()),
-            (float) Math.atan2(-rotation.m02(), horizontal), (float) Math.atan2(sinZ, cosZ));
-    }
-
-    private static void applyWeaponArms(FormModel model, PlayerEntityRenderer renderer) {
-        GeoBone shoulders = model.getCachedGeoBone("BipedArms");
-        if (shoulders != null) {
-            var parentInverse = FormRenderUtils.computeModelMatrixStack(shoulders).peek().getPositionMatrix().invert(new Matrix4f());
-            followVanillaArm(model, renderer, Arm.RIGHT, parentInverse);
-            followVanillaArm(model, renderer, Arm.LEFT, parentInverse);
-        }
-    }
-
-    static float playbackRate(String clip) {
-        return switch (clip) {
-            case "sneak_2" -> .45f;
-            case "walk_ctrl" -> 1.20f;
-            default -> 1f;
-        };
-    }
-
-    static void prepareUnrenderedTrail(PlayerEntity player, BoughStingerTrail trail, float delta) {
-        Motion motion = PLAYERS.get(player);
-        if (motion == null || motion.trail != trail) return;
-        float now = player.age + delta;
-        if (motion.visibleAction(now) != trail.action) trail.stop(now);
-        String base = locomotion(player, true, player.limbAnimator.getSpeed(delta), motion, now);
-        trail.setPose(null, CLIPS.get(base), base.equals("idle_ctrl") && !motion.jump.airborne(),
-            motion.started, playbackRate(base), motion.jump);
     }
 
     public static boolean usesVanillaWeaponArms(LivingEntity entity, EntityModel<?> model) {
@@ -774,7 +737,7 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
             if (!playingAction && !useAction && target != null && target == gait.stoppedStride()) target = clip;
             changed = select(useAction ? action : clip, useAction ? sequence : 0,
                 useAction || playingAction ? now : gait.changedAt,
-                    useAction ? ACTION_BLEND_TICKS : gaitBlend);
+                useAction ? ACTION_BLEND_TICKS : gaitBlend);
             if (changed) previousAction = playingAction;
             playingAction = useAction;
             blend = weight(now);

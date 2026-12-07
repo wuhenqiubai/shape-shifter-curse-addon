@@ -20,6 +20,7 @@ import net.onixary.shapeShifterCurseFabric.items.RegCustomItem;
 import net.onixary.shapeShifterCurseFabric.items.RegCustomPotions;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /** Viewer-neutral examples. Only recipes present in the current recipe manager are advertised. */
@@ -69,11 +70,11 @@ public final class SscViewerRecipes {
                 if (!meats.isEmpty()) {
                     var grid = new ArrayList<>(Collections.nCopies(9, meats));
                     grid.set(4, List.of(RegAddonItems.FAMILIAR_SOUL_BOTTLE.getDefaultStack()));
-                    result.add(example(recipe, "", grid, RegAddonItems.FAMILIAR_MEATBALL.getDefaultStack(), false, true, "familiar_meatball"));
+                    result.add(example(entry, "", grid, RegAddonItems.FAMILIAR_MEATBALL.getDefaultStack(), false, true, "familiar_meatball"));
                 }
             } else {
                 var grid = pair(RegAddonItems.FAMILIAR_SOUL.getDefaultStack(), Items.COMPASS.getDefaultStack());
-                result.add(example(recipe, "", grid, RegAddonItems.SOUL_COMPASS.getDefaultStack(), true, true, "soul_compass"));
+                result.add(example(entry, "", grid, RegAddonItems.SOUL_COMPASS.getDefaultStack(), true, true, "soul_compass"));
             }
         } else if (recipe instanceof VenomGlandRecipe) {
             var grid = emptyGrid(9);

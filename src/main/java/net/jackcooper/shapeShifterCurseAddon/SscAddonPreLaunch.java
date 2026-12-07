@@ -41,7 +41,7 @@ public class SscAddonPreLaunch implements PreLaunchEntrypoint {
 	 */
 	private static void printDependencyReport() {
 		String[][] deps = {
-				{"shape-shifter-curse-unofficial", "幻型者诅咒非官方版 Shape Shifter Curse-Unofficial Port", MIN_SSC_VERSION},
+            {"shape-shifter-curse", "幻型者诅咒非官方版 Shape Shifter Curse-Unofficial Port", MIN_SSC_VERSION},
 				{"geckolib", "GeckoLib", MIN_GECKOLIB_VERSION},
 		};
 		System.out.println("[SSC Addon][PreLaunch] ===== SSCA 前置依赖 / Required dependencies =====");
@@ -106,7 +106,7 @@ public class SscAddonPreLaunch implements PreLaunchEntrypoint {
 	public void onPreLaunch() {
 		printDependencyReport();
 
-		var sscOpt = FabricLoader.getInstance().getModContainer("shape-shifter-curse-unofficial");
+        var sscOpt = FabricLoader.getInstance().getModContainer("shape-shifter-curse");
 
 		if (sscOpt.isEmpty()) {
 			// SSC 模组完全不存在 —— 理论上 fabric.mod.json depends 已声明，此处做二次兜底

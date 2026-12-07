@@ -77,7 +77,7 @@ public final class AxolotlShifterSpawnHandler {
 		if (pending == null) return;
 		for (AxolotlEntity axolotl : pending) {
 			if (axolotl.isRemoved() || !axolotl.isAlive() || axolotl.getWorld() != world) continue;
-            if (!axolotl.removeScoreboardTag(PENDING_COMPANION_TAG) || axolotl.isFromBucket()) continue;
+            if (!axolotl.removeCommandTag(PENDING_COMPANION_TAG) || axolotl.isFromBucket()) continue;
 
 			// 附近 16 格已有野生美西螈幻形者则不再伴生（每个区域至少一只，不成群）
 			boolean nearbyExists = !world.getEntitiesByClass(AxolotlShifterEntity.class,

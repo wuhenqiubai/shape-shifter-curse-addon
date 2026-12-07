@@ -52,7 +52,7 @@ import java.util.UUID;
  * Hostile wild or witch-bound familiar, including the 15-second conversion.
  */
 public class WitchFamiliarEntity extends HostileEntity implements FamiliarEntity {
-    private static final Identifier VANILLA_FAMILIAR_FOX_3 = new Identifier("shape-shifter-curse", "familiar_fox_3");
+    private static final Identifier VANILLA_FAMILIAR_FOX_3 = Identifier.of("shape-shifter-curse", "familiar_fox_3");
     private final FamiliarBody<WitchFamiliarEntity> body = new FamiliarBody<>(this, FAST_GAIT);
     private static final TrackedData<Byte> BOND = DataTracker.registerData(WitchFamiliarEntity.class, TrackedDataHandlerRegistry.BYTE);
     private static final TrackedData<Boolean> FAST_GAIT = DataTracker.registerData(WitchFamiliarEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
@@ -95,11 +95,10 @@ public class WitchFamiliarEntity extends HostileEntity implements FamiliarEntity
     }
 
     @Override
-    protected void initDataTracker() {
-        super.initDataTracker();
-        dataTracker.startTracking(BOND, (byte) Bond.WILD.ordinal());
-
-        dataTracker.startTracking(FAST_GAIT, false);
+    protected void initDataTracker(DataTracker.Builder builder) {
+        super.initDataTracker(builder);
+        builder.add(BOND, (byte) Bond.WILD.ordinal());
+        builder.add(FAST_GAIT, false);
 
     }
 
@@ -127,8 +126,8 @@ public class WitchFamiliarEntity extends HostileEntity implements FamiliarEntity
     }
 
     private void resetGoals() {
-        goalSelector.getRunningGoals().forEach(PrioritizedGoal::stop);
-        targetSelector.getRunningGoals().forEach(PrioritizedGoal::stop);
+        goalSelector.getGoals().stream().filter(PrioritizedGoal::isRunning).forEach(PrioritizedGoal::stop);
+        targetSelector.getGoals().stream().filter(PrioritizedGoal::isRunning).forEach(PrioritizedGoal::stop);
         goalSelector.clear(goal -> true);
         targetSelector.clear(goal -> true);
         getNavigation().stop();
@@ -155,7 +154,7 @@ public class WitchFamiliarEntity extends HostileEntity implements FamiliarEntity
             pet.startRiding(vehicle, true);
         }
         for (Entity passenger : List.copyOf(getPassengerList())) passenger.startRiding(pet, true);
-        Entity holder = getHoldingEntity();
+        Entity holder = ((net.minecraft.entity.Leashable) this).getLeashHolder();
         if (holder != null) {
             detachLeash(true, false);
             pet.attachLeash(holder, true);
@@ -384,30 +383,6 @@ public class WitchFamiliarEntity extends HostileEntity implements FamiliarEntity
         return !FamiliarBody.immuneTo(effect.getEffectType()) && super.canHaveStatusEffect(effect);
     }
 
-	/**
-	 * 免疫浆果丛伤害 + 使魔玩家攻击时复刻SSC原版劫掠阵营交互效果
-	 * （对应 form_familiar_fox_3_no_attack_witch.json + hurt_when_attack_witch.json）
-	 */
-	@Override
-	public boolean damage(DamageSource source, float amount) {
-		// 浆果丛免疫
-		if ("sweetBerryBush".equals(source.getName())) {
-			return false;
-		}
-
-		// 原版使魔/堕落悦灵形态玩家攻击女巫使魔 → 和SSC原版攻击劫掠阵营效果一致
-        if (!isPlayerOwned() && source.getAttacker() instanceof PlayerEntity player) {
-			if (FormUtils.isAnyForm(player,
-					FormIdentifiers.FALLEN_ALLAY_SP,
-					VANILLA_FAMILIAR_FOX_3)) {
-				handleFamiliarPlayerAttack(player);
-				return false; // 不受伤害
-			}
-		}
-
-		return super.damage(source, amount);
-	}
-
 	// ========== 音效 ==========
 
 	@Override
@@ -451,10 +426,9 @@ public class WitchFamiliarEntity extends HostileEntity implements FamiliarEntity
                 return false; // 不受伤害
 			}
 			this.updateLimbs(false);
-		} else {
-			super.travel(movementInput);
 		}
-	}
+        return false;
+    }
 
 	/**
 	 * 免疫浆果丛减速效果

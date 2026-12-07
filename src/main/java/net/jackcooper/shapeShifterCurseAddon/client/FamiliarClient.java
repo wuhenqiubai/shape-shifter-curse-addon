@@ -1,7 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.client.screen.FamiliarScreen;
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarNetworking;
@@ -9,6 +8,7 @@ import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSettings.Command;
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSettings.Filter;
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSettings.Result;
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSettings.Status;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.network.PacketByteBuf;
 
@@ -30,7 +30,7 @@ public final class FamiliarClient {
     }
 
     private static boolean available() {
-        return MinecraftClient.getInstance().getNetworkHandler() != null && ClientPlayNetworking.canSend(FamiliarNetworking.CONTROL);
+        return MinecraftClient.getInstance().getNetworkHandler() != null && ChannelPackets.canSendToServer(FamiliarNetworking.CONTROL);
     }
 
     public static CompletableFuture<Result> execute(UUID pet, Command command) {
@@ -44,7 +44,7 @@ public final class FamiliarClient {
         out.writeUuid(pet);
         FamiliarNetworking.writeCommand(out, command);
         CompletableFuture<Result> result = pending(actions, id);
-        ClientPlayNetworking.send(FamiliarNetworking.CONTROL, out);
+        ChannelPackets.sendToServer(FamiliarNetworking.CONTROL, out);
         return result;
     }
 
@@ -63,7 +63,7 @@ public final class FamiliarClient {
     }
 
     static void register() {
-        ClientPlayNetworking.registerGlobalReceiver(FamiliarNetworking.RESULT, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(FamiliarNetworking.RESULT, (client, handler, buf, sender) -> {
             int id = buf.readVarInt();
             Result result = new Result(buf.readEnumConstant(Status.class), buf.readNullable(FamiliarNetworking::readView));
             client.execute(() -> {

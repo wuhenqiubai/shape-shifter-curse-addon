@@ -144,7 +144,7 @@ final class BoughTailAim {
         try {
             // Same SSC pre-render origin as the axolotl's tail flint.
             matrices.translate(0.5, 0.51, 0.5);
-            for (GeoBone bone : chain) RenderUtils.prepMatrixForBone(matrices, bone);
+            for (GeoBone bone : chain) RenderUtil.prepMatrixForBone(matrices, bone);
             drawSwordAtTip(player, matrices, buffers, light, overlay);
         } finally {
             matrices.pop();

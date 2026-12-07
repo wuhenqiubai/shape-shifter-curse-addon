@@ -11,16 +11,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(EntityStatusEffectS2CPacket.class)
 abstract class AbilityEffectPacketMixin implements AbilityEffectPacket {
-    // 1.20.1 transmits this byte unchanged; vanilla uses bits 0–2 for presentation.
+    // 1.21.1 用 bit0 环境、bit1 粒子、bit2 图标、bit3 keepFading，附属借未用的 bit4 标记能力层效果。
     @Unique
-    private static final int SSCA_ABILITY = 8;
+    private static final int SSCA_ABILITY = 16;
     @Shadow
     @Final
     @Mutable
     private byte flags;
 
-    @Inject(method = "<init>(ILnet/minecraft/entity/effect/StatusEffectInstance;)V", at = @At("RETURN"))
-    private void ssca$encodeAbility(int entityId, StatusEffectInstance effect, CallbackInfo ci) {
+    @Inject(method = "<init>(ILnet/minecraft/entity/effect/StatusEffectInstance;Z)V", at = @At("RETURN"))
+    private void ssca$encodeAbility(int entityId, StatusEffectInstance effect, boolean keepFading, CallbackInfo ci) {
         if (BoughEffectLayers.isAbility(effect)) flags |= SSCA_ABILITY;
     }
 

@@ -1,35 +1,37 @@
 package net.jackcooper.shapeShifterCurseAddon.recipe;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonSyntaxException;
-import net.minecraft.inventory.SidedInventory;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.item.ItemStack;
-import net.minecraft.network.PacketByteBuf;
+import net.minecraft.network.RegistryByteBuf;
+import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.recipe.RecipeMatcher;
 import net.minecraft.recipe.RecipeSerializer;
-import net.minecraft.util.Identifier;
+import net.minecraft.recipe.input.RecipeInput;
 import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.recipes.altar.AltarShapedRecipe;
 
+import java.util.List;
+
+/**
+ * 月环祭坛：3x3 内四角与中心固定，四边可互换（原版形状匹配不允许这种位移）。
+ */
 public final class MoonRingAltarRecipe extends AltarShapedRecipe {
-    private MoonRingAltarRecipe(AltarShapedRecipe pattern) {
-        super(pattern.id, pattern.width, pattern.height, pattern.input, pattern.catalyst, pattern.output,
-            pattern.recipeTime, pattern.fuelCostPerTick, pattern.requireAdvancement);
-        if (width != 3 || height != 3) {
-            throw new JsonSyntaxException("Moon ring altar recipe " + id + " requires a 3x3 pattern");
-        }
+    private MoonRingAltarRecipe(AltarShapedRecipe base) {
+        super(base.pattern, base.output, base.catalyst, base.recipeTime, base.fuelCostPerTick,
+            base.requireAdvancement, base.copyEnchantmentsFrom);
+        // 3x3 约束在 matches 内按槽位校验，这里不再重复抛异常。
     }
 
     @Override
-    public boolean matches(SidedInventory inventory, World world) {
-        if (catalyst != null && !catalyst.test(inventory.getStack(9))) {
-            return false;
-        }
+    public boolean matches(RecipeInput input, World world) {
+        if (catalyst != null && input.getSize() > 9 && !catalyst.test(input.getStackInSlot(9))) return false;
         RecipeMatcher materials = new RecipeMatcher();
-        for (int slot = 0; slot < 9; slot++) {
-            ItemStack stack = inventory.getStack(slot);
-            // In a 3x3 grid the corners and center have even indices. Only the four edges may swap.
-            if (slot % 2 == 0 && !input.get(slot).test(stack)) {
+        List<net.minecraft.recipe.Ingredient> ingredients = getIngredients();
+        int slots = Math.min(9, input.getSize());
+        for (int slot = 0; slot < slots; slot++) {
+            ItemStack stack = input.getStackInSlot(slot);
+            // 3x3 网格里角与中心是偶数下标，只允许四条边互换。
+            if (slot % 2 == 0 && (slot >= ingredients.size() || !ingredients.get(slot).test(stack))) {
                 return false;
             }
             materials.addInput(stack, 1);
@@ -42,15 +44,20 @@ public final class MoonRingAltarRecipe extends AltarShapedRecipe {
         return RegAddonRecipeSerializers.MOON_RING_ALTAR;
     }
 
-    public static final class Serializer extends AltarShapedRecipe.Serializer {
+    /**
+     * 复用 SSCU 的基础祭坛序列化，再把结果映射成本类。
+     */
+    public static final class Serializer implements RecipeSerializer<MoonRingAltarRecipe> {
+        private final AltarShapedRecipe.Serializer base = new AltarShapedRecipe.Serializer();
+
         @Override
-        public MoonRingAltarRecipe read(Identifier id, JsonObject json) {
-            return new MoonRingAltarRecipe(super.read(id, json));
+        public MapCodec<MoonRingAltarRecipe> codec() {
+            return base.codec().xmap(MoonRingAltarRecipe::new, recipe -> recipe);
         }
 
         @Override
-        public MoonRingAltarRecipe read(Identifier id, PacketByteBuf buffer) {
-            return new MoonRingAltarRecipe(super.read(id, buffer));
+        public PacketCodec<RegistryByteBuf, MoonRingAltarRecipe> packetCodec() {
+            return base.packetCodec().xmap(MoonRingAltarRecipe::new, recipe -> recipe);
         }
     }
 }

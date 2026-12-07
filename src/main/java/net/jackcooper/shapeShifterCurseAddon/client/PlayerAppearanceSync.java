@@ -3,7 +3,6 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.loader.api.FabricLoader;
 import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
@@ -98,7 +97,7 @@ public final class PlayerAppearanceSync {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (joiningConnection == null || !originDataLoaded || client.player == null
                     || client.world == null || client.getNetworkHandler() != joiningConnection) return;
-            if (ClientPlayNetworking.canSend(SscAddonNetworking.PACKET_REQUEST_SELF_FORM_SYNC)) {
+            if (ChannelPackets.canSendToServer(SscAddonNetworking.PACKET_REQUEST_SELF_FORM_SYNC)) {
                 ChannelPackets.sendToServer(SscAddonNetworking.PACKET_REQUEST_SELF_FORM_SYNC, PacketByteBufs.empty());
                 joiningConnection = null;
             }

@@ -100,11 +100,11 @@ public class WitchFamiliarRenderer<T extends MobEntity & FamiliarEntity> extends
     @Override
     public void renderRecursively(MatrixStack pose, T fox, GeoBone bone, RenderLayer layer,
                                   VertexConsumerProvider buffers, VertexConsumer buffer, boolean reRender,
-                                  float partialTick, int light, int overlay, float r, float g, float b, float a) {
+                                  float partialTick, int light, int overlay, int colour) {
         // GeckoLib applies animations after preRender. Pose the active baked model before its root is drawn.
         String name = bone.getName();
         if (name.equals("body") && !reRender) applyLookAndTailMotion(fox, partialTick);
-        if (name.equals("leash_knot") && !reRender && fox.getHoldingEntity() != null) {
+        if (name.equals("leash_knot") && !reRender && ((net.minecraft.entity.Leashable) fox).getLeashHolder() != null) {
             pose.push();
             RenderUtil.translateMatrixToBone(pose, bone);
             RenderUtil.translateToPivotPoint(pose, bone);
@@ -113,7 +113,7 @@ public class WitchFamiliarRenderer<T extends MobEntity & FamiliarEntity> extends
             knotOwner = fox;
 		}
         if ((name.equals("eyeRoot") && !fox.isPlayerOwned()) || (name.equals("collar") && reRender)) return;
-        super.renderRecursively(pose, fox, bone, layer, buffers, buffer, reRender, partialTick, light, overlay, r, g, b, a);
+        super.renderRecursively(pose, fox, bone, layer, buffers, buffer, reRender, partialTick, light, overlay, colour);
 	}
 
     @Override
@@ -146,7 +146,7 @@ public class WitchFamiliarRenderer<T extends MobEntity & FamiliarEntity> extends
         float relativeYaw = MathHelper.wrapDegrees(head - body);
         float pitch = MathHelper.lerp(tickDelta, fox.prevPitch, fox.getPitch());
         boolean asleep = fox.posture() == Posture.SLEEPING;
-        CoreGeoBone look = getGeoModel().getAnimationProcessor().getBone("headLook");
+        GeoBone look = getGeoModel().getAnimationProcessor().getBone("headLook");
         if (look != null) {
             look.updateRotation(asleep ? 0 : pitch * MathHelper.RADIANS_PER_DEGREE,
                 asleep ? 0 : -relativeYaw * MathHelper.RADIANS_PER_DEGREE, 0);
@@ -166,7 +166,7 @@ public class WitchFamiliarRenderer<T extends MobEntity & FamiliarEntity> extends
         for (int side = 0; side < TAILS.length; side++) {
             float curl = asleep ? (side == 0 ? 0.36f : -0.33f) : 0f;
             for (int i = 0; i < TAILS[side].length; i++) {
-                CoreGeoBone tail = getGeoModel().getAnimationProcessor().getBone(TAILS[side][i]);
+                GeoBone tail = getGeoModel().getAnimationProcessor().getBone(TAILS[side][i]);
                 if (tail == null) continue;
                 float phase = i == 0 ? MathHelper.PI / 4f : -(i - 1) * MathHelper.PI / 4f;
                 float sway = 0.05f * MathHelper.cos(age / 6f + phase);
@@ -179,7 +179,7 @@ public class WitchFamiliarRenderer<T extends MobEntity & FamiliarEntity> extends
         float earYaw = -MathHelper.lerp(0.1f, idleEar, MathHelper.cos(relativeYaw * 0.6662f) * 0.0325f)
             - drag.smoothedHorizontal * 0.75f;
         for (String name : EARS) {
-            CoreGeoBone ear = getGeoModel().getAnimationProcessor().getBone(name);
+            GeoBone ear = getGeoModel().getAnimationProcessor().getBone(name);
             if (ear != null) ear.updateRotation(-drag.smoothedVertical * 0.75f, earYaw, 0);
 		}
 	}

@@ -1,11 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.block;
 
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSouls;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
@@ -80,18 +82,18 @@ public final class FamiliarNestBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void writeNbt(NbtCompound tag) {
-        super.writeNbt(tag);
+    protected void writeNbt(NbtCompound tag, RegistryWrapper.WrapperLookup registryLookup) {
+        super.writeNbt(tag, registryLookup);
         if (!meatball.isEmpty()) {
-            tag.put("Meatball", meatball.writeNbt(new NbtCompound()));
+            tag.put("Meatball", ItemNbt.encode(meatball));
             tag.putInt("Progress", progress);
         }
     }
 
     @Override
-    public void readNbt(NbtCompound tag) {
-        super.readNbt(tag);
-        meatball = ItemStack.fromNbt(tag.getCompound("Meatball"));
+    public void readNbt(NbtCompound tag, RegistryWrapper.WrapperLookup registryLookup) {
+        super.readNbt(tag, registryLookup);
+        meatball = ItemNbt.decode(tag.getCompound("Meatball"), world.getRegistryManager());
         progress = MathHelper.clamp(tag.getInt("Progress"), 0, HATCH_TICKS);
     }
 }

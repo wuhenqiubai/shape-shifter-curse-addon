@@ -73,7 +73,7 @@ final class AddonItemRendering {
     }
 
     static void registerModelsAndColors() {
-        ModelPredicateProviderRegistry.register(RegAddonItems.SOUL_COMPASS, new Identifier("angle"),
+        ModelPredicateProviderRegistry.register(RegAddonItems.SOUL_COMPASS, Identifier.of("angle"),
             new CompassAnglePredicateProvider((world, stack, holder) -> SoulCompassItem.target(stack, holder)));
         ColorProviderRegistry.ITEM.register(
             (stack, tintIndex) -> ((SpawnEggItem) stack.getItem()).getColor(tintIndex),

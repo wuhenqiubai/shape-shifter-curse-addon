@@ -42,7 +42,7 @@ public final class BoughClient {
             if (down && !stanceKeyDown) ChannelPackets.sendToServer(BoughStance.TOGGLE, PacketByteBufs.empty());
             stanceKeyDown = down;
         });
-        ClientPlayNetworking.registerGlobalReceiver(BoughStance.STANCE_CHANGED, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(BoughStance.STANCE_CHANGED, (client, handler, buf, sender) -> {
             boolean prone = buf.readBoolean();
             client.execute(() -> {
                 if (client.getNetworkHandler() != handler || client.player == null) return;

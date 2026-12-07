@@ -2,6 +2,7 @@ package net.jackcooper.shapeShifterCurseAddon.item;
 
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSoul;
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSouls;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
@@ -21,7 +22,7 @@ public final class SoulCompassItem extends Item {
 
     @Nullable
     public static GlobalPos target(ItemStack stack, Entity holder) {
-        NbtCompound target = stack.getSubNbt("SoulTarget");
+        NbtCompound target = ItemNbt.get(stack).getCompound("SoulTarget");
         return target != null && holder.getUuid().equals(FamiliarSoul.owner(stack)) ? FamiliarSoul.position(target) : null;
     }
 

@@ -41,8 +41,8 @@ public final class SkillHudCatalog {
         new SkillHudLayout.Entry<>(stanceBonus("speed", BoughStance.RISE_COOLDOWN), SkillHudLayout.Slot.UPPER));
 
     private static Skill stanceBonus(String texture, String cooldown) {
-        return new Skill(new Identifier("minecraft", "textures/mob_effect/" + texture + ".png"),
-            new Identifier(cooldown), null, 0, null, false, null, null);
+        return new Skill(Identifier.of("minecraft", "textures/mob_effect/" + texture + ".png"),
+            Identifier.of(cooldown), null, 0, null, false, null, null);
     }
     private static final Identifier AXOLOTL_WATER_DASH_CD = Identifier.of("ssc_addon", "form_upgrade_axolotl_dash_hud_water");
     private static final Identifier AXOLOTL_LAND_DASH_CD = Identifier.of("ssc_addon", "form_upgrade_axolotl_dash_hud_land");

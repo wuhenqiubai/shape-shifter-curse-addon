@@ -3,8 +3,8 @@ package net.jackcooper.shapeShifterCurseAddon.entity;
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSettings.Posture;
 import net.minecraft.item.ItemStack;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
 
 /**
  * Appearance shared by the hostile witch familiar and its domesticated form.

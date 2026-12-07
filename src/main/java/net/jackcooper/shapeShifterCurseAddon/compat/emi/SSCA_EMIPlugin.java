@@ -39,7 +39,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class SSCA_EMIPlugin implements EmiPlugin {
-    private static final EmiRecipeCategory ALTAR = new EmiRecipeCategory(new Identifier("ssc_addon", "altar"), EmiStack.of(RegCustomBlock.ALTAR_BLOCK)) {
+    private static final EmiRecipeCategory ALTAR = new EmiRecipeCategory(Identifier.of("ssc_addon", "altar"), EmiStack.of(RegCustomBlock.ALTAR_BLOCK)) {
         @Override
         public Text getName() {
             return RegCustomBlock.ALTAR_BLOCK.getName();

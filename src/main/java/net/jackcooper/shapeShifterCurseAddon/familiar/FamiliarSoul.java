@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.familiar;
 
 import net.jackcooper.shapeShifterCurseAddon.entity.TamedFamiliarEntity;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
@@ -37,7 +38,8 @@ public final class FamiliarSoul {
     }
 
     static FamiliarSoul from(TamedFamiliarEntity fox, GlobalPos origin, boolean returning) {
-        NbtCompound saved = fox.writeNbt(new NbtCompound());
+        NbtCompound saved = new NbtCompound();
+        fox.writeNbt(saved);
         NbtCompound pet = new NbtCompound();
         for (String key : new String[]{"UUID", "Owner", "Sitting", "CustomName", "CustomNameVisible", "Tags",
             "Attributes", "Silent", "PlayerFamiliar", "FireRingCooldown"}) {
@@ -52,10 +54,10 @@ public final class FamiliarSoul {
     }
 
     public static ItemStack changeItem(ItemStack from, Item to) {
-        NbtCompound token = from.getSubNbt(TOKEN);
+        NbtCompound token = ItemNbt.get(from).getCompound(TOKEN);
         if (id(from) == null || owner(from) == null) return ItemStack.EMPTY;
         ItemStack result = new ItemStack(to);
-        result.setSubNbt(TOKEN, token.copy());
+        ItemNbt.edit(result, nbt -> nbt.put(TOKEN, token.copy()));
         return result;
     }
 
@@ -71,19 +73,19 @@ public final class FamiliarSoul {
 
     @Nullable
     private static UUID uuid(ItemStack stack, String key) {
-        NbtCompound tag = stack.getSubNbt(TOKEN);
+        NbtCompound tag = ItemNbt.get(stack).getCompound(TOKEN);
         return tag != null && tag.containsUuid(key) ? tag.getUuid(key) : null;
     }
 
     public static String name(ItemStack stack) {
-        NbtCompound token = stack.getSubNbt(TOKEN);
+        NbtCompound token = ItemNbt.get(stack).getCompound(TOKEN);
         return token == null ? "" : token.getString("Name");
     }
 
     static NbtCompound position(GlobalPos pos) {
         NbtCompound data = new NbtCompound();
-        data.putString("Dimension", pos.getDimension().getValue().toString());
-        data.putLong("Pos", pos.getPos().asLong());
+        data.putString("Dimension", pos.dimension().getValue().toString());
+        data.putLong("Pos", pos.pos().asLong());
         return data;
     }
 
@@ -115,11 +117,12 @@ public final class FamiliarSoul {
 
     ItemStack item(Item kind) {
         ItemStack stack = new ItemStack(kind);
-        NbtCompound token = stack.getOrCreateSubNbt(TOKEN);
+        NbtCompound token = new NbtCompound();
+        ItemNbt.edit(stack, root -> root.put(TOKEN, token));
         token.putUuid("Id", id);
         token.putUuid("Owner", owner);
         if (pet.contains("CustomName", NbtElement.STRING_TYPE)) {
-            Text name = Text.Serializer.fromJson(pet.getString("CustomName"));
+            Text name = Text.Serialization.fromJson(pet.getString("CustomName"), net.minecraft.registry.DynamicRegistryManager.EMPTY);
             if (name != null) token.putString("Name", name.getString());
         }
         return stack;

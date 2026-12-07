@@ -61,6 +61,14 @@ final class FamiliarSoulSearch {
         chunks.addAll(unloaded);
     }
 
+    /**
+     * 目标区块必须已加载，避免搜索逻辑触发强制加载。
+     */
+    static boolean safeLoadedTarget(ServerWorld world, BlockPos feet) {
+        var chunk = world.getChunkManager().getWorldChunk(feet.getX() >> 4, feet.getZ() >> 4);
+        return chunk != null && safe(world, feet);
+    }
+
     static boolean safe(ServerWorld world, BlockPos feet) {
         BlockPos below = feet.down();
         BlockState floor = world.getBlockState(below);
@@ -96,7 +104,7 @@ final class FamiliarSoulSearch {
                 if (scanning == null) {
                     pending = CompletableFuture.supplyAsync(() -> world.getChunkManager()
                     .getChunkFutureSyncOnMainThread(pos.x, pos.z, ChunkStatus.FULL, true))
-                .thenCompose(future -> future).thenApply(either -> either.left().orElse(null));
+                        .thenCompose(future -> future).thenApply(optional -> optional.orElse(null));
                     return;
                 }
             } else {
@@ -120,7 +128,7 @@ final class FamiliarSoulSearch {
                 int offset = (y & 1) == 0 ? y / 2 : -(y + 1) / 2;
                 feet.set(x, origin.getY() + offset, z);
                 if (feet.getY() <= world.getBottomY() || feet.getY() + 1 >= world.getTopY()
-                    || !world.getWorldBorder().contains(feet) || !safe(scanning, world, feet)) continue;
+                    || !world.getWorldBorder().contains(feet) || !safe(world, feet)) continue;
                 if (feet.getSquaredDistance(player) >= 16 * 16) {
                     result = feet.toImmutable();
                     finished = true;

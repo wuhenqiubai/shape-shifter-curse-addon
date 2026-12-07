@@ -7,6 +7,7 @@ import net.minecraft.network.packet.s2c.play.PositionFlag;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.TeleportTarget;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -30,15 +31,15 @@ public abstract class DomainPlayerBoundaryMixin {
 		if (DomainManager.blocksTeleport((Entity) (Object) this, world, new Vec3d(x, y, z))) cir.setReturnValue(false);
 	}
 
-    @Inject(method = "moveToWorld", at = @At("HEAD"), cancellable = true)
-    private void ssca$domainDimension(ServerWorld world, CallbackInfoReturnable<Entity> cir) {
+    @Inject(method = "teleportTo(Lnet/minecraft/world/TeleportTarget;)Lnet/minecraft/entity/Entity;", at = @At("HEAD"), cancellable = true)
+    private void ssca$domainDimension(TeleportTarget target, CallbackInfoReturnable<Entity> cir) {
         Entity entity = (Entity) (Object) this;
+        ServerWorld world = target.world();
         if (Banishment.blocksTeleport(entity, world, entity.getPos()) || DomainManager.enclosedTrapping(entity.getWorld(), entity.getPos())) {
             cir.setReturnValue(null);
             return;
         }
         if (!DomainManager.hasActive(world)) return;
-        TeleportTarget target = getTeleportTarget(world);
-        if (target != null && DomainManager.blocksTeleport(entity, world, target.position)) cir.setReturnValue(null);
+        if (DomainManager.blocksTeleport(entity, world, target.pos())) cir.setReturnValue(null);
     }
 }

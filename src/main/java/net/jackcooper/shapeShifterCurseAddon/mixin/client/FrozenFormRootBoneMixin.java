@@ -12,8 +12,8 @@ import net.onixary.shapeShifterCurseFabric.render.form_render.FormRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Desc;
+import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.core.animatable.GeoAnimatable;
 
 /**
  * SSC draws its selected player-form roots directly, outside GeoRenderer.actuallyRender.
@@ -26,14 +26,13 @@ public abstract class FrozenFormRootBoneMixin {
             VertexConsumerProvider.class, RenderLayer.class, VertexConsumer.class,
             int.class, float.class, float.class, float.class, float.class})
     @WrapWithCondition(method = "@Desc(rootBone)", at = @At(value = "INVOKE",
-        target = "Lnet/onixary/shapeShifterCurseFabric/render/form_render/FormRenderer;renderRecursively"), require = 1)
-    private static boolean ssca$drawLiveRoot(FormRenderer renderer, MatrixStack matrices, GeoAnimatable animatable,
-                                             GeoBone bone, RenderLayer layer, VertexConsumerProvider consumers,
-                                             VertexConsumer buffer, boolean rerender, float delta, int light, int overlay,
-                                             float r, float g, float b, float a) {
+        target = "Lnet/onixary/shapeShifterCurseFabric/render/form_render/FormRenderer;renderRecursively(Lnet/minecraft/client/util/math/MatrixStack;Lsoftware/bernie/geckolib/animatable/GeoAnimatable;Lsoftware/bernie/geckolib/cache/object/GeoBone;Lnet/minecraft/client/render/RenderLayer;Lnet/minecraft/client/render/VertexConsumerProvider;Lnet/minecraft/client/render/VertexConsumer;ZFIII)V"), require = 1)
+    private static boolean ssca$drawLiveRoot(FormRenderer instance, MatrixStack matrixStack, GeoAnimatable geoAnimatable,
+                                             GeoBone geoBone, RenderLayer renderLayer, VertexConsumerProvider vertexConsumerProvider,
+                                             VertexConsumer vertexConsumer, boolean rerender, float delta, int light, int overlay, int color) {
         if (!FrozenAnimationState.hasActivePose()) return true;
-        FrozenAnimationState.renderBone(bone, matrices, () -> renderer.renderRecursively(matrices, (FormAnimatable) animatable,
-            bone, layer, consumers, buffer, rerender, delta, light, overlay, r, g, b, a));
+        FrozenAnimationState.renderBone(geoBone, matrixStack, () -> instance.renderRecursively(matrixStack, (FormAnimatable) geoAnimatable,
+            geoBone, renderLayer, vertexConsumerProvider, vertexConsumer, rerender, delta, light, overlay, color));
         return false;
     }
 }

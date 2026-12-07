@@ -13,6 +13,15 @@ public final class ItemNbt {
     private ItemNbt() {
     }
 
+    /**
+     * 用 1.21 的 CODEC 反序列化（等价于 1.20 的 ItemStack.fromNbt）。
+     */
+    public static ItemStack decode(net.minecraft.nbt.NbtElement nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registries) {
+        if (nbt == null) return ItemStack.EMPTY;
+        return ItemStack.CODEC.parse(registries.getOps(net.minecraft.nbt.NbtOps.INSTANCE), nbt)
+            .result().orElse(ItemStack.EMPTY);
+    }
+
     public static boolean has(ItemStack stack) {
         return stack.get(DataComponentTypes.CUSTOM_DATA) != null;
     }

@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.At;
 abstract class PowerEffectApplicationMixin {
     // These powers construct each outgoing dose, including in synthetic lambdas and delayed projectile hits.
     // SSC ApplyEffectPower returns a previously saved instance verbatim when it removes its own effect.
-    @ModifyExpressionValue(method = "*", at = @At(value = "NEW", target = "net/minecraft/entity/effect/StatusEffectInstance"))
+    @ModifyExpressionValue(method = "*", require = 0, at = @At(value = "NEW", target = "net/minecraft/entity/effect/StatusEffectInstance"))
     private static StatusEffectInstance ssca$markPowerDose(StatusEffectInstance dose) {
         return BoughEffectLayers.fromAbility(dose);
     }

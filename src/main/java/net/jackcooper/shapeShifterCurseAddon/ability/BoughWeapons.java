@@ -3,7 +3,6 @@ package net.jackcooper.shapeShifterCurseAddon.ability;
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
 import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
-import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.player.PlayerEntity;
@@ -25,7 +24,7 @@ public final class BoughWeapons {
     private static final Identifier FERAL_WEAPONS = Identifier.of("ssc_addon", "bough_feral_weapons");
     private static final TagKey<Item> WEAPONS = TagKey.of(RegistryKeys.ITEM, Identifier.of("ssc_addon", "bough_weapons"));
     private static final TagKey<Item> WEAPONS_AND_TOOLS = TagKey.of(RegistryKeys.ITEM,
-            new Identifier("ssc_addon", "bough_weapons_and_tools"));
+        Identifier.of("ssc_addon", "bough_weapons_and_tools"));
     // Snapshot the attack before release can consume the item or change hands.
     private static final ThreadLocal<Launch> LAUNCH = new ThreadLocal<>();
     private BoughWeapons() {}
@@ -56,7 +55,8 @@ public final class BoughWeapons {
         if (!(user instanceof PlayerEntity player) || stack.isEmpty()) return Handling.ORDINARY;
         if (BoughForm.isStanding(player) && (isWeapon(stack) || stack.getItem() instanceof ToolItem
                 || stack.isIn(WEAPONS_AND_TOOLS)
-                || stack.getAttributeModifiers(EquipmentSlot.MAINHAND).containsKey(EntityAttributes.GENERIC_ATTACK_DAMAGE))) {
+            || stack.getOrDefault(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS, net.minecraft.component.type.AttributeModifiersComponent.DEFAULT)
+            .modifiers().stream().anyMatch(entry -> entry.attribute() == EntityAttributes.GENERIC_ATTACK_DAMAGE))) {
             return Handling.UPRIGHT;
         }
         return penalized(player, stack) ? Handling.FERAL : Handling.ORDINARY;

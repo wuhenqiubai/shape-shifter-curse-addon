@@ -4,9 +4,9 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.*;
 import net.fabricmc.fabric.mixin.networking.accessor.ServerLoginNetworkHandlerAccessor;
-import net.fabricmc.fabric.mixin.networking.accessor.ServerPlayNetworkHandlerAccessor;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration;
 import net.jackcooper.shapeShifterCurseAddon.compat.EasyAuthBalanceCompatibility;
+import net.jackcooper.shapeShifterCurseAddon.mixin.ServerPlayNetworkHandlerAccessor;
 import net.minecraft.entity.Entity;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.PacketByteBuf;
@@ -32,7 +32,7 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class NetworkCompatibility {
     public static final Identifier QUERY = Identifier.of("ssc_addon", "entity_wire_revision");
-    public static final Identifier PLAY_QUERY = new Identifier("ssc_addon", "play_entity_wire_revision");
+    public static final Identifier PLAY_QUERY = Identifier.of("ssc_addon", "play_entity_wire_revision");
     public static final int ENTITY_WIRE_REVISION = 3;
     public static final String FIRST_COMPATIBLE_VERSION = "8.0.1-dev.99";
     private static final ConcurrentMap<ServerLoginNetworkHandler, CompletableFuture<Void>> PENDING = new ConcurrentHashMap<>();
@@ -85,7 +85,7 @@ public final class NetworkCompatibility {
         ServerLifecycleEvents.SERVER_STOPPED.register(server ->
             PLAY_QUERIES.keySet().removeIf(handler -> handler.player.getServer() == server));
         ServerTickEvents.END_SERVER_TICK.register(NetworkCompatibility::tickPlayQueries);
-        ServerPlayNetworking.registerGlobalReceiver(PLAY_QUERY, (server, player, handler, buffer, sender) -> {
+        ChannelPackets.registerGlobalReceiver(PLAY_QUERY, (server, player, handler, buffer, sender) -> {
             if (buffer.readableBytes() < Long.BYTES) return;
             long id = buffer.readLong();
             int revision = readRevision(buffer);
@@ -120,7 +120,7 @@ public final class NetworkCompatibility {
             offer.writeLong(query.id);
             offer.writeBoolean(needsPlayChannelRegistration(player));
             writeRevision(offer);
-            ServerPlayNetworking.send(player, PLAY_QUERY, offer);
+            ChannelPackets.send(player, PLAY_QUERY, offer);
         });
     }
 

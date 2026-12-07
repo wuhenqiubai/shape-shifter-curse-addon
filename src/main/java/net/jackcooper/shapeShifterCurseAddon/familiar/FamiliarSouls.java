@@ -7,6 +7,7 @@ import net.jackcooper.shapeShifterCurseAddon.entity.FamiliarSoulEntity;
 import net.jackcooper.shapeShifterCurseAddon.entity.TamedFamiliarEntity;
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSoul.Phase;
 import net.jackcooper.shapeShifterCurseAddon.item.RegAddonItems;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsage;
@@ -36,7 +37,8 @@ public final class FamiliarSouls extends PersistentState {
 
     public static FamiliarSouls get(ServerWorld world) {
         return world.getServer().getOverworld().getPersistentStateManager().getOrCreate(
-            FamiliarSouls::read, FamiliarSouls::new, "ssc_addon_familiar_souls");
+            new PersistentState.Type<>(FamiliarSouls::new, FamiliarSouls::read, net.minecraft.datafixer.DataFixTypes.LEVEL),
+            "ssc_addon_familiar_souls");
     }
 
     public static boolean safeForFamiliar(ServerWorld world, TamedFamiliarEntity fox) {
@@ -68,8 +70,8 @@ public final class FamiliarSouls extends PersistentState {
     }
 
     private static void point(ItemStack compass, FamiliarSoul soul) {
-        if (compass.getSubNbt("SoulTarget") == null && soul.target != null) {
-            compass.setSubNbt("SoulTarget", FamiliarSoul.position(GlobalPos.create(soul.origin.getDimension(), soul.target)));
+        if (ItemNbt.get(compass).getCompound("SoulTarget").isEmpty() && soul.target != null) {
+            ItemNbt.edit(compass, nbt -> nbt.put("SoulTarget", FamiliarSoul.position(GlobalPos.create(soul.origin.dimension(), soul.target))));
         }
     }
 
@@ -96,7 +98,7 @@ public final class FamiliarSouls extends PersistentState {
         return FamiliarSoulSearch.safe(world, owner.getBlockPos()) ? owner.getPos() : null;
     }
 
-    private static FamiliarSouls read(NbtCompound data) {
+    private static FamiliarSouls read(NbtCompound data, net.minecraft.registry.RegistryWrapper.WrapperLookup registries) {
         FamiliarSouls state = new FamiliarSouls();
         for (NbtElement element : data.getList("Souls", NbtElement.COMPOUND_TYPE)) {
             FamiliarSoul soul = FamiliarSoul.read((NbtCompound) element);
@@ -105,6 +107,14 @@ public final class FamiliarSouls extends PersistentState {
             if (soul.phase == Phase.SEEKING || soul.phase == Phase.RETURNING) state.active.add(soul.id);
         }
         return state;
+    }
+
+    @Override
+    public NbtCompound writeNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registries) {
+        NbtList list = new NbtList();
+        for (FamiliarSoul soul : souls.values()) list.add(soul.write());
+        nbt.put("Souls", list);
+        return nbt;
     }
 
     public void died(TamedFamiliarEntity fox, ServerWorld world, @Nullable BlockPos lastSafe) {
@@ -124,13 +134,13 @@ public final class FamiliarSouls extends PersistentState {
     public boolean activate(ServerPlayerEntity player, ItemStack compass) {
         FamiliarSoul soul = souls.get(FamiliarSoul.id(compass));
         if (soul == null || !soul.owner.equals(player.getUuid()) || player.isSpectator()
-            || player.getWorld().getRegistryKey() != soul.origin.getDimension()) return false;
+            || player.getWorld().getRegistryKey() != soul.origin.dimension()) return false;
         if (soul.phase != Phase.DROPPED && soul.phase != Phase.SEEKING) return false;
         if (soul.target != null) {
             point(compass, soul);
             return true;
         }
-        searches.computeIfAbsent(soul.id, key -> new FamiliarSoulSearch(player.getServerWorld(), soul.origin.getPos(),
+        searches.computeIfAbsent(soul.id, key -> new FamiliarSoulSearch(player.getServerWorld(), soul.origin.pos(),
             player.getBlockPos(), key.getLeastSignificantBits()));
         return true;
     }
@@ -154,7 +164,7 @@ public final class FamiliarSouls extends PersistentState {
         FamiliarSoulSearch search = entry.getValue();
         iterator.remove();
         if (soul == null || soul.phase != Phase.DROPPED) return;
-        ServerWorld world = server.getWorld(soul.origin.getDimension());
+        ServerWorld world = server.getWorld(soul.origin.dimension());
         if (world == null) return;
         search.advance(world);
         if (!search.finished) {
@@ -178,9 +188,9 @@ public final class FamiliarSouls extends PersistentState {
             if (soul.phase == Phase.RETURNING) {
                 Vec3d landing = landing(owner);
                 if (landing == null || soul.flight != null && world.getEntity(soul.flight) != null) continue;
-                Vec3d origin = Vec3d.ofCenter(soul.origin.getPos());
-                if (soul.origin.getDimension() != world.getRegistryKey() || origin.squaredDistanceTo(landing) > 48 * 48
-                    || origin.y < world.getBottomY() + 1 || !world.isChunkLoaded(soul.origin.getPos().getX() >> 4, soul.origin.getPos().getZ() >> 4)) {
+                Vec3d origin = Vec3d.ofCenter(soul.origin.pos());
+                if (soul.origin.dimension() != world.getRegistryKey() || origin.squaredDistanceTo(landing) > 48 * 48
+                    || origin.y < world.getBottomY() + 1 || !world.isChunkLoaded(soul.origin.pos().getX() >> 4, soul.origin.pos().getZ() >> 4)) {
                     origin = landing.add(Vec3d.fromPolar(0, owner.getYaw()).multiply(10)).add(0, 2.5, 0);
                 }
                 FamiliarSoulEntity flight = new FamiliarSoulEntity(SscAddon.FAMILIAR_SOUL_ENTITY, world);
@@ -188,7 +198,7 @@ public final class FamiliarSouls extends PersistentState {
                 soul.flight = flight.getUuid();
                 if (!world.spawnEntity(flight)) soul.flight = null;
                 markDirty();
-            } else if (soul.target != null && world.getRegistryKey() == soul.origin.getDimension()
+            } else if (soul.target != null && world.getRegistryKey() == soul.origin.dimension()
                 && soul.target.isWithinDistance(owner.getPos(), 28) && world.shouldTickEntity(soul.target)
                 && world.isChunkLoaded(ChunkPos.toLong(soul.target)) && world.getEntity(soul.id) == null
                 && FamiliarSoulSearch.safeLoadedTarget(world, soul.target)) {
@@ -203,7 +213,7 @@ public final class FamiliarSouls extends PersistentState {
     public boolean currentEntity(UUID id, UUID entity, boolean flying, ServerWorld world) {
         FamiliarSoul soul = souls.get(id);
         return soul != null && (flying ? soul.phase == Phase.RETURNING && entity.equals(soul.flight)
-            : soul.phase == Phase.SEEKING && soul.origin.getDimension() == world.getRegistryKey() && entity.equals(soul.id));
+            : soul.phase == Phase.SEEKING && soul.origin.dimension() == world.getRegistryKey() && entity.equals(soul.id));
     }
 
     public void finishFlight(ServerWorld world, UUID id, UUID entity, Vec3d landing) {
@@ -271,7 +281,8 @@ public final class FamiliarSouls extends PersistentState {
         Vec3d at = Vec3d.ofBottomCenter(nest).add(0, 0.1875, 0);
         fox.refreshPositionAndAngles(at.x, at.y, at.z, world.random.nextFloat() * 360F, 0);
         if (!world.isSpaceEmpty(fox, fox.getBoundingBox())) return false;
-        NbtCompound living = fox.writeNbt(new NbtCompound());
+        NbtCompound living = new NbtCompound();
+        fox.writeNbt(living);
         living.copyFrom(soul.pet);
         fox.readNbt(living);
         fox.setHealth(fox.getMaxHealth());
@@ -282,8 +293,7 @@ public final class FamiliarSouls extends PersistentState {
         return true;
     }
 
-    @Override
-    public NbtCompound writeNbt(NbtCompound data) {
+    public NbtCompound legacyWriteNbt(NbtCompound data) {
         NbtList list = new NbtList();
         souls.values().forEach(soul -> list.add(soul.write()));
         data.put("Souls", list);

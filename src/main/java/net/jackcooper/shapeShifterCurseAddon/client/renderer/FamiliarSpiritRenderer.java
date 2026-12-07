@@ -10,9 +10,9 @@ import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.screen.PlayerScreenHandler;
 import net.minecraft.util.Identifier;
+import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.core.animation.AnimationState;
 import software.bernie.geckolib.model.DefaultedEntityGeoModel;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
@@ -23,12 +23,12 @@ import java.util.List;
 
 public final class FamiliarSpiritRenderer extends GeoEntityRenderer<FamiliarSoulEntity> {
     private static final SpriteIdentifier SPIRIT = new SpriteIdentifier(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE,
-        new Identifier("ssc_addon", "entity/familiar_spirit"));
+        Identifier.of("ssc_addon", "entity/familiar_spirit"));
     private final FlyingItemEntityRenderer<FamiliarSoulEntity> returningOrb;
     private BakedGeoModel sourceModel, coreFirstModel;
 
     public FamiliarSpiritRenderer(EntityRendererFactory.Context context) {
-        super(context, new DefaultedEntityGeoModel<>(new Identifier("ssc_addon", "familiar_spirit")));
+        super(context, new DefaultedEntityGeoModel<>(Identifier.of("ssc_addon", "familiar_spirit")));
         returningOrb = new FlyingItemEntityRenderer<>(context, 1.1F, true);
         shadowRadius = 0;
     }
@@ -42,7 +42,7 @@ public final class FamiliarSpiritRenderer extends GeoEntityRenderer<FamiliarSoul
             model.getBakedModel(model.getModelResource(sample, renderer));
             for (int tick = 0; tick < 2; tick++) {
                 sample.age = tick;
-                model.handleAnimations(sample, renderer.getInstanceId(sample), new AnimationState<>(sample, 0, 0, 0, false));
+                model.handleAnimations(sample, renderer.getInstanceId(sample), new AnimationState<>(sample, 0, 0, 0, false), 0f);
             }
         }
     }
@@ -68,7 +68,7 @@ public final class FamiliarSpiritRenderer extends GeoEntityRenderer<FamiliarSoul
     @Override
     public void actuallyRender(MatrixStack matrices, FamiliarSoulEntity spirit, BakedGeoModel model, RenderLayer layer,
                                VertexConsumerProvider buffers, VertexConsumer vertices, boolean rerender, float delta,
-                               int light, int overlay, float red, float green, float blue, float alpha) {
+                               int light, int overlay, int colour) {
         if (model != sourceModel) {
             // GeckoLib bakes roots from a hash map. Keep the same animated bones and put glass last.
             List<GeoBone> roots = new ArrayList<>(model.topLevelBones());
@@ -79,13 +79,13 @@ public final class FamiliarSpiritRenderer extends GeoEntityRenderer<FamiliarSoul
         if (layer == TexturedRenderLayers.getEntitySolid())
             vertices = SPIRIT.getSprite().getTextureSpecificVertexConsumer(vertices);
         super.actuallyRender(matrices, spirit, coreFirstModel, layer, buffers, vertices, rerender, delta,
-            light, overlay, red, green, blue, alpha);
+            light, overlay, colour);
     }
 
     @Override
     public void renderRecursively(MatrixStack matrices, FamiliarSoulEntity spirit, GeoBone bone, RenderLayer layer,
                                   VertexConsumerProvider buffers, VertexConsumer vertices, boolean rerender, float delta,
-                                  int light, int overlay, float red, float green, float blue, float alpha) {
+                                  int light, int overlay, int colour) {
         if ("shell".equals(bone.getName()) && !rerender) {
             layer = TexturedRenderLayers.getEntityTranslucentCull();
             vertices = SPIRIT.getSprite().getTextureSpecificVertexConsumer(buffers.getBuffer(layer));
@@ -93,11 +93,11 @@ public final class FamiliarSpiritRenderer extends GeoEntityRenderer<FamiliarSoul
             LightmapTextureManager.getSkyLightCoordinates(light) - spirit.getWorld().getAmbientDarkness());
 
             float shade = 0.68F + 0.32F * ambient / 15F;
-            red *= shade;
-            green *= shade;
-            blue *= shade;
+            int a = (colour >>> 24) & 0xFF, r = (colour >> 16) & 0xFF, g = (colour >> 8) & 0xFF, b = colour & 0xFF;
+            colour = (a << 24) | (Math.min(255, (int) (r * shade)) << 16)
+                | (Math.min(255, (int) (g * shade)) << 8) | Math.min(255, (int) (b * shade));
         }
         super.renderRecursively(matrices, spirit, bone, layer, buffers, vertices, rerender, delta,
-            LightmapTextureManager.MAX_LIGHT_COORDINATE, overlay, red, green, blue, alpha);
+            LightmapTextureManager.MAX_LIGHT_COORDINATE, overlay, colour);
     }
 }

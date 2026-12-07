@@ -16,9 +16,12 @@ import org.spongepowered.asm.mixin.injection.At;
 abstract class ApplyEffectPowerStorageMixin {
     // SSC removes its old skill dose before applying a new level, converting a cocoon or withdrawing a power.
     @WrapOperation(method = "*", at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/entity/LivingEntity;removeStatusEffect(Lnet/minecraft/entity/effect/StatusEffect;)Z"))
-    private static boolean ssca$keepLivePotion(LivingEntity entity, StatusEffect type, Operation<Boolean> remove) {
-        if (!BoughPotions.canStore(entity, type)) return remove.call(entity, type);
+        target = "Lnet/minecraft/entity/LivingEntity;removeStatusEffect(Lnet/minecraft/registry/entry/RegistryEntry;)Z"))
+    private static boolean ssca$keepLivePotion(LivingEntity entity,
+                                               net.minecraft.registry.entry.RegistryEntry<StatusEffect> type,
+                                               Operation<Boolean> remove) {
+        StatusEffect effect = type.value();
+        if (!BoughPotions.canStore(entity, effect)) return remove.call(entity, type);
         var current = entity.getActiveStatusEffects().get(type);
         if (!BoughEffectLayers.isAbility(current)) return false;
         var stored = BoughEffectLayers.firstStored(current);

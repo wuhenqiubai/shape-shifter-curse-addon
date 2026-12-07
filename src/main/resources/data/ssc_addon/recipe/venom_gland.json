@@ -15,61 +15,76 @@
       "fabric:type": "fabric:any",
       "ingredients": [
         {
-          "fabric:type": "fabric:nbt",
-          "base": [
-            {
-              "item": "minecraft:potion"
-            },
-            {
-              "item": "minecraft:splash_potion"
-            },
-            {
-              "item": "minecraft:lingering_potion"
+          "fabric:type": "fabric:components",
+          "base": {
+            "fabric:type": "fabric:any",
+            "ingredients": [
+              {
+                "item": "minecraft:potion"
+              },
+              {
+                "item": "minecraft:splash_potion"
+              },
+              {
+                "item": "minecraft:lingering_potion"
+              }
+            ]
+          },
+          "components": {
+            "minecraft:potion_contents": {
+              "potion": "minecraft:poison"
             }
-          ],
-          "nbt": {
-            "Potion": "minecraft:poison"
           }
         },
         {
-          "fabric:type": "fabric:nbt",
-          "base": [
-            {
-              "item": "minecraft:potion"
-            },
-            {
-              "item": "minecraft:splash_potion"
-            },
-            {
-              "item": "minecraft:lingering_potion"
+          "fabric:type": "fabric:components",
+          "base": {
+            "fabric:type": "fabric:any",
+            "ingredients": [
+              {
+                "item": "minecraft:potion"
+              },
+              {
+                "item": "minecraft:splash_potion"
+              },
+              {
+                "item": "minecraft:lingering_potion"
+              }
+            ]
+          },
+          "components": {
+            "minecraft:potion_contents": {
+              "potion": "minecraft:long_poison"
             }
-          ],
-          "nbt": {
-            "Potion": "minecraft:long_poison"
           }
         },
         {
-          "fabric:type": "fabric:nbt",
-          "base": [
-            {
-              "item": "minecraft:potion"
-            },
-            {
-              "item": "minecraft:splash_potion"
-            },
-            {
-              "item": "minecraft:lingering_potion"
+          "fabric:type": "fabric:components",
+          "base": {
+            "fabric:type": "fabric:any",
+            "ingredients": [
+              {
+                "item": "minecraft:potion"
+              },
+              {
+                "item": "minecraft:splash_potion"
+              },
+              {
+                "item": "minecraft:lingering_potion"
+              }
+            ]
+          },
+          "components": {
+            "minecraft:potion_contents": {
+              "potion": "minecraft:strong_poison"
             }
-          ],
-          "nbt": {
-            "Potion": "minecraft:strong_poison"
           }
         }
       ]
     }
   },
   "result": {
-    "item": "ssc_addon:venom_gland",
+    "id": "ssc_addon:venom_gland",
     "count": 1
   }
 }

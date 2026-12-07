@@ -12,9 +12,10 @@ import java.util.function.Consumer;
 @Mixin(value = EntityActions.class, remap = false)
 abstract class ApoliEffectCloudMixin {
     // Apoli 2.9.2 spawn_effect_cloud passes its reusable data-pack templates directly into the cloud.
-    @ModifyArg(method = "lambda$register$11", at = @At(value = "INVOKE",
+    @ModifyArg(method = "lambda$register$11", require = 0, at = @At(value = "INVOKE",
         target = "Ljava/util/List;forEach(Ljava/util/function/Consumer;)V"))
-    private static Consumer<StatusEffectInstance> ssca$copyCloudEffects(Consumer<StatusEffectInstance> addToCloud) {
-        return template -> addToCloud.accept(BoughEffectLayers.fromAbility(new StatusEffectInstance(template)));
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static Consumer ssca$copyCloudEffects(Consumer addToCloud) {
+        return template -> addToCloud.accept(BoughEffectLayers.fromAbility(new StatusEffectInstance((StatusEffectInstance) template)));
     }
 }

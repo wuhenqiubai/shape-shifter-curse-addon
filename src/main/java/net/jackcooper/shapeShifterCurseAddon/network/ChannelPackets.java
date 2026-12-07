@@ -21,6 +21,14 @@ public final class ChannelPackets {
 	/** 旧式响应发送器（1.21 已删 PacketSender，仅保留兼容签名）。 */
 	public interface ResponseSender {
 		void sendPacket(Packet<?> packet);
+
+        /**
+         * 通道式回复：内部包成 BytePayload 后走 C2S。
+         */
+        default void sendPacket(Identifier channel, PacketByteBuf buf) {
+            BytePayload.registerC2S(channel);
+            ClientPlayNetworking.send(new BytePayload(BytePayload.id(channel), buf));
+        }
 	}
 
 	public interface ServerHandler {

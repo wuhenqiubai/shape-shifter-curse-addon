@@ -86,7 +86,7 @@ public class SscAddonActions {
         new BalanceReader("abilities.frost_ball");
 
 	public static void register() {
-        registerEntity(new ActionFactory<>(new Identifier("ssc_addon", "purify_across_phases"),
+        registerEntity(new ActionFactory<>(Identifier.of("ssc_addon", "purify_across_phases"),
             new SerializableData().add("entity_action", ApoliDataTypes.ENTITY_ACTION),
             (data, entity) -> BanishmentInteractions.purifyAcrossPhases(
                 () -> data.<Consumer<Entity>>get("entity_action").accept(entity))));

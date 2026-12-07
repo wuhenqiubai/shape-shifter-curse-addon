@@ -238,8 +238,8 @@ public class SscAddon implements ModInitializer {
     public static final SimpleParticleType INWARD_ICE_PARTICLE =
 			Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "inward_ice"),
                 FabricParticleTypes.simple(true));
-    public static final DefaultParticleType FAMILIAR_SPIRIT_MOTE =
-        Registry.register(Registries.PARTICLE_TYPE, new Identifier("ssc_addon", "familiar_spirit_mote"), FabricParticleTypes.simple());
+    public static final SimpleParticleType FAMILIAR_SPIRIT_MOTE =
+        Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "familiar_spirit_mote"), FabricParticleTypes.simple());
 	// red 狐火火球投射物
 	public static final EntityType<FoxFireballEntity> FOX_FIREBALL_ENTITY =
 			registerEntity("fox_fireball", SpawnGroup.MISC, FoxFireballEntity::new, 0.25f, 0.25f, 64, 2);

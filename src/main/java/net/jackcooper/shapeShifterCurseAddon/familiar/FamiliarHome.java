@@ -108,7 +108,7 @@ final class FamiliarHome {
             || state.isIn(BlockTags.WALLS) || state.isIn(BlockTags.STONE_BRICKS)
             || state.isIn(BlockTags.STAIRS) || state.isIn(BlockTags.SLABS)
             || state.isOf(Blocks.COBBLESTONE) || state.isOf(Blocks.BRICKS)
-            || state.getBlock() instanceof AbstractGlassBlock || state.getBlock() instanceof PaneBlock;
+            || state.getBlock() instanceof net.minecraft.block.StainedGlassBlock || state.getBlock() instanceof PaneBlock;
     }
 
     private static boolean isDoor(BlockState state) {

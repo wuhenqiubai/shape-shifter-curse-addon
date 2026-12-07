@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "#minecraft:tools",
+    "#c:tools",
     "#shape-shifter-curse:tools",
     "#shape-shifter-curse:melee_weapons",
     "#shape-shifter-curse:ranged_weapons",

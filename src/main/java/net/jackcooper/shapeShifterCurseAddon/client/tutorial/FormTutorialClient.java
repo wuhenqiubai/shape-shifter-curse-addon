@@ -1,12 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.client.tutorial;
 
-import java.util.UUID;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.tutorial.FormTutorialCatalog;
 import net.jackcooper.shapeShifterCurseAddon.tutorial.FormTutorialManager;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
@@ -19,7 +18,8 @@ import net.onixary.shapeShifterCurseFabric.ShapeShifterCurseFabric;
 import net.onixary.shapeShifterCurseFabric.custom_ui.BookOfShapeShifterScreenV2_P1;
 import net.onixary.shapeShifterCurseFabric.custom_ui.BookOfShapeShifterScreenV2_P2;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+
+import java.util.UUID;
 
 /** Open tutorials only after the player presses the tutorial button in their own book. */
 public final class FormTutorialClient {
@@ -56,7 +56,7 @@ public final class FormTutorialClient {
                 int y = height / 2 - BookOfShapeShifterScreenV2_P1.BookSizeY * scale / 2;
                 var replay = ButtonWidget.builder(FormTutorialScreen.text("replay"), button -> schedule(client, screen, true))
                         .dimensions(x + 35 * scale, y + 81 * scale, 70 * scale, 12 * scale).build();
-                replay.active = ClientPlayNetworking.canSend(FormTutorialManager.REQUEST);
+                replay.active = ChannelPackets.canSendToServer(FormTutorialManager.REQUEST);
                 Screens.getButtons(screen).add(replay);
             }
         });
@@ -89,7 +89,7 @@ public final class FormTutorialClient {
             if (queued != null) {
                 Request request = queued;
                 queued = null;
-                if (matches(client, request) && ClientPlayNetworking.canSend(FormTutorialManager.REQUEST)) {
+                if (matches(client, request) && ChannelPackets.canSendToServer(FormTutorialManager.REQUEST)) {
                     requested = request;
                     pending = null;
                     var packet = PacketByteBufs.create();
@@ -107,7 +107,7 @@ public final class FormTutorialClient {
             requested = null;
             Runnable acknowledge = () -> {
                 if (client.getNetworkHandler() != offer.request.connection || !offer.request.form.equals(currentForm(client))
-                        || !ClientPlayNetworking.canSend(FormTutorialManager.ACTION)) return;
+                    || !ChannelPackets.canSendToServer(FormTutorialManager.ACTION)) return;
                 var packet = PacketByteBufs.create();
                 packet.writeUuid(offer.nonce);
                 ChannelPackets.sendToServer(FormTutorialManager.ACTION, packet);

@@ -1,7 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.client.evolution;
 
 import me.shedaniel.autoconfig.AutoConfig;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
 import net.jackcooper.shapeShifterCurseAddon.evolution.*;
@@ -534,7 +533,7 @@ public class EvolutionScreen extends Screen {
         waitingId = node.id;
         waitingSince = Util.getMeasuringTimeMs();
         PacketByteBuf buffer = PacketByteBufs.create();
-        if (ClientPlayNetworking.canSend(SscAddonNetworking.PACKET_EVO_PURCHASE)) {
+        if (ChannelPackets.canSendToServer(SscAddonNetworking.PACKET_EVO_PURCHASE)) {
             waitingRequest = ++nextRequest;
             buffer.writeVarInt(waitingRequest);
             buffer.writeString(displayedRoute.routeId);
@@ -586,7 +585,7 @@ public class EvolutionScreen extends Screen {
     private boolean canInvest(EvolutionComponent comp) {
         return comp != null && displayedRoute != null && displayedRoute.routeId.equals(comp.getRoute())
                 && comp.hasStarted() && !comp.isJobChanging() && client.getNetworkHandler() != null
-                && ClientPlayNetworking.canSend(SscAddonNetworking.PACKET_EVO_INVEST);
+            && ChannelPackets.canSendToServer(SscAddonNetworking.PACKET_EVO_INVEST);
     }
     @Override public boolean mouseClicked(double mx, double my, int button) {
         layout();

@@ -59,7 +59,7 @@ abstract class BoughEffectTickMixin implements BoughEffectLayers.Origin {
 
     @Inject(method = "update", at = @At("HEAD"), cancellable = true)
     private void ssca$releaseDistantRoots(LivingEntity target, Runnable overwrite, CallbackInfoReturnable<Boolean> cir) {
-        if (((StatusEffectInstance)(Object)this).getEffectType() instanceof BoughBindingRootsEffect
+        if (((StatusEffectInstance) (Object) this).getEffectType().value() instanceof BoughBindingRootsEffect
                 && !target.getWorld().isClient && !Double.isFinite(BoughBindingRootsEffect.groundYInReach(target))) {
             // Let the normal expiry path remove the speed modifier and notify tracking clients.
             cir.setReturnValue(false);

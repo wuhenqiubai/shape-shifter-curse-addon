@@ -4,7 +4,6 @@ import net.jackcooper.shapeShifterCurseAddon.event.AxolotlShifterSpawnHandler;
 import net.minecraft.entity.EntityData;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.passive.AxolotlEntity;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class AxolotlNaturalSpawnMixin {
     @Inject(method = "initialize", at = @At("RETURN"))
     private void ssca$markNaturalSpawn(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason reason,
-                                       EntityData data, NbtCompound nbt, CallbackInfoReturnable<EntityData> result) {
+                                       EntityData data, CallbackInfoReturnable<EntityData> result) {
         if (reason == SpawnReason.NATURAL || reason == SpawnReason.CHUNK_GENERATION) {
             AxolotlShifterSpawnHandler.markNaturalSpawn((AxolotlEntity) (Object) this);
         }

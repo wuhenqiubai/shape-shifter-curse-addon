@@ -4,7 +4,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceSchema;
@@ -99,16 +98,17 @@ public final class ClientConfigurationSync {
         if (appearanceDelay > 0) { appearanceDelay--; return; }
         // On an SSCA server, wait for the post-authentication configuration transfer.
         // SSC-only servers retain the original JOIN upload once their channels are registered.
-        if (ClientPlayNetworking.canSend(BalanceIntegration.PACKET_BALANCE_ACK) && !BalanceIntegration.clientReady()) return;
-        if (!ClientPlayNetworking.canSend(ModPackets.UPDATE_CUSTOM_SETTING)
-                || !ClientPlayNetworking.canSend(ModPackets.UPDATE_CUSTOM_COLOR)) return;
+        if (ChannelPackets.canSendToServer(BalanceIntegration.PACKET_BALANCE_ACK) && !BalanceIntegration.clientReady())
+            return;
+        if (!ChannelPackets.canSendToServer(ModPackets.UPDATE_CUSTOM_SETTING)
+            || !ChannelPackets.canSendToServer(ModPackets.UPDATE_CUSTOM_COLOR)) return;
         try {
             ModPacketsS2C.sendUpdateCustomSetting(true);
             AdvancedColorBridge.sendColors(AdvancedColorBridge.snapshotFromConfig());
-            Identifier repair = ClientPlayNetworking.canSend(SscAddonNetworking.PACKET_REQUEST_FORM_SYNC_V2)
+            Identifier repair = ChannelPackets.canSendToServer(SscAddonNetworking.PACKET_REQUEST_FORM_SYNC_V2)
                     ? SscAddonNetworking.PACKET_REQUEST_FORM_SYNC_V2 : SscAddonNetworking.PACKET_REQUEST_ALL_FORM_SYNC;
-            if (ClientPlayNetworking.canSend(repair)) ChannelPackets.sendToServer(repair, PacketByteBufs.empty());
-            else if (ClientPlayNetworking.canSend(BalanceIntegration.PACKET_BALANCE_ACK)) {
+            if (ChannelPackets.canSendToServer(repair)) ChannelPackets.sendToServer(repair, PacketByteBufs.empty());
+            else if (ChannelPackets.canSendToServer(BalanceIntegration.PACKET_BALANCE_ACK)) {
                 appearanceDelay = 20;
                 return;
             }

@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.mixin.networking.client.accessor.ClientLoginNetworkHandlerAccessor;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.network.NetworkCompatibility;
 import net.minecraft.client.network.ClientLoginNetworkHandler;
 import net.minecraft.entity.Entity;
@@ -28,7 +29,7 @@ import java.util.stream.Collectors;
  */
 @Environment(EnvType.CLIENT)
 public final class NetworkCompatibilityClient {
-    private static final Identifier REGISTER_CHANNEL = new Identifier("minecraft", "register");
+    private static final Identifier REGISTER_CHANNEL = Identifier.of("minecraft", "register");
     private static final Set<ClientConnection> CONFIRMED =
         Collections.newSetFromMap(Collections.synchronizedMap(new WeakHashMap<>()));
     private static final Set<ClientConnection> LOGIN_CONFIRMED =
@@ -60,7 +61,7 @@ public final class NetworkCompatibilityClient {
             NetworkCompatibility.writeRevision(response);
             return CompletableFuture.completedFuture(response);
         });
-        ClientPlayNetworking.registerGlobalReceiver(NetworkCompatibility.PLAY_QUERY, (client, handler, buffer, sender) -> {
+        ChannelPackets.registerClientReceiver(NetworkCompatibility.PLAY_QUERY, (client, handler, buffer, sender) -> {
             boolean hasHeader = buffer.readableBytes() > Long.BYTES;
             long id = hasHeader ? buffer.readLong() : 0;
             boolean registerChannels = hasHeader && buffer.readBoolean();

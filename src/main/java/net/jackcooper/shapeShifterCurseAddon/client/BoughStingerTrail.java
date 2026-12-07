@@ -50,7 +50,8 @@ final class BoughStingerTrail {
 
     static void register() {
         WorldRenderEvents.BEFORE_ENTITIES.register(ctx -> {
-            VIEW_INVERSE.set(ctx.matrixStack().peek().getPositionMatrix());
+            // 1.21.1 的 matrixStack 仅在 AFTER_ENTITIES 及之后非空，BEFORE_ENTITIES 用 positionMatrix。
+            VIEW_INVERSE.set(ctx.positionMatrix());
             viewInverted = false;
             inWorld = true;
         });

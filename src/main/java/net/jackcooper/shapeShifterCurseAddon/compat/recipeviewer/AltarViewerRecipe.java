@@ -19,26 +19,27 @@ public record AltarViewerRecipe(Identifier id, List<Ingredient> grid, Ingredient
                                 ItemStack output, Text time, boolean shapeless) {
     public static List<AltarViewerRecipe> list(RecipeManager manager) {
         List<AltarViewerRecipe> recipes = new ArrayList<>();
-        for (AltarRecipe recipe : manager.listAllOfType(RecipeUtils.ALTAR_RECIPE)) {
-            if (!recipe.getId().getNamespace().equals("ssc_addon")) continue;
+        for (net.minecraft.recipe.RecipeEntry<AltarRecipe> entry : manager.listAllOfType(RecipeUtils.ALTAR_RECIPE)) {
+            if (!entry.id().getNamespace().equals("ssc_addon")) continue;
+            AltarRecipe recipe = entry.value();
             if (recipe instanceof AltarShapedRecipe shaped) {
-                recipes.add(from(shaped, shaped.width, shaped.catalyst, shaped.output, false));
+                recipes.add(from(entry.id(), shaped, (int) Math.round(Math.sqrt(shaped.getIngredients().size())), shaped.catalyst, shaped.output, false));
             } else if (recipe instanceof AltarShapelessRecipe shapeless) {
-                recipes.add(from(shapeless, 3, shapeless.catalyst, shapeless.output, true));
+                recipes.add(from(entry.id(), shapeless, 3, shapeless.catalyst, shapeless.output, true));
             }
         }
         return recipes;
     }
 
-    private static AltarViewerRecipe from(AltarRecipe recipe, int width, Ingredient catalyst, ItemStack output,
-                                          boolean shapeless) {
+    private static AltarViewerRecipe from(Identifier id, AltarRecipe recipe, int width, Ingredient catalyst,
+                                          ItemStack output, boolean shapeless) {
         List<Ingredient> grid = new ArrayList<>(Collections.nCopies(9, Ingredient.EMPTY));
         for (int i = 0; i < recipe.getIngredients().size(); i++) {
             grid.set(i / width * 3 + i % width, recipe.getIngredients().get(i));
         }
         int dust = (recipe.totalFuelUsage() + 799) / 800;
         Text time = Text.translatable("gui.shape_shifter_curse.jei.altar.time", recipe.recipeTime() / 20f);
-        return new AltarViewerRecipe(recipe.getId(), grid, catalyst == null ? Ingredient.EMPTY : catalyst,
+        return new AltarViewerRecipe(id, grid, catalyst == null ? Ingredient.EMPTY : catalyst,
             new ItemStack(RegCustomItem.UNTREATED_MOONDUST, dust), output, time, shapeless);
     }
 }

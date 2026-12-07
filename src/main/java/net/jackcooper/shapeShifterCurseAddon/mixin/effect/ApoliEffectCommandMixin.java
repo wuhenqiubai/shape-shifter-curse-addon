@@ -12,10 +12,13 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin({BlockActions.class, EntityActions.class})
 abstract class ApoliEffectCommandMixin {
-    @WrapOperation(method = "*", at = @At(value = "INVOKE", target =
-        "Lnet/minecraft/server/command/CommandManager;executeWithPrefix(Lnet/minecraft/server/command/ServerCommandSource;Ljava/lang/String;)I"))
-    private static int ssca$executePowerCommand(CommandManager manager, ServerCommandSource source, String command,
-                                                Operation<Integer> original) {
-        return PowerEffectCommands.execute(() -> original.call(manager, source, command));
+    @WrapOperation(method = "*", require = 0, at = @At(value = "INVOKE", target =
+        "Lnet/minecraft/server/command/CommandManager;executeWithPrefix(Lnet/minecraft/server/command/ServerCommandSource;Ljava/lang/String;)V"))
+    private static void ssca$executePowerCommand(CommandManager manager, ServerCommandSource source, String command,
+                                                 Operation<Void> original) {
+        PowerEffectCommands.execute(() -> {
+            original.call(manager, source, command);
+            return 0;
+        });
     }
 }

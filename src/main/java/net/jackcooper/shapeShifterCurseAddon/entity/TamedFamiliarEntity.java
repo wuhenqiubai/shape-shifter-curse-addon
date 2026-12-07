@@ -37,7 +37,6 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.EntityView;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
@@ -82,7 +81,7 @@ public final class TamedFamiliarEntity extends TameableEntity implements Familia
         // Vanilla would detach the lead before the empty-hand pet controls receive this click.
         UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             if (!(entity instanceof TamedFamiliarEntity pet) || player.isSpectator() || !pet.isOwner(player)
-                || pet.getHoldingEntity() != player || !player.getStackInHand(hand).isEmpty()
+                || ((net.minecraft.entity.Leashable) pet).getLeashHolder() != player || !player.getStackInHand(hand).isEmpty()
                 || (!player.isSneaking() && pet.mouth().isEmpty() && pet.posture() != Posture.SLEEPING))
                 return ActionResult.PASS;
             return pet.interactMob(player, hand);
@@ -90,22 +89,16 @@ public final class TamedFamiliarEntity extends TameableEntity implements Familia
     }
 
     @Override
-    protected void initDataTracker() {
-        super.initDataTracker();
-        dataTracker.startTracking(SLEEPING, false);
-        dataTracker.startTracking(FAST_GAIT, false);
-        dataTracker.startTracking(MOUTH, ItemStack.EMPTY);
+    protected void initDataTracker(DataTracker.Builder builder) {
+        super.initDataTracker(builder);
+        builder.add(SLEEPING, false);
+        builder.add(FAST_GAIT, false);
+        builder.add(MOUTH, ItemStack.EMPTY);
     }
 
     @Override
     public FamiliarBody<?> body() {
         return body;
-    }
-
-    // Yarn 1.20.1 exposes Tameable's world accessor under its intermediary name.
-    @Override
-    public EntityView method_48926() {
-        return getWorld();
     }
 
     public FamiliarCompanion companion() {
@@ -156,7 +149,7 @@ public final class TamedFamiliarEntity extends TameableEntity implements Familia
         UUID previous = getOwnerUuid();
         super.setOwnerUuid(owner);
         // SSC's existing summon whitelist also consumes this tag. Vanilla owns the authoritative UUID.
-        if (previous != null && !previous.equals(owner)) removeScoreboardTag("ssc_owner:" + previous);
+        if (previous != null && !previous.equals(owner)) removeCommandTag("ssc_owner:" + previous);
         if (owner != null) addCommandTag("ssc_owner:" + owner);
     }
 
@@ -172,8 +165,8 @@ public final class TamedFamiliarEntity extends TameableEntity implements Familia
     }
 
     @Override
-    public boolean canBeLeashedBy(PlayerEntity player) {
-        return isOwner(player) && !isLeashed();
+    public boolean canBeLeashed() {
+        return !isLeashed();
     }
 
     @Override

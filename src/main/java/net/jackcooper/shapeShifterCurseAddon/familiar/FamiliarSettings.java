@@ -47,8 +47,8 @@ public final class FamiliarSettings {
         } else if (command instanceof Move move) {
             if (move.mode() == Movement.HOME) {
                 if (pet.home() == null) return Status.NO_BED;
-                if (pet.home().getDimension() != fox.getWorld().getRegistryKey()) return Status.OTHER_DIMENSION;
-                if (!FamiliarHome.loaded((ServerWorld) fox.getWorld(), pet.home().getPos())) return Status.UNAVAILABLE;
+                if (pet.home().dimension() != fox.getWorld().getRegistryKey()) return Status.OTHER_DIMENSION;
+                if (!FamiliarHome.loaded((ServerWorld) fox.getWorld(), pet.home().pos())) return Status.UNAVAILABLE;
                 if (!pet.hasBed()) return Status.HOME_MISSING;
             }
             fox.setMovement(move.mode());

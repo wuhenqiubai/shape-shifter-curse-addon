@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.minecraft.block.EnderChestBlock;
 import net.minecraft.entity.AreaEffectCloudEntity;
 import net.minecraft.entity.Entity;
@@ -37,8 +38,8 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
 public final class Banishment {
-    public static final Identifier STATE = new Identifier("ssc_addon", "banishment");
-    private static final UUID SLOW_ID = UUID.fromString("e51e500d-e667-4487-9ccf-408f3990066e");
+    public static final Identifier STATE = Identifier.of("ssc_addon", "banishment");
+    private static final Identifier SLOW_ID = Identifier.of("e51e500d-e667-4487-9ccf-408f3990066e");
     private static final Set<Duel> DUELS = new LinkedHashSet<>();
     private static final Map<UUID, Duel> PARTICIPANTS = new HashMap<>();
     private static final Map<Entity, BanishmentArena> ATTACKS = new IdentityHashMap<>();
@@ -104,8 +105,8 @@ public final class Banishment {
         DUELS.add(duel);
         var speed = target.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
         speed.removeModifier(SLOW_ID);
-        speed.addTemporaryModifier(new EntityAttributeModifier(SLOW_ID, "Banishment", -0.2,
-            EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
+        speed.addTemporaryModifier(new EntityAttributeModifier(SLOW_ID, -0.2,
+            EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         sync(duel.world);
     }
 
@@ -150,7 +151,7 @@ public final class Banishment {
         buffer.writeIdentifier(player.getWorld().getRegistryKey().getValue());
         buffer.writeVarInt(visible.size());
         for (Duel duel : visible) duel.arena.write(buffer);
-        ServerPlayNetworking.send(player, STATE, buffer);
+        ChannelPackets.send(player, STATE, buffer);
     }
 
     public static BanishmentArena arena(Entity entity) {

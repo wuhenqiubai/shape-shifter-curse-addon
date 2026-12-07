@@ -5,6 +5,7 @@ import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSettings.Combat;
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSettings.Movement;
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSettings.Posture;
 import net.jackcooper.shapeShifterCurseAddon.mixin.entity.ItemPickupOwnerAccessor;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.block.BedBlock;
 import net.minecraft.entity.ItemEntity;
@@ -129,8 +130,8 @@ public final class FamiliarCompanion extends Goal {
     }
 
     boolean hasBed() {
-        return home != null && home.getDimension() == world().getRegistryKey() && FamiliarHome.loaded(world(), home.getPos())
-            && world().getBlockState(home.getPos()).getBlock() instanceof BedBlock;
+        return home != null && home.dimension() == world().getRegistryKey() && FamiliarHome.loaded(world(), home.pos())
+            && world().getBlockState(home.pos()).getBlock() instanceof BedBlock;
     }
 
     void setCombat(Combat next) {
@@ -209,7 +210,7 @@ public final class FamiliarCompanion extends Goal {
     boolean atHome(BlockPos pos) {
         if (!hasBed()) return false;
         if (area == null || world().getTime() >= surveyAt) {
-            area = new FamiliarHome(world(), home.getPos());
+            area = new FamiliarHome(world(), home.pos());
             surveyAt = world().getTime() + 600;
         }
         return area.contains(pos);
@@ -256,7 +257,7 @@ public final class FamiliarCompanion extends Goal {
 
     @Override
     public void tick() {
-        if (movement == Movement.HOME && home != null && FamiliarHome.loaded(world(), home.getPos()) && !hasBed()) {
+        if (movement == Movement.HOME && home != null && FamiliarHome.loaded(world(), home.pos()) && !hasBed()) {
             fox.setMovement(Movement.STAY);
             FamiliarNetworking.refresh(fox);
         }
@@ -284,7 +285,7 @@ public final class FamiliarCompanion extends Goal {
                 return;
             }
             if (!atHome(fox.getBlockPos())) {
-                returnTo(home.getPos());
+                returnTo(home.pos());
                 return;
             }
             if (ownerNearby && !ownerWasHome) greetUntil = fox.age + 80;
@@ -292,7 +293,7 @@ public final class FamiliarCompanion extends Goal {
         }
         if (!fox.mouth().isEmpty()) {
             if (ownerNearby) deliver(owner);
-            else if (movement == Movement.HOME) waitAt(home.getPos());
+            else if (movement == Movement.HOME) waitAt(home.pos());
             else fox.getNavigation().stop();
             return;
         }
@@ -467,7 +468,7 @@ public final class FamiliarCompanion extends Goal {
 
     private void idleAtHome() {
         if (world().isNight() && rest.ordinaryBedtime()) {
-            if (fox.getBlockPos().getSquaredDistance(home.getPos()) > 5) returnTo(home.getPos());
+            if (fox.getBlockPos().getSquaredDistance(home.pos()) > 5) returnTo(home.pos());
             else {
                 fox.getNavigation().stop();
                 fox.setPosture(Posture.SLEEPING);
@@ -477,7 +478,7 @@ public final class FamiliarCompanion extends Goal {
         fox.setPosture(Posture.STANDING);
         if (fox.age < nextRoam || !fox.getNavigation().isIdle()) return;
         nextRoam = fox.age + 40 + fox.getRandom().nextInt(60);
-        BlockPos bed = home.getPos();
+        BlockPos bed = home.pos();
         List<BlockPos> indoors = area.destinations();
         for (int i = 0; i < 8; i++) {
             BlockPos pos = indoors.isEmpty() ? bed.add(fox.getRandom().nextBetween(-14, 14),
@@ -537,11 +538,11 @@ public final class FamiliarCompanion extends Goal {
         for (Identifier item : items) filters.add(NbtString.of(item.toString()));
         tag.put("FetchItems", filters);
         if (home != null) {
-            tag.putString("HomeDimension", home.getDimension().getValue().toString());
-            tag.putLong("HomeBed", home.getPos().asLong());
+            tag.putString("HomeDimension", home.dimension().getValue().toString());
+            tag.putLong("HomeBed", home.pos().asLong());
         }
         if (stay != null) tag.putLong("Stay", stay.asLong());
-        if (!fox.mouth().isEmpty()) tag.put("Mouth", fox.mouth().writeNbt(new NbtCompound()));
+        if (!fox.mouth().isEmpty()) tag.put("Mouth", ItemNbt.encode(fox.mouth()));
     }
 
     public void read(NbtCompound tag) {
@@ -564,7 +565,7 @@ public final class FamiliarCompanion extends Goal {
         }
         stay = tag.contains("Stay", NbtElement.LONG_TYPE) ? BlockPos.fromLong(tag.getLong("Stay")) : null;
         if (movement == Movement.HOME && home == null) movement = Movement.STAY;
-        fox.setMouth(ItemStack.fromNbt(tag.getCompound("Mouth")));
+        fox.setMouth(ItemNbt.decode(tag.getCompound("Mouth"), fox.getWorld().getRegistryManager()));
         rest.read(tag.getCompound("NestRest"));
     }
 }

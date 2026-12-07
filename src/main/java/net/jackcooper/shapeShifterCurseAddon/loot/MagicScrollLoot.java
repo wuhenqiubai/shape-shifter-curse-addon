@@ -6,6 +6,7 @@ import net.jackcooper.shapeShifterCurseAddon.spell.ArcaneAnalysis;
 import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRegistry;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.WorldRuneState;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -100,7 +101,7 @@ public final class MagicScrollLoot {
 			for (Drop drop : SPELL_DROPS) {
 				int maxLevel = Math.min(LEVEL_WEIGHTS.length, SpellRegistry.get(drop.spell()).getMaxLevel());
 				for (int level = 1; level <= maxLevel; level++) {
-                    variants.add(createNaturalScroll(drop.spell(), level).getOrCreateNbt(),
+                    variants.add(ItemNbt.getOrNew(createNaturalScroll(drop.spell(), level)),
                         LEVEL_WEIGHTS[level - 1] * drop.weight());
 				}
 			}

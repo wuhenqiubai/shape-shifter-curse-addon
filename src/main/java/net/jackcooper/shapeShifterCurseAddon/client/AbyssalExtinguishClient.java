@@ -3,13 +3,12 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.network.AbyssalExtinguish;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 @Environment(EnvType.CLIENT)
 final class AbyssalExtinguishClient {
@@ -53,7 +52,7 @@ final class AbyssalExtinguishClient {
         }
         if (--ticksUntilRequest == 0) {
             attemptsLeft--;
-            if (ClientPlayNetworking.canSend(AbyssalExtinguish.REQUEST)) {
+            if (ChannelPackets.canSendToServer(AbyssalExtinguish.REQUEST)) {
                 ChannelPackets.sendToServer(AbyssalExtinguish.REQUEST, PacketByteBufs.empty());
             }
             ticksUntilRequest = RETRY_DELAY;

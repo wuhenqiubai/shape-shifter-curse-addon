@@ -80,6 +80,11 @@ public final class FamiliarNestBlock extends BlockWithEntity {
     }
 
     @Override
+    protected com.mojang.serialization.MapCodec<? extends BlockWithEntity> getCodec() {
+        return createCodec(FamiliarNestBlock::new);
+    }
+
+    @Override
     public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
         return new FamiliarNestBlockEntity(pos, state);
     }
@@ -87,15 +92,17 @@ public final class FamiliarNestBlock extends BlockWithEntity {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-        return !world.isClient && state.get(INCUBATING) ? checkType(type, RegAddonBlockEntities.FAMILIAR_NEST, FamiliarNestBlockEntity::tick) : null;
+        return !world.isClient && state.get(INCUBATING) && type == RegAddonBlockEntities.FAMILIAR_NEST
+            ? (w, p, s, blockEntity) -> FamiliarNestBlockEntity.tick(w, p, s, (FamiliarNestBlockEntity) blockEntity)
+            : null;
     }
 
     @Override
-    public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (!player.getStackInHand(hand).isOf(RegAddonItems.FAMILIAR_MEATBALL)) return ActionResult.PASS;
+    public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
+        if (!player.getMainHandStack().isOf(RegAddonItems.FAMILIAR_MEATBALL)) return ActionResult.PASS;
         if (world.isClient) return ActionResult.SUCCESS;
         if (player instanceof ServerPlayerEntity owner && world.getBlockEntity(pos) instanceof FamiliarNestBlockEntity nest
-            && nest.insert(owner, hand)) return ActionResult.CONSUME;
+            && nest.insert(owner, Hand.MAIN_HAND)) return ActionResult.CONSUME;
         return ActionResult.FAIL;
     }
 

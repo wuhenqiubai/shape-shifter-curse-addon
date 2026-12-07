@@ -4,9 +4,11 @@ import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.jackcooper.shapeShifterCurseAddon.entity.TamedFamiliarEntity;
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSettings.*;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.network.ServerPacketExecutor;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
 import java.util.ArrayList;
@@ -20,11 +22,11 @@ public final class FamiliarNetworking {
     }
 
     private static Identifier channel(String name) {
-        return new Identifier("ssc_addon", "familiar/panel/" + name);
+        return Identifier.of("ssc_addon", "familiar/panel/" + name);
     }
 
     public static void register() {
-        ServerPlayNetworking.registerGlobalReceiver(CONTROL, (server, player, handler, buf, sender) -> {
+        ChannelPackets.registerGlobalReceiver(CONTROL, (server, player, handler, buf, sender) -> {
             if (buf.readableBytes() > 4096) return;
             int serial = buf.readVarInt();
             UUID pet = buf.readUuid();
@@ -52,7 +54,7 @@ public final class FamiliarNetworking {
         out.writeVarInt(serial);
         out.writeEnumConstant(response.status());
         out.writeNullable(response.view(), FamiliarNetworking::writeView);
-        ServerPlayNetworking.send(owner, RESULT, out);
+        ChannelPackets.send(owner, RESULT, out);
     }
 
     public static void writeCommand(PacketByteBuf out, Command command) {
@@ -87,7 +89,7 @@ public final class FamiliarNetworking {
 
     private static void writeView(PacketByteBuf out, View view) {
         out.writeUuid(view.id());
-        out.writeText(view.name());
+        out.writeString(view.name().getString());
         out.writeEnumConstant(view.movement());
         out.writeEnumConstant(view.combat());
         out.writeBoolean(view.fetch());
@@ -96,7 +98,7 @@ public final class FamiliarNetworking {
     }
 
     public static View readView(PacketByteBuf in) {
-        return new View(in.readUuid(), in.readText(), in.readEnumConstant(Movement.class), in.readEnumConstant(Combat.class),
+        return new View(in.readUuid(), Text.literal(in.readString()), in.readEnumConstant(Movement.class), in.readEnumConstant(Combat.class),
             in.readBoolean(), in.readCollection(PacketByteBuf.getMaxValidator(ArrayList::new, 3), PacketByteBuf::readIdentifier),
             in.readNullable(PacketByteBuf::readGlobalPos));
     }

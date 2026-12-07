@@ -18,9 +18,9 @@ import java.util.Locale;
 import java.util.Optional;
 
 public final class FamiliarScreen extends Screen {
-    private static final Identifier PANEL = new Identifier("minecraft", "textures/gui/demo_background.png");
-    private static final Identifier CHEST = new Identifier("minecraft", "textures/gui/container/generic_54.png");
-    private static final Identifier WIDGETS = new Identifier("minecraft", "textures/gui/widgets.png");
+    private static final Identifier PANEL = Identifier.of("minecraft", "textures/gui/demo_background.png");
+    private static final Identifier CHEST = Identifier.of("minecraft", "textures/gui/container/generic_54.png");
+    private static final Identifier WIDGETS = Identifier.of("minecraft", "textures/gui/widgets.png");
     private static final int WIDTH = 214, HEIGHT = 212, LABEL_COLOR = 0x404040;
     private static final int SAMPLE_Y = 89;
     private static final int INVENTORY_X = (WIDTH - 9 * 18) / 2;
@@ -105,13 +105,13 @@ public final class FamiliarScreen extends Screen {
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        renderBackground(ctx);
-        ctx.drawNineSlicedTexture(PANEL, left, top, WIDTH, HEIGHT, 4, 248, 166, 0, 0);
+        renderBackground(ctx, mouseX, mouseY, delta);
+        ctx.drawTexture(PANEL, left, top, 0, 0, WIDTH, HEIGHT, 248, 166);
         ctx.drawText(textRenderer, textRenderer.trimToWidth(view.name().getString(), WIDTH - 16),
             left + 8, top + 7, LABEL_COLOR, false);
         Text bed = label("no_home");
         if (view.home() != null) {
-            BlockPos pos = view.home().getPos();
+            BlockPos pos = view.home().pos();
             bed = label("bed", pos.getX(), pos.getY(), pos.getZ());
         }
         int bedX = left + 98;

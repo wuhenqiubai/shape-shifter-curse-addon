@@ -37,7 +37,7 @@ public final class ControlledAbilityInterruption {
                 // This instant skill applies the control effect before completing its own cast.
                 && !SscAddonActions.PLAY_DEAD_SKILL_ID.equals(c.skillId)).toList();
         SpellChannelManager.onFullyControlled(player);
-        if (player.hasStatusEffect(SscAddon.PLAYING_DEAD)) {
+        if (player.hasStatusEffect(SscAddon.entry(SscAddon.PLAYING_DEAD))) {
             VortexChargeManager.interruptWithFullCooldown(player);
         } else {
             VortexChargeManager.cancel(player);

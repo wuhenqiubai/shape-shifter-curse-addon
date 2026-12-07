@@ -2,7 +2,6 @@ package net.jackcooper.shapeShifterCurseAddon.entity;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
-import net.minecraft.enchantment.ProtectionEnchantment;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageType;
@@ -26,7 +25,7 @@ import java.util.function.Predicate;
 public final class FamiliarFireRing {
     private static final int COOLDOWN = 240;
     private static final RegistryKey<DamageType> DAMAGE = RegistryKey.of(RegistryKeys.DAMAGE_TYPE,
-        new Identifier("ssc_addon", "witch_familiar_fire_ring"));
+        Identifier.of("ssc_addon", "witch_familiar_fire_ring"));
     private static final float FIRE_RING_EFFECT_RADIUS = 6.0f;
     private static final float FIRE_RING_DAMAGE = 6.0f;
     private static final int FIRE_RING_IGNITE_SECONDS = 3;
@@ -110,7 +109,7 @@ public final class FamiliarFireRing {
 
         for (Entity targetEntity : entityList) {
             // 跳过爆炸免疫实体
-            if (targetEntity.isImmuneToExplosion()) continue;
+            if (targetEntity.isInvulnerable()) continue;
             // 跳过非生物实体或不应受火环影响的实体
             if (!(targetEntity instanceof LivingEntity living)) continue;
             if (!affects.test(living)) continue;
@@ -135,7 +134,8 @@ public final class FamiliarFireRing {
 
             // explosion_damage_entity = false，不造成爆炸伤害
             // 但应用爆炸击退
-            double knockbackIntensity = ProtectionEnchantment.transformExplosionKnockback(living, intensity);
+            // 1.21.1 已无 ProtectionEnchantment，爆炸击退不再按爆炸保护附魔衰减（行为差异见交付说明）。
+            double knockbackIntensity = intensity;
             targetEntity.setVelocity(targetEntity.getVelocity().add(
                 dx * knockbackIntensity, dy * knockbackIntensity, dz * knockbackIntensity));
 

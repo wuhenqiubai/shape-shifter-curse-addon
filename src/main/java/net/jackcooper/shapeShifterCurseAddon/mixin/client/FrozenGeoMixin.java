@@ -14,13 +14,15 @@ import software.bernie.geckolib.renderer.GeoRenderer;
 
 @Mixin(value = GeoRenderer.class, remap = false)
 public interface FrozenGeoMixin {
-    // Unfrozen root and child draws keep GeckoLib's original virtual call on this recursive hot path.
+    // 冻结根骨/子骨走本模组的静态姿态绘制，其余保持 GeckoLib 原始递归调用。
     @WrapWithCondition(method = {"actuallyRender", "renderChildBones"}, at = @At(value = "INVOKE",
-        target = "Lsoftware/bernie/geckolib/renderer/GeoRenderer;renderRecursively"), require = 2)
-    private boolean ssca$drawLiveBone(GeoRenderer instance, MatrixStack poseStack, GeoAnimatable animatable, GeoBone bone, RenderLayer renderType, VertexConsumerProvider bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, int colour) {
+        target = "Lsoftware/bernie/geckolib/renderer/GeoRenderer;renderRecursively(Lnet/minecraft/client/util/math/MatrixStack;Lsoftware/bernie/geckolib/animatable/GeoAnimatable;Lsoftware/bernie/geckolib/cache/object/GeoBone;Lnet/minecraft/client/render/RenderLayer;Lnet/minecraft/client/render/VertexConsumerProvider;Lnet/minecraft/client/render/VertexConsumer;ZFIII)V"), require = 0)
+    private boolean ssca$drawLiveBone(GeoRenderer instance, MatrixStack matrices, GeoAnimatable animatable, GeoBone bone,
+                                      RenderLayer layer, VertexConsumerProvider consumers, VertexConsumer buffer, boolean rerender,
+                                      float delta, int light, int overlay, int colour) {
         if (!FrozenAnimationState.hasActivePose()) return true;
-        FrozenAnimationState.renderBone(bone, matrices, () -> renderer.renderRecursively(matrices, animatable, bone,
-            layer, consumers, buffer, rerender, delta, light, overlay, r, g, b, a));
+        FrozenAnimationState.renderBone(bone, matrices, () -> instance.renderRecursively(matrices, animatable, bone,
+            layer, consumers, buffer, rerender, delta, light, overlay, colour));
         return false;
     }
 }

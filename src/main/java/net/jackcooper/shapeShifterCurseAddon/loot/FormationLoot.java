@@ -5,6 +5,7 @@ import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.spell.ArcaneAnalysis;
 import net.jackcooper.shapeShifterCurseAddon.spell.FormationData;
 import net.jackcooper.shapeShifterCurseAddon.spell.FormationElement;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.item.ItemStack;
 import net.minecraft.loot.entry.ItemEntry;
 import net.minecraft.nbt.NbtCompound;
@@ -53,7 +54,7 @@ public final class FormationLoot {
 			for (FormationElement element : FormationElement.values()) {
 				for (String variant : variantsOf(element)) {
 					for (int level = 1; level <= LEVEL_WEIGHTS.length; level++) {
-                        variants.add(createNaturalFormation(element, level, variant).getOrCreateNbt(),
+                        variants.add(ItemNbt.getOrNew(createNaturalFormation(element, level, variant)),
                             LEVEL_WEIGHTS[level - 1]);
 					}
 				}

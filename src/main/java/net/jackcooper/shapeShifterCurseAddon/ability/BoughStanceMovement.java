@@ -6,18 +6,18 @@ import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.network.packet.s2c.play.PositionFlag;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.Set;
-import java.util.UUID;
 
 final class BoughStanceMovement {
     private static final int POUNCE_TICKS = 4;
     private static final int SPEED_TICKS = 60;
     private static final int COOLDOWN_TICKS = 60;
     private static final EntityAttributeModifier RISE_SPEED = new EntityAttributeModifier(
-        UUID.fromString("259a2918-b33f-4ceb-852f-9c8462e953a6"), "Bough rising stride",
-        0.40, EntityAttributeModifier.Operation.MULTIPLY_TOTAL);
+        Identifier.of("259a2918-b33f-4ceb-852f-9c8462e953a6"),
+        0.40, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
     private Vec3d step;
     private Vec3d nextPosition;

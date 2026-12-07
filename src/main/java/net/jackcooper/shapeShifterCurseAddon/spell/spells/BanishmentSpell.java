@@ -19,7 +19,7 @@ public final class BanishmentSpell extends LockedTargetSpell {
     protected boolean eligible(ServerPlayerEntity caster, LivingEntity target) {
         return target instanceof ServerPlayerEntity player && super.eligible(caster, target)
             && caster.getServer().isPvpEnabled() && caster.shouldDamagePlayer(player) && !player.isCreative()
-            && !caster.hasStatusEffect(SscAddon.PURIFIED) && !player.hasStatusEffect(SscAddon.PURIFIED)
+            && !caster.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED)) && !player.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))
             && !Banishment.isReserved(caster) && !Banishment.isReserved(player)
             && caster.squaredDistanceTo(player) <= range() * range() && caster.canSee(player);
     }

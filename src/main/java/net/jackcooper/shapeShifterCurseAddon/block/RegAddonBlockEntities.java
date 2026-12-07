@@ -43,7 +43,7 @@ public final class RegAddonBlockEntities {
     public static BlockEntityType<FamiliarNestBlockEntity> FAMILIAR_NEST;
 
 	public static void register() {
-        FAMILIAR_NEST = Registry.register(Registries.BLOCK_ENTITY_TYPE, new Identifier(NAMESPACE, "familiar_nest"),
+        FAMILIAR_NEST = Registry.register(Registries.BLOCK_ENTITY_TYPE, Identifier.of(NAMESPACE, "familiar_nest"),
             FabricBlockEntityTypeBuilder.create(FamiliarNestBlockEntity::new, RegAddonBlocks.FAMILIAR_NEST).build());
 		ENERGY_EXTRACTOR_BE = Registry.register(
 				Registries.BLOCK_ENTITY_TYPE,

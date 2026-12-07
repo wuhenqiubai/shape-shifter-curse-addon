@@ -21,7 +21,7 @@ public final class RegAddonSounds {
     private RegAddonSounds() {
     }
 
-    public static final SoundEvent FAMILIAR_SOUL_SIGNAL = SoundEvent.of(new Identifier("ssc_addon", "familiar_soul_signal"), 8.0F);
+    public static final SoundEvent FAMILIAR_SOUL_SIGNAL = SoundEvent.of(Identifier.of("ssc_addon", "familiar_soul_signal"), 8.0F);
 
     public static void register() {
         register(FAMILIAR_SOUL_SIGNAL);

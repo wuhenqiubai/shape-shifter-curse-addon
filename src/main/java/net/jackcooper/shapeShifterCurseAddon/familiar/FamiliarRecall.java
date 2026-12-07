@@ -38,7 +38,7 @@ final class FamiliarRecall {
             for (int step = 0; step <= 24; step++) {
                 BlockPos pos = column.up((step & 1) == 0 ? step / 2 : -(step + 1) / 2);
                 if (!world.getWorldBorder().contains(pos) || !FamiliarSoulSearch.safe(world, pos)
-                    || LandPathNodeMaker.getLandNodeType(world, pos.mutableCopy()) != PathNodeType.WALKABLE) continue;
+                    || LandPathNodeMaker.getLandNodeType(fox, pos.mutableCopy()) != PathNodeType.WALKABLE) continue;
                 if (seen.add(pos)) {
                     Vec3d delta = Vec3d.ofBottomCenter(pos).subtract(owner.getPos());
                     boolean behind = delta.horizontalLengthSquared() > 24 * 24 && facing.dotProduct(delta.normalize()) < -0.45;

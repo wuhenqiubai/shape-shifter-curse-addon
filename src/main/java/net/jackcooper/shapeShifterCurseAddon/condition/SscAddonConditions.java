@@ -14,6 +14,7 @@ import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.*;
 import net.jackcooper.shapeShifterCurseAddon.client.MancianimaCrosshairTracker;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
+import net.jackcooper.shapeShifterCurseAddon.effect.BoughBindingRootsEffect;
 import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
 import net.jackcooper.shapeShifterCurseAddon.spell.UniversalFormationManager;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
@@ -31,7 +32,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.Pair;
 import net.onixary.shapeShifterCurseFabric.ShapeShifterCurseFabric;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
-import net.jackcooper.shapeShifterCurseAddon.effect.BoughBindingRootsEffect;
 
 public class SscAddonConditions {
 
@@ -40,7 +40,7 @@ public class SscAddonConditions {
 	}
 
 	public static void register() {
-		register(new ConditionFactory<>(new Identifier("ssc_addon", "in_bough_root_reach"),
+        register(new ConditionFactory<>(Identifier.of("ssc_addon", "in_bough_root_reach"),
 				new SerializableData(), (data, entity) -> entity instanceof LivingEntity target
 						&& Double.isFinite(BoughBindingRootsEffect.groundYInReach(target))));
 

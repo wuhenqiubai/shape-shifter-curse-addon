@@ -1,10 +1,10 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.jackcooper.shapeShifterCurseAddon.client.renderer.BanishmentShellRenderer;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
 import net.jackcooper.shapeShifterCurseAddon.spell.banishment.BanishmentArena;
 import net.minecraft.client.MinecraftClient;
@@ -35,7 +35,7 @@ public final class BanishmentClient {
         Banishment.clientArena = entity -> entity.getWorld().getRegistryKey().getValue().equals(dimension)
             ? participants.get(entity.getUuid()) : null;
         Banishment.clientActive = () -> !participants.isEmpty();
-        ClientPlayNetworking.registerGlobalReceiver(Banishment.STATE, (client, handler, buffer, sender) -> {
+        ChannelPackets.registerClientReceiver(Banishment.STATE, (client, handler, buffer, sender) -> {
             Identifier world = buffer.readIdentifier();
             int count = buffer.readVarInt();
             // Each entry contains two UUIDs and three doubles.
@@ -78,11 +78,11 @@ public final class BanishmentClient {
             BanishmentArena other = Banishment.arena(player);
             if (own == other) continue;
             int color = own != null ? GREEN : player.getUuid().equals(other.caster) ? BLUE : RED;
-            Vec3d pos = player.getLerpedPos(context.tickDelta()).subtract(camera);
+            Vec3d pos = player.getLerpedPos(context.tickCounter().getTickDelta(true)).subtract(camera);
             matrices.push();
             matrices.translate(pos.x, pos.y + player.getHeight() * 0.65, pos.z);
             matrices.multiply(context.camera().getRotation());
-            drawOrb(vertices, matrices.peek().getPositionMatrix(), color, player.age + context.tickDelta());
+            drawOrb(vertices, matrices.peek().getPositionMatrix(), color, player.age + context.tickCounter().getTickDelta(true));
             matrices.pop();
         }
     }
@@ -98,10 +98,10 @@ public final class BanishmentClient {
             float y = (float) (0.23 * height);
             float z = (float) (0.23 * ring * Math.sin(angle));
             float size = 0.022f + 0.012f * (1 + z / 0.23f);
-            vertices.vertex(matrix, x - size, y, z).color(red, green, blue, 215).next();
-            vertices.vertex(matrix, x, y - size, z).color(red, green, blue, 215).next();
-            vertices.vertex(matrix, x + size, y, z).color(red, green, blue, 215).next();
-            vertices.vertex(matrix, x, y + size, z).color(red, green, blue, 215).next();
+            vertices.vertex(matrix, x - size, y, z).color(red, green, blue, 215);
+            vertices.vertex(matrix, x, y - size, z).color(red, green, blue, 215);
+            vertices.vertex(matrix, x + size, y, z).color(red, green, blue, 215);
+            vertices.vertex(matrix, x, y + size, z).color(red, green, blue, 215);
         }
     }
 }

@@ -181,12 +181,12 @@ final class BoughParryVisual {
                     BoughFirstPersonTail.translateToViewCenter(matrices, 1f - scale);
                     matrices.scale(scale, scale, scale);
                     if (!p.isInvisible()) BoughAnimation.drawParryTail(ctx, client.player, stroke);
-                    stroke.draw(ctx, p, ticks);
+                    stroke.draw(ctx, p, ticks, now);
                 } finally {
                     matrices.pop();
                 }
             } else {
-                stroke.draw(ctx, p, ticks);
+                stroke.draw(ctx, p, ticks, now);
             }
             if (stroke.impact != null) stroke.impact.render(ctx, now);
         }
@@ -221,39 +221,6 @@ final class BoughParryVisual {
         BoughAnimation.redirectParry(player, this, BoughAction.forSector(next.sector));
     }
 
-    private static void render(WorldRenderContext ctx) {
-        if (ACTIVE.isEmpty() || ctx.consumers() == null) return;
-        var client = MinecraftClient.getInstance();
-        var it = ACTIVE.entrySet().iterator();
-        while (it.hasNext()) {
-            var row = it.next();
-            PlayerEntity p = row.getKey();
-            var stroke = row.getValue();
-            float dt = ctx.tickCounter().getTickDelta(true), now = p.age + dt, ticks = stroke.phase(now);
-            if (p.getWorld() != ctx.world() || ticks >= BoughParryStroke.END_TICK || !p.isAlive() || p.isSleeping()
-                || !BoughStance.isFeral(p)) {
-                if (p.getWorld() == ctx.world() && stroke.impact != null) stroke.impact.finish(ctx.world(), now);
-                it.remove();
-                continue;
-            }
-            if (p == client.player && ctx.camera().getFocusedEntity() == p && !ctx.camera().isThirdPerson()) {
-                var matrices = ctx.matrixStack();
-                matrices.push();
-                try {
-                    float scale = BoughFirstPersonTail.VIEW_SCALE;
-                    BoughFirstPersonTail.translateToViewCenter(matrices, 1f - scale);
-                    matrices.scale(scale, scale, scale);
-                    if (!p.isInvisible()) BoughAnimation.drawParryTail(ctx, client.player, stroke);
-                    stroke.draw(ctx, ticks, now);
-                } finally {
-                    matrices.pop();
-                }
-            } else {
-                stroke.draw(ctx, ticks, now);
-            }
-            if (stroke.impact != null) stroke.impact.render(ctx, now);
-        }
-    }
 
     void blendFromTail(float[] pose, float now) {
         if (pose == null) return;
@@ -307,8 +274,7 @@ final class BoughParryVisual {
             .texture(u, v)
             .overlay(OverlayTexture.DEFAULT_UV)
             .light(0xF000F0)
-            .normal(view.getNormalMatrix(), 0, 1, 0)
-            .next();
+            .normal(view, 0, 1, 0);
     }
 
     float redirectBlend(float now) {

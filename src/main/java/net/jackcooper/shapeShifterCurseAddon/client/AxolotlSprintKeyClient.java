@@ -4,17 +4,16 @@ import io.netty.buffer.Unpooled;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
-import net.minecraft.network.PacketByteBuf;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.network.PacketByteBuf;
 import org.lwjgl.glfw.GLFW;
-import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 进化美西螈水流冲刺 - 客户端「真正疾跑键」上报器。
@@ -74,7 +73,7 @@ public final class AxolotlSprintKeyClient {
 
 	private static boolean send(boolean held) {
 		if (MinecraftClient.getInstance().getNetworkHandler() == null
-				|| !ClientPlayNetworking.canSend(SscAddonNetworking.PACKET_AXOLOTL_SPRINT_KEY)) return false;
+            || !ChannelPackets.canSendToServer(SscAddonNetworking.PACKET_AXOLOTL_SPRINT_KEY)) return false;
 		PacketByteBuf buf = new PacketByteBuf(Unpooled.buffer());
 		buf.writeBoolean(held);
 		ChannelPackets.sendToServer(SscAddonNetworking.PACKET_AXOLOTL_SPRINT_KEY, buf);

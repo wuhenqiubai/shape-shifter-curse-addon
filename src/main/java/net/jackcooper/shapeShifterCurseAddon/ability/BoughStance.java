@@ -17,6 +17,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
+import net.minecraft.item.ItemStack;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -36,7 +37,7 @@ public final class BoughStance {
     public static final String POUNCE_COOLDOWN = "ssc_addon:bough_pounce";
     public static final String RISE_COOLDOWN = "ssc_addon:bough_rising_stride";
     public static final Identifier TOGGLE = Identifier.of("ssc_addon", "bough_toggle");
-    public static final Identifier STANCE_CHANGED = new Identifier("ssc_addon", "bough_stance_changed");
+    public static final Identifier STANCE_CHANGED = Identifier.of("ssc_addon", "bough_stance_changed");
     public static final Identifier MISS = Identifier.of("ssc_addon", "bough_tail_miss");
     public static final Identifier ANIMATE = Identifier.of("ssc_addon", "bough_tail_attack");
     public static final Identifier ANIMATED_TRAIL = Identifier.of("ssc_addon", "bough_animated_trail");
@@ -191,7 +192,7 @@ public final class BoughStance {
             if (ServerPlayNetworking.canSend(serverPlayer, STANCE_CHANGED)) {
                 var buf = PacketByteBufs.create();
                 buf.writeBoolean(prone);
-                ServerPlayNetworking.send(serverPlayer, STANCE_CHANGED, buf);
+                ChannelPackets.send(serverPlayer, STANCE_CHANGED, buf);
             }
         }
     }
@@ -327,9 +328,25 @@ public final class BoughStance {
         if (state != null && state.impactTarget == target) state.impactLanded = true;
     }
 
-    static boolean hitAtContact(ServerPlayerEntity player, LivingEntity target, float damage) {
+    public static float swordContactCharge(PlayerEntity player, float ordinaryCharge) {
+        CombatState state = states.get(player);
+        return state != null && state.impactTarget != null && state.sword != null ? state.swordCharge : ordinaryCharge;
+    }
+
+    public static List<LivingEntity> swordSweepTargets(PlayerEntity player, List<LivingEntity> nearby) {
+        CombatState state = states.get(player);
+        if (state == null || state.directTargets == null) return nearby;
+        // 尾巴自身结算每个直接接触目标，同一次挥砍只应用一次原版剑的横扫附带。
+        if (state.swordSwept) return List.of();
+        state.swordSwept = true;
+        return nearby.stream().filter(target -> !state.directTargets.contains(target)).toList();
+    }
+
+    static boolean hitAtContact(ServerPlayerEntity player, Entity target, float damage, List<? extends Entity> directTargets) {
         CombatState state = state(player);
+        if (!sameTailWeapon(player, state)) return false;
         state.impactTarget = target;
+        state.directTargets = state.sword != null ? directTargets : null;
         state.impactDamage = damage;
         state.impactLanded = false;
         try {
@@ -337,6 +354,7 @@ public final class BoughStance {
             return state.impactLanded;
         } finally {
             state.impactTarget = null;
+            state.directTargets = null;
             state.impactDamage = 0;
         }
     }
@@ -508,6 +526,7 @@ public final class BoughStance {
     }
 
     private static final class CombatState {
+        final BoughStanceMovement movement = new BoughStanceMovement();
         int lastSwing = -1;
         int nextAttack;
         long nextBlock;
@@ -515,6 +534,7 @@ public final class BoughStance {
         Vec3d lastSearchStep;
         float lastSearchYaw;
         BoughProjectileParry parry;
+        BoughParryRibbon ribbon;
         long lastCutTick = Long.MIN_VALUE;
         IntOpenHashSet seen, entered;
         int lastToggle = -5;
@@ -525,16 +545,23 @@ public final class BoughStance {
         float sweepPitch;
         long impactTick;
         RegistryKey<World> attackWorld;
-        LivingEntity impactTarget;
+        Entity impactTarget;
         float impactDamage;
         boolean impactLanded;
+        boolean refreshedThrust;
+        ItemStack sword;
+        float swordCharge;
+        List<? extends Entity> directTargets;
+        boolean swordSwept;
     }
 
     public static final class Guards {
         final List<ServerPlayerEntity> players = new ArrayList<>();
         final List<ProjectileEntity> nearby = new ArrayList<>();
         final List<ProjectileEntity> launches = new ArrayList<>();
+        final RibbonTriangle ribbonTriangle = new RibbonTriangle();
         final IntOpenHashSet reserved = new IntOpenHashSet();
+        final List<ServerPlayerEntity> swinging = new ArrayList<>();
         int loadedProjectiles;
     }
 

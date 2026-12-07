@@ -12,16 +12,15 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.Rarity;
 
 public final class RegAddonItems {
+    public static final Item POTION_BAG = new PotionBagItem(new Item.Settings().maxCount(1));
+
     public static final Item FAMILIAR_SOUL = new Item(new Item.Settings().maxCount(1));
     public static final Item SOUL_COMPASS = new SoulCompassItem(new Item.Settings().maxCount(1));
     public static final Item FAMILIAR_SOUL_BOTTLE = new FamiliarSoulBottleItem(new Item.Settings().maxCount(1));
     public static final Item FAMILIAR_MEATBALL = new Item(new Item.Settings().maxCount(1));
 
-    public static final ItemPOTION_BAG =new
-
-    PotionBagItem(new Item.Settings().
-
-    maxCount(1));
+    private RegAddonItems() {
+    }
     // 月尘魔法书（自建 Trinkets 饰品槽 moonlit/spellbook；潜行右键开配置界面）
     public static final Item MOON_DUST_SPELLBOOK = new MoonDustSpellbookItem(new Item.Settings().maxCount(1));
     // 魔法卷轴（通用物品，NBT 绑定具体魔法与稀有度）
@@ -128,8 +127,6 @@ public final class RegAddonItems {
     public static final Item MUSIC_DISC_SHAPE_SHIFTERS_DREAM = new Item(
         new Item.Settings().maxCount(1).rarity(Rarity.RARE).jukeboxPlayable(
             RegistryKey.of(RegistryKeys.JUKEBOX_SONG, SscAddon.SHAPE_SHIFTERS_DREAM_ID)));
-    private RegAddonItems() {
-    }
 
     public static void register() {
         registerItem("sp_upgrade_thing", SP_UPGRADE_THING);

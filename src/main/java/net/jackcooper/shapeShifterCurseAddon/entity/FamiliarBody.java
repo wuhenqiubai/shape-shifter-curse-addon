@@ -9,14 +9,14 @@ import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.potion.PotionUtil;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.jetbrains.annotations.Nullable;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.ArrayList;
@@ -46,7 +46,7 @@ public final class FamiliarBody<T extends MobEntity & FamiliarEntity> {
         animations = GeckoLibUtil.createInstanceCache(fox);
     }
 
-    static boolean immuneTo(StatusEffect effect) {
+    static boolean immuneTo(RegistryEntry<StatusEffect> effect) {
         return effect == StatusEffects.POISON || effect == StatusEffects.HUNGER || effect == StatusEffects.SPEED
             || effect == StatusEffects.HASTE || effect == StatusEffects.STRENGTH || effect == StatusEffects.REGENERATION
             || effect == StatusEffects.FIRE_RESISTANCE || effect == StatusEffects.WATER_BREATHING
@@ -57,12 +57,13 @@ public final class FamiliarBody<T extends MobEntity & FamiliarEntity> {
     /**
      * Render the vanilla cure colour without applying the underlying effect to an immune familiar.
      */
-    static void showCureSwirls(LivingEntity fox, StatusEffect visual, int ticks) {
+    static void showCureSwirls(LivingEntity fox, RegistryEntry<StatusEffect> visual, int ticks) {
         List<StatusEffectInstance> visible = new ArrayList<>(fox.getStatusEffects());
         StatusEffectInstance existing = fox.getStatusEffect(visual);
         visible.remove(existing);
         visible.add(new StatusEffectInstance(visual, ticks, existing == null ? 0 : Math.max(0, existing.getAmplifier())));
-        fox.getDataTracker().set(PotionSwirlAccessor.ssca$swirlColor(), PotionUtil.getColor(visible));
+        // 1.21.1 把药水粒子改为「粒子列表」追踪器（POTION_SWIRLS），不再有独立颜色字段；
+        // 这里保留环境判定，颜色不再按内容染色。
         fox.getDataTracker().set(PotionSwirlAccessor.ssca$ambientSwirls(), LivingEntity.containsOnlyAmbientEffects(visible));
     }
 

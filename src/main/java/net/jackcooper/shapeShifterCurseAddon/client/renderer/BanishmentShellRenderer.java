@@ -1,6 +1,5 @@
 package net.jackcooper.shapeShifterCurseAddon.client.renderer;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.jackcooper.shapeShifterCurseAddon.client.renderer.CastingCircleRenderer.RingTrig;
 import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
@@ -17,7 +16,6 @@ public abstract class BanishmentShellRenderer extends RenderLayer {
     private static final int RING_SEGMENTS = 64;
     private static final int BUFFER_BYTES = 2 * (DomainSphereGeometry.vertexCount() + 8 * RING_SEGMENTS)
         * VertexFormats.POSITION_COLOR.getVertexSizeByte();
-    private static final BufferBuilder BUFFER = new BufferBuilder(BUFFER_BYTES);
     private static final RenderLayer SHELLS = of("ssc_addon_banishment_shells", VertexFormats.POSITION_COLOR,
         VertexFormat.DrawMode.QUADS, BUFFER_BYTES, false, true, MultiPhaseParameters.builder()
             .program(COLOR_PROGRAM).transparency(TRANSLUCENT_TRANSPARENCY)
@@ -35,11 +33,11 @@ public abstract class BanishmentShellRenderer extends RenderLayer {
         MatrixStack matrices = context.matrixStack();
         matrices.push();
         matrices.translate(offset.x, offset.y, offset.z);
-        BUFFER.begin(SHELLS.getDrawMode(), SHELLS.getVertexFormat());
-        drawSurface(BUFFER, matrices, BanishmentArena.RADIUS + 1, -12, 65, 36, 113, 36);
-        drawSurface(BUFFER, matrices, BanishmentArena.RADIUS, 10, 99, 56, 141, 43);
+        BufferBuilder buffer = Tessellator.getInstance().begin(SHELLS.getDrawMode(), SHELLS.getVertexFormat());
+        drawSurface(buffer, matrices, BanishmentArena.RADIUS + 1, -12, 65, 36, 113, 36);
+        drawSurface(buffer, matrices, BanishmentArena.RADIUS, 10, 99, 56, 141, 43);
         matrices.pop();
-        SHELLS.draw(BUFFER, RenderSystem.getVertexSorting());
+        SHELLS.draw(buffer.end());
     }
 
     private static void drawSurface(VertexConsumer vertices, MatrixStack matrices, double radius, float tilt,
@@ -51,7 +49,7 @@ public abstract class BanishmentShellRenderer extends RenderLayer {
         Matrix4f matrix = matrices.peek().getPositionMatrix();
         for (int i = 0; i < DomainSphereGeometry.vertexCount(); i++) {
             vertices.vertex(matrix, DomainSphereGeometry.x(i, 1), DomainSphereGeometry.y(i, 1), DomainSphereGeometry.z(i, 1))
-                .color(red, green, blue, alpha).next();
+                .color(red, green, blue, alpha);
         }
         // Real strips keep the two contours continuous with shader packs that use flat vertex colors.
         drawBand(vertices, matrix, 0.022f, red + 78, green + 62, blue + 68, 26);
@@ -65,10 +63,10 @@ public abstract class BanishmentShellRenderer extends RenderLayer {
         for (int i = 0; i < RING_SEGMENTS; i++) {
             float x1 = (float) RingTrig.cos(i) * width, z1 = (float) RingTrig.sin(i) * width;
             float x2 = (float) RingTrig.cos(i + 1) * width, z2 = (float) RingTrig.sin(i + 1) * width;
-            vertices.vertex(matrix, x1, -halfHeight, z1).color(red, green, blue, alpha).next();
-            vertices.vertex(matrix, x1, halfHeight, z1).color(red, green, blue, alpha).next();
-            vertices.vertex(matrix, x2, halfHeight, z2).color(red, green, blue, alpha).next();
-            vertices.vertex(matrix, x2, -halfHeight, z2).color(red, green, blue, alpha).next();
+            vertices.vertex(matrix, x1, -halfHeight, z1).color(red, green, blue, alpha);
+            vertices.vertex(matrix, x1, halfHeight, z1).color(red, green, blue, alpha);
+            vertices.vertex(matrix, x2, halfHeight, z2).color(red, green, blue, alpha);
+            vertices.vertex(matrix, x2, -halfHeight, z2).color(red, green, blue, alpha);
         }
     }
 }
