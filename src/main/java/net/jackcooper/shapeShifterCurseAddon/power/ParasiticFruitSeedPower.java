@@ -60,7 +60,7 @@ import java.util.UUID;
 import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
 
 /** Fruit effects and throw settlement; shared layers and input live in ability.fruit. */
-public class ParasiticFruitSeedPower extends ActiveCooldownPower implements SkillCooldownHolder, SkillCooldownHolder {
+public class ParasiticFruitSeedPower extends ActiveCooldownPower implements SkillCooldownHolder {
     private static final int MAX_SEEDS = 3;
     private static final int ROOTING_TICKS = 20;
     private static final int FRUIT_INTERVAL_TICKS = 25;

@@ -62,7 +62,7 @@ public final class FormTutorialWeb {
             if (Files.isRegularFile(localRoot.resolve(PAGES.get(form)).resolve("index.html"))) {
                 try {
                     page = FormTutorialLocalServer.page(localRoot, PAGES.get(form)).toString();
-                } catch (IOException | IOException | LinkageError | RuntimeException failure) {
+                } catch (IOException | LinkageError | RuntimeException failure) {
                     LoggerFactory.getLogger("SSCA-Tutorial").warn("Cannot serve the synchronized tutorial; using the online page", failure);
                 }
             }

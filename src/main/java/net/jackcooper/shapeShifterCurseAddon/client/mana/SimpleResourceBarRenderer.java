@@ -35,7 +35,7 @@ import net.onixary.shapeShifterCurseFabric.util.UIPositionUtils;
  * {@link #requirePower()}（默认 false = 资源为空时隐藏，与旧实现一致）。</p>
  */
 @Environment(EnvType.CLIENT)
-public abstract class SimpleResourceBarRenderer implements HudRenderCallback, HudRenderCallback {
+public abstract class SimpleResourceBarRenderer implements HudRenderCallback {
 	private static final MinecraftClient MC = MinecraftClient.getInstance();
 
 	/** 资源 power id。 */

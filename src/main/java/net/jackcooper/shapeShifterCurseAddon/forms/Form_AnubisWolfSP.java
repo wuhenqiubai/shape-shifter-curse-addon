@@ -9,15 +9,6 @@ public class Form_AnubisWolfSP extends AbstractFeralForm {
 		super(formID);
 	}
 
-    @Override
-    protected AnimationHolder getAnimStateMapping(PlayerAnimState currentState) {
-        return switch (currentState) {
-            case ANIM_SNEAK_RUSH -> anim_run;
-            case ANIM_FALL, ANIM_SNEAK_FALL -> anim_jump;
-            default -> super.getAnimStateMapping(currentState);
-        };
-    }
-
 	@Override
 	protected AbstractAnimStateController createRideController() {
 		return Form_SnowFox3.RIDE_CONTROLLER;

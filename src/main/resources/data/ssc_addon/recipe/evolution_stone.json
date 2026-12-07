@@ -32,7 +32,7 @@
     }
   ],
   "result": {
-    "item": "ssc_addon:evolution_stone",
+    "id": "ssc_addon:evolution_stone",
     "count": 1
   }
 }

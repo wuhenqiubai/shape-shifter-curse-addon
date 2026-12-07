@@ -14,7 +14,7 @@
     }
   },
   "result": {
-    "item": "ssc_addon:invisibility_cloak",
+    "id": "ssc_addon:invisibility_cloak",
     "count": 1
   }
 }
