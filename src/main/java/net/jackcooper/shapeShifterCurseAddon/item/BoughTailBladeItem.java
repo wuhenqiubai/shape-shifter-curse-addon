@@ -15,12 +15,12 @@ public final class BoughTailBladeItem extends BoughTailWeaponItem {
     private static final String SWEEPING_EDGE_KEY = "enchantment.minecraft.sweeping_edge";
 
     BoughTailBladeItem(String metal, int damage, ToolMaterial material, Item repair) {
-        super(metal, Head.SPEAR, damage, material.getDurability(), material.getEnchantability(), repair);
+        this(metal, damage, material.getDurability(), material.getEnchantability(), repair);
     }
 
-    // 铜没有 ToolMaterial，直接给耐久/附魔度。
+    // 铜没有 ToolMaterial，直接给耐久/附魔度；物品 id 统一是 <金属>_tail_blade。
     BoughTailBladeItem(String metal, int damage, int durability, int enchantability, Item repair) {
-        super(metal, Head.SPEAR, damage, durability, enchantability, repair);
+        super(metal + "_tail_blade", Head.SPEAR, damage, durability, enchantability, repair);
     }
 
     public static boolean rejects(Item item, Enchantment enchantment) {
