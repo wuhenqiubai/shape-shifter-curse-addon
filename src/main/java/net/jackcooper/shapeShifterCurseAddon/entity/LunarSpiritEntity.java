@@ -638,6 +638,18 @@ public class LunarSpiritEntity extends PathAwareEntity implements GeoEntity,
         return false;
     }
 
+    @Override
+    public boolean canBeLeashedBy(PlayerEntity player) {
+        return false;
+    }
+
+    @Override
+    protected void updateLeash() {
+        super.updateLeash();
+        // 旧存档的拴绳由原版恢复后，解开并掉回地上。
+        this.detachLeash(true, true);
+    }
+
 	@Override
 	public boolean hasNoGravity() {
 		return true;

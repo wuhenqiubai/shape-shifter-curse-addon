@@ -54,8 +54,13 @@
 
     function renderView() {
         if (viewer) viewer.set({
-            pose, slot, source: assets.items[selected[slot]], wings: wearingWings(),
-            action: $("wing-action").value, transform: effective(), leftHanded: $("left-hand").checked
+            pose,
+            slot,
+            source: assets.items[selected[slot]],
+            wings: wearingWings(),
+            action: $("wing-action").value,
+            transform: effective(),
+            leftHanded: $("left-hand").checked
         });
     }
   const fields=[];

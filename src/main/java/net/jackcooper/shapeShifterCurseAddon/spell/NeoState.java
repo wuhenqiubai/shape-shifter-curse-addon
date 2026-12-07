@@ -109,7 +109,7 @@ public final class NeoState extends PersistentState {
             try {
                 int version = SharedConstants.getGameVersion().getSaveVersion().getId();
                 found = read(manager.readNbt(OLD_SAVE_KEY, net.minecraft.datafixer.DataFixTypes.LEVEL, version).getCompound("data"), net.jackcooper.shapeShifterCurseAddon.util.RegistryAccess.get());
-            } catch (IOException error) {
+            } catch (IOException | IOException error) {
                 throw new IllegalStateException("Cannot import spell data from " + oldPath, error);
             }
         }

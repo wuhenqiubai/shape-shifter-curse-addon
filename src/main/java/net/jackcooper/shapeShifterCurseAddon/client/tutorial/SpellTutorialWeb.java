@@ -24,7 +24,9 @@ public final class SpellTutorialWeb {
             page=ONLINE;
             var root=client.runDirectory.toPath().resolve("ssca-tutorials");
             if(Files.isRegularFile(root.resolve(PAGE).resolve("index.html"))){
-                try{page=FormTutorialLocalServer.page(root,PAGE).toString();} catch (IOException | LinkageError |
+                try {
+                    page = FormTutorialLocalServer.page(root, PAGE).toString();
+                } catch (IOException | IOException | LinkageError |
                                                                                      RuntimeException failure) {
                     LoggerFactory.getLogger("SSCA-Tutorial").warn("Cannot serve synchronized spell tutorial; using online page",failure);
                 }

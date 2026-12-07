@@ -1,15 +1,15 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
 
+import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyEffects;
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
-import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
 import net.jackcooper.shapeShifterCurseAddon.spell.pocket.PocketSpaceManager;
 import net.jackcooper.shapeShifterCurseAddon.spell.pocket.PocketSpaceStorage;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyEffects;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 
 public final class PocketSpaceSpell extends Spell {
 	public PocketSpaceSpell() {

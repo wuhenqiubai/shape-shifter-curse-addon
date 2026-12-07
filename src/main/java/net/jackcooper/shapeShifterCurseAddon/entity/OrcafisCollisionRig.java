@@ -208,7 +208,7 @@ final class OrcafisCollisionRig {
         try (var stream = OrcafisCollisionRig.class.getResourceAsStream(ASSETS + relativePath)) {
             if (stream == null) throw new IllegalStateException("Missing Orcafis asset " + relativePath);
             return JsonParser.parseReader(new InputStreamReader(stream,StandardCharsets.UTF_8)).getAsJsonObject();
-        } catch (IOException failure) {
+        } catch (IOException | IOException failure) {
             throw new UncheckedIOException(failure);
         }
     }

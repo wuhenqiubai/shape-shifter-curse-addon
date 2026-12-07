@@ -37,7 +37,7 @@ import net.minecraft.util.math.Vec3d;
  * 投出一颗西瓜种子样式的孢子炸弹，落地或撞击生物时无伤害爆炸，4 格内
  * 非白名单生物被施加感染孢子状态（参见 InfectionSporeManager）。
  */
-public class ParasiticSporeBombPower extends ActiveCooldownPower implements SkillCooldownHolder {
+public class ParasiticSporeBombPower extends ActiveCooldownPower implements SkillCooldownHolder, SkillCooldownHolder {
 
     // 以下均为默认值；运行时从 balance 快照读取（abilities.parasitic_spore_bomb）
     /** 投掷物初速度（与原版雪球速度相近） */

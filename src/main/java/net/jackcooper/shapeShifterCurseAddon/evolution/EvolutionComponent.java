@@ -1,18 +1,17 @@
 package net.jackcooper.shapeShifterCurseAddon.evolution;
 
-import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
 import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.nbt.NbtString;
+import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
 
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
-
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
 
 /**
  * SSCA 进化加点系统 - 玩家进化数据组件（服务端权威，自动同步到客户端）。

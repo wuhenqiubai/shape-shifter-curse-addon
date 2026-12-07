@@ -181,4 +181,19 @@ abstract class BoughMeleeMixin {
         PlayerEntity player = (PlayerEntity)(Object)this;
         return original * BoughWeapons.handling(player, player.getMainHandStack()).damageFactor;
     }
+
+    @ModifyExpressionValue(method = "attack", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/entity/player/PlayerEntity;getAttributeValue(Lnet/minecraft/entity/attribute/EntityAttribute;)D", ordinal = 0))
+    private double ssca$bladeAttackAttribute(double ordinary, @Share("tailDamage") LocalFloatRef damage) {
+        if (damage.get() <= 0) return ordinary;
+        Item weapon = ((PlayerEntity) (Object) this).getMainHandStack().getItem();
+        return weapon instanceof BoughTailWeaponItem tail ? tail.bonusDamage : ordinary;
+    }
+
+    @ModifyExpressionValue(method = "attack", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/enchantment/EnchantmentHelper;getAttackDamage(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/EntityGroup;)F"))
+    private float ssca$rememberEnchantment(float bonus, @Share("tailEnchant") LocalFloatRef enchant) {
+        enchant.set(bonus);
+        return bonus;
+    }
 }

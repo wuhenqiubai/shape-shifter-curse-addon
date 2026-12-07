@@ -2,8 +2,8 @@ package net.jackcooper.shapeShifterCurseAddon.client.model;
 
 import net.jackcooper.shapeShifterCurseAddon.entity.OrcafisEntity;
 import net.minecraft.util.Identifier;
-import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.model.GeoModel;
 
 public final class OrcafisModel extends GeoModel<OrcafisEntity> {
     private static final Identifier GEO = Identifier.of("ssc_addon", "geo/orcafis.geo.json");

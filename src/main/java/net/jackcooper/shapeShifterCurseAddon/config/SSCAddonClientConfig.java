@@ -6,8 +6,12 @@ import me.shedaniel.autoconfig.annotation.ConfigEntry;
 import net.jackcooper.shapeShifterCurseAddon.client.hud.SpellbookHudRenderer;
 import net.jackcooper.shapeShifterCurseAddon.client.particle.ParticleAvoidance;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
-
 import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * 客户端配置 - 仅影响本地显示效果，与服务器隔离。

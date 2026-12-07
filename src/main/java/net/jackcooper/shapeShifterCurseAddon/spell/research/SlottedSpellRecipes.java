@@ -3,7 +3,6 @@ package net.jackcooper.shapeShifterCurseAddon.spell.research;
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRegistry;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;

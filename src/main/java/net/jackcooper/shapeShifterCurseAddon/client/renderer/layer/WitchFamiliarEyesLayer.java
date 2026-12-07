@@ -2,11 +2,11 @@ package net.jackcooper.shapeShifterCurseAddon.client.renderer.layer;
 
 import net.jackcooper.shapeShifterCurseAddon.entity.FamiliarEntity;
 import net.minecraft.client.render.RenderLayer;
+import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.util.Identifier;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;

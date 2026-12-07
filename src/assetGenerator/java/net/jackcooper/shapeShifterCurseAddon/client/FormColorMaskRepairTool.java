@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 import com.google.gson.*;
 
 import javax.imageio.ImageIO;
+
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -14,6 +15,7 @@ import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipFile;
+import java.util.Locale;
 
 /** Repairs packed RGBA channel data, without altering any source appearance texture. */
 public final class FormColorMaskRepairTool {
