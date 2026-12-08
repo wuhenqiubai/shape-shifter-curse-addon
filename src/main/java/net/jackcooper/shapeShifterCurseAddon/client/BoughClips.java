@@ -37,6 +37,7 @@ final class BoughClips implements SimpleSynchronousResourceReloadListener {
         var loaded = new HashMap<String, Clip>();
         animations.entrySet().forEach(e -> loaded.put(e.getKey(), new Clip(e.getValue().getAsJsonObject(), bones)));
         clips = loaded;
+        System.out.println("[SSCA-DBG] clips=" + loaded.size() + " bones=" + bones.length);
     }
 
     Clip get(String name) { return clips.get(name); }

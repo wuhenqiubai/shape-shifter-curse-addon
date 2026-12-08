@@ -33,7 +33,7 @@ public final class BoughClient {
                 .registerReloadListener(BoughClips.INSTANCE);
         ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES)
                 .registerReloadListener(BoughAttachments.INSTANCE);
-        FormRenderUtils.register_MAS(BoughForm.ID, BoughAnimation::new);
+        System.out.println("[SSCA-DBG] register_MAS -> " + FormRenderUtils.register_MAS(BoughForm.ID, BoughAnimation::new));
         ClientTickEvents.END_WORLD_TICK.register(BoughAnimation::tickMotion);
         ClientTickEvents.END_WORLD_TICK.register(BoughBindingRootsRenderer::tickParticles);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

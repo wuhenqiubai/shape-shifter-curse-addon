@@ -69,6 +69,7 @@
     "TransformManagerAccessor",
     "WanderingTraderTradeMixin",
     "WolfInstantDamageCompatibilityMixin",
+    "client.FormModelAnimationsMixin",
     "client.PotionBagCooldownBypassMixin",
     "compat.FabricStatusEffectIdMapMixin",
     "compat.ForgeSavedEffectNamespaceMixin",
