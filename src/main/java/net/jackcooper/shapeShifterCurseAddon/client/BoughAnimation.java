@@ -43,11 +43,7 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 
 public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_MAS {
-    private static boolean probed, posedProbe, reapplied;
 
-    public BoughAnimation() {
-        System.out.println("[SSCA-DBG] BoughAnimation created");
-    }
     // Calibrated against SSC's permanent jackal in its four-legged idle pose.
     private static final float VISUAL_SCALE = .85f;
     private static final BoughClips CLIPS = BoughClips.INSTANCE;
@@ -477,20 +473,12 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         if (form == null) return;
         EntityRenderer<?> anyRenderer = MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(player);
         if (!(anyRenderer instanceof PlayerEntityRenderer renderer)) return;
-        if (!reapplied) {
-            reapplied = true;
-            System.out.println("[SSCA-DBG] reapply after handleAnimations");
-        }
         anim.pose(form, model, renderer, player, player.limbAnimator.getSpeed(delta), delta, null);
     }
 
     @Override
     public void processAnimation(FormRenderer form, FormModel model, PlayerEntityRenderer renderer, PlayerEntity p,
                                  float limbAngle, float distance, float delta, float progress, float headYaw, float headPitch) {
-        if (!probed) {
-            probed = true;
-            System.out.println("[SSCA-DBG] processAnimation form=" + form.realModel.Form + " clipBones=" + CLIPS.bones.length + " tail=" + (model.getCachedGeoBone("tail_1") != null) + " head=" + (model.getCachedGeoBone("BipedHead") != null));
-        }
         pose(form, model, renderer, p, distance, delta, null);
     }
 
@@ -583,13 +571,6 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
                         if (bone == shoulders) { boneLayers[i] = ARMS; break; }
                     }
                 }
-            }
-            if (!posedProbe) {
-                posedProbe = true;
-                int nn = 0;
-                for (GeoBone bone : bones) if (bone != null) nn++;
-                System.out.println("[SSCA-DBG] pose bones=" + bones.length + " resolved=" + nn + " baked=" + (current != null)
-                    + " proc=" + (model.getAnimationProcessor() != null) + " tail6=" + (model.getCachedGeoBone("tail_6") != null));
             }
             basePose = new float[names.length * BoughClips.STRIDE];
             attackPose = new float[basePose.length];
