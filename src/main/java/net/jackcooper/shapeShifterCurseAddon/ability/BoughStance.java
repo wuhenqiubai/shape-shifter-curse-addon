@@ -181,7 +181,8 @@ public final class BoughStance {
     }
 
     public static void updateDefender(ServerWorld world, ServerPlayerEntity player, boolean prone) {
-        Guards guards = ((GuardWorld)world).ssca$boughGuards();
+        if (!(world instanceof GuardWorld guardWorld)) return; // 树妖禁用时 duck 接口不存在
+        Guards guards = guardWorld.ssca$boughGuards();
         var defenders = guards.players;
         if (!prone) {
             // Respawn can reuse an entity ID. Remove only the old instance.
