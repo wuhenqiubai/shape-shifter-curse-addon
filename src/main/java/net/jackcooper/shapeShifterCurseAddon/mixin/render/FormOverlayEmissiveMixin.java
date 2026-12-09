@@ -3,13 +3,10 @@ package net.jackcooper.shapeShifterCurseAddon.mixin.render;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.jackcooper.shapeShifterCurseAddon.client.renderer.FormOverlayRenderLayers;
+import net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.*;
 import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.util.math.MatrixStack;
@@ -33,7 +30,7 @@ public abstract class FormOverlayEmissiveMixin {
         // This pass runs before the Geo feature binds its player. Shared renderers must not
         // resolve a previous player's custom skin or palette for the overlay/emissive pair.
         if (player.isSpectator()) return;
-        boolean slim = ((PlayerEntityModelAccessor) renderer.getModel()).ssca$hasThinArms();
+        boolean slim = Accessors.thinArms(renderer.getModel());
         for (FormRenderer formRenderer : FormRenderUtils.getPlayerAllFormRenderer(player)) {
             if (formRenderer != null) formRenderer.setPlayer(player, slim);
         }
@@ -67,7 +64,7 @@ public abstract class FormOverlayEmissiveMixin {
                                                       AbstractClientPlayerEntity player, ModelPart arm,
                                                       ModelPart sleeve, CallbackInfo ci) {
         if (player.isSpectator() || player.isInvisible()) return;
-        boolean slim = ((PlayerEntityModelAccessor) renderer.getModel()).ssca$hasThinArms();
+        boolean slim = Accessors.thinArms(renderer.getModel());
         for (FormRenderer formRenderer : FormRenderUtils.getPlayerAllFormRenderer(player)) {
             if (formRenderer == null) continue;
             formRenderer.setPlayer(player, slim);

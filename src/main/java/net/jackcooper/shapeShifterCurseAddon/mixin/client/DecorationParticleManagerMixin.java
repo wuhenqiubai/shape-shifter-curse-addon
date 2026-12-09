@@ -1,6 +1,5 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.client;
 
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import me.shedaniel.autoconfig.AutoConfig;
@@ -124,10 +123,11 @@ public abstract class DecorationParticleManagerMixin {
         ssca$routingTick = client.world.getTime();
     }
 
-    @ModifyExpressionValue(method = "renderParticles", at = @At(value = "FIELD",
-            target = "Lnet/minecraft/client/particle/ParticleManager;particles:Ljava/util/Map;"))
-    private Map<ParticleTextureSheet, Queue<Particle>> ssca$renderQueues(Map<ParticleTextureSheet, Queue<Particle>> original) {
-        return ssca$frameParticles == null ? original : ssca$frameParticles;
+    // 字段锚点 Connector 无法 patch，改为包装唯一的 Map.get 调用。
+    @WrapOperation(method = "renderParticles", at = @At(value = "INVOKE",
+        target = "Ljava/util/Map;get(Ljava/lang/Object;)Ljava/lang/Object;"))
+    private Object ssca$renderQueues(Map<ParticleTextureSheet, Queue<Particle>> source, Object key, Operation<Object> original) {
+        return original.call(ssca$frameParticles == null ? source : ssca$frameParticles, key);
     }
 
     @WrapOperation(method = "renderParticles", at = @At(value = "INVOKE",

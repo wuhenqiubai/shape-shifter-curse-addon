@@ -13,7 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Forge prefers the stored effect name over its numeric ID, including in suspicious stew. */
 @Pseudo
-@Mixin(targets = "net.minecraftforge.common.ForgeHooks", remap = false)
+// NeoForge 21.1：ForgeHooks 已并入 CommonHooks
+@Mixin(targets = "net.neoforged.neoforge.common.CommonHooks", remap = false)
 public abstract class ForgeSavedEffectNamespaceMixin {
     @Inject(method = "loadMobEffect", at = @At("HEAD"), cancellable = true)
     private static void ssc_addon$readOldEffect(NbtCompound tag, String key, StatusEffect fallback,

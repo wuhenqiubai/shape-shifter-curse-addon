@@ -6,7 +6,7 @@ import net.fabricmc.fabric.api.networking.v1.*;
 import net.fabricmc.fabric.mixin.networking.accessor.ServerLoginNetworkHandlerAccessor;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration;
 import net.jackcooper.shapeShifterCurseAddon.compat.EasyAuthBalanceCompatibility;
-import net.jackcooper.shapeShifterCurseAddon.mixin.ServerPlayNetworkHandlerAccessor;
+import net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors;
 import net.minecraft.entity.Entity;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.PacketByteBuf;
@@ -77,7 +77,7 @@ public final class NetworkCompatibility {
         });
 
         ServerPlayConnectionEvents.INIT.register((handler, server) -> {
-            if (DEFERRED.remove(((ServerPlayNetworkHandlerAccessor) handler).getConnection())) {
+            if (DEFERRED.remove(Accessors.connection(handler))) {
                 PLAY_QUERIES.put(handler, new PlayQuery());
             }
         });

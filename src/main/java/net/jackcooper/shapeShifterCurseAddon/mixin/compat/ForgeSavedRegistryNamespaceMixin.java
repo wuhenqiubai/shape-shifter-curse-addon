@@ -9,7 +9,8 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /** Forge reads these snapshots from level.dat before injecting them into the live registries. */
 @Pseudo
-@Mixin(targets = "net.minecraftforge.common.ForgeHooks", remap = false)
+// NeoForge 21.1：ForgeHooks 已并入 CommonHooks
+@Mixin(targets = "net.neoforged.neoforge.common.CommonHooks", remap = false)
 public abstract class ForgeSavedRegistryNamespaceMixin {
     @ModifyVariable(method = "readAdditionalLevelSaveData", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private static NbtCompound ssc_addon$migrateSavedIds(NbtCompound root) {

@@ -1,0 +1,110 @@
+package net.jackcooper.shapeShifterCurseAddon.compat.access;
+
+import net.jackcooper.shapeShifterCurseAddon.mixin.ChunkLoadingManagerAccessor;
+import net.jackcooper.shapeShifterCurseAddon.mixin.PocketTerrainWorkerAccessor;
+import net.jackcooper.shapeShifterCurseAddon.mixin.ServerPlayNetworkHandlerAccessor;
+import net.jackcooper.shapeShifterCurseAddon.mixin.client.FrozenNativeStateAccessor;
+import net.jackcooper.shapeShifterCurseAddon.mixin.connector.*;
+import net.jackcooper.shapeShifterCurseAddon.mixin.entity.*;
+import net.jackcooper.shapeShifterCurseAddon.mixin.render.PlayerEntityModelAccessor;
+import net.minecraft.client.render.entity.model.PlayerEntityModel;
+import net.minecraft.entity.AnimationState;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.ai.goal.GoalSelector;
+import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.projectile.PersistentProjectileEntity;
+import net.minecraft.entity.projectile.thrown.ThrownEntity;
+import net.minecraft.network.ClientConnection;
+import net.minecraft.server.network.ServerCommonNetworkHandler;
+import net.minecraft.server.world.ServerChunkLoadingManager;
+import net.minecraft.world.storage.RegionBasedStorage;
+import net.minecraft.world.storage.StorageIoWorker;
+
+import java.util.UUID;
+
+/**
+ * 访问器调度：Fabric 用原 @Accessor mixin，Connector 用 Mojmap 版（插件动态加载）。
+ * 判断依据是运行期是否存在 Mojmap 类名，Fabric dev/prod 都走 Fabric 分支。
+ */
+public final class Accessors {
+    private static final boolean MOJMAP = detectMojmap();
+
+    private static boolean detectMojmap() {
+        try {
+            Class.forName("net.minecraft.world.entity.LivingEntity", false, Accessors.class.getClassLoader());
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public static void setViewDistance(ServerChunkLoadingManager manager, int distance) {
+        if (MOJMAP) ((ChunkLoadingManagerAccessorConnectorMixin) manager).sscAddon$setViewDistance(distance);
+        else ((ChunkLoadingManagerAccessor) manager).sscAddon$setViewDistance(distance);
+    }
+
+    public static RegionBasedStorage storage(StorageIoWorker worker) {
+        return MOJMAP ? ((PocketTerrainWorkerAccessorConnectorMixin) worker).sscAddon$getStorage()
+            : ((PocketTerrainWorkerAccessor) worker).sscAddon$getStorage();
+    }
+
+    public static ClientConnection connection(ServerCommonNetworkHandler handler) {
+        return MOJMAP ? ((ServerPlayNetworkHandlerAccessorConnectorMixin) handler).getConnection()
+            : ((ServerPlayNetworkHandlerAccessor) handler).getConnection();
+    }
+
+    public static UUID pickupOwner(ItemEntity drop) {
+        return MOJMAP ? ((ItemPickupOwnerAccessorConnectorMixin) drop).ssca$getPickupOwner()
+            : ((ItemPickupOwnerAccessor) drop).ssca$getPickupOwner();
+    }
+
+    public static boolean tryUseTotem(LivingEntity entity, DamageSource source) {
+        return MOJMAP ? ((LivingEntityTotemInvokerConnectorMixin) entity).sscAddon$tryUseTotem(source)
+            : ((LivingEntityTotemInvoker) entity).sscAddon$tryUseTotem(source);
+    }
+
+    public static GoalSelector goalSelector(MobEntity mob) {
+        return MOJMAP ? ((MobEntityGoalAccessorConnectorMixin) mob).ssca$getGoalSelector()
+            : ((MobEntityGoalAccessor) mob).ssca$getGoalSelector();
+    }
+
+    public static GoalSelector targetSelector(MobEntity mob) {
+        return MOJMAP ? ((MobEntityGoalAccessorConnectorMixin) mob).ssca$getTargetSelector()
+            : ((MobEntityGoalAccessor) mob).ssca$getTargetSelector();
+    }
+
+    public static boolean embedded(PersistentProjectileEntity arrow) {
+        return MOJMAP ? ((PersistentProjectileGroundAccessorConnectorMixin) arrow).ssca$isEmbedded()
+            : ((PersistentProjectileGroundAccessor) arrow).ssca$isEmbedded();
+    }
+
+    public static float dragInWater(PersistentProjectileEntity arrow) {
+        return MOJMAP ? ((PersistentProjectileGroundAccessorConnectorMixin) arrow).ssca$dragInWater()
+            : ((PersistentProjectileGroundAccessor) arrow).ssca$dragInWater();
+    }
+
+    public static double gravity(ThrownEntity shot) {
+        return MOJMAP ? ((ThrownEntityGravityAccessorConnectorMixin) shot).ssca$gravity()
+            : ((ThrownEntityGravityAccessor) shot).ssca$gravity();
+    }
+
+    public static void setUpdatedAt(AnimationState state, long value) {
+        if (MOJMAP) ((FrozenNativeStateAccessorConnectorMixin) state).ssca$updatedAt(value);
+        else ((FrozenNativeStateAccessor) state).ssca$updatedAt(value);
+    }
+
+    public static void setTimeRunning(AnimationState state, long value) {
+        if (MOJMAP) ((FrozenNativeStateAccessorConnectorMixin) state).ssca$timeRunning(value);
+        else ((FrozenNativeStateAccessor) state).ssca$timeRunning(value);
+    }
+
+    public static boolean thinArms(PlayerEntityModel model) {
+        return MOJMAP ? ((PlayerEntityModelAccessorConnectorMixin) model).ssca$hasThinArms()
+            : ((PlayerEntityModelAccessor) model).ssca$hasThinArms();
+    }
+
+    private Accessors() {
+    }
+}

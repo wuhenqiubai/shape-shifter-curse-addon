@@ -12,13 +12,13 @@ public final class BoughEffectLayers {
     }
 
     public static StatusEffectInstance fromAbility(StatusEffectInstance effect) {
-        if (effect.getEffectType().value().getCategory() == StatusEffectCategory.HARMFUL)
-            ((Origin) effect).ssca$setAbilityEffect(true);
+        if (effect.getEffectType().value().getCategory() == StatusEffectCategory.HARMFUL
+            && effect instanceof Origin origin) origin.ssca$setAbilityEffect(true);
         return effect;
     }
 
     public static boolean isAbility(StatusEffectInstance effect) {
-        return effect != null && ((Origin) effect).ssca$isAbilityEffect();
+        return effect instanceof Origin origin && origin.ssca$isAbilityEffect();
     }
 
     public static StatusEffectInstance firstStored(StatusEffectInstance effect) {
@@ -30,10 +30,11 @@ public final class BoughEffectLayers {
      * The head is an ability. Keep its other ability layers and replace the stored potion chain.
      */
     public static void replaceStored(StatusEffectInstance head, StatusEffectInstance replacement) {
+        if (!(head instanceof Origin origin)) return;
         StatusEffectInstance tail = head;
         while (isAbility(next(tail))) tail = next(tail);
         link(tail, replacement);
-        ((Origin) head).ssca$setBoughPriority(replacement != null);
+        origin.ssca$setBoughPriority(replacement != null);
     }
 
     /**
@@ -49,12 +50,13 @@ public final class BoughEffectLayers {
     }
 
     private static boolean upgradeLayer(StatusEffectInstance head, StatusEffectInstance incoming) {
+        if (!(head instanceof Origin headOrigin)) return head.upgrade(incoming);
         if (!isAbility(head)) {
             if (!isAbility(incoming)) return head.upgrade(incoming);
             StatusEffectInstance stored = copyWithHidden(head);
             access(head).ssca$copyFrom(incoming);
             link(head, stored);
-            ((Origin) head).ssca$setBoughPriority(true);
+            headOrigin.ssca$setBoughPriority(true);
             return true;
         }
 
@@ -65,7 +67,7 @@ public final class BoughEffectLayers {
             if (stored == null) stored = new StatusEffectInstance(incoming);
             else stored.upgrade(incoming);
             link(lastAbility, stored);
-            ((Origin) head).ssca$setBoughPriority(true);
+            headOrigin.ssca$setBoughPriority(true);
             return false;
         }
         if (stored == null) {
@@ -83,7 +85,7 @@ public final class BoughEffectLayers {
      * Change a live chain's ordering when switching form or reloading immunity powers.
      */
     public static boolean reconcile(StatusEffectInstance head, boolean boughPriority) {
-        Origin origin = (Origin) head;
+        if (!(head instanceof Origin origin)) return false;
         if (next(head) == null) {
             origin.ssca$setBoughPriority(false);
             return false;

@@ -45,6 +45,35 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
             "net.jackcooper.shapeShifterCurseAddon.mixin.client.AccessoriesVanillaVertexConsumerMixin";
     private static final String SODIUM_WRITER = "net/caffeinemc/mods/sodium/api/vertex/buffer/VertexBufferWriter";
 
+    // Connector 用 Mojmap 版访问器（动态加载，不写进 mixin 配置以免 AP 按 Yarn 校验）；Fabric 保留原 @Accessor。
+    private static final List<String> CONNECTOR_ONLY = List.of(
+        ".connector.ChunkLoadingManagerAccessorConnectorMixin",
+        ".connector.PocketTerrainWorkerAccessorConnectorMixin",
+        ".connector.ServerPlayNetworkHandlerAccessorConnectorMixin",
+        ".connector.ItemPickupOwnerAccessorConnectorMixin",
+        ".connector.LivingEntityTotemInvokerConnectorMixin",
+        ".connector.MobEntityGoalAccessorConnectorMixin",
+        ".connector.PersistentProjectileGroundAccessorConnectorMixin",
+        ".connector.ThrownEntityGravityAccessorConnectorMixin",
+        ".connector.PlayerEntityModelAccessorConnectorMixin",
+        ".connector.FrozenFormRootBoneConnectorMixin",
+        ".connector.FrozenNativeStateAccessorConnectorMixin"
+    );
+    private static final List<String> FABRIC_ONLY = List.of(
+        ".ChunkLoadingManagerAccessor",
+        ".PocketTerrainWorkerAccessor",
+        ".ServerPlayNetworkHandlerAccessor",
+        ".ItemPickupOwnerAccessor",
+        ".LivingEntityTotemInvoker",
+        ".MobEntityGoalAccessor",
+        ".PersistentProjectileGroundAccessor",
+        ".ThrownEntityGravityAccessor",
+        ".PlayerEntityModelAccessor",
+        ".FrozenFormRootBoneMixin",
+        ".FrozenNativeStateAccessor"
+    );
+
+
     @Override
     public void onLoad(String mixinPackage) {
         LOGGER.info("SscAddonMixinConfigPlugin loaded for package {}", mixinPackage);
@@ -52,11 +81,41 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
 
     @Override
     public String getRefMapperConfig() {
-        return null; // 沿用 mixins.json 里声明的默认 refmap，不覆盖
+        return null; // 沿用 mixins.json 里声明的编译期 refmap
+    }
+
+    /**
+     * 直接复用 SSCU 的检测（FabricLoader + NeoForge ModList 双通道）。
+     */
+    private static boolean isConnectorLoaded() {
+        try {
+            return net.onixary.shapeShifterCurseFabric.mixin.plugin.MixinConfigPlugin.isConnectorLoaded();
+        } catch (Throwable ignored) {
+            return isMojmapRuntime();
+        }
+    }
+
+    /**
+     * 兜底：运行期类是 Mojmap 时（Connector/NeoForge），Yarn 类名不存在。
+     */
+    private static boolean isMojmapRuntime() {
+        try {
+            Class.forName("net.minecraft.entity.LivingEntity", false, SscAddonMixinConfigPlugin.class.getClassLoader());
+            return false;
+        } catch (Throwable ignored) {
+            return true;
+        }
     }
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        boolean connectorRuntime = isConnectorLoaded() || isMojmapRuntime();
+        for (String suffix : CONNECTOR_ONLY) {
+            if (mixinClassName.endsWith(suffix)) return connectorRuntime;
+        }
+        for (String suffix : FABRIC_ONLY) {
+            if (mixinClassName.endsWith(suffix)) return !connectorRuntime;
+        }
         if (ACCESSORIES_VANILLA_CONSUMER.equals(mixinClassName)) {
             var loader = FabricLoader.getInstance();
             return loader.isModLoaded("accessories") && !loader.isModLoaded("connectormod")
@@ -74,7 +133,20 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
 
     @Override
     public List<String> getMixins() {
-        return null; // 不动态追加 mixin，沿用 mixins.json 静态列表
+        if (!(isConnectorLoaded() || isMojmapRuntime())) return null;
+        return List.of(
+            "connector.ChunkLoadingManagerAccessorConnectorMixin",
+            "connector.PocketTerrainWorkerAccessorConnectorMixin",
+            "connector.ServerPlayNetworkHandlerAccessorConnectorMixin",
+            "connector.ItemPickupOwnerAccessorConnectorMixin",
+            "connector.LivingEntityTotemInvokerConnectorMixin",
+            "connector.MobEntityGoalAccessorConnectorMixin",
+            "connector.PersistentProjectileGroundAccessorConnectorMixin",
+            "connector.ThrownEntityGravityAccessorConnectorMixin",
+            "connector.PlayerEntityModelAccessorConnectorMixin",
+            "connector.FrozenFormRootBoneConnectorMixin",
+            "connector.FrozenNativeStateAccessorConnectorMixin"
+        );
     }
 
     @Override

@@ -1,6 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.player;
 
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.google.common.collect.ImmutableList;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -14,21 +14,43 @@ import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.collection.DefaultedList;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.List;
+
 @Mixin(PlayerInventory.class)
 public abstract class PlayerInventoryMixin {
 
-	@ModifyExpressionValue(method = "<init>", at = @At(value = "INVOKE", ordinal = 2,
-			target = "Lnet/minecraft/util/collection/DefaultedList;ofSize(ILjava/lang/Object;)Lnet/minecraft/util/collection/DefaultedList;"))
-	private DefaultedList<ItemStack> ssca$observeOffhand(DefaultedList<ItemStack> slots, PlayerEntity owner) {
-		return AxolotlTailFlint.observeOffhand(slots, owner);
+    // Connector 无法把 DefaultedList.ofSize 的中介名 method_10213 映射到 Mojmap（patch_audit 报错），
+    // 改为在构造器末尾包一层，并同步重建 combinedInventory，避免引用易失败的方法常量。
+    @Shadow
+    @Final
+    public DefaultedList<ItemStack> main;
+
+    @Shadow
+    @Final
+    public DefaultedList<ItemStack> armor;
+
+    @Shadow
+    @Final
+    @Mutable
+    public DefaultedList<ItemStack> offHand;
+
+    @Shadow
+    @Final
+    @Mutable
+    private List<DefaultedList<ItemStack>> combinedInventory;
+
+    @Inject(method = "<init>", at = @At("TAIL"))
+    private void ssca$observeOffhand(PlayerEntity owner, CallbackInfo ci) {
+        DefaultedList<ItemStack> observed = AxolotlTailFlint.observeOffhand(this.offHand, owner);
+        if (observed == this.offHand) return;
+        this.offHand = observed;
+        this.combinedInventory = ImmutableList.of(this.main, this.armor, observed);
 	}
 
 	@Shadow

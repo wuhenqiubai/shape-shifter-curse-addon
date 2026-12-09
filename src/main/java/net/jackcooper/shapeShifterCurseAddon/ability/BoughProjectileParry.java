@@ -1,10 +1,9 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors;
 import net.jackcooper.shapeShifterCurseAddon.entity.FoxFireballEntity;
 import net.jackcooper.shapeShifterCurseAddon.entity.SpellMeteorEntity;
 import net.jackcooper.shapeShifterCurseAddon.mixin.entity.BoughProjectileAccessor;
-import net.jackcooper.shapeShifterCurseAddon.mixin.entity.PersistentProjectileGroundAccessor;
-import net.jackcooper.shapeShifterCurseAddon.mixin.entity.ThrownEntityGravityAccessor;
 import net.minecraft.entity.projectile.AbstractFireballEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
@@ -68,7 +67,7 @@ final class BoughProjectileParry {
 
     static boolean airborne(ProjectileEntity shot) {
         return !shot.isRemoved() && !(shot instanceof PersistentProjectileEntity arrow
-            && ((PersistentProjectileGroundAccessor) arrow).ssca$isEmbedded());
+            && Accessors.embedded(arrow));
     }
 
     static Vec3d flightStep(ProjectileEntity shot) {
@@ -128,9 +127,9 @@ final class BoughProjectileParry {
         Vec3d acceleration = Vec3d.ZERO;
         if (shot instanceof PersistentProjectileEntity arrow) {
             gravity = shot.hasNoGravity() || arrow.isNoClip() ? 0 : .05f;
-            drag = shot.isTouchingWater() ? ((PersistentProjectileGroundAccessor) arrow).ssca$dragInWater() : .99f;
+            drag = shot.isTouchingWater() ? Accessors.dragInWater(arrow) : .99f;
         } else if (shot instanceof ThrownEntity thrown) {
-            gravity = shot.hasNoGravity() ? 0 : ((ThrownEntityGravityAccessor) shot).ssca$gravity();
+            gravity = shot.hasNoGravity() ? 0 : Accessors.gravity((ThrownEntity) shot);
             drag = shot.isTouchingWater() ? .8f : .99f;
         } else if (shot instanceof AbstractFireballEntity fire) {
             // Vanilla small/large fireballs move with v, then set v = (v + power) * drag.

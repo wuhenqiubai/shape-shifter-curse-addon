@@ -8,7 +8,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** Forge uses FluidType and a separate air overlay instead of vanilla renderStatusBars. */
+/**
+ * 已禁用：NeoForge 21.1 无 ForgeGui/renderAir（改由 GuiLayerManager 接管），MixinSelection.select 直接返回 false。
+ */
 @Pseudo
 @Mixin(targets = "net.minecraftforge.client.gui.overlay.ForgeGui", remap = false)
 public abstract class ConnectorMoistureHudVisibilityMixin {

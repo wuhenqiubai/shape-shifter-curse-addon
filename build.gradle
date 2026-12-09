@@ -14,6 +14,7 @@ loom {
     def awFile = file("src/main/resources/ssc_addon.accesswidener")
     if (awFile.exists()) accessWidenerPath = awFile
     mixin {
+        useLegacyMixinAp = true
         add sourceSets.main, "ssc-addon.refmap.json"
     }
     // 固定 dev 启动身份，避免每次随机 Player### 变成新玩家（抄 SSCU 的 runs 配置）

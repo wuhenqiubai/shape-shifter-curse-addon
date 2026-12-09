@@ -1,15 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
-import java.lang.ref.WeakReference;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Set;
-import java.util.WeakHashMap;
-import net.jackcooper.shapeShifterCurseAddon.mixin.client.FrozenNativeStateAccessor;
+import net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors;
 import net.minecraft.client.render.entity.animation.Animation;
 import net.minecraft.entity.AnimationState;
 import net.minecraft.entity.LivingEntity;
+
+import java.lang.ref.WeakReference;
+import java.util.*;
 
 /** Client visual clocks only. Never changes physics, AI timers or synchronized entity state. */
 public final class FrozenVanillaAnimations {
@@ -64,8 +61,8 @@ public final class FrozenVanillaAnimations {
         void freeze(AnimationState source,float time) {
             if (resume!=null || !source.isRunning()) return;
             resume=new AnimationState();
-            var data=(FrozenNativeStateAccessor)(Object)resume;
-            data.ssca$updatedAt((long)Math.floor(time*50));data.ssca$timeRunning(source.getTimeRunning());
+            Accessors.setUpdatedAt(resume, (long) Math.floor(time * 50));
+            Accessors.setTimeRunning(resume, source.getTimeRunning());
             double length=animation.lengthInSeconds()*1000d;
             end=animation.looping() && length>0 ? (Math.floor(source.getTimeRunning()/length)+1)*length : length;
         }

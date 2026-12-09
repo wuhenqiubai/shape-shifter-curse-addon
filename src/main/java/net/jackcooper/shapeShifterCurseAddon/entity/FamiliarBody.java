@@ -1,7 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSettings.Posture;
-import net.jackcooper.shapeShifterCurseAddon.mixin.entity.PotionSwirlAccessor;
+import net.jackcooper.shapeShifterCurseAddon.util.LivingEntitySwirls;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.data.TrackedData;
@@ -72,7 +72,7 @@ public final class FamiliarBody<T extends MobEntity & FamiliarEntity> {
         visible.add(new StatusEffectInstance(visual, ticks, existing == null ? 0 : Math.max(0, existing.getAmplifier())));
         // 1.21.1 把药水粒子改为「粒子列表」追踪器（POTION_SWIRLS），不再有独立颜色字段；
         // 这里保留环境判定，颜色不再按内容染色。
-        fox.getDataTracker().set(PotionSwirlAccessor.ssca$ambientSwirls(), LivingEntity.containsOnlyAmbientEffects(visible));
+        LivingEntitySwirls.setAmbient(fox, LivingEntity.containsOnlyAmbientEffects(visible));
     }
 
     AnimatableInstanceCache animations() {

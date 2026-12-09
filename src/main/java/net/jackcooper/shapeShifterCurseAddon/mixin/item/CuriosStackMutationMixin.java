@@ -9,8 +9,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Only observed functional Curios handlers have an owner; other Forge inventories are ignored. */
 @Pseudo
-@Mixin(targets="net.minecraftforge.items.ItemStackHandler",remap=false)
+// NeoForge 21.1：包名 net.minecraftforge -> net.neoforged.neoforge
+@Mixin(targets = "net.neoforged.neoforge.items.ItemStackHandler", remap = false)
 public class CuriosStackMutationMixin {
-    @Inject(method={"onContentsChanged","onLoad","setSize"},at=@At("RETURN"))
-    private void ssca$changed(CallbackInfo ci) {OptionalAccessoryBridges.inventoryChanged(this);}
+    @Inject(method = "onContentsChanged", at = @At("RETURN"))
+    private void ssca$contentsChanged(int slot, CallbackInfo ci) {
+        OptionalAccessoryBridges.inventoryChanged(this);
+    }
+
+    @Inject(method = "onLoad", at = @At("RETURN"))
+    private void ssca$loaded(CallbackInfo ci) {
+        OptionalAccessoryBridges.inventoryChanged(this);
+    }
+
+    @Inject(method = "setSize", at = @At("RETURN"))
+    private void ssca$resized(int size, CallbackInfo ci) {
+        OptionalAccessoryBridges.inventoryChanged(this);
+    }
 }

@@ -38,6 +38,10 @@ public final class BoughForm extends NormalForm {
     // 树妖（bough）上游尚未完成：暂不注册形态，玩家无法选中/获得；旧存档里的 bough 会回落到初始形态。
     private static final boolean ENABLED = false;
 
+    public static boolean isEnabled() {
+        return ENABLED;
+    }
+
     public static void register() {
         if (!ENABLED) return;
         RegPlayerForms.registerPlayerForm(STANDING);

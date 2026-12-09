@@ -7,9 +7,6 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 import java.util.UUID;
 
-/**
- * ItemEntity.getOwner() returns the thrower, not the player allowed to pick up the stack.
- */
 @Mixin(ItemEntity.class)
 public interface ItemPickupOwnerAccessor {
     @Nullable

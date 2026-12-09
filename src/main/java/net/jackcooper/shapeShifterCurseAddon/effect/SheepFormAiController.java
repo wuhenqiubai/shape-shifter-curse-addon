@@ -1,6 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.effect;
 
-import net.jackcooper.shapeShifterCurseAddon.mixin.entity.MobEntityGoalAccessor;
+import net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.goal.*;
 import net.minecraft.entity.mob.MobEntity;
@@ -9,6 +9,7 @@ import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
 import org.slf4j.LoggerFactory;
+
 import java.util.*;
 
 /**
@@ -97,9 +98,8 @@ public final class SheepFormAiController {
 			return; // 同一实例已替换过（幂等挡板）；实例已换则继续走自愈重备
 		}
 		if (!FLEE_FROM.containsKey(mob.getUuid())) return; // 单独用指令赋予效果时不换原生 AI。
-		MobEntityGoalAccessor acc = (MobEntityGoalAccessor) mob;
-		GoalSelector goalSelector = acc.ssca$getGoalSelector();
-		GoalSelector targetSelector = acc.ssca$getTargetSelector();
+        GoalSelector goalSelector = Accessors.goalSelector(mob);
+        GoalSelector targetSelector = Accessors.targetSelector(mob);
 		// ① 备份原生 Goal 集（裸 Goal + 优先级；含构造器注册的——比 initGoals 重造完整）。
 		//    实例已换（重载/换维度）时旧备份的 Goal 绑死旧实体不可回放——方法入口挡板
 		//    已放行，此处直接用当前选择器内容（重载后构造器重建的原生集）覆盖重新备份。
@@ -214,14 +214,15 @@ public final class SheepFormAiController {
 					mob.getType().toString());
 			return;
 		}
-		MobEntityGoalAccessor acc = (MobEntityGoalAccessor) mob;
-		stopAndClear(acc.ssca$getGoalSelector());
-		stopAndClear(acc.ssca$getTargetSelector());
+        GoalSelector goalSelector = Accessors.goalSelector(mob);
+        GoalSelector targetSelector = Accessors.targetSelector(mob);
+        stopAndClear(goalSelector);
+        stopAndClear(targetSelector);
 		for (GoalEntry entry : backup.goals()) {
-			acc.ssca$getGoalSelector().add(entry.priority(), entry.goal());
+            goalSelector.add(entry.priority(), entry.goal());
 		}
 		for (GoalEntry entry : backup.targets()) {
-			acc.ssca$getTargetSelector().add(entry.priority(), entry.goal());
+            targetSelector.add(entry.priority(), entry.goal());
 		}
 		// 诊断日志（2026-09-29 实测「AI 消失」定位用；确认修复后可移除）
         LoggerFactory.getLogger("SSCA/SheepAI").info(

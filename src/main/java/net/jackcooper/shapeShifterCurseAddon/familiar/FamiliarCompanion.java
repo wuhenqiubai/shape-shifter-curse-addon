@@ -1,10 +1,10 @@
 package net.jackcooper.shapeShifterCurseAddon.familiar;
 
+import net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors;
 import net.jackcooper.shapeShifterCurseAddon.entity.TamedFamiliarEntity;
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSettings.Combat;
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSettings.Movement;
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSettings.Posture;
-import net.jackcooper.shapeShifterCurseAddon.mixin.entity.ItemPickupOwnerAccessor;
 import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.block.BedBlock;
@@ -420,7 +420,7 @@ public final class FamiliarCompanion extends Goal {
     private boolean eligible(ItemEntity drop, @Nullable ServerPlayerEntity owner) {
         if (!drop.isAlive() || drop.cannotPickup() || drop.getStack().isEmpty()
             || !items.contains(Registries.ITEM.getId(drop.getStack().getItem()))) return false;
-        UUID reserved = ((ItemPickupOwnerAccessor) drop).ssca$getPickupOwner();
+        UUID reserved = Accessors.pickupOwner(drop);
         if (reserved != null && !reserved.equals(fox.getOwnerUuid())) return false;
         return movement == Movement.HOME ? atHome(drop.getBlockPos()) : owner != null
             && owner.getWorld() == fox.getWorld() && owner.squaredDistanceTo(drop) <= 24 * 24;

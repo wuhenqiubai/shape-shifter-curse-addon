@@ -10,7 +10,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Forge draws its chat overlay separately and applies the chat-specific translation inside renderChat. */
+/**
+ * 已禁用：NeoForge 21.1 无 ForgeGui/renderChat（改由 GuiLayerManager 接管），MixinSelection.select 直接返回 false。
+ */
 @Pseudo
 @Mixin(targets = "net.minecraftforge.client.gui.overlay.ForgeGui", remap = false)
 public abstract class ConnectorSpellbookHudLayerMixin {

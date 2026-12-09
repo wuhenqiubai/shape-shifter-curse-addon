@@ -82,9 +82,14 @@ public final class MixinSelection {
                                  Supplier<String> highestBackend) {
         boolean connector = modLoaded.test("connectormod") || modLoaded.test("connector");
         if ((MIXIN_PREFIX + "compat.ForgeSavedRegistryNamespaceMixin").equals(mixinClassName)
-                || (MIXIN_PREFIX + "compat.ForgeSavedEffectNamespaceMixin").equals(mixinClassName)
-                || (MIXIN_PREFIX + "client.ConnectorMoistureHudVisibilityMixin").equals(mixinClassName)) {
+            || (MIXIN_PREFIX + "compat.ForgeSavedEffectNamespaceMixin").equals(mixinClassName)) {
             return connector;
+        }
+        // NeoForge 21.1 已删除 ForgeGui / renderAir / renderChat（已扫过 21.1.174 universal jar），
+        // 这两条 Connector HUD 注入没有对应目标，先禁用；将来支持需改接 GuiLayerManager。
+        if ((MIXIN_PREFIX + "client.ConnectorMoistureHudVisibilityMixin").equals(mixinClassName)
+            || (MIXIN_PREFIX + "client.ConnectorSpellbookHudLayerMixin").equals(mixinClassName)) {
+            return false;
         }
         if ((MIXIN_PREFIX + "client.MoistureHudVisibilityMixin").equals(mixinClassName)) {
             return !connector;

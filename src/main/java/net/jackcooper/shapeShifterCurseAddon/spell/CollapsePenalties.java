@@ -1,12 +1,9 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
-import java.util.HashMap;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.minecraft.util.Identifier;
-import java.util.Map;
-import java.util.UUID;
 import net.jackcooper.shapeShifterCurseAddon.ability.NineLivesManager;
-import net.jackcooper.shapeShifterCurseAddon.mixin.entity.LivingEntityTotemInvoker;
+import net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors;
+import net.jackcooper.shapeShifterCurseAddon.network.NeoNetwork;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.entity.LivingEntity;
@@ -18,7 +15,10 @@ import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.network.NeoNetwork;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 /** Server-owned penalties; no potion immunity, damage conversion or random lingering cast locks. */
 public final class CollapsePenalties {
@@ -94,7 +94,7 @@ public final class CollapsePenalties {
         var source = player.getDamageSources().create(DAMAGE);
         if (player.getHealth() <= amount) {
             if (FormUtils.isForm(player, FormIdentifiers.OCELOT_NOVA) && NineLivesManager.tryRevive(player)) return;
-            if (((LivingEntityTotemInvoker) player).sscAddon$tryUseTotem(source)) return;
+            if (Accessors.tryUseTotem(player, source)) return;
         }
         player.setHealth(Math.max(0, player.getHealth() - amount));
         // Direct health loss bypasses damage(), so explicitly notify the owner and trackers.

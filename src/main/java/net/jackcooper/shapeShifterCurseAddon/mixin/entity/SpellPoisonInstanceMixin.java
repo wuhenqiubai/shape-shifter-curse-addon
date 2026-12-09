@@ -5,7 +5,6 @@ import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
-import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -27,11 +26,10 @@ abstract class SpellPoisonInstanceMixin implements SpellPoison {
         ssca$poisonCaster = ((SpellPoison) other).ssca$getPoisonCaster();
     }
 
-    // Both stronger replacements and same-level extensions write duration, after the old layer is saved.
-    @Inject(method = "upgrade", at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD,
-            target = "Lnet/minecraft/entity/effect/StatusEffectInstance;duration:I"))
+    // upgrade 返回 true 表示该层被更强或更长的新实例取代，此时继承施法者。
+    @Inject(method = "upgrade", at = @At("RETURN"))
     private void ssca$replacePoisonCaster(StatusEffectInstance other, CallbackInfoReturnable<Boolean> cir) {
-        ssca$poisonCaster = ((SpellPoison) other).ssca$getPoisonCaster();
+        if (cir.getReturnValueZ()) ssca$poisonCaster = ((SpellPoison) other).ssca$getPoisonCaster();
     }
 
     @Inject(method = "writeNbt", at = @At("RETURN"))

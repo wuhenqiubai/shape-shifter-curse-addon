@@ -92,6 +92,7 @@ public final class BoughStance {
     }
 
     public static void register() {
+        if (!BoughForm.isEnabled()) return; // 树妖禁用时不注册任何世界 tick / 实体事件
         BoughTailStrike.registerParticles();
         ServerTickEvents.START_WORLD_TICK.register(BoughStance::tickParries);
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
@@ -323,7 +324,8 @@ public final class BoughStance {
         if (!hasTailAttack(player) || player.isSleeping() || isLocked(player) || hammerRecovering(player)) return;
         CombatState state = state(player);
         state.lastSwing = player.age;
-        ((GuardWorld) player.getServerWorld()).ssca$boughGuards().swinging.remove(player);
+        if (player.getServerWorld() instanceof GuardWorld guardWorld)
+            guardWorld.ssca$boughGuards().swinging.remove(player);
         state.ribbon = null;
         // Only an unreachable warning swing can still be pending when an attack is accepted.
         state.parry = null;
@@ -408,7 +410,8 @@ public final class BoughStance {
     }
 
     private static void tickParries(ServerWorld world) {
-        Guards guards = ((GuardWorld) world).ssca$boughGuards();
+        if (!(world instanceof GuardWorld guardWorld)) return;
+        Guards guards = guardWorld.ssca$boughGuards();
         long now = world.getTime() + 1;
         for (int i = guards.swinging.size() - 1; i >= 0; i--) {
             ServerPlayerEntity player = guards.swinging.get(i);
@@ -546,7 +549,8 @@ public final class BoughStance {
 
     private static void announceParry(ServerPlayerEntity player, BoughProjectileParry best, long now, BoughParryRibbon previous) {
         CombatState state = state(player);
-        if (state.ribbon == null) ((GuardWorld) player.getServerWorld()).ssca$boughGuards().swinging.add(player);
+        if (state.ribbon == null && player.getServerWorld() instanceof GuardWorld guardWorld)
+            guardWorld.ssca$boughGuards().swinging.add(player);
         state.ribbon = new BoughParryRibbon(new BoughParryStroke(best.anchor, best.direction), best.anchor, best.yaw,
             best.worldContact, best.startTick + BoughParryStroke.PACKET_CONTACT_OFFSET, now, previous);
         PacketByteBuf out = PacketByteBufs.create();

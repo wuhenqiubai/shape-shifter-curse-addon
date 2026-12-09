@@ -3,13 +3,14 @@ package net.jackcooper.shapeShifterCurseAddon.spell.pocket;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
-import net.jackcooper.shapeShifterCurseAddon.mixin.PocketTerrainWorkerAccessor;
+import net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors;
 import net.minecraft.nbt.*;
 import net.minecraft.registry.RegistryOps;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.gen.chunk.FlatChunkGenerator;
 import net.minecraft.world.gen.chunk.FlatChunkGeneratorConfig;
+import net.minecraft.world.storage.StorageIoWorker;
 
 import java.util.Set;
 
@@ -46,8 +47,8 @@ public final class PocketTerrainFilter {
 		if (config.has("lakes")) expected.addProperty("lakes", false);
 		if (!expected.equals(config)) return;
 
-		var worker = (PocketTerrainWorkerAccessor) manager.chunkLoadingManager.getWorker();
-		((TerrainStorage) (Object) worker.sscAddon$getStorage()).sscAddon$enablePocketTerrainFilter();
+        var storage = Accessors.storage((StorageIoWorker) manager.chunkLoadingManager.getWorker());
+        ((TerrainStorage) (Object) storage).sscAddon$enablePocketTerrainFilter();
 	}
 
 	public static boolean isRegenerable(ChunkPos pos, NbtCompound data) {

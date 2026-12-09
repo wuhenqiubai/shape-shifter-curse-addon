@@ -7,6 +7,6 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 @Mixin(StorageIoWorker.class)
 public interface PocketTerrainWorkerAccessor {
-	@Accessor("storage")
-	RegionBasedStorage sscAddon$getStorage();
+    @Accessor("storage")
+    RegionBasedStorage sscAddon$getStorage();
 }
