@@ -2,6 +2,7 @@ package net.jackcooper.shapeShifterCurseAddon.mixin.plugin;
 
 import net.fabricmc.loader.api.FabricLoader;
 import net.jackcooper.shapeShifterCurseAddon.compat.MixinSelection;
+import net.onixary.shapeShifterCurseFabric.mixin.plugin.MixinConfigPlugin;
 import net.onixary.shapeShifterCurseFabric.util.Accessory.AccessoryPriorityUtils;
 import org.objectweb.asm.tree.ClassNode;
 import org.slf4j.Logger;
@@ -91,18 +92,19 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
      */
     private static boolean isConnectorLoaded() {
         try {
-            return net.onixary.shapeShifterCurseFabric.mixin.plugin.MixinConfigPlugin.isConnectorLoaded();
+            return MixinConfigPlugin.isConnectorLoaded();
         } catch (Throwable ignored) {
-            return isNeoForgeRuntime();
+            return isConnectorRuntime();
         }
     }
 
     /**
-     * 兜底：只看 NeoForge 自身类。Fabric 生产环境是 intermediary 名，用 MC 类名判断会把 Fabric 误判成 Connector。
+     * 兜底：只认 Sinytra Connector 自己的类。NeoForge/Kilt 等环境也可能提供 FML 类，
+     * 不能拿 NeoForge 类判断 Connector。
      */
-    private static boolean isNeoForgeRuntime() {
+    private static boolean isConnectorRuntime() {
         try {
-            Class.forName("net.neoforged.bus.api.IEventBus", false, SscAddonMixinConfigPlugin.class.getClassLoader());
+            Class.forName("org.sinytra.connector.ConnectorEarlyLoader", false, SscAddonMixinConfigPlugin.class.getClassLoader());
             return true;
         } catch (Throwable ignored) {
             return false;
@@ -111,7 +113,7 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        boolean connectorRuntime = isConnectorLoaded();
+        boolean connectorRuntime = isConnectorLoaded() || isConnectorRuntime();
         for (String suffix : CONNECTOR_ONLY) {
             if (mixinClassName.endsWith(suffix)) return connectorRuntime;
         }
@@ -135,7 +137,7 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
 
     @Override
     public List<String> getMixins() {
-        if (!isConnectorLoaded()) return null;
+        if (!(isConnectorLoaded() || isConnectorRuntime())) return null;
         return List.of(
             "connector.ChunkLoadingManagerAccessorConnectorMixin",
             "connector.PocketTerrainWorkerAccessorConnectorMixin",

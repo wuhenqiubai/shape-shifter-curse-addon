@@ -29,12 +29,12 @@ import java.util.UUID;
  * 判断依据是运行期是否存在 Mojmap 类名，Fabric dev/prod 都走 Fabric 分支。
  */
 public final class Accessors {
-    // Fabric 生产环境是 intermediary 名，MC 类名判断不可靠；只看 NeoForge 自身类。
-    private static final boolean CONNECTOR = detectNeoForge();
+    // 只认 Sinytra Connector 自己的类（NeoForge/Kilt 环境也会带 FML 类，不能用它们判断）。
+    private static final boolean CONNECTOR = detectConnector();
 
-    private static boolean detectNeoForge() {
+    private static boolean detectConnector() {
         try {
-            Class.forName("net.neoforged.bus.api.IEventBus", false, Accessors.class.getClassLoader());
+            Class.forName("org.sinytra.connector.ConnectorEarlyLoader", false, Accessors.class.getClassLoader());
             return true;
         } catch (Throwable ignored) {
             return false;
