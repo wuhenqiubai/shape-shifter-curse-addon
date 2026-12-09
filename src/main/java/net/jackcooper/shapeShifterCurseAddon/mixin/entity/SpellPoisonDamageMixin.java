@@ -14,10 +14,9 @@ import java.util.UUID;
 
 @Mixin(targets = "net.minecraft.entity.effect.PoisonStatusEffect")
 abstract class SpellPoisonDamageMixin {
-    // NeoForge 把毒伤换成了 POISON_DAMAGE 数据源，magic() 调用点已不存在；
-    // hurt 调用两端一致，改在调用点替换伤害来源。
+    // 1.21.1 Yarn 的毒伤调用点是 LivingEntity.damage（Mojmap 名 hurt），在调用点替换伤害来源。
     @WrapOperation(method = "applyUpdateEffect", at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/entity/LivingEntity;hurt(Lnet/minecraft/entity/damage/DamageSource;F)Z"))
+        target = "Lnet/minecraft/entity/LivingEntity;damage(Lnet/minecraft/entity/damage/DamageSource;F)Z"))
     private boolean ssca$attributeSpellPoison(LivingEntity target, DamageSource source, float amount, Operation<Boolean> original) {
         if (!target.getWorld().isClient && target.getStatusEffect(StatusEffects.POISON) instanceof SpellPoison poison) {
             UUID owner = poison.ssca$getPoisonCaster();

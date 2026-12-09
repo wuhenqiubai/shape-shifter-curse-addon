@@ -29,11 +29,12 @@ import java.util.UUID;
  * 判断依据是运行期是否存在 Mojmap 类名，Fabric dev/prod 都走 Fabric 分支。
  */
 public final class Accessors {
-    private static final boolean MOJMAP = detectMojmap();
+    // Fabric 生产环境是 intermediary 名，MC 类名判断不可靠；只看 NeoForge 自身类。
+    private static final boolean CONNECTOR = detectNeoForge();
 
-    private static boolean detectMojmap() {
+    private static boolean detectNeoForge() {
         try {
-            Class.forName("net.minecraft.world.entity.LivingEntity", false, Accessors.class.getClassLoader());
+            Class.forName("net.neoforged.bus.api.IEventBus", false, Accessors.class.getClassLoader());
             return true;
         } catch (Throwable ignored) {
             return false;
@@ -41,67 +42,67 @@ public final class Accessors {
     }
 
     public static void setViewDistance(ServerChunkLoadingManager manager, int distance) {
-        if (MOJMAP) ((ChunkLoadingManagerAccessorConnectorMixin) manager).sscAddon$setViewDistance(distance);
+        if (CONNECTOR) ((ChunkLoadingManagerAccessorConnectorMixin) manager).sscAddon$setViewDistance(distance);
         else ((ChunkLoadingManagerAccessor) manager).sscAddon$setViewDistance(distance);
     }
 
     public static RegionBasedStorage storage(StorageIoWorker worker) {
-        return MOJMAP ? ((PocketTerrainWorkerAccessorConnectorMixin) worker).sscAddon$getStorage()
+        return CONNECTOR ? ((PocketTerrainWorkerAccessorConnectorMixin) worker).sscAddon$getStorage()
             : ((PocketTerrainWorkerAccessor) worker).sscAddon$getStorage();
     }
 
     public static ClientConnection connection(ServerCommonNetworkHandler handler) {
-        return MOJMAP ? ((ServerPlayNetworkHandlerAccessorConnectorMixin) handler).getConnection()
+        return CONNECTOR ? ((ServerPlayNetworkHandlerAccessorConnectorMixin) handler).getConnection()
             : ((ServerPlayNetworkHandlerAccessor) handler).getConnection();
     }
 
     public static UUID pickupOwner(ItemEntity drop) {
-        return MOJMAP ? ((ItemPickupOwnerAccessorConnectorMixin) drop).ssca$getPickupOwner()
+        return CONNECTOR ? ((ItemPickupOwnerAccessorConnectorMixin) drop).ssca$getPickupOwner()
             : ((ItemPickupOwnerAccessor) drop).ssca$getPickupOwner();
     }
 
     public static boolean tryUseTotem(LivingEntity entity, DamageSource source) {
-        return MOJMAP ? ((LivingEntityTotemInvokerConnectorMixin) entity).sscAddon$tryUseTotem(source)
+        return CONNECTOR ? ((LivingEntityTotemInvokerConnectorMixin) entity).sscAddon$tryUseTotem(source)
             : ((LivingEntityTotemInvoker) entity).sscAddon$tryUseTotem(source);
     }
 
     public static GoalSelector goalSelector(MobEntity mob) {
-        return MOJMAP ? ((MobEntityGoalAccessorConnectorMixin) mob).ssca$getGoalSelector()
+        return CONNECTOR ? ((MobEntityGoalAccessorConnectorMixin) mob).ssca$getGoalSelector()
             : ((MobEntityGoalAccessor) mob).ssca$getGoalSelector();
     }
 
     public static GoalSelector targetSelector(MobEntity mob) {
-        return MOJMAP ? ((MobEntityGoalAccessorConnectorMixin) mob).ssca$getTargetSelector()
+        return CONNECTOR ? ((MobEntityGoalAccessorConnectorMixin) mob).ssca$getTargetSelector()
             : ((MobEntityGoalAccessor) mob).ssca$getTargetSelector();
     }
 
     public static boolean embedded(PersistentProjectileEntity arrow) {
-        return MOJMAP ? ((PersistentProjectileGroundAccessorConnectorMixin) arrow).ssca$isEmbedded()
+        return CONNECTOR ? ((PersistentProjectileGroundAccessorConnectorMixin) arrow).ssca$isEmbedded()
             : ((PersistentProjectileGroundAccessor) arrow).ssca$isEmbedded();
     }
 
     public static float dragInWater(PersistentProjectileEntity arrow) {
-        return MOJMAP ? ((PersistentProjectileGroundAccessorConnectorMixin) arrow).ssca$dragInWater()
+        return CONNECTOR ? ((PersistentProjectileGroundAccessorConnectorMixin) arrow).ssca$dragInWater()
             : ((PersistentProjectileGroundAccessor) arrow).ssca$dragInWater();
     }
 
     public static double gravity(ThrownEntity shot) {
-        return MOJMAP ? ((ThrownEntityGravityAccessorConnectorMixin) shot).ssca$gravity()
+        return CONNECTOR ? ((ThrownEntityGravityAccessorConnectorMixin) shot).ssca$gravity()
             : ((ThrownEntityGravityAccessor) shot).ssca$gravity();
     }
 
     public static void setUpdatedAt(AnimationState state, long value) {
-        if (MOJMAP) ((FrozenNativeStateAccessorConnectorMixin) state).ssca$updatedAt(value);
+        if (CONNECTOR) ((FrozenNativeStateAccessorConnectorMixin) state).ssca$updatedAt(value);
         else ((FrozenNativeStateAccessor) state).ssca$updatedAt(value);
     }
 
     public static void setTimeRunning(AnimationState state, long value) {
-        if (MOJMAP) ((FrozenNativeStateAccessorConnectorMixin) state).ssca$timeRunning(value);
+        if (CONNECTOR) ((FrozenNativeStateAccessorConnectorMixin) state).ssca$timeRunning(value);
         else ((FrozenNativeStateAccessor) state).ssca$timeRunning(value);
     }
 
     public static boolean thinArms(PlayerEntityModel model) {
-        return MOJMAP ? ((PlayerEntityModelAccessorConnectorMixin) model).ssca$hasThinArms()
+        return CONNECTOR ? ((PlayerEntityModelAccessorConnectorMixin) model).ssca$hasThinArms()
             : ((PlayerEntityModelAccessor) model).ssca$hasThinArms();
     }
 

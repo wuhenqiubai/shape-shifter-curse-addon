@@ -18,7 +18,7 @@ import software.bernie.geckolib.cache.object.GeoBone;
 /**
  * SSC draws its selected player-form roots directly, outside GeoRenderer.actuallyRender.
  */
-@Mixin(value = FormRenderFeature.class, remap = false)
+@Mixin(FormRenderFeature.class)
 public abstract class FrozenFormRootBoneMixin {
     // Class literals follow both Loom and Connector remapping for SSC's overloaded method.
     @Desc(id = "rootBone", owner = FormRenderFeature.class, value = "renderGeoBone",

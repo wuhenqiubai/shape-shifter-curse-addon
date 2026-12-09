@@ -57,7 +57,8 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
         ".connector.ThrownEntityGravityAccessorConnectorMixin",
         ".connector.PlayerEntityModelAccessorConnectorMixin",
         ".connector.FrozenFormRootBoneConnectorMixin",
-        ".connector.FrozenNativeStateAccessorConnectorMixin"
+        ".connector.FrozenNativeStateAccessorConnectorMixin",
+        ".connector.SpellPoisonDamageConnectorMixin"
     );
     private static final List<String> FABRIC_ONLY = List.of(
         ".ChunkLoadingManagerAccessor",
@@ -70,7 +71,8 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
         ".ThrownEntityGravityAccessor",
         ".PlayerEntityModelAccessor",
         ".FrozenFormRootBoneMixin",
-        ".FrozenNativeStateAccessor"
+        ".FrozenNativeStateAccessor",
+        ".SpellPoisonDamageMixin"
     );
 
 
@@ -91,25 +93,25 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
         try {
             return net.onixary.shapeShifterCurseFabric.mixin.plugin.MixinConfigPlugin.isConnectorLoaded();
         } catch (Throwable ignored) {
-            return isMojmapRuntime();
+            return isNeoForgeRuntime();
         }
     }
 
     /**
-     * 兜底：运行期类是 Mojmap 时（Connector/NeoForge），Yarn 类名不存在。
+     * 兜底：只看 NeoForge 自身类。Fabric 生产环境是 intermediary 名，用 MC 类名判断会把 Fabric 误判成 Connector。
      */
-    private static boolean isMojmapRuntime() {
+    private static boolean isNeoForgeRuntime() {
         try {
-            Class.forName("net.minecraft.entity.LivingEntity", false, SscAddonMixinConfigPlugin.class.getClassLoader());
-            return false;
-        } catch (Throwable ignored) {
+            Class.forName("net.neoforged.bus.api.IEventBus", false, SscAddonMixinConfigPlugin.class.getClassLoader());
             return true;
+        } catch (Throwable ignored) {
+            return false;
         }
     }
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        boolean connectorRuntime = isConnectorLoaded() || isMojmapRuntime();
+        boolean connectorRuntime = isConnectorLoaded();
         for (String suffix : CONNECTOR_ONLY) {
             if (mixinClassName.endsWith(suffix)) return connectorRuntime;
         }
@@ -133,7 +135,7 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
 
     @Override
     public List<String> getMixins() {
-        if (!(isConnectorLoaded() || isMojmapRuntime())) return null;
+        if (!isConnectorLoaded()) return null;
         return List.of(
             "connector.ChunkLoadingManagerAccessorConnectorMixin",
             "connector.PocketTerrainWorkerAccessorConnectorMixin",
@@ -145,7 +147,8 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
             "connector.ThrownEntityGravityAccessorConnectorMixin",
             "connector.PlayerEntityModelAccessorConnectorMixin",
             "connector.FrozenFormRootBoneConnectorMixin",
-            "connector.FrozenNativeStateAccessorConnectorMixin"
+            "connector.FrozenNativeStateAccessorConnectorMixin",
+            "connector.SpellPoisonDamageConnectorMixin"
         );
     }
 
