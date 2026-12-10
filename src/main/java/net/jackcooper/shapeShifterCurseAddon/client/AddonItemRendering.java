@@ -26,6 +26,7 @@ import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.ColorHelper;
 import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
 
@@ -92,12 +93,12 @@ final class AddonItemRendering {
         ModelPredicateProviderRegistry.register(RegAddonItems.SOUL_COMPASS, Identifier.of("angle"),
             new CompassAnglePredicateProvider((world, stack, holder) -> SoulCompassItem.target(stack, holder)));
         ColorProviderRegistry.ITEM.register(
-            (stack, tintIndex) -> ((SpawnEggItem) stack.getItem()).getColor(tintIndex),
+            (stack, tintIndex) -> ColorHelper.Argb.fullAlpha(((SpawnEggItem) stack.getItem()).getColor(tintIndex)),
             SscAddon.WITCH_FAMILIAR_SPAWN_EGG
         );
 
         ColorProviderRegistry.ITEM.register(
-            (stack, tintIndex) -> tintIndex == 0 ? 0x4A403A : 0xFFFFFF,
+            (stack, tintIndex) -> tintIndex == 0 ? ColorHelper.Argb.fullAlpha(0x4A403A) : -1,
             RegAddonItems.WITHER_POTION, RegAddonItems.WITHER_POTION_SPLASH, RegAddonItems.WITHER_POTION_LINGERING
         );
 
@@ -130,22 +131,22 @@ final class AddonItemRendering {
         ColorProviderRegistry.ITEM.register(
             (stack, tintIndex) -> {
                 if (tintIndex != 1) {
-                    return 0xFFFFFF; // layer0 纸体不染色
+                    return -1; // layer0 纸体不染色
                 }
-                return formationTint(FormationData.getElement(stack));
+                return ColorHelper.Argb.fullAlpha(formationTint(FormationData.getElement(stack)));
             },
             RegAddonItems.FORMATION
         );
         ColorProviderRegistry.ITEM.register(
             (stack, tintIndex) -> {
                 if (tintIndex != 1) {
-                    return 0xFFFFFF; // layer0 纸体不染色
+                    return -1; // layer0 纸体不染色
                 }
                 Spell spell = ScrollData.getSpell(stack);
                 if (spell == null) {
-                    return 0xB8B8B8; // 空白卷轴：灰白图案
+                    return ColorHelper.Argb.fullAlpha(0xB8B8B8); // 空白卷轴：灰白图案
                 }
-                return formationTint(FormationElement.byId(spell.getConfig().element));
+                return ColorHelper.Argb.fullAlpha(formationTint(FormationElement.byId(spell.getConfig().element)));
             },
             RegAddonItems.MAGIC_SCROLL, RegAddonItems.SPELL_FORMATION
         );

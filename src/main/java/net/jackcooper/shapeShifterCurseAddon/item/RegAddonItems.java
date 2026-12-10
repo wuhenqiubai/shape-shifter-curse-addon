@@ -225,6 +225,7 @@ public final class RegAddonItems {
     }
 
     private static void registerItem(String id, Item item) {
-        Registry.register(Registries.ITEM, Identifier.of("ssc_addon", id), item);
+        // 与 SSCU 保持一致：用 RegistryKey 注册
+        Registry.register(Registries.ITEM, RegistryKey.of(RegistryKeys.ITEM, Identifier.of("ssc_addon", id)), item);
     }
 }
