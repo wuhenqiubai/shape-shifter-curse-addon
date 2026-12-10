@@ -26,13 +26,13 @@ import net.onixary.shapeShifterCurseFabric.mana.RegManaComponent;
 import net.onixary.shapeShifterCurseFabric.perk.RegPerks;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.PlayerFormComponent;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import net.jackcooper.shapeShifterCurseAddon.skill.FormSkillLoadout;
 
 @Environment(EnvType.CLIENT)
 public final class SkillHudCatalog {
@@ -359,7 +359,8 @@ public final class SkillHudCatalog {
     }
 
         // forHud 按 (formId, tick) 缓存：结果只在形态/解锁/护符变化时变，每 tick 重算一次、帧间直读。
-        private static final Map<String, List<SkillHudLayout.Entry<Skill>>> HUD_CACHE = new HashMap<>();
+        private record CachedHud(boolean reversed, List<SkillHudLayout.Entry<Skill>> entries) {}
+        private static final Map<Identifier, CachedHud> HUD_CACHE = new HashMap<>();
         private static long hudCacheTick = Long.MIN_VALUE;
         private static PlayerEntity hudCachePlayer;
 
@@ -381,9 +382,9 @@ public final class SkillHudCatalog {
                         hudCacheTick = player.getWorld().getTime();
                         HUD_CACHE.clear();
                 }
-                String key = form.toString();
-                var cached = HUD_CACHE.get(key);
-                if (cached != null) return cached;
+                boolean reversed = FormSkillLoadout.isReversed(player, form);
+                var cached = HUD_CACHE.get(form);
+                if (cached != null && cached.reversed() == reversed) return cached.entries();
                 List<Skill> unlocked = forForm(form, player).stream().filter(skill -> isAvailable(skill, player)).toList();
                 var holder = PowerHolderComponent.KEY.get(player);
                 var component = RegPlayerFormComponent.PLAYER_FORM.get(player);
@@ -401,7 +402,14 @@ public final class SkillHudCatalog {
                         learned = List.copyOf(extras);
                 }
                 var value = SkillHudLayout.select(unlocked, Skill::primary, ignored -> true, learned);
-                HUD_CACHE.put(key, value);
+                if (reversed && value.size() >= 2
+                        && value.get(0).slot() == SkillHudLayout.Slot.PRIMARY && value.get(1).slot() == SkillHudLayout.Slot.SECONDARY) {
+                        var placed = new ArrayList<>(value);
+                        placed.set(0, new SkillHudLayout.Entry<>(value.get(1).skill(), SkillHudLayout.Slot.PRIMARY));
+                        placed.set(1, new SkillHudLayout.Entry<>(value.get(0).skill(), SkillHudLayout.Slot.SECONDARY));
+                        value = List.copyOf(placed);
+                }
+                HUD_CACHE.put(form, new CachedHud(reversed, value));
                 return value;
         }
 

@@ -34,7 +34,7 @@ public final class FormTutorialScreen extends Screen {
         this.applyBlur(delta);
         context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
     }
-    private static final Pattern KEY_TOKEN = Pattern.compile("\\{(primary|secondary|sneak|attack|use|jump|sprint)\\}");
+    private static final Pattern KEY_TOKEN = Pattern.compile("\\{(primary|secondary|tertiary|sneak|attack|use|jump|sprint)\\}");
     private final Screen book;
     private final Identifier form;
     private final Runnable onShown;

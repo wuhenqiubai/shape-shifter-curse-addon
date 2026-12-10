@@ -46,7 +46,7 @@ public final class FormTutorialWeb {
             Map.entry(Identifier.of("ssc_addon", "bat_parasitic_fruit"), "parasitic-fruit"),
             Map.entry(Identifier.of("ssc_addon", "spider_moon_weaver"), "moon-weaver"),
             Map.entry(Identifier.of("ssc_addon", "spider_salticidae"), "salticidae"));
-    private static final String[] KEYS = {"primary", "secondary", "sneak", "attack", "use", "jump", "sprint"};
+    private static final String[] KEYS = {"primary", "secondary", "tertiary", "sneak", "attack", "use", "jump", "sprint"};
 
     private FormTutorialWeb() {}
 
