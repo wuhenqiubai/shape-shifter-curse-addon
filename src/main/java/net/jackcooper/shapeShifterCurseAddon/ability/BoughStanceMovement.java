@@ -1,8 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
@@ -73,10 +73,10 @@ final class BoughStanceMovement {
         Vec3d before = player.getPos();
         player.move(MovementType.SELF, movement);
         player.setVelocity(Vec3d.ZERO);
-        if (ServerPlayNetworking.canSend(player, BoughStance.POUNCE_STEP)) {
+        if (ChannelPackets.canSend(player, BoughStance.POUNCE_STEP)) {
             var stepPacket = PacketByteBufs.create();
             stepPacket.writeDouble(player.getX()).writeDouble(player.getY()).writeDouble(player.getZ());
-            ServerPlayNetworking.send(player, BoughStance.POUNCE_STEP, stepPacket);
+            ChannelPackets.send(player, BoughStance.POUNCE_STEP, stepPacket);
         }
         player.networkHandler.requestTeleport(player.getX(), player.getY(), player.getZ(), player.getYaw(), player.getPitch(),
             Set.of(PositionFlag.X_ROT, PositionFlag.Y_ROT));

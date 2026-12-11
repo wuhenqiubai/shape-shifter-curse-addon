@@ -157,6 +157,7 @@
     "item.WitherPotionStackMixin",
     "player.FormComponentMigrationMixin",
     "player.FrostArmorAbsorptionMixin",
+    "player.OrcafisSwimmingMixin",
     "player.PlayerDisconnectCleanupMixin",
     "player.PlayerInventoryMixin",
     "player.PlayerSkillStateSaveMixin",

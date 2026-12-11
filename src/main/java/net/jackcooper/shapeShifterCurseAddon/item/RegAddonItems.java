@@ -3,8 +3,8 @@ package net.jackcooper.shapeShifterCurseAddon.item;
 import net.jackcooper.shapeShifterCurseAddon.EvolutionStoneItem;
 import net.jackcooper.shapeShifterCurseAddon.SpUpgradeItem;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.minecraft.component.type.FoodComponent;
 import net.minecraft.item.ArmorItem;
-import net.minecraft.item.FoodComponent;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 import net.minecraft.item.ToolMaterials;
@@ -37,9 +37,9 @@ public final class RegAddonItems {
 	public static final Item ORCAFIS_HEART = new Item(new Item.Settings());
 	public static final Item ORCAFIS_SPINE = new Item(new Item.Settings());
 	public static final Item ORCAFIS_MEAT = new Item(new Item.Settings().food(
-			new FoodComponent.Builder().hunger(6).saturationModifier(0.25F).meat().build()));
+        new FoodComponent.Builder().nutrition(6).saturationModifier(0.25F).build()));
 	public static final Item COOKED_ORCAFIS_MEAT = new Item(new Item.Settings().food(
-			new FoodComponent.Builder().hunger(12).saturationModifier(0.5F).meat().build()));
+        new FoodComponent.Builder().nutrition(12).saturationModifier(0.5F).build()));
 	public static final Item ORCAFIS_SCALE = new Item(new Item.Settings());
 	static final OrcafisScaleUpgradeTemplateItem ORCAFIS_SCALE_UPGRADE_TEMPLATE = new OrcafisScaleUpgradeTemplateItem();
 	public static final Item ORCAFIS_HEAD = new Item(new Item.Settings());

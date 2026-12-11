@@ -2,55 +2,36 @@ package net.jackcooper.shapeShifterCurseAddon.item;
 
 import net.minecraft.item.ArmorItem;
 import net.minecraft.item.ArmorMaterial;
-import net.minecraft.item.ArmorMaterials;
 import net.minecraft.recipe.Ingredient;
-import net.minecraft.sound.SoundEvent;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.Registry;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.Identifier;
 
-enum OrcafisScaleArmorMaterial implements ArmorMaterial {
-    INSTANCE;
+import java.util.EnumMap;
+import java.util.List;
 
-    @Override
-    public int getDurability(ArmorItem.Type type) {
-        return switch (type) {
-            case HELMET -> 500;
-            case CHESTPLATE -> 750;
-            case LEGGINGS -> 680;
-            case BOOTS -> 600;
-        };
+/**
+ * 1.21.1 的 ArmorMaterial 已是 record，按原版 ArmorMaterials 的方式注册成 RegistryEntry。
+ */
+final class OrcafisScaleArmorMaterial {
+    static final RegistryEntry<ArmorMaterial> INSTANCE = Registry.registerReference(
+        Registries.ARMOR_MATERIAL, Identifier.of("ssc_addon", "orcafis_scale"),
+        new ArmorMaterial(defense(), 15, SoundEvents.ITEM_ARMOR_EQUIP_NETHERITE,
+            () -> Ingredient.ofItems(RegAddonItems.ORCAFIS_SCALE),
+            List.of(new ArmorMaterial.Layer(Identifier.of("ssc_addon", "orcafis_scale"))), 3.0F, 0.1F));
+
+    private static EnumMap<ArmorItem.Type, Integer> defense() {
+        EnumMap<ArmorItem.Type, Integer> map = new EnumMap<>(ArmorItem.Type.class);
+        map.put(ArmorItem.Type.HELMET, 3);
+        map.put(ArmorItem.Type.CHESTPLATE, 8);
+        map.put(ArmorItem.Type.LEGGINGS, 6);
+        map.put(ArmorItem.Type.BOOTS, 3);
+        map.put(ArmorItem.Type.BODY, 11);
+        return map;
     }
 
-    @Override
-    public int getProtection(ArmorItem.Type type) {
-        return ArmorMaterials.NETHERITE.getProtection(type);
-    }
-
-    @Override
-    public int getEnchantability() {
-        return ArmorMaterials.NETHERITE.getEnchantability();
-    }
-
-    @Override
-    public SoundEvent getEquipSound() {
-        return ArmorMaterials.NETHERITE.getEquipSound();
-    }
-
-    @Override
-    public Ingredient getRepairIngredient() {
-        return Ingredient.ofItems(RegAddonItems.ORCAFIS_SCALE);
-    }
-
-    @Override
-    public String getName() {
-        return "ssc_addon:orcafis_scale";
-    }
-
-    @Override
-    public float getToughness() {
-        return ArmorMaterials.NETHERITE.getToughness();
-    }
-
-    @Override
-    public float getKnockbackResistance() {
-        return ArmorMaterials.NETHERITE.getKnockbackResistance();
+    private OrcafisScaleArmorMaterial() {
     }
 }

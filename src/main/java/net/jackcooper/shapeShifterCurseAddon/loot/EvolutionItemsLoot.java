@@ -2,14 +2,12 @@ package net.jackcooper.shapeShifterCurseAddon.loot;
 
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.item.RegAddonItems;
 import net.minecraft.loot.LootPool;
-import net.minecraft.loot.LootTables;
 import net.minecraft.loot.entry.EmptyEntry;
 import net.minecraft.loot.entry.ItemEntry;
 import net.minecraft.loot.provider.number.ConstantLootNumberProvider;
 import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.item.RegAddonItems;
 
 import java.util.Set;
 
@@ -31,14 +29,14 @@ public final class EvolutionItemsLoot {
 			Identifier.of("minecraft", "chests/shipwreck_supply"),
 			Identifier.of("minecraft", "chests/shipwreck_treasure"),
 			// 古城
-			LootTables.ANCIENT_CITY_CHEST,
+        Identifier.of("minecraft", "chests/ancient_city"),
 			// 堡垒遗迹（猪人城堡）4 种箱子
 			Identifier.of("minecraft", "chests/bastion_treasure"),
 			Identifier.of("minecraft", "chests/bastion_other"),
 			Identifier.of("minecraft", "chests/bastion_bridge"),
 			Identifier.of("minecraft", "chests/bastion_hoglin_stable"),
 			// 末地船（与末地城宝藏箱共用 end_city_treasure）
-			LootTables.END_CITY_TREASURE_CHEST
+        Identifier.of("minecraft", "chests/end_city_treasure")
 	);
 
 	public static void register() {
@@ -52,7 +50,8 @@ public final class EvolutionItemsLoot {
 					.with(ItemEntry.builder(SscAddon.SP_UPGRADE_THING).weight(3))
 					.with(ItemEntry.builder(SscAddon.EVOLUTION_STONE).weight(3))
 					.with(EmptyEntry.builder().weight(194)));
-			if (id.equals(LootTables.ANCIENT_CITY_CHEST) || id.equals(LootTables.END_CITY_TREASURE_CHEST)) {
+            if (key.getValue().equals(Identifier.of("minecraft", "chests/ancient_city"))
+                || key.getValue().equals(Identifier.of("minecraft", "chests/end_city_treasure"))) {
 				tableBuilder.pool(ChestLootPools.singleItem(ItemEntry.builder(RegAddonItems.FORM_MEMORY_SHARD), 0.5F));
 			}
 		});

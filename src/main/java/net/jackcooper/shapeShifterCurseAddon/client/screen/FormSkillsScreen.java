@@ -1,13 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.client.screen;
 
-import java.util.List;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.client.hud.SkillHudCatalog;
 import net.jackcooper.shapeShifterCurseAddon.client.hud.SkillHudCatalog.Skill;
 import net.jackcooper.shapeShifterCurseAddon.client.tutorial.FormTutorialKeys;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.skill.FormSkillLoadout;
 import net.jackcooper.shapeShifterCurseAddon.skill.FormSkills;
 import net.jackcooper.shapeShifterCurseAddon.skill.FormSkillsHandler;
@@ -30,10 +29,13 @@ import net.onixary.shapeShifterCurseFabric.ShapeShifterCurseFabric;
 import net.onixary.shapeShifterCurseFabric.custom_ui.BookOfShapeShifterScreenV2_P1;
 import org.jetbrains.annotations.Nullable;
 
+import java.time.Duration;
+import java.util.List;
+
 public final class FormSkillsScreen extends HandledScreen<FormSkillsHandler> {
-    private static final Identifier PANEL = new Identifier("minecraft", "textures/gui/demo_background.png");
-    private static final Identifier BUTTONS = new Identifier("minecraft", "textures/gui/widgets.png");
-    private static final Identifier SWITCH = new Identifier("ssc_addon", "textures/gui/form_skills_switch.png");
+    private static final Identifier PANEL = Identifier.of("minecraft", "textures/gui/demo_background.png");
+    private static final Identifier BUTTONS = Identifier.of("minecraft", "textures/gui/widgets.png");
+    private static final Identifier SWITCH = Identifier.of("ssc_addon", "textures/gui/form_skills_switch.png");
     private static final int INK = 0x404040, PAPER = 0xC6C6C6;
     private final Screen parent;
     private final Skill[] skills = new Skill[2];
@@ -51,7 +53,7 @@ public final class FormSkillsScreen extends HandledScreen<FormSkillsHandler> {
         HandledScreens.register(FormSkills.SCREEN, FormSkillsScreen::new);
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (!(screen instanceof BookOfShapeShifterScreenV2_P1 book) || client.player == null
-                    || book.currentPlayer != client.player || !ClientPlayNetworking.canSend(FormSkills.ID)) return;
+                || book.currentPlayer != client.player || !ChannelPackets.canSendToServer(FormSkills.ID)) return;
             int scale = ShapeShifterCurseFabric.clientConfig.newStartBookForBiggerScreen ? 2 : 1;
             int left = width / 2 - BookOfShapeShifterScreenV2_P1.BookSizeX * scale / 2;
             int top = height / 2 - BookOfShapeShifterScreenV2_P1.BookSizeY * scale / 2;
@@ -59,8 +61,9 @@ public final class FormSkillsScreen extends HandledScreen<FormSkillsHandler> {
             int x = MathHelper.clamp(left + 35 * scale, 0, Math.max(0, width - size));
             int y = MathHelper.clamp(top + 15 * scale, 0, Math.max(0, height - size));
             ButtonWidget button = new ButtonWidget(x, y, size, size, tr("title"),
-                    b -> ClientPlayNetworking.send(FormSkills.ID, PacketByteBufs.empty()), label -> label.get()) {
-                @Override protected void renderButton(DrawContext ctx, int mouseX, int mouseY, float delta) {
+                b -> ChannelPackets.sendToServer(FormSkills.ID, PacketByteBufs.empty()), label -> label.get()) {
+                @Override
+                protected void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
                     buttonFace(ctx, getX(), getY(), getWidth(), getHeight(), isSelected());
                     int iconSize = 10 * scale;
                     ctx.drawTexture(SWITCH, getX() + 2 * scale, getY() + 2 * scale, iconSize, iconSize, 0, 0, 10, 10, 10, 10);
@@ -137,7 +140,7 @@ public final class FormSkillsScreen extends HandledScreen<FormSkillsHandler> {
     }
 
     @Override protected void drawBackground(DrawContext ctx, float delta, int mouseX, int mouseY) {
-        ctx.drawNineSlicedTexture(PANEL, x, y, backgroundWidth, backgroundHeight, 4, 248, 166, 0, 0);
+        ctx.drawGuiTexture(PANEL, x, y, backgroundWidth, backgroundHeight);
         insetRule(ctx, x + 8, y + 21, backgroundWidth - 16);
         insetRule(ctx, x + 8, y + backgroundHeight - 30, backgroundWidth - 16);
         if (slots[0] == null) {
@@ -194,7 +197,7 @@ public final class FormSkillsScreen extends HandledScreen<FormSkillsHandler> {
     }
 
     @Override public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        renderBackground(ctx);
+        renderBackground(ctx, mouseX, mouseY, delta);
         super.render(ctx, mouseX, mouseY, delta);
     }
 
@@ -223,7 +226,7 @@ public final class FormSkillsScreen extends HandledScreen<FormSkillsHandler> {
     }
 
     private static void buttonFace(DrawContext ctx, int left, int top, int width, int height, boolean hover) {
-        ctx.drawNineSlicedTexture(BUTTONS, left, top, width, height, 2, 200, 20, 0, hover ? 86 : 66);
+        ctx.drawGuiTexture(BUTTONS, 0, hover ? 86 : 66, 200, 20, left, top, width, height);
     }
 
     private final class SkillButton extends ButtonWidget {
@@ -235,7 +238,7 @@ public final class FormSkillsScreen extends HandledScreen<FormSkillsHandler> {
             super(x, y, width, height, Text.empty(), button -> press(index, slot), DEFAULT_NARRATION_SUPPLIER);
             this.index = index;
             this.slot = slot;
-            setTooltipDelay(650);
+            setTooltipDelay(Duration.ofMillis(650));
         }
 
         private void describe(Text name, Text tooltip) {
@@ -246,7 +249,8 @@ public final class FormSkillsScreen extends HandledScreen<FormSkillsHandler> {
             }
         }
 
-        @Override protected void renderButton(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        @Override
+        protected void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
             int left = getX(), top = getY();
             int nativeSkill = slot ? sourceAt(index) : index;
             Skill skill = skills[nativeSkill];

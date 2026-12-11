@@ -4,9 +4,6 @@ import de.dafuqs.additionalentityattributes.AdditionalEntityAttributes;
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.power.PowerType;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
-import java.util.List;
-import java.util.UUID;
-import net.minecraft.client.item.TooltipContext;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
@@ -14,29 +11,31 @@ import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ArmorItem;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
-import net.minecraft.world.World;
-import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 public final class OrcafisScaleArmorItem extends ArmorItem {
-    private static final Identifier SET_SOURCE = new Identifier("ssc_addon", "orcafis_scale_armor");
-    private static final Identifier AQUA_AFFINITY = new Identifier("shape-shifter-curse", "aqua_affinity");
+    private static final Identifier SET_SOURCE = Identifier.of("ssc_addon", "orcafis_scale_armor");
+    private static final Identifier AQUA_AFFINITY = Identifier.of("shape-shifter-curse", "aqua_affinity");
     private static final EntityAttributeModifier SWIM_SPEED = new EntityAttributeModifier(
-            UUID.fromString("41fe918d-f4f1-4c93-84af-8e14dccbd08f"), "Orcafis scale swimming",
-            0.2, EntityAttributeModifier.Operation.MULTIPLY_TOTAL);
+        Identifier.of("ssc_addon", "orcafis_scale_swim"), 0.2,
+        EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
     OrcafisScaleArmorItem(Type type) {
         super(OrcafisScaleArmorMaterial.INSTANCE, type, new Settings().fireproof());
     }
 
     public static double swimTargetY(PlayerEntity player, double targetY) {
-        return player.getAttributeInstance(AdditionalEntityAttributes.WATER_SPEED).hasModifier(SWIM_SPEED)
-                ? targetY * (1.0 + SWIM_SPEED.getValue()) : targetY;
+        return player.getAttributeInstance(AdditionalEntityAttributes.WATER_SPEED).hasModifier(SWIM_SPEED.id())
+            ? targetY * (1.0 + SWIM_SPEED.value()) : targetY;
     }
 
     public static void tickSetBonus(ServerPlayerEntity player) {
@@ -56,7 +55,7 @@ public final class OrcafisScaleArmorItem extends ArmorItem {
 
         EntityAttributeInstance speed = player.getAttributeInstance(AdditionalEntityAttributes.WATER_SPEED);
         boolean swimming = equipped && player.isSwimming() && player.isSubmergedIn(FluidTags.WATER);
-        if (swimming != speed.hasModifier(SWIM_SPEED)) {
+        if (swimming != speed.hasModifier(SWIM_SPEED.id())) {
             if (swimming) speed.addTemporaryModifier(SWIM_SPEED);
             else speed.removeModifier(SWIM_SPEED);
         }
@@ -69,8 +68,8 @@ public final class OrcafisScaleArmorItem extends ArmorItem {
     }
 
     @Override
-    public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
-        super.appendTooltip(stack, world, tooltip, context);
+    public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType type) {
+        super.appendTooltip(stack, context, tooltip, type);
         tooltip.add(Text.translatable("tooltip.ssc_addon.orcafis_scale_set").formatted(Formatting.AQUA));
         tooltip.add(Text.translatable("tooltip.ssc_addon.orcafis_scale_mining").formatted(Formatting.AQUA));
     }

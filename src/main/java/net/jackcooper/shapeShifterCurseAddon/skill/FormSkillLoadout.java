@@ -1,16 +1,18 @@
 package net.jackcooper.shapeShifterCurseAddon.skill;
 
-import dev.onyxstudios.cca.api.v3.component.sync.AutoSyncedComponent;
-import java.util.HashMap;
-import java.util.Map;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
+import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
+
+import java.util.HashMap;
+import java.util.Map;
 
 /** Each saved pair is owned by the player and uses stable skill IDs, independent of cooldowns and equipment. */
 public final class FormSkillLoadout implements AutoSyncedComponent {
@@ -74,7 +76,7 @@ public final class FormSkillLoadout implements AutoSyncedComponent {
     public boolean shouldSyncWith(ServerPlayerEntity recipient) { return recipient == owner; }
 
     @Override
-    public void writeToNbt(NbtCompound nbt) {
+    public void writeToNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         NbtCompound forms = new NbtCompound();
         equipped.forEach((key, pair) -> {
             NbtCompound slots = new NbtCompound();
@@ -86,7 +88,7 @@ public final class FormSkillLoadout implements AutoSyncedComponent {
     }
 
     @Override
-    public void readFromNbt(NbtCompound nbt) {
+    public void readFromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         equipped.clear();
         NbtCompound forms = nbt.getCompound("forms");
         for (String key : forms.getKeys()) {

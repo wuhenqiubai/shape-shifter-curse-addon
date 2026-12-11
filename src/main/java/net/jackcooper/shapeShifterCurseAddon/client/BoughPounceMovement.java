@@ -2,8 +2,8 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughStance;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
@@ -20,7 +20,7 @@ public final class BoughPounceMovement {
     private BoughPounceMovement() {}
 
     static void register() {
-        ClientPlayNetworking.registerGlobalReceiver(BoughStance.POUNCE_STEP, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(BoughStance.POUNCE_STEP, (client, handler, buf, sender) -> {
             Vec3d destination = new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble());
             client.execute(() -> {
                 if (client.getNetworkHandler() != handler || client.player == null) return;
