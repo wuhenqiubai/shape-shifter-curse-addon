@@ -11,11 +11,14 @@ import net.minecraft.nbt.NbtList;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
-
+import java.util.UUID;
+import io.github.apace100.apoli.component.PowerHolderComponent;
+import io.github.apace100.apoli.power.PowerType;
+import io.github.apace100.apoli.power.PowerTypeRegistry;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
+import net.onixary.shapeShifterCurseFabric.additional_power.ManaAttributePower;
 
 /** Restore persistent resources at the end of SSC's form rebuild, before gameplay ticks. */
 public final class LoginResourceRestoreHandler {
@@ -23,6 +26,10 @@ public final class LoginResourceRestoreHandler {
 
     private record Pending(Map<Identifier, Integer> resources, double mana, String manaType) { }
     private static final Map<UUID, Pending> PENDING = new HashMap<>();
+    private static final Identifier FOX_MANA_POWER = new Identifier("ssc_addon", "form_upgrade_familiar_fox_mana_system_max_mana");
+    private static final Identifier LEGACY_FOX_MANA_POWER = new Identifier("my_addon", FOX_MANA_POWER.getPath());
+    private static final Identifier FOX_MANA_MODIFIER = new Identifier("ssc_addon", "upgrade_familiar_fox_max_mana");
+    private static final Identifier LEGACY_FOX_MANA_MODIFIER = new Identifier("my_addon", FOX_MANA_MODIFIER.getPath());
     private static final Set<Identifier> OTHER_PERSISTENT = Set.of(
             Identifier.of("ssc_addon", "form_mancianima_resistance"),
             Identifier.of("ssc_addon", "form_ocelot_nova_nine_lives"),
@@ -60,6 +67,7 @@ public final class LoginResourceRestoreHandler {
     public static void restore(ServerPlayerEntity player) {
         Pending pending = PENDING.remove(player.getUuid());
         if (pending == null) return;
+        restoreFamiliarFoxManaModifier(player);
         for (var entry : pending.resources.entrySet()) {
             if (ResourceBars.hasPowerId(player, entry.getKey())) {
                 PowerUtils.setResourceValueAndSync(player, entry.getKey(), entry.getValue());
@@ -69,6 +77,21 @@ public final class LoginResourceRestoreHandler {
                 && pending.manaType != null
                 && pending.manaType.equals(String.valueOf(ManaUtils.getPlayerManaTypeID(player)))) {
             ManaUtils.setPlayerMana(player, pending.mana);
+        }
+    }
+
+    private static void restoreFamiliarFoxManaModifier(ServerPlayerEntity player) {
+        // SSC persists these separately from Apoli. The old key survives even on forms without a mana bar.
+        var modifiers = ManaUtils.getManaComponent(player).MaxManaModifierPlayerSide.getModifiers();
+        if (modifiers.containsKey(LEGACY_FOX_MANA_MODIFIER) && !PowerTypeRegistry.contains(LEGACY_FOX_MANA_POWER)) {
+            ManaUtils.removeMaxManaModifier(player, LEGACY_FOX_MANA_MODIFIER, true);
+        }
+        // CCA may restore the old modifier list after onAdded. Use the equipped power's current data before
+        // setPlayerMana clamps the saved amount to the player's maximum.
+        if (modifiers.containsKey(FOX_MANA_MODIFIER) || !PowerTypeRegistry.contains(FOX_MANA_POWER)) return;
+        PowerType<?> type = PowerTypeRegistry.get(FOX_MANA_POWER);
+        if (PowerHolderComponent.KEY.get(player).getPower(type) instanceof ManaAttributePower power && power.isActive()) {
+            power.onAdded();
         }
     }
 

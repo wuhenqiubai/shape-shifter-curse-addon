@@ -13,12 +13,18 @@ import software.bernie.geckolib.animation.state.BoneSnapshot;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.loading.math.MathValue;
 import software.bernie.geckolib.model.GeoModel;
-
 import java.util.Map;
+import java.util.Arrays;
+import software.bernie.geckolib.core.animation.Animation;
 
 /** The fruit has a single controller, so its running clip can write each bone directly. */
 public final class BrainFruitPetals extends AnimationController<BrainFruitEntity> {
     private enum Channel { ROTATION, POSITION, SCALE }
+
+    private Animation sampledClip;
+    private double sampledTick;
+    private int[] indices = new int[0];
+    private double[] ends = new double[0];
 
     public BrainFruitPetals(BrainFruitEntity fruit) {
         super(fruit, "petals", state -> state.setAndContinue(fruit.petalAnimation()));
@@ -40,16 +46,29 @@ public final class BrainFruitPetals extends AnimationController<BrainFruitEntity
                 boneAnimationQueues.clear();
                 state.animationTick = tick;
                 EasingType easing = overrideEasingTypeFunction.apply(animatable);
+                // Closed idle has over 11,000 keys. Advance through each track once per loop.
+                int channels = clip.boneAnimations().length * 3;
+                if (indices.length < channels) {
+                    indices = new int[channels];
+                    ends = new double[channels];
+                } else if (sampledClip != clip || tick < sampledTick) {
+                    Arrays.fill(indices, 0, channels, 0);
+                }
+                sampledClip = clip;
+                sampledTick = tick;
+                int slot = 0;
                 for (var track : clip.boneAnimations()) {
+                    int base = slot;
+                    slot += 3;
                     GeoBone bone = bones.get(track.boneName());
                     if (bone == null) {
                         if (strict) throw new IllegalStateException("Missing brain fruit bone " + track.boneName());
                         continue;
                     }
                     BoneSnapshot pose = snapshots.get(track.boneName());
-                    apply(track.rotationKeyFrames(), Channel.ROTATION, tick, easing, bone, pose);
-                    apply(track.positionKeyFrames(), Channel.POSITION, tick, easing, bone, pose);
-                    apply(track.scaleKeyFrames(), Channel.SCALE, tick, easing, bone, pose);
+                    apply(track.rotationKeyFrames(), Channel.ROTATION, base, tick, easing, bone, pose);
+                    apply(track.positionKeyFrames(), Channel.POSITION, base + 1, tick, easing, bone, pose);
+                    apply(track.scaleKeyFrames(), Channel.SCALE, base + 2, tick, easing, bone, pose);
                 }
                 return;
             }
@@ -57,14 +76,16 @@ public final class BrainFruitPetals extends AnimationController<BrainFruitEntity
         super.process(model, state, bones, snapshots, time, strict);
     }
 
-    private static void apply(KeyframeStack<Keyframe<MathValue>> frames, Channel channel, double tick,
-                              EasingType easing, GeoBone bone, BoneSnapshot pose) {
+    private void apply(KeyframeStack<Keyframe<MathValue>> frames, Channel channel, int slot, double tick,
+                       EasingType easing, GeoBone bone, BoneSnapshot pose) {
         var times = frames.xKeyframes();
         if (times.isEmpty()) return;
         // GeckoLib bakes the three axes from the same timestamped vector. Locate it once.
-        int index = 0;
-        double end = times.get(0).length();
+        int index = indices[slot];
+        double end = index == 0 ? times.get(0).length() : ends[slot];
         while (end <= tick && index + 1 < times.size()) end += times.get(++index).length();
+        indices[slot] = index;
+        ends[slot] = end;
         double local = end > tick ? tick - (end - times.get(index).length()) : tick;
         boolean rotation = channel == Channel.ROTATION;
         float x = sample(times.get(index), local, easing, rotation, true);
