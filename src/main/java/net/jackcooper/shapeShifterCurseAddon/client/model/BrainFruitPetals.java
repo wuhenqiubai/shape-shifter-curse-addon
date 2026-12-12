@@ -1,21 +1,20 @@
 package net.jackcooper.shapeShifterCurseAddon.client.model;
 
 import com.eliotlash.mclib.math.Constant;
-import com.eliotlash.mclib.math.IValue;
 import com.eliotlash.mclib.utils.Interpolations;
-import java.util.Map;
 import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitEntity;
-import software.bernie.geckolib.core.animatable.model.CoreGeoBone;
-import software.bernie.geckolib.core.animatable.model.CoreGeoModel;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.AnimationState;
-import software.bernie.geckolib.core.animation.EasingType;
-import software.bernie.geckolib.core.keyframe.AnimationPoint;
-import software.bernie.geckolib.core.keyframe.Keyframe;
-import software.bernie.geckolib.core.keyframe.KeyframeStack;
-import software.bernie.geckolib.core.molang.MolangParser;
-import software.bernie.geckolib.core.molang.MolangQueries;
-import software.bernie.geckolib.core.state.BoneSnapshot;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.animation.EasingType;
+import software.bernie.geckolib.animation.keyframe.AnimationPoint;
+import software.bernie.geckolib.animation.keyframe.Keyframe;
+import software.bernie.geckolib.animation.keyframe.KeyframeStack;
+import software.bernie.geckolib.animation.state.BoneSnapshot;
+import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.loading.math.MathValue;
+import software.bernie.geckolib.model.GeoModel;
+
+import java.util.Map;
 
 /** The fruit has a single controller, so its running clip can write each bone directly. */
 public final class BrainFruitPetals extends AnimationController<BrainFruitEntity> {
@@ -26,8 +25,8 @@ public final class BrainFruitPetals extends AnimationController<BrainFruitEntity
     }
 
     @Override
-    public void process(CoreGeoModel<BrainFruitEntity> model, AnimationState<BrainFruitEntity> state,
-                        Map<String, CoreGeoBone> bones, Map<String, BoneSnapshot> snapshots,
+    public void process(GeoModel<BrainFruitEntity> model, AnimationState<BrainFruitEntity> state,
+                        Map<String, GeoBone> bones, Map<String, BoneSnapshot> snapshots,
                         double time, boolean strict) {
         // Keep GeckoLib in charge of transitions, loops, reloads and resource-pack events.
         if (animationState == State.RUNNING && !shouldResetTick && !needsAnimationReload && lastModel == model
@@ -39,10 +38,10 @@ public final class BrainFruitPetals extends AnimationController<BrainFruitEntity
                     && events.customInstructions().length == 0) {
                 // The processor drained the previous frame. Avoid rebuilding nine queues per bone.
                 boneAnimationQueues.clear();
-                MolangParser.INSTANCE.setMemoizedValue(MolangQueries.ANIM_TIME, () -> tick / 20d);
+                state.animationTick = tick;
                 EasingType easing = overrideEasingTypeFunction.apply(animatable);
                 for (var track : clip.boneAnimations()) {
-                    CoreGeoBone bone = bones.get(track.boneName());
+                    GeoBone bone = bones.get(track.boneName());
                     if (bone == null) {
                         if (strict) throw new IllegalStateException("Missing brain fruit bone " + track.boneName());
                         continue;
@@ -58,8 +57,8 @@ public final class BrainFruitPetals extends AnimationController<BrainFruitEntity
         super.process(model, state, bones, snapshots, time, strict);
     }
 
-    private static void apply(KeyframeStack<Keyframe<IValue>> frames, Channel channel, double tick,
-                              EasingType easing, CoreGeoBone bone, BoneSnapshot pose) {
+    private static void apply(KeyframeStack<Keyframe<MathValue>> frames, Channel channel, double tick,
+                              EasingType easing, GeoBone bone, BoneSnapshot pose) {
         var times = frames.xKeyframes();
         if (times.isEmpty()) return;
         // GeckoLib bakes the three axes from the same timestamped vector. Locate it once.
@@ -91,7 +90,7 @@ public final class BrainFruitPetals extends AnimationController<BrainFruitEntity
         }
     }
 
-    private static float sample(Keyframe<IValue> frame, double tick, EasingType easing, boolean rotation, boolean negate) {
+    private static float sample(Keyframe<MathValue> frame, double tick, EasingType easing, boolean rotation, boolean negate) {
         double from = frame.startValue().get();
         double to = frame.endValue().get();
         // Constant rotations already use model-space radians. MoLang expressions return degrees.

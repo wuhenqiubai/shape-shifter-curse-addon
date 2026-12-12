@@ -1,7 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
-import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitInteraction;
-import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitLife;
+import net.jackcooper.shapeShifterCurseAddon.ability.bough.*;
+import net.jackcooper.shapeShifterCurseAddon.client.model.BrainFruitPetals;
 import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.sound.RegAddonSounds;
@@ -28,19 +28,12 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.*;
-import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.animation.Animation.LoopType;
-import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.RawAnimation;
-import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitJourney;
-import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitPath;
-import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitProjection;
-import net.jackcooper.shapeShifterCurseAddon.client.model.BrainFruitPetals;
-import net.minecraft.util.math.Direction;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.Optional;
@@ -111,7 +104,7 @@ public final class BrainFruitEntity extends MobEntity implements GeoEntity {
         dataTracker.set(PHASE_START, 0L);
         dataTracker.set(BURROW_YAW, 0f);
         dataTracker.set(WAIT_FOR_DEPARTURE, false);
-        dataTracker.startTracking(BURROW_FACE, Direction.UP);
+        dataTracker.set(BURROW_FACE, Direction.UP);
     }
 
     public BrainFruitOccupant occupant() { return BrainFruitOccupant.fromId(dataTracker.get(OCCUPANT)); }

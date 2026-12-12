@@ -2,21 +2,12 @@ package net.jackcooper.shapeShifterCurseAddon.ability.bough;
 
 import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.PriorityQueue;
 import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitEntity;
 import net.minecraft.block.ShapeContext;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.*;
 import net.minecraft.world.World;
+
+import java.util.*;
 
 /** An exact polyline shared by projection, server confirmation and underground travel. */
 public record BrainFruitPath(List<Step> steps, double length) {
@@ -75,7 +66,7 @@ public record BrainFruitPath(List<Step> steps, double length) {
             if (canLand(hit)) return hit;
             // The closest free center is on an expanded collision-box edge or a pair of such edges.
             var body = fruit.getDimensions(fruit.getPose()).getBoxAt(hit).contract(.015);
-            double radius = body.getXLength() / 2 + EPS;
+            double radius = body.getLengthX() / 2 + EPS;
             var xs = new DoubleArrayList();
             var zs = new DoubleArrayList();
             xs.add(hit.x);

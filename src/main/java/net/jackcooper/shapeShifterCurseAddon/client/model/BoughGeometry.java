@@ -1,6 +1,5 @@
 package net.jackcooper.shapeShifterCurseAddon.client.model;
 
-import java.io.IOException;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.texture.NativeImage;
@@ -10,9 +9,11 @@ import org.slf4j.LoggerFactory;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.cache.object.GeoBone;
 
+import java.io.IOException;
+
 public final class BoughGeometry implements SimpleSynchronousResourceReloadListener {
     public static final BoughGeometry INSTANCE = new BoughGeometry();
-    private static final Identifier EMPTY = new Identifier("ssc_addon", "textures/form_bough/empty.png");
+    private static final Identifier EMPTY = Identifier.of("ssc_addon", "textures/form_bough/empty.png");
     private RenderLayer emptyBody, emptyArm;
 
     private BoughGeometry() {}

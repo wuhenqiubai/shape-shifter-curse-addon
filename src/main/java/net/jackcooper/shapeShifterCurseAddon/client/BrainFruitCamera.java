@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitInteraction;
+import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitPath;
 import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitProjection;
 import net.jackcooper.shapeShifterCurseAddon.client.screen.BrainFruitScreen;
 import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitEntity;
@@ -15,8 +16,11 @@ import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.input.Input;
 import net.minecraft.client.option.Perspective;
+import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.MovementType;
@@ -26,10 +30,6 @@ import net.minecraft.text.Text;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
-import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitPath;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.math.MatrixStack;
 
 public final class BrainFruitCamera extends Entity {
     private static BrainFruitCamera active;
@@ -127,9 +127,9 @@ public final class BrainFruitCamera extends Entity {
         Vec3d axis = b.subtract(a).normalize();
         int red = tunnel ? 255 : 102, green = tunnel ? 194 : 255, blue = tunnel ? 42 : 115;
         buffer.vertex(entry.getPositionMatrix(), (float)a.x, (float)a.y, (float)a.z).color(red, green, blue, 255)
-                .normal(entry.getNormalMatrix(), (float)axis.x, (float)axis.y, (float)axis.z).next();
+            .normal(entry, (float) axis.x, (float) axis.y, (float) axis.z);
         buffer.vertex(entry.getPositionMatrix(), (float)b.x, (float)b.y, (float)b.z).color(red, green, blue, 255)
-                .normal(entry.getNormalMatrix(), (float)axis.x, (float)axis.y, (float)axis.z).next();
+            .normal(entry, (float) axis.x, (float) axis.y, (float) axis.z);
     }
 
     public static boolean controlling() { return active != null; }

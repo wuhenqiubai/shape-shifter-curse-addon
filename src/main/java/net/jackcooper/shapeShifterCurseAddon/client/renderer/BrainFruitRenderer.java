@@ -16,7 +16,7 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 import software.bernie.geckolib.cache.object.GeoCube;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
-import software.bernie.geckolib.util.RenderUtils;
+import software.bernie.geckolib.util.RenderUtil;
 
 public final class BrainFruitRenderer extends GeoEntityRenderer<BrainFruitEntity> {
     private final Vector3f normal = new Vector3f();
@@ -43,21 +43,22 @@ public final class BrainFruitRenderer extends GeoEntityRenderer<BrainFruitEntity
         matrices.pop();
     }
 
-    @Override public void renderCube(MatrixStack matrices, GeoCube cube, VertexConsumer buffer, int light,
-                                     int overlay, float red, float green, float blue, float alpha) {
+    @Override
+    public void renderCube(MatrixStack matrices, GeoCube cube, VertexConsumer buffer, int light,
+                           int overlay, int colour) {
         // Petals rotate at the bone. Resource packs can still add cube-local transforms.
         if (cube.rotation().lengthSquared() != 0 || cube.pivot().lengthSquared() != 0) {
-            super.renderCube(matrices, cube, buffer, light, overlay, red, green, blue, alpha);
+            super.renderCube(matrices, cube, buffer, light, overlay, colour);
             return;
         }
         var entry = matrices.peek();
         for (var face : cube.quads()) {
             if (face == null) continue;
             entry.getNormalMatrix().transform(face.normal(), normal);
-            RenderUtils.fixInvertedFlatCube(cube, normal);
+            RenderUtil.fixInvertedFlatCube(cube, normal);
             for (var vertex : face.vertices()) {
                 entry.getPositionMatrix().transform(position.set(vertex.position(), 1f));
-                buffer.vertex(position.x, position.y, position.z, red, green, blue, alpha, vertex.texU(),
+                buffer.vertex(position.x, position.y, position.z, colour, vertex.texU(),
                         vertex.texV(), overlay, light, normal.x, normal.y, normal.z);
             }
         }
