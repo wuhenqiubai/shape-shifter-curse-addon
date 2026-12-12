@@ -1,18 +1,14 @@
 package net.jackcooper.shapeShifterCurseAddon.client.renderer;
 
 import net.jackcooper.shapeShifterCurseAddon.entity.GuardianFoxfireEntity;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.*;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 
 public final class GuardianFoxfireRenderer extends EntityRenderer<GuardianFoxfireEntity> {
-    private static final Identifier TEXTURE = new Identifier("ssc_addon","textures/entity/guardian_foxfire.png");
+    private static final Identifier TEXTURE = Identifier.of("ssc_addon", "textures/entity/guardian_foxfire.png");
     public GuardianFoxfireRenderer(EntityRendererFactory.Context context) { super(context); }
     @Override public Identifier getTexture(GuardianFoxfireEntity entity) { return TEXTURE; }
 
@@ -34,6 +30,6 @@ public final class GuardianFoxfireRenderer extends EntityRenderer<GuardianFoxfir
     private static void vertex(VertexConsumer buffer, MatrixStack.Entry pose, float x, float y, float u, float v) {
         buffer.vertex(pose.getPositionMatrix(),x,y,0).color(255,255,255,255).texture(u,v)
                 .overlay(OverlayTexture.DEFAULT_UV).light(LightmapTextureManager.MAX_LIGHT_COORDINATE)
-                .normal(pose.getNormalMatrix(),0,0,1).next();
+            .normal(pose, 0, 0, 1);
     }
 }

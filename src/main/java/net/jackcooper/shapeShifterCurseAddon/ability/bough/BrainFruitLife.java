@@ -1,17 +1,9 @@
 package net.jackcooper.shapeShifterCurseAddon.ability.bough;
 
-import java.util.UUID;
-import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.entity.event.v1.EntitySleepEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.World;
-import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
@@ -19,22 +11,32 @@ import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitEntity;
 import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitOccupant;
 import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
 import net.jackcooper.shapeShifterCurseAddon.item.RegAddonItems;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.item.ItemStack;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.SimpleInventory;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
+import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.GameRules;
+import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.event.SSCEvent;
+import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils;
+
+import java.util.UUID;
 
 public final class BrainFruitLife {
     private static final int REGROW_TICKS = 15 * 20;
@@ -55,7 +57,7 @@ public final class BrainFruitLife {
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
             if (!(entity instanceof ItemEntity item) || !item.getStack().isOf(RegAddonItems.BRAIN_FRUIT)) return;
             item.setNeverDespawn();
-            var tag = item.getStack().getNbt();
+            var tag = ItemNbt.get(item.getStack());
             if (tag == null || !tag.containsUuid("FruitOwner") || !tag.containsUuid("Fruit")) return;
             var state = BrainFruitLinks.get(world.getServer());
             var link = state.find(tag.getUuid("FruitOwner"));
@@ -116,7 +118,7 @@ public final class BrainFruitLife {
         if (fruit != null) fruit.wither();
         for (NbtElement bag : link.belongings) {
             for (NbtElement item : ((NbtCompound)bag).getList("Items", NbtElement.COMPOUND_TYPE))
-                owner.dropStack(ItemStack.fromNbt((NbtCompound)item));
+                owner.dropStack(ItemNbt.decode(item, owner.getRegistryManager()));
         }
         if (!link.carried) return;
         if (link.droppedItem != null) {
@@ -125,7 +127,7 @@ public final class BrainFruitLife {
         }
         for (int i = 0; i < owner.getInventory().size(); i++) {
             ItemStack stack = owner.getInventory().getStack(i);
-            NbtCompound tag = stack.getNbt();
+            NbtCompound tag = ItemNbt.get(stack);
             if (stack.isOf(RegAddonItems.BRAIN_FRUIT) && tag != null && tag.containsUuid("Fruit")
                     && link.fruit.equals(tag.getUuid("Fruit"))) {
                 scatterPackedStorage(owner, tag);
@@ -224,10 +226,11 @@ public final class BrainFruitLife {
         BrainFruitLinks state = BrainFruitLinks.get(world.getServer());
         BrainFruitLinks.Link link = state.find(fruit.owner());
         ItemStack stack = RegAddonItems.BRAIN_FRUIT.getDefaultStack();
-        NbtCompound nbt = stack.getOrCreateNbt();
+        NbtCompound nbt = ItemNbt.getOrNew(stack);
         nbt.putUuid("FruitOwner", fruit.owner());
         nbt.putUuid("Fruit", link.fruit);
         fruit.saveContents(nbt);
+        ItemNbt.set(stack, nbt);
         ItemEntity drop = new ItemEntity(world, fruit.getX(), fruit.getY()+.12, fruit.getZ(), stack, 0, .13, 0);
         drop.setNeverDespawn();
         drop.setPickupDelay(30);
@@ -239,20 +242,20 @@ public final class BrainFruitLife {
 
     private static void retireDrop(ItemEntity item) {
         if (!item.isAlive()) return;
-        var tag = item.getStack().getNbt();
+        var tag = ItemNbt.get(item.getStack());
         if (tag != null) scatterPackedStorage(item, tag);
         item.discard();
     }
 
     private static void scatterPackedStorage(Entity at, NbtCompound tag) {
         var storage = new SimpleInventory(27);
-        storage.readNbtList(tag.getList("Storage", NbtElement.COMPOUND_TYPE));
+        storage.readNbtList(tag.getList("Storage", NbtElement.COMPOUND_TYPE), at.getRegistryManager());
         for (ItemStack stack : storage.clearToList()) at.dropStack(stack);
     }
 
     public static void lostItem(ItemEntity item) {
         if (!(item.getWorld() instanceof ServerWorld world)) return;
-        NbtCompound tag = item.getStack().getNbt();
+        NbtCompound tag = ItemNbt.get(item.getStack());
         if (!item.getStack().isOf(RegAddonItems.BRAIN_FRUIT) || tag == null || !tag.containsUuid("FruitOwner") || !tag.containsUuid("Fruit")) return;
         var state = BrainFruitLinks.get(world.getServer());
         var link = state.find(tag.getUuid("FruitOwner"));
@@ -295,7 +298,7 @@ public final class BrainFruitLife {
             // keepInventory may have carried the old core through actual death.
             for (int i = 0; i < player.getInventory().size(); i++) {
                 var stack = player.getInventory().getStack(i);
-                var nbt = stack.getNbt();
+                var nbt = ItemNbt.get(stack);
                 if (stack.isOf(RegAddonItems.BRAIN_FRUIT) && nbt != null && nbt.containsUuid("Fruit")
                         && previous.fruit.equals(nbt.getUuid("Fruit"))) {
                     if (fruit != null) {
@@ -311,7 +314,7 @@ public final class BrainFruitLife {
 
     public static boolean replant(ServerPlayerEntity player, ItemStack stack, Vec3d at) {
         BrainFruitLinks.Link link = links(player).find(player.getUuid());
-        NbtCompound nbt = stack.getNbt();
+        NbtCompound nbt = ItemNbt.get(stack);
         if (link == null || !link.carried || nbt == null || !nbt.containsUuid("FruitOwner") || !nbt.containsUuid("Fruit")
                 || !nbt.getUuid("FruitOwner").equals(player.getUuid()) || !nbt.getUuid("Fruit").equals(link.fruit) || !isBough(player)) return false;
         BrainFruitEntity fruit = SscAddon.BRAIN_FRUIT_ENTITY.create(player.getServerWorld());
@@ -363,7 +366,7 @@ public final class BrainFruitLife {
         for (int slot = 0; slot < player.getInventory().size(); slot++) {
             ItemStack stack = player.getInventory().removeStack(slot);
             if (!stack.isEmpty()) {
-                NbtCompound item = stack.writeNbt(new NbtCompound());
+                NbtCompound item = (NbtCompound) ItemNbt.encode(stack);
                 item.putInt("InventorySlot", slot);
                 stacks.add(item);
             }
@@ -389,7 +392,7 @@ public final class BrainFruitLife {
             for (int j = stacks.size() - 1; j >= 0; j--) {
                 NbtCompound item = stacks.getCompound(j);
                 int slot = item.getInt("InventorySlot");
-                ItemStack stack = ItemStack.fromNbt(item);
+                ItemStack stack = ItemNbt.decode(item, owner.getRegistryManager());
                 if (owner.getInventory().getStack(slot).isEmpty()) {
                     owner.getInventory().setStack(slot, stack);
                     stacks.remove(j);
@@ -398,7 +401,7 @@ public final class BrainFruitLife {
                     int before = stack.getCount();
                     owner.getInventory().insertStack(stack);
                     if (stack.isEmpty()) stacks.remove(j);
-                    else stack.writeNbt(item);
+                    else ItemNbt.writeInto(stack, item);
                     claimed |= stack.getCount() != before;
                 }
             }
@@ -499,7 +502,7 @@ public final class BrainFruitLife {
         link.pos = fruit.getBlockPos();
         for (NbtElement entry : link.belongings) {
             NbtList items = ((NbtCompound)entry).getList("Items", NbtElement.COMPOUND_TYPE);
-            for (NbtElement item : items) fruit.dropStack(ItemStack.fromNbt((NbtCompound)item));
+            for (NbtElement item : items) fruit.dropStack(ItemNbt.decode(item, fruit.getRegistryManager()));
         }
         link.belongings.clear();
         state.markDirty();

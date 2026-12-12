@@ -8,9 +8,10 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
 
 public final class BrainFruitScreen extends Screen {
-    private static final Identifier WINDOW = new Identifier("minecraft", "textures/gui/demo_background.png");
+    private static final Identifier WINDOW = Identifier.of("minecraft", "textures/gui/demo_background.png");
     private static final int PANEL_WIDTH = 212, PANEL_HEIGHT = 76;
     private final int fruitId;
     private boolean chosen;
@@ -37,7 +38,7 @@ public final class BrainFruitScreen extends Screen {
         var buf = PacketByteBufs.create();
         buf.writeVarInt(fruitId);
         buf.writeString(action);
-        ClientPlayNetworking.send(BrainFruitInteraction.ACTION, buf);
+        ClientPlayNetworking.send(new BytePayload(BytePayload.id(BrainFruitInteraction.ACTION), buf));
     }
 
     @Override public void removed() {
@@ -46,9 +47,9 @@ public final class BrainFruitScreen extends Screen {
     @Override public boolean shouldPause() { return false; }
 
     @Override public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context);
+        renderBackground(context, mouseX, mouseY, delta);
         int x = (width - PANEL_WIDTH) / 2, y = (height - PANEL_HEIGHT) / 2;
-        context.drawNineSlicedTexture(WINDOW, x, y, PANEL_WIDTH, PANEL_HEIGHT, 4, 248, 166, 0, 0);
+        context.drawGuiTexture(WINDOW, x, y, PANEL_WIDTH, PANEL_HEIGHT);
         context.drawText(textRenderer, title, x + 8, y + 8, 0x404040, false);
         super.render(context, mouseX, mouseY, delta);
     }

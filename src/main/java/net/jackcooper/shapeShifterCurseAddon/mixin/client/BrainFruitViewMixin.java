@@ -2,8 +2,8 @@ package net.jackcooper.shapeShifterCurseAddon.mixin.client;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import net.jackcooper.shapeShifterCurseAddon.client.BrainFruitView;
 import net.jackcooper.shapeShifterCurseAddon.client.BrainFruitCamera;
+import net.jackcooper.shapeShifterCurseAddon.client.BrainFruitView;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Camera;
 import net.minecraft.entity.Entity;
@@ -16,8 +16,14 @@ import org.spongepowered.asm.mixin.Shadow;
 abstract class BrainFruitViewMixin {
     @Shadow protected abstract void setPos(Vec3d pos);
     @Shadow protected abstract void setRotation(float yaw, float pitch);
-    @Shadow protected abstract void moveBy(double x, double y, double z);
-    @Shadow private double clipToSpace(double distance) { throw new AssertionError(); }
+
+    @Shadow
+    protected abstract void moveBy(float x, float y, float z);
+
+    @Shadow
+    private float clipToSpace(float distance) {
+        throw new AssertionError();
+    }
     @Shadow private boolean thirdPerson;
     @Shadow private Entity focusedEntity;
 

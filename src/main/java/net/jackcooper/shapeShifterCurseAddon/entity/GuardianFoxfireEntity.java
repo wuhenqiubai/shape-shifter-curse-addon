@@ -28,10 +28,12 @@ public final class GuardianFoxfireEntity extends ProjectileEntity {
     private boolean empowered;
 
     public GuardianFoxfireEntity(EntityType<? extends GuardianFoxfireEntity> type, World world) { super(type, world); }
-    @Override protected void initDataTracker() {
-        dataTracker.startTracking(OWNER, 0);
-        dataTracker.startTracking(SLOT, 0);
-        dataTracker.startTracking(TARGET, 0);
+
+    @Override
+    protected void initDataTracker(DataTracker.Builder builder) {
+        dataTracker.set(OWNER, 0);
+        dataTracker.set(SLOT, 0);
+        dataTracker.set(TARGET, 0);
     }
 
     public void orbit(ServerPlayerEntity player, int slot) {

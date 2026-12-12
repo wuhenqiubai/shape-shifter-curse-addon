@@ -1,9 +1,10 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
-import java.util.Optional;
-import java.util.UUID;
-import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitLife;
 import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitInteraction;
+import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitLife;
+import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.sound.RegAddonSounds;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.MovementType;
@@ -20,30 +21,26 @@ import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
-import net.minecraft.particle.ParticleTypes;
 import net.minecraft.particle.BlockStateParticleEffect;
-import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
-import net.jackcooper.shapeShifterCurseAddon.sound.RegAddonSounds;
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
-import net.minecraft.world.RaycastContext;
 import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.*;
+import net.minecraft.world.RaycastContext;
+import net.minecraft.world.World;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.Animation.LoopType;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.Animation.LoopType;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
+
+import java.util.Optional;
+import java.util.UUID;
 
 public final class BrainFruitEntity extends MobEntity implements GeoEntity {
     private static final TrackedData<Integer> PHASE = DataTracker.registerData(BrainFruitEntity.class, TrackedDataHandlerRegistry.INTEGER);
@@ -98,16 +95,17 @@ public final class BrainFruitEntity extends MobEntity implements GeoEntity {
                 .add(EntityAttributes.GENERIC_KNOCKBACK_RESISTANCE, 1).add(EntityAttributes.GENERIC_MOVEMENT_SPEED, 0);
     }
 
-    @Override protected void initDataTracker() {
-        super.initDataTracker();
-        dataTracker.startTracking(PHASE, ROOTED);
-        dataTracker.startTracking(OWNER, Optional.empty());
-        dataTracker.startTracking(SHRINK_TIME, 0L);
-        dataTracker.startTracking(OCCUPANT, (byte)0);
-        dataTracker.startTracking(OCCUPANT_START, 0L);
-        dataTracker.startTracking(PHASE_START, 0L);
-        dataTracker.startTracking(BURROW_YAW, 0f);
-        dataTracker.startTracking(WAIT_FOR_DEPARTURE, false);
+    @Override
+    protected void initDataTracker(DataTracker.Builder builder) {
+        super.initDataTracker(builder);
+        dataTracker.set(PHASE, ROOTED);
+        dataTracker.set(OWNER, Optional.empty());
+        dataTracker.set(SHRINK_TIME, 0L);
+        dataTracker.set(OCCUPANT, (byte) 0);
+        dataTracker.set(OCCUPANT_START, 0L);
+        dataTracker.set(PHASE_START, 0L);
+        dataTracker.set(BURROW_YAW, 0f);
+        dataTracker.set(WAIT_FOR_DEPARTURE, false);
     }
 
     public BrainFruitOccupant occupant() { return BrainFruitOccupant.fromId(dataTracker.get(OCCUPANT)); }
@@ -438,20 +436,25 @@ public final class BrainFruitEntity extends MobEntity implements GeoEntity {
 
     @Override public boolean isPushable() { return false; }
     @Override public boolean isPushedByFluids() { return false; }
-    @Override public boolean canUsePortals() { return false; }
-    @Override public boolean canBreatheInWater() { return true; }
+
+    @Override
+    public boolean canUsePortals(boolean allowVehicles) {
+        return false;
+    }
+
+    //    @Override public boolean canBreatheInWater() { return true; }
     @Override public void move(MovementType type, Vec3d movement) {}
     @Override public void setVelocity(Vec3d velocity) { super.setVelocity(Vec3d.ZERO); }
 
     public void saveContents(NbtCompound nbt) {
         nbt.putFloat("FruitHealth", getHealth());
-        nbt.put("Storage", storage.toNbtList());
+        nbt.put("Storage", storage.toNbtList(getRegistryManager()));
         nbt.putLong("NextMeal", nextMeal);
     }
 
     public void restoreContents(NbtCompound nbt) {
         if (nbt.contains("FruitHealth")) setHealth(nbt.getFloat("FruitHealth"));
-        storage.readNbtList(nbt.getList("Storage", NbtElement.COMPOUND_TYPE));
+        storage.readNbtList(nbt.getList("Storage", NbtElement.COMPOUND_TYPE), getRegistryManager());
         nextMeal = nbt.getLong("NextMeal");
     }
 

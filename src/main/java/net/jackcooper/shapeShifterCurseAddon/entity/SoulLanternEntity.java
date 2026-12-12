@@ -1,18 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
-import java.util.HashSet;
-import java.util.Set;
-import java.util.UUID;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import net.jackcooper.shapeShifterCurseAddon.sound.RegAddonSounds;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvent;
+import net.jackcooper.shapeShifterCurseAddon.ability.SoulLanternTaunt;
 import net.jackcooper.shapeShifterCurseAddon.block.RegAddonBlocks;
 import net.jackcooper.shapeShifterCurseAddon.block.SoulLanternLightBlock;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.jackcooper.shapeShifterCurseAddon.ability.SoulLanternTaunt;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.sound.RegAddonSounds;
 import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.EntityType;
@@ -28,14 +21,22 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 public final class SoulLanternEntity extends PathAwareEntity implements GeoEntity {
     private static final int RANGE = 12, LIFETIME = 300;
@@ -181,10 +182,15 @@ public final class SoulLanternEntity extends PathAwareEntity implements GeoEntit
     }
 
     @Override public boolean canHaveStatusEffect(StatusEffectInstance effect) { return effect.getEffectType() == SscAddon.PURIFIED; }
-    @Override public boolean canBreatheInWater() { return true; }
+
+    //    @Override public boolean canBreatheInWater() { return true; }
     @Override public boolean isPushable() { return false; }
     @Override public boolean isPushedByFluids() { return false; }
-    @Override public boolean canUsePortals() { return false; }
+
+    @Override
+    public boolean canUsePortals(boolean allowVehicles) {
+        return false;
+    }
     @Override public void move(MovementType type, Vec3d delta) {}
     @Override public void setVelocity(Vec3d velocity) { super.setVelocity(Vec3d.ZERO); }
 

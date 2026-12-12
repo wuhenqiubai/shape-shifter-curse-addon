@@ -8,6 +8,7 @@ import net.jackcooper.shapeShifterCurseAddon.ability.FamiliarMemorySkills;
 import net.jackcooper.shapeShifterCurseAddon.skill.FormSkillLoadout;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.util.Identifier;
+import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
 
 final class FamiliarMemoryInput {
     private static final boolean[] down = new boolean[2];
@@ -28,7 +29,7 @@ final class FamiliarMemoryInput {
                     var packet = PacketByteBufs.create();
                     packet.writeByte(i + 2);
                     packet.writeBoolean(pressed);
-                    ClientPlayNetworking.send(FamiliarMemorySkills.INPUT, packet);
+                    ClientPlayNetworking.send(new BytePayload(BytePayload.id(FamiliarMemorySkills.INPUT), packet));
                 }
             }
         });

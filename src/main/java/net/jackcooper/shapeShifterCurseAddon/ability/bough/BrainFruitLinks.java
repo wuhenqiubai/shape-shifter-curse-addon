@@ -1,19 +1,22 @@
 package net.jackcooper.shapeShifterCurseAddon.ability.bough;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
+import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.PersistentState;
 import net.minecraft.world.World;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 /** The overworld index lets a Bough die away from home, even when its fruit's chunk is unloaded. */
 final class BrainFruitLinks extends PersistentState {
@@ -44,9 +47,9 @@ final class BrainFruitLinks extends PersistentState {
             fruit = nbt.getUuid("Fruit");
             if (nbt.containsUuid("DroppedItem")) {
                 droppedItem = nbt.getUuid("DroppedItem");
-                dropDimension = RegistryKey.of(RegistryKeys.WORLD, new Identifier(nbt.getString("DropDimension")));
+                dropDimension = RegistryKey.of(RegistryKeys.WORLD, Identifier.of(nbt.getString("DropDimension")));
             }
-            dimension = RegistryKey.of(RegistryKeys.WORLD, new Identifier(nbt.getString("Dimension")));
+            dimension = RegistryKey.of(RegistryKeys.WORLD, Identifier.of(nbt.getString("Dimension")));
             pos = BlockPos.fromLong(nbt.getLong("Pos"));
             carried = nbt.getBoolean("Carried");
             destroyed = nbt.getBoolean("Destroyed");
@@ -77,8 +80,9 @@ final class BrainFruitLinks extends PersistentState {
     }
 
     static BrainFruitLinks get(MinecraftServer server) {
-        return server.getOverworld().getPersistentStateManager().getOrCreate(BrainFruitLinks::read,
-                BrainFruitLinks::new, "ssc_addon_brain_fruits");
+        return server.getOverworld().getPersistentStateManager().getOrCreate(new PersistentState.Type<>(
+                BrainFruitLinks::new, (nbt, lookup) -> read(nbt), DataFixTypes.SAVED_DATA_SCOREBOARD),
+            "ssc_addon_brain_fruits");
     }
 
     Link find(UUID owner) { return owners.get(owner); }
@@ -102,7 +106,8 @@ final class BrainFruitLinks extends PersistentState {
         return state;
     }
 
-    @Override public NbtCompound writeNbt(NbtCompound nbt) {
+    @Override
+    public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         NbtList entries = new NbtList();
         owners.forEach((owner, link) -> entries.add(link.save(owner)));
         nbt.put("Links", entries);

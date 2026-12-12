@@ -1,12 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.ability.bough;
 
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.util.Identifier;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.player.*;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitEntity;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.tag.ItemTags;
@@ -14,20 +15,15 @@ import net.minecraft.screen.GenericContainerScreenHandler;
 import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
-import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
-import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.util.ActionResult;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.TypedActionResult;
 
 public final class BrainFruitInteraction {
     private static final String[] ACTIONS = {"store", "recover", "rest", "move"};
-    public static final Identifier MENU = new Identifier("ssc_addon", "brain_fruit_menu");
-    public static final Identifier ACTION = new Identifier("ssc_addon", "brain_fruit_action");
+    public static final Identifier MENU = Identifier.of("ssc_addon", "brain_fruit_menu");
+    public static final Identifier ACTION = Identifier.of("ssc_addon", "brain_fruit_action");
     private static final int MEAL_COOLDOWN = 60 * 20;
 
     private BrainFruitInteraction() {}
@@ -44,7 +40,7 @@ public final class BrainFruitInteraction {
             }));
             dispatcher.register(root);
         });
-        ServerPlayNetworking.registerGlobalReceiver(ACTION, (server, player, handler, buf, sender) -> {
+        ChannelPackets.registerGlobalReceiver(ACTION, (server, player, handler, buf, sender) -> {
             int id = buf.readVarInt();
             String action = buf.readString(16);
             server.execute(() -> {
@@ -71,7 +67,7 @@ public final class BrainFruitInteraction {
     static void menu(ServerPlayerEntity player, BrainFruitEntity fruit) {
         var buf = PacketByteBufs.create();
         buf.writeVarInt(fruit.getId());
-        ServerPlayNetworking.send(player, MENU, buf);
+        ChannelPackets.send(player, MENU, buf);
     }
 
     private static int perform(ServerPlayerEntity player, String action) {

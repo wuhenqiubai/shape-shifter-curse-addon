@@ -1,12 +1,9 @@
 package net.jackcooper.shapeShifterCurseAddon.ability.bough;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitEntity;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -18,16 +15,20 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
 public final class BrainFruitProjection {
-    public static final Identifier VIEW = new Identifier("ssc_addon", "brain_fruit_view");
-    public static final Identifier SELECT = new Identifier("ssc_addon", "brain_fruit_select");
+    public static final Identifier VIEW = Identifier.of("ssc_addon", "brain_fruit_view");
+    public static final Identifier SELECT = Identifier.of("ssc_addon", "brain_fruit_select");
     public static final double RANGE = 48;
     private static final Map<UUID, BrainFruitEntity> sessions = new HashMap<>();
 
     private BrainFruitProjection() {}
 
     static void register() {
-        ServerPlayNetworking.registerGlobalReceiver(SELECT, (server, player, handler, buf, sender) -> {
+        ChannelPackets.registerGlobalReceiver(SELECT, (server, player, handler, buf, sender) -> {
             int id = buf.readVarInt();
             boolean confirm = buf.readBoolean();
             Vec3d eye = confirm ? new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble()) : Vec3d.ZERO;
@@ -77,7 +78,7 @@ public final class BrainFruitProjection {
         sessions.put(player.getUuid(), fruit);
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeVarInt(fruit.getId());
-        ServerPlayNetworking.send(player, VIEW, buf);
+        ChannelPackets.send(player, VIEW, buf);
     }
 
     public static void end(ServerPlayerEntity player) {
@@ -85,7 +86,7 @@ public final class BrainFruitProjection {
         if (fruit == null) return;
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeVarInt(-1);
-        ServerPlayNetworking.send(player, VIEW, buf);
+        ChannelPackets.send(player, VIEW, buf);
     }
 
     static void tick(MinecraftServer server) {

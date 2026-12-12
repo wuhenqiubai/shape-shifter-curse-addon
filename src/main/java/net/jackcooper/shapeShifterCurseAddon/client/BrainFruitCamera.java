@@ -1,28 +1,31 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitOccupant;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitInteraction;
 import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitProjection;
 import net.jackcooper.shapeShifterCurseAddon.client.screen.BrainFruitScreen;
 import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitOccupant;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.minecraft.client.MinecraftClient;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.util.math.Box;
 import net.minecraft.client.input.Input;
 import net.minecraft.client.option.Perspective;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.MovementType;
+import net.minecraft.entity.data.DataTracker;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.text.Text;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
+import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
 
 public final class BrainFruitCamera extends Entity {
     private static BrainFruitCamera active;
@@ -41,11 +44,11 @@ public final class BrainFruitCamera extends Entity {
     }
 
     public static void register() {
-        ClientPlayNetworking.registerGlobalReceiver(BrainFruitInteraction.MENU, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(BrainFruitInteraction.MENU, (client, handler, buf, sender) -> {
             int id = buf.readVarInt();
             client.execute(() -> { if (client.getNetworkHandler() == handler) client.setScreen(new BrainFruitScreen(id)); });
         });
-        ClientPlayNetworking.registerGlobalReceiver(BrainFruitProjection.VIEW, (client, handler, buf, sender) -> {
+        ChannelPackets.registerClientReceiver(BrainFruitProjection.VIEW, (client, handler, buf, sender) -> {
             int id = buf.readVarInt();
             client.execute(() -> {
                 if (client.getNetworkHandler() != handler) return;
@@ -112,7 +115,7 @@ public final class BrainFruitCamera extends Entity {
             buf.writeDouble(eye.x); buf.writeDouble(eye.y); buf.writeDouble(eye.z);
             buf.writeFloat(getYaw()); buf.writeFloat(getPitch());
         }
-        ClientPlayNetworking.send(BrainFruitProjection.SELECT, buf);
+        ClientPlayNetworking.send(new BytePayload(BytePayload.id(BrainFruitProjection.SELECT), buf));
     }
 
     private static void stop(MinecraftClient client) {
@@ -148,7 +151,9 @@ public final class BrainFruitCamera extends Entity {
         flightTicks++;
     }
 
-    @Override protected void initDataTracker() {}
+    @Override
+    protected void initDataTracker(DataTracker.Builder builder) {
+    }
     @Override protected void readCustomDataFromNbt(NbtCompound nbt) {}
     @Override protected void writeCustomDataToNbt(NbtCompound nbt) {}
 }

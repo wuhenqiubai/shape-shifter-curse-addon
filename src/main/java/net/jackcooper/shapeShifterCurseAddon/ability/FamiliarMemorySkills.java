@@ -1,13 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
-import dev.onyxstudios.cca.api.v3.component.sync.AutoSyncedComponent;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
 import net.jackcooper.shapeShifterCurseAddon.entity.GuardianFoxfireEntity;
 import net.jackcooper.shapeShifterCurseAddon.entity.SoulLanternEntity;
 import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.skill.FormSkillLoadout;
 import net.jackcooper.shapeShifterCurseAddon.skill.FormSkills;
 import net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle;
@@ -16,6 +15,7 @@ import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
@@ -25,10 +25,11 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Direction;
 import net.onixary.shapeShifterCurseFabric.mana.RegManaComponent;
+import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
 
 /** The player owns unspent charges; the orbiting entities only represent them in the current world. */
 public final class FamiliarMemorySkills implements AutoSyncedComponent {
-    public static final Identifier INPUT = new Identifier("ssc_addon", "familiar_memory_input");
+    public static final Identifier INPUT = Identifier.of("ssc_addon", "familiar_memory_input");
     private static final String FIRE = "ssc_addon:guardian_foxfire", LAMP = "ssc_addon:soul_lantern";
     private final PlayerEntity owner;
     private final GuardianFoxfireEntity[] orbit = new GuardianFoxfireEntity[3];
@@ -41,7 +42,7 @@ public final class FamiliarMemorySkills implements AutoSyncedComponent {
     public int remaining() { return remaining; }
 
     public static void register() {
-        ServerPlayNetworking.registerGlobalReceiver(INPUT, (server, player, handler, buf, sender) -> {
+        ChannelPackets.registerGlobalReceiver(INPUT, (server, player, handler, buf, sender) -> {
             if (buf.readableBytes() != 2) return;
             int index = buf.readUnsignedByte();
             boolean down = buf.readBoolean();
@@ -165,14 +166,18 @@ public final class FamiliarMemorySkills implements AutoSyncedComponent {
     }
 
     @Override public boolean shouldSyncWith(ServerPlayerEntity recipient) { return recipient == owner; }
-    @Override public void writeToNbt(NbtCompound nbt) {
+
+    @Override
+    public void writeToNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         nbt.putInt("charges", remaining);
         if (remaining > 0) {
             nbt.putBoolean("empowered", empowered);
             nbt.putLong("nextShotMs", nextShotMs);
         }
     }
-    @Override public void readFromNbt(NbtCompound nbt) {
+
+    @Override
+    public void readFromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         remaining = Math.max(0, Math.min(3, nbt.getInt("charges")));
         empowered = nbt.getBoolean("empowered");
         nextShotMs = nbt.getLong("nextShotMs");
