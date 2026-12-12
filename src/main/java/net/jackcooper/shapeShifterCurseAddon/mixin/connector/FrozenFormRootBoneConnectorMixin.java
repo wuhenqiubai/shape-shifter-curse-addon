@@ -16,6 +16,7 @@ import software.bernie.geckolib.cache.object.GeoBone;
 
 // Connector 版：SSC 类被 Connector 重映射成 Mojmap，@Desc 不参与 patch 导致找不到目标；
 // 这里用 Mojmap 描述符字符串，只在 Connector 运行期由插件动态加载。
+@SuppressWarnings({"MixinAnnotationTarget", "UnresolvedMixinReference"})
 @Mixin(value = FormRenderFeature.class, remap = false)
 public abstract class FrozenFormRootBoneConnectorMixin {
     @WrapWithCondition(method = "renderGeoBone(Lnet/onixary/shapeShifterCurseFabric/render/form_render/FormRenderer;Lsoftware/bernie/geckolib/cache/object/GeoBone;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/onixary/shapeShifterCurseFabric/render/form_render/FormAnimatable;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/client/renderer/RenderType;Lcom/mojang/blaze3d/vertex/VertexConsumer;IFFFF)V",
