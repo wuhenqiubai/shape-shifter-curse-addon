@@ -9,6 +9,7 @@ import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
@@ -181,7 +182,7 @@ public final class PocketSpaceStorage {
 		}
 
 		@Override
-		public NbtCompound writeNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+        public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
             NbtList list = new NbtList();
 			for (Room room : bySlot.values()) {
 				NbtCompound tag = new NbtCompound();
@@ -278,7 +279,7 @@ public final class PocketSpaceStorage {
 		}
 
 		@Override
-		public NbtCompound writeNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+        public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
 			if (!active()) return nbt;
 			nbt.putUuid("Room", roomId);
 			nbt.putString("Dimension", dimension.getValue().toString());

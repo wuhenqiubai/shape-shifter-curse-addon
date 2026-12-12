@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.block;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.PersistentState;
@@ -34,7 +35,7 @@ final class WebMembraneLifetimes extends PersistentState {
         if (state.deadlines.remove(pos.asLong()) != null) state.markDirty();
     }
 
-    static WebMembraneLifetimes read(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+    static WebMembraneLifetimes read(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         var state = new WebMembraneLifetimes();
         var entries = nbt.getList("Entries", NbtElement.COMPOUND_TYPE);
         for (int i = 0; i < entries.size(); i++) {
@@ -44,7 +45,8 @@ final class WebMembraneLifetimes extends PersistentState {
         return state;
     }
 
-    @Override public NbtCompound writeNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+    @Override
+    public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         var entries = new NbtList();
         deadlines.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(deadline -> {
             var entry = new NbtCompound();

@@ -7,6 +7,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.nbt.NbtString;
+import net.minecraft.registry.RegistryWrapper;
 import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
 
 import java.util.HashSet;
@@ -296,7 +297,7 @@ public class EvolutionComponent implements AutoSyncedComponent {
     // ---------------- 持久化 / 同步 ----------------
 
     @Override
-    public void readFromNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+    public void readFromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         this.route = nbt.getString("route");
         this.routeStartForm = FormIdMigration
                 .canonical(nbt.getString("routeStartForm"));
@@ -327,7 +328,7 @@ public class EvolutionComponent implements AutoSyncedComponent {
     }
 
     @Override
-    public void writeToNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+    public void writeToNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         nbt.putString("route", getRoute());
         nbt.putString("routeStartForm", routeStartForm);
         nbt.putString("branch", getBranch());

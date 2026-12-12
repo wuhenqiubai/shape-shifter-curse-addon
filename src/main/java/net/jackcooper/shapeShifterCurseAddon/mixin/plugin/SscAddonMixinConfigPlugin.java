@@ -137,21 +137,7 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
 
     @Override
     public List<String> getMixins() {
-        if (!(isConnectorLoaded() || isConnectorRuntime())) return null;
-        return List.of(
-            "connector.ChunkLoadingManagerAccessorConnectorMixin",
-            "connector.PocketTerrainWorkerAccessorConnectorMixin",
-            "connector.ServerPlayNetworkHandlerAccessorConnectorMixin",
-            "connector.ItemPickupOwnerAccessorConnectorMixin",
-            "connector.LivingEntityTotemInvokerConnectorMixin",
-            "connector.MobEntityGoalAccessorConnectorMixin",
-            "connector.PersistentProjectileGroundAccessorConnectorMixin",
-            "connector.ThrownEntityGravityAccessorConnectorMixin",
-            "connector.PlayerEntityModelAccessorConnectorMixin",
-            "connector.FrozenFormRootBoneConnectorMixin",
-            "connector.FrozenNativeStateAccessorConnectorMixin",
-            "connector.SpellPoisonDamageConnectorMixin"
-        );
+        return null; // Connector 变体已移到 ssc_addon_connector.mixins.json，由 shouldApplyMixin 控制是否生效
     }
 
     @Override

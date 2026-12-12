@@ -4,6 +4,9 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.NbtComponent;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.registry.RegistryWrapper;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Consumer;
@@ -16,9 +19,9 @@ public final class ItemNbt {
     /**
      * 用 1.21 的 CODEC 反序列化（等价于 1.20 的 ItemStack.fromNbt）。
      */
-    public static ItemStack decode(net.minecraft.nbt.NbtElement nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registries) {
+    public static ItemStack decode(NbtElement nbt, RegistryWrapper.WrapperLookup registries) {
         if (nbt == null) return ItemStack.EMPTY;
-        return ItemStack.CODEC.parse(registries.getOps(net.minecraft.nbt.NbtOps.INSTANCE), nbt)
+        return ItemStack.CODEC.parse(registries.getOps(NbtOps.INSTANCE), nbt)
             .result().orElse(ItemStack.EMPTY);
     }
 
@@ -46,7 +49,7 @@ public final class ItemNbt {
     }
 
     /** 1.21 物品栈序列化：需要注册表视图，统一走 RegistryAccess。 */
-    public static net.minecraft.nbt.NbtElement encode(ItemStack stack) {
+    public static NbtElement encode(ItemStack stack) {
         // 1.21 的 ItemStack.encode 对空栈直接抛 IllegalStateException，会让整块存盘失败
         if (stack.isEmpty()) return new NbtCompound();
         return stack.encode(RegistryAccess.get());

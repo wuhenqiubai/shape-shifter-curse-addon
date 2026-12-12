@@ -23,16 +23,16 @@ public final class RegAddonSounds {
 
     public static final SoundEvent FAMILIAR_SOUL_SIGNAL = SoundEvent.of(Identifier.of("ssc_addon", "familiar_soul_signal"), 12.0F);
 
-    public static final SoundEvent BRAIN_FRUIT_DIG_IN = SoundEvent.of(new Identifier("ssc_addon", "brain_fruit.dig_in"));
-    public static final SoundEvent BRAIN_FRUIT_OUTER_OPEN = SoundEvent.of(new Identifier("ssc_addon", "brain_fruit.outer_open"));
-    public static final SoundEvent BRAIN_FRUIT_INNER_OPEN = SoundEvent.of(new Identifier("ssc_addon", "brain_fruit.inner_open"));
-    public static final SoundEvent BRAIN_FRUIT_INNER_CLOSE = SoundEvent.of(new Identifier("ssc_addon", "brain_fruit.inner_close"));
-    public static final SoundEvent BRAIN_FRUIT_OUTER_CLOSE = SoundEvent.of(new Identifier("ssc_addon", "brain_fruit.outer_close"));
-    public static final SoundEvent BRAIN_FRUIT_MOVE = SoundEvent.of(new Identifier("ssc_addon", "brain_fruit.move"));
-    public static final SoundEvent BRAIN_FRUIT_BREAK_GROUND = SoundEvent.of(new Identifier("ssc_addon", "brain_fruit.break_ground"));
-    public static final SoundEvent SOUL_LANTERN_KINDLE = SoundEvent.of(new Identifier("ssc_addon", "soul_lantern.kindle"));
-    public static final SoundEvent SOUL_LANTERN_AMBIENCE = SoundEvent.of(new Identifier("ssc_addon", "soul_lantern.ambience"));
-    public static final SoundEvent SOUL_LANTERN_FADE = SoundEvent.of(new Identifier("ssc_addon", "soul_lantern.fade"));
+    public static final SoundEvent BRAIN_FRUIT_DIG_IN = SoundEvent.of(Identifier.of("ssc_addon", "brain_fruit.dig_in"));
+    public static final SoundEvent BRAIN_FRUIT_OUTER_OPEN = SoundEvent.of(Identifier.of("ssc_addon", "brain_fruit.outer_open"));
+    public static final SoundEvent BRAIN_FRUIT_INNER_OPEN = SoundEvent.of(Identifier.of("ssc_addon", "brain_fruit.inner_open"));
+    public static final SoundEvent BRAIN_FRUIT_INNER_CLOSE = SoundEvent.of(Identifier.of("ssc_addon", "brain_fruit.inner_close"));
+    public static final SoundEvent BRAIN_FRUIT_OUTER_CLOSE = SoundEvent.of(Identifier.of("ssc_addon", "brain_fruit.outer_close"));
+    public static final SoundEvent BRAIN_FRUIT_MOVE = SoundEvent.of(Identifier.of("ssc_addon", "brain_fruit.move"));
+    public static final SoundEvent BRAIN_FRUIT_BREAK_GROUND = SoundEvent.of(Identifier.of("ssc_addon", "brain_fruit.break_ground"));
+    public static final SoundEvent SOUL_LANTERN_KINDLE = SoundEvent.of(Identifier.of("ssc_addon", "soul_lantern.kindle"));
+    public static final SoundEvent SOUL_LANTERN_AMBIENCE = SoundEvent.of(Identifier.of("ssc_addon", "soul_lantern.ambience"));
+    public static final SoundEvent SOUL_LANTERN_FADE = SoundEvent.of(Identifier.of("ssc_addon", "soul_lantern.fade"));
 
 	public static void register() {
         register(BRAIN_FRUIT_DIG_IN);

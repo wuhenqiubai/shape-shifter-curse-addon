@@ -1,8 +1,5 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
-import org.ladysnake.cca.api.v3.component.ComponentKey;
-import org.ladysnake.cca.api.v3.component.ComponentRegistry;
-import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
@@ -13,6 +10,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.stat.Stats;
@@ -25,6 +23,9 @@ import net.minecraft.world.event.GameEvent;
 import net.onixary.shapeShifterCurseFabric.event.SSCEvent;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
+import org.ladysnake.cca.api.v3.component.ComponentKey;
+import org.ladysnake.cca.api.v3.component.ComponentRegistry;
+import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
 
 public final class AxolotlTailFlint implements AutoSyncedComponent {
     public static final ComponentKey<AxolotlTailFlint> STATE = ComponentRegistry.getOrCreate(
@@ -124,14 +125,14 @@ public final class AxolotlTailFlint implements AutoSyncedComponent {
     }
 
     @Override
-    public void readFromNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+    public void readFromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         mounted = nbt.getBoolean("Mounted");
         selfIgnited = nbt.getBoolean("SelfIgnited");
         panicUntil = nbt.getLong("PanicUntil");
     }
 
     @Override
-    public void writeToNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+    public void writeToNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         if (mounted) nbt.putBoolean("Mounted", true);
         if (selfIgnited) nbt.putBoolean("SelfIgnited", true);
         if (panicUntil != 0) nbt.putLong("PanicUntil", panicUntil);

@@ -1,0 +1,24 @@
+{
+  "required": true,
+  "package": "net.jackcooper.shapeShifterCurseAddon.mixin.connector",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ChunkLoadingManagerAccessorConnectorMixin",
+    "FrozenNativeStateAccessorConnectorMixin",
+    "ItemPickupOwnerAccessorConnectorMixin",
+    "LivingEntityTotemInvokerConnectorMixin",
+    "MobEntityGoalAccessorConnectorMixin",
+    "PersistentProjectileGroundAccessorConnectorMixin",
+    "PocketTerrainWorkerAccessorConnectorMixin",
+    "ServerPlayNetworkHandlerAccessorConnectorMixin",
+    "SpellPoisonDamageConnectorMixin",
+    "ThrownEntityGravityAccessorConnectorMixin"
+  ],
+  "client": [
+    "FrozenFormRootBoneConnectorMixin",
+    "PlayerEntityModelAccessorConnectorMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

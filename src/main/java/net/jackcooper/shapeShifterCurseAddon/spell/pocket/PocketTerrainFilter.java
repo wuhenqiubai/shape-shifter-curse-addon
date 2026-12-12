@@ -47,8 +47,10 @@ public final class PocketTerrainFilter {
 		if (config.has("lakes")) expected.addProperty("lakes", false);
 		if (!expected.equals(config)) return;
 
-        var storage = Accessors.storage((StorageIoWorker) manager.chunkLoadingManager.getWorker());
-        ((TerrainStorage) (Object) storage).sscAddon$enablePocketTerrainFilter();
+        // 1.21.1 的 worker/storage 在部分加载时序下可能还拿不到，取不到就本轮先跳过，避免世界加载直接 NPE。
+        var worker = manager.chunkLoadingManager.getWorker();
+        var storage = worker instanceof StorageIoWorker io ? Accessors.storage(io) : null;
+        if (storage != null) ((TerrainStorage) (Object) storage).sscAddon$enablePocketTerrainFilter();
 	}
 
 	public static boolean isRegenerable(ChunkPos pos, NbtCompound data) {

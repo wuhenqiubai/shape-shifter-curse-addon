@@ -18,6 +18,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -91,7 +92,8 @@ public final class SpiderSpellLink {
         static WeaveLedger get(MinecraftServer server) {
             return server.getOverworld().getPersistentStateManager().getOrCreate(new PersistentState.Type<>(WeaveLedger::new, WeaveLedger::read, net.minecraft.datafixer.DataFixTypes.LEVEL), KEY);
         }
-        static WeaveLedger read(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+
+        static WeaveLedger read(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
             WeaveLedger result=new WeaveLedger();
             for(String key:nbt.getKeys())try {
                 Entry entry=new Entry();NbtCompound data=nbt.getCompound(key);
@@ -101,7 +103,9 @@ public final class SpiderSpellLink {
             }catch(IllegalArgumentException ignored){}
             return result;
         }
-        @Override public NbtCompound writeNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+
+        @Override
+        public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
             casts.forEach((id, entry) -> {
                 NbtCompound data = new NbtCompound();
                 UuidStringList.write(data, "Projectiles", entry.projectiles);

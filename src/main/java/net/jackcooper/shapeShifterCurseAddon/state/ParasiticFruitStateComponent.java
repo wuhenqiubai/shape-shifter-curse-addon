@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.state;
 import net.jackcooper.shapeShifterCurseAddon.ability.fruit.FruitSelection;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
@@ -35,11 +36,17 @@ public final class ParasiticFruitStateComponent implements AutoSyncedComponent {
         boolean changed = formObserved && !Objects.equals(observedForm, current);
         observedForm = current; formObserved = true; return changed;
     }
-    @Override public void readFromNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+
+    @Override
+    public void readFromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         selection = FruitSelection.fromId(nbt.getInt("selection"));
         charging = false; chargeTicks = 0; formObserved = false; observedForm = null;
     }
-    @Override public void writeToNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) { nbt.putInt("selection", selection.ordinal()); }
+
+    @Override
+    public void writeToNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
+        nbt.putInt("selection", selection.ordinal());
+    }
     @Override public void writeSyncPacket(net.minecraft.network.RegistryByteBuf buf, ServerPlayerEntity recipient) {
         buf.writeVarInt(selection.ordinal()); buf.writeBoolean(charging); buf.writeVarInt(chargeTicks);
     }

@@ -20,6 +20,7 @@ import net.minecraft.inventory.Inventory;
 import net.minecraft.inventory.SidedInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.screen.NamedScreenHandlerFactory;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.text.Text;
@@ -74,7 +75,7 @@ public class SpellResearchTableBlockEntity extends BlockEntity implements NamedS
 	}
 
 	@Override
-	public void writeNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+    public void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
 		super.writeNbt(nbt, registryLookup);
 		Inventories.writeNbt(nbt, items, registryLookup);
 		nbt.putInt("AnalysisTicks", analysisTicks);
@@ -103,7 +104,7 @@ public class SpellResearchTableBlockEntity extends BlockEntity implements NamedS
 
 	// ---- NBT ----
 	@Override
-	public void readNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+    public void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
 		super.readNbt(nbt, registryLookup);
 		items.clear();
 		Inventories.readNbt(nbt, items, registryLookup);

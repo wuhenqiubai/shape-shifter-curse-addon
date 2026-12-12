@@ -7,6 +7,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.nbt.NbtString;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.network.ServerPlayerEntity;
 import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
 
@@ -132,7 +133,7 @@ return spellAtlas.size();
 // ---- 持久化 / 同步 ----
 
 @Override
-public void readFromNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+public void readFromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
 recorded.clear();
 NbtList list = nbt.getList("recorded", NbtElement.STRING_TYPE);
 for (int i = 0; i < list.size(); i++) {
@@ -181,7 +182,7 @@ ensureResearchMigration();
 }
 
 @Override
-public void writeToNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+public void writeToNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
 NbtList list = new NbtList();
 for (String entry : recorded) {
 list.add(NbtString.of(entry));

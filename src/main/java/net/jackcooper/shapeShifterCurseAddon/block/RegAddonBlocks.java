@@ -128,7 +128,7 @@ public final class RegAddonBlocks {
     public static final SoulLanternLightBlock SOUL_LANTERN_LIGHT = new SoulLanternLightBlock();
 
 	public static void init() {
-        Registry.register(Registries.BLOCK, new Identifier(NAMESPACE, "soul_lantern_light"), SOUL_LANTERN_LIGHT);
+        Registry.register(Registries.BLOCK, Identifier.of(NAMESPACE, "soul_lantern_light"), SOUL_LANTERN_LIGHT);
         register("familiar_nest", FAMILIAR_NEST);
         PocketSpaceBlocks.init();
 		register("web_membrane", WEB_MEMBRANE);

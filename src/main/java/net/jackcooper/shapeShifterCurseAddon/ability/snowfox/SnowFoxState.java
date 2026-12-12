@@ -1,12 +1,10 @@
 package net.jackcooper.shapeShifterCurseAddon.ability.snowfox;
 
-import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
-import org.ladysnake.cca.api.v3.component.tick.ServerTickingComponent;
 import io.github.apace100.apoli.component.PowerHolderComponent;
-import net.jackcooper.shapeShifterCurseAddon.entity.RegAddonEntities;
-import net.jackcooper.shapeShifterCurseAddon.entity.SnowFoxShellEntity;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
+import net.jackcooper.shapeShifterCurseAddon.entity.RegAddonEntities;
+import net.jackcooper.shapeShifterCurseAddon.entity.SnowFoxShellEntity;
 import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionRegistry;
 import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
 import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
@@ -14,16 +12,19 @@ import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.packet.s2c.play.PositionFlag;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.sound.SoundEvents;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
-import net.minecraft.util.hit.HitResult;
+import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
+import org.ladysnake.cca.api.v3.component.tick.ServerTickingComponent;
+
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Set;
@@ -222,8 +223,14 @@ public final class SnowFoxState implements AutoSyncedComponent, ServerTickingCom
         if (changed) PowerHolderComponent.KEY.sync(player);
     }
 
-    @Override public void writeToNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) { }
-    @Override public void readFromNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) { checkPowers = true; }
+    @Override
+    public void writeToNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
+    }
+
+    @Override
+    public void readFromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
+        checkPowers = true;
+    }
     @Override public void writeSyncPacket(net.minecraft.network.RegistryByteBuf buf, ServerPlayerEntity recipient) {
         buf.writeEnumConstant(phase); buf.writeLong(since); buf.writeFloat(displayMass);
     }

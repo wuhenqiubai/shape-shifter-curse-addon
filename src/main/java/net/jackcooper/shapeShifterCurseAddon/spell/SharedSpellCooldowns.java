@@ -7,6 +7,7 @@ import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
@@ -146,7 +147,7 @@ public final class SharedSpellCooldowns extends PersistentState {
 		return m.getOrCreate(new PersistentState.Type<>(SharedSpellCooldowns::new, SharedSpellCooldowns::readNbt, net.minecraft.datafixer.DataFixTypes.LEVEL), KEY);
 	}
 
-	private static SharedSpellCooldowns readNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+    private static SharedSpellCooldowns readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
 		SharedSpellCooldowns state = new SharedSpellCooldowns();
 		for (String uuidStr : nbt.getKeys()) {
 			try {
@@ -165,7 +166,7 @@ public final class SharedSpellCooldowns extends PersistentState {
 	}
 
 	@Override
-	public NbtCompound writeNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+    public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
 		for (Map.Entry<UUID, Map<String, Long>> e : data.entrySet()) {
 			NbtCompound inner = new NbtCompound();
 			for (Map.Entry<String, Long> ent : e.getValue().entrySet()) {
