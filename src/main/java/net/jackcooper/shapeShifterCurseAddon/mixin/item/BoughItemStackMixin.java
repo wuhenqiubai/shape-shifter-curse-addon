@@ -25,8 +25,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ItemStack.class)
 abstract class BoughItemStackMixin implements BoughEatingStack {
-    // 1.21.1 移除了 ItemStack.addEnchantment(Enchantment,int)（附魔走组件），横扫限制改由附魔台/铁砧路径拦截。
-
     @Unique private int ssca$eatingTicks;
     @Override public int ssca$eatingTicks() { return ssca$eatingTicks; }
     @Override public void ssca$setEatingTicks(int ticks) { ssca$eatingTicks = ticks; }

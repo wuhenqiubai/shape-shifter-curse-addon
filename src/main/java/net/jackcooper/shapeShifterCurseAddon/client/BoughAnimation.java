@@ -7,6 +7,7 @@ import net.jackcooper.shapeShifterCurseAddon.ability.BoughParryStroke;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughStance;
 import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
 import net.jackcooper.shapeShifterCurseAddon.item.BoughTailWeaponItem;
+import net.jackcooper.shapeShifterCurseAddon.client.model.BoughGeometry;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
@@ -586,6 +587,7 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
             basePose = new float[names.length * BoughClips.STRIDE];
             attackPose = new float[basePose.length];
             tailAim = new BoughTailAim(model.getCachedGeoBone("tail_6"), names);
+            BoughGeometry.removeFlatSides(current);
             headLook = new BoughHeadLook(model.getCachedGeoBone("BipedHead"), model.getCachedGeoBone("Head"));
             jumpPose = new BoughJumpPose(names);
         }

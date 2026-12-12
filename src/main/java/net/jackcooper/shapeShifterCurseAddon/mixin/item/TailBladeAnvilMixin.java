@@ -1,7 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.item;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import net.jackcooper.shapeShifterCurseAddon.item.BoughTailBladeItem;
 import net.jackcooper.shapeShifterCurseAddon.item.BoughTailWeaponItem;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.item.Item;
@@ -20,7 +19,6 @@ abstract class TailBladeAnvilMixin {
         target = "Lnet/minecraft/item/ItemStack;getRegistryEntry()Lnet/minecraft/registry/entry/RegistryEntry;"))
     private RegistryEntry<Item> ssca$tailBladeSwordEnchantments(RegistryEntry<Item> entry) {
         Item item = entry.value();
-        if (BoughTailBladeItem.rejects(item, (Enchantment) (Object) this)) return entry;
         return item instanceof BoughTailWeaponItem ? Registries.ITEM.getEntry(Items.IRON_SWORD) : entry;
     }
 }
