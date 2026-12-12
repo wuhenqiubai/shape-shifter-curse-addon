@@ -1,9 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
+import net.jackcooper.shapeShifterCurseAddon.util.ImpactDamageSource;
 
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaSunset;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributes;
@@ -48,8 +50,18 @@ public final class WrathMark {
         this.penalty=penalty;
     }
 
+    private static boolean canAttackPlayer(ServerPlayerEntity caster, PlayerEntity target) {
+        return !target.isCreative() && !target.isSpectator()
+                && caster.getServer().isPvpEnabled() && caster.shouldDamagePlayer(target);
+    }
+
+    public static boolean canMark(ServerPlayerEntity caster, LivingEntity victim) {
+        return !victim.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))
+                && (!(victim instanceof PlayerEntity player) || canAttackPlayer(caster, player));
+    }
+
     public static boolean apply(ServerPlayerEntity caster,LivingEntity victim,int duration,float penalty) {
-        if(victim.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED)) || WhitelistUtils.isProtected(caster,victim)) return false;
+        if(!canMark(caster, victim) || WhitelistUtils.isProtected(caster,victim)) return false;
         purify(victim);
         var mark=new WrathMark(caster.getUuid(),duration,penalty);
         if(victim instanceof MobEntity mob && mob.getTarget()!=null) mark.previousTarget=mob.getTarget().getUuid();
@@ -75,7 +87,7 @@ public final class WrathMark {
         if(!(victim.getWorld() instanceof ServerWorld world)) return;
         var owner=world.getPlayerByUuid(caster);
         if(!(owner instanceof ServerPlayerEntity player) || !victim.isAlive()
-                || victim.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED)) || WhitelistUtils.isProtected(player,victim)) {
+                || !canMark(player, victim) || WhitelistUtils.isProtected(player,victim)) {
             purify(victim);
             return;
         }
@@ -84,7 +96,7 @@ public final class WrathMark {
         if(((Access)victim).ssca$getWrathMark()!=this) return;
         if(--remaining<=0) {
             clear(victim);
-            victim.damage(SpellDamageSource.of(world.getDamageSources(), player), penalty);
+            victim.damage(ImpactDamageSource.fromCenter(SpellDamageSource.of(world.getDamageSources(), player), victim.getPos()), penalty);
             AddonSoundRange.play(world, null,victim.getBlockPos(),SoundEvents.ENTITY_WARDEN_HEARTBEAT,SoundCategory.PLAYERS,.75F,1.25F);
         }
 
@@ -99,11 +111,13 @@ public final class WrathMark {
     private boolean candidate(ServerPlayerEntity owner,LivingEntity victim,LivingEntity other) {
         return other!=victim && other!=owner && other.isAlive() && !other.isSpectator()
                 && !(other instanceof ArmorStandEntity)
-                && (!(other instanceof PlayerEntity player) || !player.isCreative())
+                && (!(other instanceof PlayerEntity player) || canAttackPlayer(owner, player)
+                    && (!(victim instanceof PlayerEntity attacker) || attacker.shouldDamagePlayer(player)))
                 && other.squaredDistanceTo(victim)<=RADIUS*RADIUS && !WhitelistUtils.isProtected(owner,other)
                 && !DomainManager.blocksTargeting(victim,other);
     }
     private void updateTargets(LivingEntity victim,ServerPlayerEntity owner) {
+        if (victim instanceof MobEntity && MancianimaSunset.isActive(victim)) return;
         var targets=victim.getWorld().getEntitiesByClass(LivingEntity.class,victim.getBoundingBox().expand(RADIUS),
                 other->candidate(owner,victim,other));
         if(victim instanceof ServerPlayerEntity player) {

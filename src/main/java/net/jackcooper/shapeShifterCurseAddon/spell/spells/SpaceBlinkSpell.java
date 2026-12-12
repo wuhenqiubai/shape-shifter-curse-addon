@@ -9,6 +9,7 @@ import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
 import net.jackcooper.shapeShifterCurseAddon.spell.NeoLegacyCasting;
 import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRarity;
+import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneCastContext;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneModifiers;
 import net.minecraft.block.ShapeContext;
@@ -104,7 +105,8 @@ public class SpaceBlinkSpell extends Spell {
     private static boolean canLand(PlayerEntity caster, Vec3d feet) {
         Vec3d offset = feet.subtract(caster.getPos());
         return offset.lengthSquared() > 1.0E-8
-            && caster.getWorld().isSpaceEmpty(caster, caster.getBoundingBox().offset(offset))
+        		&& !Banishment.blocksTeleport(caster, caster.getWorld(), feet)
+        		&& caster.getWorld().isSpaceEmpty(caster, caster.getBoundingBox().offset(offset))
             && !DomainManager.blocksAimBoundary(caster.getWorld(), caster.getPos(), feet);
 	}
 

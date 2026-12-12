@@ -41,10 +41,11 @@ public final class RegAddonBlockEntities {
     public static ScreenHandlerType<SpellResearchTableScreenHandler> SPELL_RESEARCH_TABLE_SH;
 
     public static BlockEntityType<FamiliarNestBlockEntity> FAMILIAR_NEST;
+	public static BlockEntityType<OrcafisHeadBlockEntity> ORCAFIS_HEAD;
 
 	public static void register() {
         FAMILIAR_NEST = Registry.register(Registries.BLOCK_ENTITY_TYPE, Identifier.of(NAMESPACE, "familiar_nest"),
-            FabricBlockEntityTypeBuilder.create(FamiliarNestBlockEntity::new, RegAddonBlocks.FAMILIAR_NEST).build());
+	    FabricBlockEntityTypeBuilder.create(FamiliarNestBlockEntity::new, RegAddonBlocks.FAMILIAR_NEST).build());
 		ENERGY_EXTRACTOR_BE = Registry.register(
 				Registries.BLOCK_ENTITY_TYPE,
 				Identifier.of(NAMESPACE, "energy_extractor"),
@@ -67,7 +68,7 @@ public final class RegAddonBlockEntities {
 				FabricBlockEntityTypeBuilder.create(EnergyConverterBlockEntity::new, RegAddonBlocks.ENERGY_CONVERTER).build());
 		// 注册 TB Energy 对外储能：TR 等模组的电缆/机器可经 EnergyStorage.SIDED 拉取电（官方推荐时机：BE 类型创建后）
         EnergyStorage.SIDED.registerForBlockEntity(
-            (EnergyConverterBlockEntity be, Direction dir) -> be.getExposedStorage(),
+	    (EnergyConverterBlockEntity be, Direction dir) -> be.getExposedStorage(),
 				ENERGY_CONVERTER_BE);
 		CREATIVE_ENERGY_TANK_BE = Registry.register(
 				Registries.BLOCK_ENTITY_TYPE,
@@ -100,5 +101,9 @@ public final class RegAddonBlockEntities {
 				Registries.SCREEN_HANDLER,
 				Identifier.of(NAMESPACE, "spell_research_table"),
             new ScreenHandlerType<>(SpellResearchTableScreenHandler::new, FeatureSet.empty()));
+
+		ORCAFIS_HEAD = Registry.register(Registries.BLOCK_ENTITY_TYPE, Identifier.of(NAMESPACE, "orcafis_head"),
+				FabricBlockEntityTypeBuilder.create(OrcafisHeadBlockEntity::new,
+						RegAddonBlocks.ORCAFIS_HEAD, RegAddonBlocks.ORCAFIS_WALL_HEAD).build());
 	}
 }

@@ -4,6 +4,7 @@ import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughStance;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughStoredEffects;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -18,7 +19,7 @@ import net.onixary.shapeShifterCurseFabric.player_form.utils.PlayerFormComponent
 
 /** SSC asks for body type without a player argument. Both posture profiles share the one registered form ID. */
 public final class BoughForm extends NormalForm {
-    public static final Identifier ID = Identifier.of("ssc_addon", "bough");
+    public static final Identifier ID = FormIdentifiers.BOUGH;
     public static final String PRONE_TAG = "sscaBoughProne";
     private static final Identifier POWER_SOURCE = Identifier.of("ssc_addon", "bough_stance");
     private static final Identifier STANDING_SPEED = Identifier.of("ssc_addon", "bough_upright_speed");

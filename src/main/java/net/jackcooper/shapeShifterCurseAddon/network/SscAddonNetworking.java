@@ -40,9 +40,9 @@ import net.onixary.shapeShifterCurseFabric.player_form.skin.RegPlayerSkinCompone
 import net.onixary.shapeShifterCurseFabric.player_form.utils.PlayerFormComponent;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
 import org.ladysnake.cca.api.v3.component.ComponentProvider;
-
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMemorySkills;
 
 
 public class SscAddonNetworking {
@@ -50,6 +50,8 @@ public class SscAddonNetworking {
 	public static final Identifier PACKET_MANCIANIMA_TELEPORT = Identifier.of("ssc_addon", "mancianima_teleport");
 	/** 契灵 - 主要技能：三段标记。无 payload，服务端根据当前状态分支。 */
 	public static final Identifier PACKET_MANCIANIMA_PRIMARY = Identifier.of("ssc_addon", "mancianima_primary");
+	public static final Identifier PACKET_MANCIANIMA_MEMORY = Identifier.of("ssc_addon", "mancianima_memory");
+	public static final Identifier PACKET_MANCIANIMA_AIM = Identifier.of("ssc_addon", "mancianima_aim");
 	/** 风灵「疾风连爪」：C2S 上报左键按住(boolean)；S2C 同步爪击阶段(int)+准星条进度(float)。 */
 	public static final Identifier PACKET_CLAW_HOLD = Identifier.of("ssc_addon", "claw_hold");
 	public static final Identifier PACKET_CLAW_STATE = Identifier.of("ssc_addon", "claw_state");
@@ -481,27 +483,50 @@ public class SscAddonNetworking {
 
 	public static void registerServerReceivers() {
 		AbyssalExtinguish.registerServerReceiver();
+		FigurineRevealPacket.registerServerReceiver();
         registerEvolutionRouteSync();
         PlayerSessionCleanup.register((handler, server) -> {
-            FORM_REPAIR_BUDGET.remove(handler);
-            SELF_FORM_SYNCED.remove(handler);
-            LAST_WHITELIST_PACKET_TICK.remove(handler.player.getUuid());
-        });
+	    FORM_REPAIR_BUDGET.remove(handler);
+	    SELF_FORM_SYNCED.remove(handler);
+	    LAST_WHITELIST_PACKET_TICK.remove(handler.player.getUuid());
+	});
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            FORM_REPAIR_BUDGET.clear();
-            SELF_FORM_SYNCED.clear();
-            LAST_WHITELIST_PACKET_TICK.clear();
-        });
+	    FORM_REPAIR_BUDGET.clear();
+	    SELF_FORM_SYNCED.clear();
+	    LAST_WHITELIST_PACKET_TICK.clear();
+	});
 		// 施法打断网关（2026-09-22 需求）：玩家正在施法读条时按下任何 SP 技能键 → 立即按
 		// 自身打断位取消当前施法（领域等读条法术会被打断），技能本身继续正常生效。
 		// 各技能 receiver 的 server.execute 体统一经 runSkillAction 包装。
 		ChannelPackets.registerGlobalReceiver(PACKET_MANCIANIMA_TELEPORT, (server, player, handler, buf, responseSender) -> {
+			if (buf.readableBytes() != 1) return;
 			byte mode = buf.readByte();
+			if (mode != 0 && mode != 1) return;
 			ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> MancianimaTeleport.execute(player, mode)));
 		});
 
 		ChannelPackets.registerGlobalReceiver(PACKET_MANCIANIMA_PRIMARY, (server, player, handler, buf, responseSender) -> {
+			if (buf.isReadable()) return;
 			ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> MancianimaPrimary.execute(player)));
+		});
+
+		ChannelPackets.registerGlobalReceiver(PACKET_MANCIANIMA_AIM, (server, player, handler, buf, responseSender) -> {
+			if (buf.readableBytes() != Integer.BYTES) return;
+			int id = buf.readInt();
+			ServerPacketExecutor.execute(server, player, handler, () -> {
+				boolean eligible = player.getWorld().getEntityById(id) instanceof LivingEntity target
+						&& MancianimaMemorySkills.canPreviewAttack(player, target);
+				var reply = PacketByteBufs.create();
+				reply.writeInt(id);
+				reply.writeBoolean(eligible);
+                ChannelPackets.send(player, PACKET_MANCIANIMA_AIM, reply);
+			});
+		});
+        ChannelPackets.registerGlobalReceiver(PACKET_MANCIANIMA_MEMORY, (server, player, handler, buf, responseSender) -> {
+			if (buf.readableBytes() != 1) return;
+			int index = buf.readUnsignedByte();
+			if (index != 2 && index != 3) return;
+			ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> MancianimaMemorySkills.cast(player, index)));
 		});
 
 		// 白名单 GUI - 添加
@@ -657,12 +682,12 @@ public class SscAddonNetworking {
 			});
 		});
         ChannelPackets.registerGlobalReceiver(PACKET_SCROLL_IMPRINT, (server, player, handler, buf, sender) -> ServerPacketExecutor.execute(server, player, handler, () -> {
-            if (!isRateLimited(player)) ScrollWorkshopManager.imprint(player);
-        }));
+	    if (!isRateLimited(player)) ScrollWorkshopManager.imprint(player);
+	}));
         ChannelPackets.registerGlobalReceiver(PACKET_SCROLL_SALVAGE, (server, player, handler, buf, responseSender) -> {
 			ServerPacketExecutor.execute(server, player, handler, () -> {
 				if (isRateLimited(player)) return;
-                ScrollWorkshopManager.salvage(player);
+	        ScrollWorkshopManager.salvage(player);
 			});
 		});
 
@@ -729,13 +754,13 @@ public class SscAddonNetworking {
 
 		// SSCA 进化美西螈技能：主「投掷水矛」 / 次「涡流引导」
         ChannelPackets.registerGlobalReceiver(SnowFoxMotion.DIVE, (server, player, handler, buf, sender) ->
-                ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> SnowFoxMotion.STATE.get(player).start(player, false))));
+	        ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> SnowFoxMotion.STATE.get(player).start(player, false))));
         ChannelPackets.registerGlobalReceiver(SnowFoxMotion.ROLL, (server, player, handler, buf, sender) ->
-                ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> SnowFoxMotion.STATE.get(player).start(player, true))));
+	        ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> SnowFoxMotion.STATE.get(player).start(player, true))));
         ChannelPackets.registerGlobalReceiver(SnowFoxMotion.STEER, (server, player, handler, buf, sender) -> {
-            double x = buf.readByte() / 90.0, z = buf.readByte() / 90.0;
-            ServerPacketExecutor.execute(server, player, handler, () -> SnowFoxMotion.STATE.get(player).steer(x, z));
-        });
+	    double x = buf.readByte() / 90.0, z = buf.readByte() / 90.0;
+	    ServerPacketExecutor.execute(server, player, handler, () -> SnowFoxMotion.STATE.get(player).steer(x, z));
+	});
 
 		ChannelPackets.registerGlobalReceiver(PACKET_UPGRADE_AXOLOTL_SPEAR, (server, player, handler, buf, responseSender) -> {
             ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> WaterSpearLeapManager.onKeyPress(player)));
@@ -775,18 +800,18 @@ public class SscAddonNetworking {
 
 		// ===== SSCA 进化加点系统 =====
         ChannelPackets.registerGlobalReceiver(PACKET_EVO_INVEST, (server, player, handler, buf, responseSender) -> {
-            int request = buf.readVarInt();
-            String route = buf.readString(256);
-            int previous = buf.readVarInt();
-            int amount = buf.readVarInt();
-            ServerPacketExecutor.execute(server, player, handler, () -> {
-                int status;
-                if (!EVOLUTION_BUDGET.accept(handler, EvolutionRequestBudget.Action.INVEST, server.getTicks())) status = 1;
-                else status = EvolutionManager.investExperience(player, route, previous, amount) ? 0 : 3;
-                if (status == 3) EvolutionManager.sync(player);
-                sendEvolutionResult(player, request, status);
-            });
-        });
+	    int request = buf.readVarInt();
+	    String route = buf.readString(256);
+	    int previous = buf.readVarInt();
+	    int amount = buf.readVarInt();
+	    ServerPacketExecutor.execute(server, player, handler, () -> {
+	        int status;
+	        if (!EVOLUTION_BUDGET.accept(handler, EvolutionRequestBudget.Action.INVEST, server.getTicks())) status = 1;
+	        else status = EvolutionManager.investExperience(player, route, previous, amount) ? 0 : 3;
+	        if (status == 3) EvolutionManager.sync(player);
+	        sendEvolutionResult(player, request, status);
+	    });
+	});
 		ChannelPackets.registerGlobalReceiver(PACKET_EVO_PURCHASE, (server, player, handler, buf, responseSender) -> {
 			int request = buf.readVarInt();
 			String route = buf.readString(256);

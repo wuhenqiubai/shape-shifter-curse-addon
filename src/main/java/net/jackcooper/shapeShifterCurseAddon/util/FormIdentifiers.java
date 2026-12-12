@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.util;
 import net.minecraft.util.Identifier;
 
 public class FormIdentifiers {
+	public static final Identifier BOUGH = Identifier.of("ssc_addon", "bough");
 	// 羊形态（羊了个羊法术专属，2026-09-29 用户定稿）：空壳无 power 形态——变羊=切到它（技能/被动/魔法全失效），
 	// 渲染由 SheepFormRenderMixin 画原版羊模型；仅法术触发，不进选择菜单/进化链
 	public static final Identifier SHEEP_FORM = Identifier.of("ssc_addon", "sheep_spell_form");
@@ -76,6 +77,7 @@ public class FormIdentifiers {
 	public static final Identifier MANCIANIMA_IFRAMES = Identifier.of("ssc_addon", "form_mancianima_iframes");
 	// 契灵 - 红标联动攻击独立 CD（10s；期间禁联动、普通闪现仍 3.5s）
 	public static final Identifier MANCIANIMA_LINK_CD = Identifier.of("ssc_addon", "form_mancianima_link_cd");
+	public static final Identifier MANCIANIMA_REGEN_PAUSE = Identifier.of("ssc_addon", "form_familiar_fox_mancianima_mana_regen_regen_pause_timer");
 	// SP使魔 / 红堕落使魔「击杀赋能」被动资源（KillEmpowerManager）。
 	// 注意：宿主 power 是 apoli:multiple（form_empower_state），子资源真实 ID = power_id + "_" + sub_key
 	public static final Identifier EMPOWER_STATE = Identifier.of("ssc_addon", "form_empower_state_state");

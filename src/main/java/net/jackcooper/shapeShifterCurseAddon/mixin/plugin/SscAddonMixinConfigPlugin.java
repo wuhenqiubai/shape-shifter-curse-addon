@@ -60,6 +60,7 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
         ".PlayerEntityModelAccessor",
         ".FrozenFormRootBoneMixin",
         ".FrozenNativeStateAccessor",
+        ".FigurineAudioManagerAccessor",
         ".SpellPoisonDamageMixin"
     );
 

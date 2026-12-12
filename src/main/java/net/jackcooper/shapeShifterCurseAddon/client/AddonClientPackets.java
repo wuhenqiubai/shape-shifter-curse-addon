@@ -11,6 +11,8 @@ import net.jackcooper.shapeShifterCurseAddon.client.renderer.TidalTetherBeamRend
 import net.jackcooper.shapeShifterCurseAddon.client.screen.WhitelistManageScreen;
 import net.jackcooper.shapeShifterCurseAddon.entity.SpiderSwingBullet;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.jackcooper.shapeShifterCurseAddon.network.FigurineRevealPacket;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
 import net.minecraft.network.PacketByteBuf;
@@ -194,30 +196,48 @@ final class AddonClientPackets {
     }
 
     static void registerScreenAndDebugPackets() {
-        // 注册白名单 GUI S2C 同步包接收器：收到后打开/刷新 WhitelistManageScreen
-        ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_WHITELIST_GUI_SYNC, (client, handler, buf, responseSender) -> {
-            boolean customMode = buf.readBoolean();
-            int playerCount = buf.readInt();
-            if (playerCount < 0 || playerCount > 10000) return;
-            Set<UUID> players = new HashSet<>();
-            for (int i = 0; i < playerCount; i++) players.add(buf.readUuid());
-            int mobCount = buf.readInt();
-            if (mobCount < 0 || mobCount > 10000) return;
-            List<WhitelistManageScreen.MobEntry> mobs = new ArrayList<>();
-            for (int i = 0; i < mobCount; i++) {
-                UUID u = buf.readUuid();
-                String typeId = buf.readString();
-                mobs.add(new WhitelistManageScreen.MobEntry(u, typeId.isEmpty() ? null : typeId));
-            }
-            client.execute(() -> {
-                if (client.getNetworkHandler() != handler) return;
-                if (client.currentScreen instanceof WhitelistManageScreen screen) {
-                    screen.updateState(players, customMode, mobs);
-                } else {
-                    client.setScreen(new WhitelistManageScreen(players, customMode, mobs));
-                }
-            });
-        });
+        ChannelPackets.registerClientReceiver(FigurineRevealPacket.ID, (client, handler, buf, sender) -> {
+    		FigurineRevealPacket packet = FigurineRevealPacket.read(buf);
+    		if (packet == null) return;
+    		var world = client.world;
+    		var player = client.player;
+    		client.execute(() -> {
+    			if (client.getNetworkHandler() != handler || !handler.getConnection().isOpen()) return;
+    			Runnable closed = () -> {
+    				if (client.getNetworkHandler() != handler || !handler.getConnection().isOpen()) return;
+    				PacketByteBuf receipt = PacketByteBufs.create();
+    				receipt.writeUuid(packet.openingId());
+    				sender.sendPacket(FigurineRevealPacket.CLOSED, receipt);
+    			};
+    			if (client.world != world || client.player != player) closed.run();
+    			else FigurineRevealScreen.show(packet, closed);
+    		});
+    	});
+
+    	// 注册白名单 GUI S2C 同步包接收器：收到后打开/刷新 WhitelistManageScreen
+    	ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_WHITELIST_GUI_SYNC, (client, handler, buf, responseSender) -> {
+    	    boolean customMode = buf.readBoolean();
+    	    int playerCount = buf.readInt();
+    	    if (playerCount < 0 || playerCount > 10000) return;
+    	    Set<UUID> players = new HashSet<>();
+    	    for (int i = 0; i < playerCount; i++) players.add(buf.readUuid());
+    	    int mobCount = buf.readInt();
+    	    if (mobCount < 0 || mobCount > 10000) return;
+    	    List<WhitelistManageScreen.MobEntry> mobs = new ArrayList<>();
+    	    for (int i = 0; i < mobCount; i++) {
+    	        UUID u = buf.readUuid();
+    	        String typeId = buf.readString();
+    	        mobs.add(new WhitelistManageScreen.MobEntry(u, typeId.isEmpty() ? null : typeId));
+    	    }
+    	    client.execute(() -> {
+    	        if (client.getNetworkHandler() != handler) return;
+    	        if (client.currentScreen instanceof WhitelistManageScreen screen) {
+    	            screen.updateState(players, customMode, mobs);
+    	        } else {
+    	            client.setScreen(new WhitelistManageScreen(players, customMode, mobs));
+    	        }
+    	    });
+    	});
 
         // 灵能宝珠转职：服务端通知打开「转职选择形态」界面（jackcooper 独立类，当前形态灰显不可选）
         ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_OPEN_JOB_CHANGE, (client, handler, buf, responseSender) -> {

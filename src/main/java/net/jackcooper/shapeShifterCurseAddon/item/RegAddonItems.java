@@ -8,12 +8,15 @@ import net.minecraft.item.ArmorItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 import net.minecraft.item.ToolMaterials;
+import net.jackcooper.shapeShifterCurseAddon.block.RegAddonBlocks;
+import net.minecraft.item.VerticallyAttachableBlockItem;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Rarity;
+import net.minecraft.util.math.Direction;
 
 import java.util.List;
 
@@ -32,6 +35,7 @@ public final class RegAddonItems {
 
     public static final Item POTION_BAG = new PotionBagItem(new Item.Settings().maxCount(1));
 	public static final Item FORM_MEMORY_SHARD = new Item(new Item.Settings());
+	public static final Item FIGURINE_BLIND_BOX = new FigurineBlindBoxItem(new Item.Settings());
 	public static final Item EVOLUTION_MEMORY_STONE = new Item(new Item.Settings());
 	public static final Item MOONMARROW_MEMORY_RING = new MoonmarrowMemoryRingItem(new Item.Settings());
 	public static final Item ORCAFIS_HEART = new Item(new Item.Settings());
@@ -42,7 +46,8 @@ public final class RegAddonItems {
         new FoodComponent.Builder().nutrition(12).saturationModifier(0.5F).build()));
 	public static final Item ORCAFIS_SCALE = new Item(new Item.Settings());
 	static final OrcafisScaleUpgradeTemplateItem ORCAFIS_SCALE_UPGRADE_TEMPLATE = new OrcafisScaleUpgradeTemplateItem();
-	public static final Item ORCAFIS_HEAD = new Item(new Item.Settings());
+	public static final Item ORCAFIS_HEAD = new VerticallyAttachableBlockItem(
+			RegAddonBlocks.ORCAFIS_HEAD, RegAddonBlocks.ORCAFIS_WALL_HEAD, new Item.Settings(), Direction.DOWN);
 	public static final Item ORCAFIS_SCALE_HELMET = new OrcafisScaleArmorItem(ArmorItem.Type.HELMET);
 	public static final Item ORCAFIS_SCALE_CHESTPLATE = new OrcafisScaleArmorItem(ArmorItem.Type.CHESTPLATE);
 	public static final Item ORCAFIS_SCALE_LEGGINGS = new OrcafisScaleArmorItem(ArmorItem.Type.LEGGINGS);
@@ -202,6 +207,7 @@ public final class RegAddonItems {
         Registry.register(Registries.SCREEN_HANDLER, Identifier.of("ssc_addon", "spellbook"), SscAddon.SPELLBOOK_SCREEN_HANDLER);
         registerItem("evolution_stone", EVOLUTION_STONE);
 		registerItem("form_memory_shard", FORM_MEMORY_SHARD);
+		registerItem("figurine_blind_box", FIGURINE_BLIND_BOX);
 		registerItem("evolution_memory_stone", EVOLUTION_MEMORY_STONE);
 		registerItem("moonmarrow_memory_ring", MOONMARROW_MEMORY_RING);
 		registerItem("psionic_orb", PSIONIC_ORB);

@@ -27,7 +27,7 @@ public final class SscAddonForms {
 		Form_Axolotl3 axolotlForm = new Form_Axolotl3(FormIdentifiers.AXOLOTL_SP);
 		axolotlForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		// 美西螈SP为人形不缩放(scale=1.0)，但仍需 RESET 兜底清除变身前残留的缩放值
-		axolotlForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(1.0f, 1.0f));
+		axolotlForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.AXOLOTL, 1.0f));
 		// 与原版共用解锁记录，形态专属的效果替换由 AxolotlSpPerks 处理。
         axolotlForm.perkTree(RegPerks.T_Axolotl3PerkTree);
 		RegPlayerForms.registerPlayerForm(axolotlForm);
@@ -36,8 +36,8 @@ public final class SscAddonForms {
 		// 进化美西螈（Upgrade Axolotl）- SSCA 进化加点路线起点形态，复用 SP 美西螈模型/动画，能力按进化树解锁
 		Form_Axolotl3 upgradeAxolotlForm = new Form_Axolotl3(FormIdentifiers.UPGRADE_AXOLOTL);
 		upgradeAxolotlForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
-		upgradeAxolotlForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(1.0f, 1.0f));
-        upgradeAxolotlForm.perkTree(RegPerks.T_Axolotl3PerkTree);
+		upgradeAxolotlForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.AXOLOTL, 1.0f));
+		upgradeAxolotlForm.perkTree(RegPerks.T_Axolotl3PerkTree);
 		RegPlayerForms.registerPlayerForm(upgradeAxolotlForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_upgrade_axolotl")).registerForm(1, 5, upgradeAxolotlForm));
 
@@ -45,8 +45,8 @@ public final class SscAddonForms {
 		Form_AxolotlFluorescent fluorescentForm = new Form_AxolotlFluorescent(FormIdentifiers.AXOLOTL_FLUORESCENT);
 		fluorescentForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		// EYE_HEIGHT/HITBOX_HEIGHT 已继承 HEIGHT，额外系数保持 1，避免 0.75 被乘两次。
-		fluorescentForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.75f, 1.0f));
-        fluorescentForm.perkTree(RegPerks.T_Axolotl3PerkTree);
+		fluorescentForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.AXOLOTL_FLUORESCENT, 1.0f));
+		fluorescentForm.perkTree(RegPerks.T_Axolotl3PerkTree);
 		RegPlayerForms.registerPlayerForm(fluorescentForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_axolotl_fluorescent")).registerForm(1, 5, fluorescentForm));
 
@@ -54,15 +54,15 @@ public final class SscAddonForms {
 		Form_AxolotlFluorescent alingForm = new Form_AxolotlFluorescent(FormIdentifiers.AXOLOTL_ALING);
 		alingForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
         alingForm.perkTree(RegPerks.T_Axolotl3PerkTree);
-		alingForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.75f, 1.0f));
+		alingForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.AXOLOTL_FLUORESCENT, 1.0f));
 		RegPlayerForms.registerPlayerForm(alingForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_axolotl_aling")).registerForm(1, 5, alingForm));
 
 		Form_FamiliarFox3 familiarFoxForm = new Form_FamiliarFox3(FormIdentifiers.FAMILIAR_FOX_SP);
 		familiarFoxForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		// 四足形态变身后重置玩家缩放到本形态大小（原版体型上调后，使魔SP 同步放大到 0.6）
-		familiarFoxForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.6f, 0.6f)).OverwriteEyeScale(0.6f);
-        familiarFoxForm.perkTree(RegPerks.T_FamiliarFox3PerkTree);
+		familiarFoxForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.FAMILIAR_FOX_SP, 0.6f)).OverwriteEyeScale(0.6f);
+		familiarFoxForm.perkTree(RegPerks.T_FamiliarFox3PerkTree);
 
 		RegPlayerForms.registerPlayerForm(familiarFoxForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_familiar_fox_sp")).registerForm(1, 5, familiarFoxForm));
@@ -71,8 +71,8 @@ public final class SscAddonForms {
 		Form_FamiliarFox3 upgradeFamiliarFoxForm = new Form_FamiliarFox3(FormIdentifiers.UPGRADE_FAMILIAR_FOX);
 		upgradeFamiliarFoxForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		// 进化使魔为四足形态，变身后重置玩家缩放到本形态大小（对齐原版 FAMILIAR_FOX_3 新体型 0.55）
-		upgradeFamiliarFoxForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.55f, 0.6f)).OverwriteEyeScale(0.6f);
-        upgradeFamiliarFoxForm.perkTree(RegPerks.T_FamiliarFox3PerkTree);
+		upgradeFamiliarFoxForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.FAMILIAR_FOX, 0.6f)).OverwriteEyeScale(0.6f);
+		upgradeFamiliarFoxForm.perkTree(RegPerks.T_FamiliarFox3PerkTree);
 
 		RegPlayerForms.registerPlayerForm(upgradeFamiliarFoxForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_upgrade_familiar_fox")).registerForm(1, 5, upgradeFamiliarFoxForm));
@@ -83,8 +83,8 @@ public final class SscAddonForms {
 		Form_FamiliarFox3 mancianimaForm = new Form_FamiliarFox3(FormIdentifiers.FAMILIAR_FOX_MANCIANIMA);
 		mancianimaForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		// 四足形态变身后重置玩家缩放到本形态大小（对齐原版 FAMILIAR_FOX_3 新体型 0.55）
-		mancianimaForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.55f, 0.6f)).OverwriteEyeScale(0.6f);
-        mancianimaForm.perkTree(RegPerks.T_FamiliarFox3PerkTree);
+		mancianimaForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.FAMILIAR_FOX, 0.6f)).OverwriteEyeScale(0.6f);
+		mancianimaForm.perkTree(RegPerks.T_FamiliarFox3PerkTree);
 
 		RegPlayerForms.registerPlayerForm(mancianimaForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_familiar_fox_mancianima")).registerForm(1, 5, mancianimaForm));
@@ -92,8 +92,8 @@ public final class SscAddonForms {
 		Form_FamiliarFoxRed familiarFoxRedForm = new Form_FamiliarFoxRed(FormIdentifiers.FAMILIAR_FOX_RED);
 		familiarFoxRedForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		// 四足形态变身后重置玩家缩放到本形态大小（原本就比基准大，等倍率放大后到 0.65）
-		familiarFoxRedForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.65f, 0.6f)).OverwriteEyeScale(0.6f);
-        familiarFoxRedForm.perkTree(RegPerks.T_FamiliarFox3PerkTree);
+		familiarFoxRedForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.FAMILIAR_FOX_RED, 0.6f)).OverwriteEyeScale(0.6f);
+		familiarFoxRedForm.perkTree(RegPerks.T_FamiliarFox3PerkTree);
 
 		RegPlayerForms.registerPlayerForm(familiarFoxRedForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_familiar_fox_red")).registerForm(1, 5, familiarFoxRedForm));
@@ -101,8 +101,8 @@ public final class SscAddonForms {
 		Form_SnowFoxSP snowFoxForm = new Form_SnowFoxSP(FormIdentifiers.SNOW_FOX_SP);
 		snowFoxForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		// 四足形态变身后重置玩家缩放到本形态大小（对齐原版 SNOW_FOX_3 新体型 0.55，eye_scale 保持 0.6 以支持潜行过半格）
-		snowFoxForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.55f, 0.6f)).OverwriteEyeScale(0.6f);
-        snowFoxForm.perkTree(RegPerks.T_SnowFox3PerkTree);
+		snowFoxForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.SNOW_FOX, 0.6f)).OverwriteEyeScale(0.6f);
+		snowFoxForm.perkTree(RegPerks.T_SnowFox3PerkTree);
 
 		RegPlayerForms.registerPlayerForm(snowFoxForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_snow_fox_sp")).registerForm(1, 7, snowFoxForm));
@@ -110,7 +110,7 @@ public final class SscAddonForms {
 		// 进化雪狐沿用雪狐体型，主动技能由路线节点解锁。
 		Form_SnowFoxSP evolvedSnowFox = new Form_SnowFoxSP(FormIdentifiers.UPGRADE_SNOW_FOX);
 		evolvedSnowFox.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
-		evolvedSnowFox.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.55f, 0.6f)).OverwriteEyeScale(0.6f);
+		evolvedSnowFox.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.SNOW_FOX, 0.6f)).OverwriteEyeScale(0.6f);
 		RegPlayerForms.registerPlayerForm(evolvedSnowFox);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_snow_fox_upgrade")).registerForm(1, 7, evolvedSnowFox));
 
@@ -118,15 +118,15 @@ public final class SscAddonForms {
 		Form_SnowFoxSP frostspineForm = new Form_SnowFoxSP(FormIdentifiers.SNOW_FOX_FROSTSPINE);
 		frostspineForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		// 缩放与雪狐SP一致（对齐原版 SNOW_FOX_3 体型 0.55，eye_scale 0.6 支持潜行过半格）
-		frostspineForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.55f, 0.6f)).OverwriteEyeScale(0.6f);
-        frostspineForm.perkTree(RegPerks.T_SnowFox3PerkTree);
+		frostspineForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.SNOW_FOX, 0.6f)).OverwriteEyeScale(0.6f);
+		frostspineForm.perkTree(RegPerks.T_SnowFox3PerkTree);
 		RegPlayerForms.registerPlayerForm(frostspineForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_snow_fox_frostspine")).registerForm(1, 7, frostspineForm));
 
 		Form_Allay allayForm = new Form_Allay(FormIdentifiers.ALLAY_SP);
 		allayForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		// 悦灵缩放对齐原版 ALLAY_SP 上调后的新体型（scale=0.55, eye_scale=1.0 保持正常视角高度）
-		allayForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.55f, 1.0f));
+		allayForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.ALLAY, 1.0f));
 		RegPlayerForms.registerPlayerForm(allayForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_allay_sp")).registerForm(1, 8, allayForm));
 
@@ -134,7 +134,7 @@ public final class SscAddonForms {
 		wildCatForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		wildCatForm.canSneakRush = true;
 		// 四足形态变身后重置玩家缩放到本形态大小（值与原版野猫 form_feral_cat_sp_scale 一致）
-		wildCatForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.55f, 0.6f)).OverwriteEyeScale(0.6f);
+		wildCatForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.WILD_CAT, 0.6f)).OverwriteEyeScale(0.6f);
 
 		RegPlayerForms.registerPlayerForm(wildCatForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_wild_cat_sp")).registerForm(1, 5, wildCatForm));
@@ -146,7 +146,7 @@ public final class SscAddonForms {
 		nightmareForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		nightmareForm.canSneakRush = true;
 		// 缩放与月光魅影一致（原版野猫 form_feral_cat_sp_scale 同值）
-		nightmareForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.55f, 0.6f)).OverwriteEyeScale(0.6f);
+		nightmareForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.WILD_CAT, 0.6f)).OverwriteEyeScale(0.6f);
 		RegPlayerForms.registerPlayerForm(nightmareForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_wild_cat_nightmare")).registerForm(1, 5, nightmareForm));
 
@@ -156,8 +156,8 @@ public final class SscAddonForms {
 		// 标记为 FERAL 四足兽体——原版 AdjustItemHoldFeatureRendererMixin/MouthItemFeature 依此把副手物品渲染到背上而非手臂
 		ocelotSpForm.bodyType(PlayerFormBodyType.FERAL);
 		// 缩放与原版豹猫 ocelot_3 一致（RegPlayerForms 里 OCELOT_3 用 0.75f/0.6f）
-		ocelotSpForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.75f, 0.6f)).OverwriteEyeScale(0.6f);
-        ocelotSpForm.perkTree(RegPerks.T_Ocelot3PerkTree);
+		ocelotSpForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.OCELOT, 0.6f)).OverwriteEyeScale(0.6f);
+		ocelotSpForm.perkTree(RegPerks.T_Ocelot3PerkTree);
 		RegPlayerForms.registerPlayerForm(ocelotSpForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_ocelot_wind_spirit")).registerForm(1, 5, ocelotSpForm));
 
@@ -167,8 +167,8 @@ public final class SscAddonForms {
 		// 标记为 FERAL 四足兽体——与风灵同理，触发原版副手→背渲染
 		ocelotNovaForm.bodyType(PlayerFormBodyType.FERAL);
 		// 缩放与原版豹猫 ocelot_3 一致（与风灵相同 0.75f/0.6f）
-		ocelotNovaForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.75f, 0.6f)).OverwriteEyeScale(0.6f);
-        ocelotNovaForm.perkTree(RegPerks.T_Ocelot3PerkTree);
+		ocelotNovaForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.OCELOT, 0.6f)).OverwriteEyeScale(0.6f);
+		ocelotNovaForm.perkTree(RegPerks.T_Ocelot3PerkTree);
 		RegPlayerForms.registerPlayerForm(ocelotNovaForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_ocelot_nova")).registerForm(1, 5, ocelotNovaForm));
 
@@ -176,7 +176,7 @@ public final class SscAddonForms {
 		Form_FallenAllaySP fallenAllayForm = new Form_FallenAllaySP(FormIdentifiers.FALLEN_ALLAY_SP);
 		fallenAllayForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		// 堕落悦灵复用悦灵模型，缩放对齐原版 ALLAY_SP 上调后的新体型(scale=0.55, eye_scale=1.0 保持正常视角高度)
-		fallenAllayForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.55f, 1.0f));
+		fallenAllayForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.ALLAY, 1.0f));
 		RegPlayerForms.registerPlayerForm(fallenAllayForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_fallen_allay_sp")).registerForm(1, 8, fallenAllayForm));
 
@@ -185,8 +185,8 @@ public final class SscAddonForms {
 		anubisWolfForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		anubisWolfForm.canSneakRush = true;
 		// 四足形态变身后重置玩家缩放到本形态大小（值与 origin power form_anubis_wolf_3_scale 一致）
-		anubisWolfForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.8f, 0.6f)).OverwriteEyeScale(0.6f);
-        anubisWolfForm.perkTree(RegPerks.T_AnubisWolf3PerkTree);
+		anubisWolfForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.ANUBIS_WOLF, 0.6f)).OverwriteEyeScale(0.6f);
+		anubisWolfForm.perkTree(RegPerks.T_AnubisWolf3PerkTree);
 
 		RegPlayerForms.registerPlayerForm(anubisWolfForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_anubis_wolf_sp")).registerForm(1, 12, anubisWolfForm));
@@ -196,8 +196,8 @@ public final class SscAddonForms {
 		goldenSandstormForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		goldenSandstormForm.canSneakRush = true;
 		// 金沙岚复用阿努比斯之狼四足模型，缩放与原版 ANUBIS_WOLF_3 一致(scale=0.8, eye_scale=0.6)
-		goldenSandstormForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.8f, 0.6f)).OverwriteEyeScale(0.6f);
-        goldenSandstormForm.perkTree(RegPerks.T_AnubisWolf3PerkTree);
+		goldenSandstormForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.ANUBIS_WOLF, 0.6f)).OverwriteEyeScale(0.6f);
+		goldenSandstormForm.perkTree(RegPerks.T_AnubisWolf3PerkTree);
 		RegPlayerForms.registerPlayerForm(goldenSandstormForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_golden_sandstorm_sp")).registerForm(1, 12, goldenSandstormForm));
 
@@ -205,8 +205,8 @@ public final class SscAddonForms {
 		Form_BatDesmodus batDesmodusForm = new Form_BatDesmodus(FormIdentifiers.BAT_DESMODUS);
 		batDesmodusForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune, HasSlowFall);
 		// 蝙蝠缩放需与原版 bat_3 一致（宽度/高度0.6、眼睛/碰撞箱0.7），否则保持上个形态大小不缩放
-		batDesmodusForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.6f, 0.7f)).OverwriteEyeScale(0.7f);
-        batDesmodusForm.perkTree(RegPerks.T_Bat3PerkTree);
+		batDesmodusForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.BAT, 0.7f)).OverwriteEyeScale(0.7f);
+		batDesmodusForm.perkTree(RegPerks.T_Bat3PerkTree);
 		RegPlayerForms.registerPlayerForm(batDesmodusForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_bat_desmodus")).registerForm(1, 12, batDesmodusForm));
 
@@ -215,8 +215,8 @@ public final class SscAddonForms {
 		Form_SpiderMoonWeaver SpiderMoonWeaverForm = new Form_SpiderMoonWeaver(FormIdentifiers.SPIDER_MOON_WEAVER);
 		SpiderMoonWeaverForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		// 蜘蛛缩放：原版 spider_3（0.9）的 90% → 0.81；眼睛/碰撞箱保持 1.0（NORMAL 体型第一人称不变）
-		SpiderMoonWeaverForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.81f, 1.0f));
-        SpiderMoonWeaverForm.perkTree(RegPerks.T_Spider3PerkTree);
+		SpiderMoonWeaverForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.SPIDER_MOON_WEAVER, 1.0f));
+		SpiderMoonWeaverForm.perkTree(RegPerks.T_Spider3PerkTree);
 		RegPlayerForms.registerPlayerForm(SpiderMoonWeaverForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_spider_moon_weaver")).registerForm(1, 12, SpiderMoonWeaverForm));
 
@@ -225,8 +225,8 @@ public final class SscAddonForms {
 		Form_SpiderSalticidae SpiderSalticidaeForm = new Form_SpiderSalticidae(FormIdentifiers.SPIDER_SALTICIDAE);
 		SpiderSalticidaeForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		// 跳蛛体格：正常（玩家 1.0）的 60% → 0.6（现实中跳蛛体型小巧）；眼睛/碰撞箱保持 1.0
-		SpiderSalticidaeForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.6f, 1.0f));
-        SpiderSalticidaeForm.perkTree(RegPerks.T_Spider3PerkTree);
+		SpiderSalticidaeForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.SPIDER_SALTICIDAE, 1.0f));
+		SpiderSalticidaeForm.perkTree(RegPerks.T_Spider3PerkTree);
 		RegPlayerForms.registerPlayerForm(SpiderSalticidaeForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_spider_salticidae")).registerForm(1, 12, SpiderSalticidaeForm));
 
@@ -234,8 +234,8 @@ public final class SscAddonForms {
 		Form_BatParasiticFruit batParasiticFruitForm = new Form_BatParasiticFruit(FormIdentifiers.BAT_PARASITIC_FRUIT);
 		batParasiticFruitForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune, HasSlowFall);
 		// 蝙蝠缩放需与原版 bat_3 一致（宽度/高度0.6、眼睛/碰撞箱0.7），否则保持上个形态大小不缩放
-		batParasiticFruitForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(0.6f, 0.7f)).OverwriteEyeScale(0.7f);
-        batParasiticFruitForm.perkTree(RegPerks.T_Bat3PerkTree);
+		batParasiticFruitForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.BAT, 0.7f)).OverwriteEyeScale(0.7f);
+		batParasiticFruitForm.perkTree(RegPerks.T_Bat3PerkTree);
 		RegPlayerForms.registerPlayerForm(batParasiticFruitForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_bat_parasitic_fruit")).registerForm(1, 12, batParasiticFruitForm));
 

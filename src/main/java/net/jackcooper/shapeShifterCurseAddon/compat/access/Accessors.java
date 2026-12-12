@@ -3,12 +3,15 @@ package net.jackcooper.shapeShifterCurseAddon.compat.access;
 import net.jackcooper.shapeShifterCurseAddon.mixin.ChunkLoadingManagerAccessor;
 import net.jackcooper.shapeShifterCurseAddon.mixin.PocketTerrainWorkerAccessor;
 import net.jackcooper.shapeShifterCurseAddon.mixin.ServerPlayNetworkHandlerAccessor;
+import net.jackcooper.shapeShifterCurseAddon.mixin.client.FigurineAudioManagerAccessor;
 import net.jackcooper.shapeShifterCurseAddon.mixin.client.FrozenNativeStateAccessor;
 import net.jackcooper.shapeShifterCurseAddon.mixin.connector.*;
 import net.jackcooper.shapeShifterCurseAddon.mixin.entity.*;
 import net.jackcooper.shapeShifterCurseAddon.mixin.plugin.SscAddonMixinConfigPlugin;
 import net.jackcooper.shapeShifterCurseAddon.mixin.render.PlayerEntityModelAccessor;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
+import net.minecraft.client.sound.SoundManager;
+import net.minecraft.client.sound.SoundSystem;
 import net.minecraft.entity.AnimationState;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
@@ -91,6 +94,11 @@ public final class Accessors {
     public static void setTimeRunning(AnimationState state, long value) {
         if (CONNECTOR) ((FrozenNativeStateAccessorConnectorMixin) state).ssca$timeRunning(value);
         else ((FrozenNativeStateAccessor) state).ssca$timeRunning(value);
+    }
+
+    public static SoundSystem soundSystem(SoundManager manager) {
+        return CONNECTOR ? ((FigurineAudioManagerAccessorConnectorMixin) manager).ssca$getSoundSystem()
+            : ((FigurineAudioManagerAccessor) manager).ssca$getSoundSystem();
     }
 
     public static boolean thinArms(PlayerEntityModel model) {

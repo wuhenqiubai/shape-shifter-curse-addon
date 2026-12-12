@@ -1,11 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
 
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits;
-import net.jackcooper.shapeShifterCurseAddon.spell.FormCastingStyle;
-import net.jackcooper.shapeShifterCurseAddon.spell.FormationElement;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellBacklash;
-import net.jackcooper.shapeShifterCurseAddon.spell.WrathMark;
+import net.jackcooper.shapeShifterCurseAddon.spell.*;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneCastContext;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneModifiers;
 import net.minecraft.entity.LivingEntity;
@@ -17,7 +13,7 @@ public final class WrathMarkSpell extends LockedTargetSpell {
     public WrathMarkSpell() { super("wrath_mark"); }
 
     @Override protected boolean eligible(ServerPlayerEntity caster, LivingEntity target) {
-        return super.eligible(caster, target) && !target.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED));
+        return super.eligible(caster, target) && WrathMark.canMark(caster, target);
     }
     private static int duration(int tier) {
         int seconds = switch (tier) {

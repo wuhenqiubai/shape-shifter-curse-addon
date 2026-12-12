@@ -19,11 +19,11 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.util.ImpactDamageSource;
 
 /** Target-bound charge visuals. Casting/payment stays in SpellChannelManager.
  * Each cast has its own ID; interruption removes all pending visual state.
@@ -154,7 +154,7 @@ public final class ExplosionManager {
 		ServerPlayerEntity owner = world.getServer().getPlayerManager().getPlayer(sequence.owner);
 		if (owner != null && owner.getWorld() != world) owner = null;
 		var source = owner == null ? SpellDamageSource.of(world.getDamageSources())
-				: SpellDamageSource.of(world.getDamageSources(), owner);
+				: ImpactDamageSource.fromCenter(SpellDamageSource.of(world.getDamageSources(), owner), center);
 		LivingEntity lastHit = null, killed = null;
 		boolean hitBurning = false;
 		int settle = Math.min(DAMAGE_BATCH, sequence.pendingTargets.size());

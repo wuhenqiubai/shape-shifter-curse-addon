@@ -29,9 +29,11 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 public final class OrcafisRenderer extends GeoEntityRenderer<OrcafisEntity> {
+    private final OrcafisGeometry geometry = new OrcafisGeometry();
     private final OrcafisWaterPoseBlend waterPose = new OrcafisWaterPoseBlend();
     private final Matrix4f renderInverse = new Matrix4f();
     private Vec3d upperLip, lowerLip;
+    private boolean captureMouth, finsOnly;
     static final Identifier WAKE = texture("ground_wake");
     private static final Identifier RING = texture("impact_ring");
     static final Identifier WALL = texture("tidal_wall");
@@ -45,6 +47,7 @@ public final class OrcafisRenderer extends GeoEntityRenderer<OrcafisEntity> {
         shadowRadius = 0;
     }
 
+    @SuppressWarnings("removal")
     @Override
     protected void applyRotations(OrcafisEntity entity, MatrixStack matrices, float age, float bodyYaw,float partial) {
         // The dash clip already turns the model around the course. Use its networked course bearing as the base.
@@ -62,7 +65,9 @@ public final class OrcafisRenderer extends GeoEntityRenderer<OrcafisEntity> {
         boolean waterAttack = motion == Motion.UNDERTOW || motion == Motion.WATER_JET;
         upperLip = lowerLip = null;
         boolean tossing = motion == Motion.ROCK_TOSS;
-        if (waterAttack || tossing) renderInverse.set(matrices.peek().getPositionMatrix()).invert();
+        captureMouth = waterAttack || tossing;
+        finsOnly = motion == Motion.PLOW && entity.motionTick(0) < 62;
+        if (captureMouth) renderInverse.set(matrices.peek().getPositionMatrix()).invert();
         if (motion != Motion.BURROW) super.render(entity, yaw, partial, matrices, buffers, light);
         float tick = entity.motionTick(partial);
         float v = ((int)(tick / 2) % 12) / 12f;
@@ -119,20 +124,17 @@ public final class OrcafisRenderer extends GeoEntityRenderer<OrcafisEntity> {
     @Override
     public void renderCubesOfBone(MatrixStack matrices, GeoBone bone, VertexConsumer buffer, int light,
                                   int overlay, int color) {
-        OrcafisEntity entity = getAnimatable();
-        Motion motion = entity == null ? null : entity.motion();
-        if ((motion == Motion.UNDERTOW || motion == Motion.WATER_JET || motion == Motion.ROCK_TOSS)
-                && (bone.getName().equals("Head") || bone.getName().equals("shore_jaw"))) {
+        if (captureMouth && (bone.getName().equals("Head") || bone.getName().equals("mouth"))) {
             // GeckoLib has already applied this frame's jaw, neck and body transforms to the stack.
-            var lip = new Vector3f(0, 100.79703f / 16, 3.28202f / 16);
+            var lip = new Vector3f(0, OrcafisEntity.LIP_Y, OrcafisEntity.LIP_Z);
             matrices.peek().getPositionMatrix().transformPosition(lip);
             Vec3d offset = new Vec3d(renderInverse.transformPosition(lip));
             if (bone.getName().equals("Head")) upperLip = offset;
             else lowerLip = offset;
         }
-        if (motion == Motion.PLOW && entity.motionTick(0) < 62
-                && !bone.getName().equals("dorsal_fin") && !bone.getName().equals("dorsal_fin2")) return;
-        super.renderCubesOfBone(matrices, bone, buffer, light, overlay, color);
+        if (bone.isHidden() || bone.getCubes().isEmpty()) return;
+        if (finsOnly && !bone.getName().equals("dorsal_fin") && !bone.getName().equals("dorsal_fin2")) return;
+        geometry.draw(matrices, bone, buffer, light, overlay, color);
     }
 
     private static void flat(MatrixStack m, VertexConsumerProvider provider, Identifier image,

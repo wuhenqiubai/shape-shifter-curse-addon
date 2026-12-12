@@ -16,6 +16,7 @@
     "ThrownEntityGravityAccessorConnectorMixin"
   ],
   "client": [
+    "FigurineAudioManagerAccessorConnectorMixin",
     "FrozenFormRootBoneConnectorMixin",
     "PlayerEntityModelAccessorConnectorMixin"
   ],

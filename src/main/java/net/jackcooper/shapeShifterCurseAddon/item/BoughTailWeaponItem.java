@@ -77,6 +77,11 @@ public class BoughTailWeaponItem extends AccessoryItem {
         stack.damage(1, player, EquipmentSlot.MAINHAND);
     }
 
+    // Only the eligibility checks use sword rules. Enchantability and the actual item stay unchanged.
+    public static ItemStack enchantmentTarget(ItemStack stack) {
+        return stack.getItem() instanceof BoughTailWeaponItem ? Items.IRON_SWORD.getDefaultStack() : stack;
+    }
+
     @Override
     public AttributeModifiersComponent getAttributeModifiers() {
         return handAttributes;

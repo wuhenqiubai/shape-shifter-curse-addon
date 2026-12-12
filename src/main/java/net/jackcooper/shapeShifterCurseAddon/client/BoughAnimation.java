@@ -41,14 +41,14 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import software.bernie.geckolib.cache.object.GeoBone;
 import virtuoel.pehkui.util.ScaleUtils;
-
 import java.util.IdentityHashMap;
 import java.util.Map;
+import net.jackcooper.shapeShifterCurseAddon.forms.FormBodyScales;
 
 public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_MAS {
 
     // Calibrated against SSC's permanent jackal in its four-legged idle pose.
-    private static final float VISUAL_SCALE = .85f;
+    private static final float VISUAL_SCALE = FormBodyScales.BOUGH_MODEL;
     private static final BoughClips CLIPS = BoughClips.INSTANCE;
     // The replacement player starts at age zero even when Minecraft reuses its entity ID.
     private static final Map<PlayerEntity, Motion> PLAYERS = new MapMaker().weakKeys().makeMap();
@@ -936,7 +936,7 @@ public final class BoughAnimation implements IModelAnimationSystem, IModifyHead_
         }
     }
 
-    private static void applyPose(GeoBone bone, float[] values, int offset) {
+    static void applyPose(GeoBone bone, float[] values, int offset) {
         var bind = bone.getInitialSnapshot();
         bone.updateRotation(bind.getRotX() - values[offset] * MathHelper.RADIANS_PER_DEGREE,
                 bind.getRotY() - values[offset + 1] * MathHelper.RADIANS_PER_DEGREE,

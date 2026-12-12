@@ -9,6 +9,7 @@ import net.jackcooper.shapeShifterCurseAddon.util.SpellFxUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
+import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -111,7 +112,7 @@ public class VoidDevourSpell extends Spell {
 		// 落点 AOE：半径 effectiveRadius(level) 内敌人受伤害 + 失明（白名单免伤）
 		double radius = effectiveRadius(level);
         var entities = serverWorld.getEntitiesByClass(LivingEntity.class,
-            new Box(impact, impact).expand(radius + 2),
+	    new Box(impact, impact).expand(radius + 2),
 				e -> e != caster && e.isAlive());
 		int hitCount = 0;
 		int hitExpTen = ssc_addon$takePendingExp();
@@ -121,15 +122,15 @@ public class VoidDevourSpell extends Spell {
 			}
 			// 公共命中结算（白名单豁免 → 法术伤害 → 经验补发 → 流派钩子逐目标；VOID 系无击杀分支）：见 SpellHitHelper
             var hit = SpellHitHelper.projectileHit(
-                caster, target, power, FormationElement.VOID,
-					solo ? null : ssc_addon$getRefundCastId(), hitExpTen);
+		    caster, target, power, FormationElement.VOID,
+					solo ? null : ssc_addon$getRefundCastId(), hitExpTen, SpellAnomalyHits.context(caster), impact);
             if (hit != SpellHitHelper.HitResult.HIT) {
 				continue;
 			}
 			hitExpTen = 0; // Only the first successful hit consumes the cast budget.
             target.addStatusEffect(fromAbility(new StatusEffectInstance(
-                StatusEffects.BLINDNESS,
-                negativeDuration(level), 0)));
+		    StatusEffects.BLINDNESS,
+		    negativeDuration(level), 0)));
 			hitCount++;
 			// 命中演出：虚空爆裂
 			serverWorld.spawnParticles(ParticleTypes.SMOKE,

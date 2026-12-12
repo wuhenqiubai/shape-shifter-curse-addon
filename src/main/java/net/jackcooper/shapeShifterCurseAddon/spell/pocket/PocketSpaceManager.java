@@ -48,8 +48,9 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-
 import java.util.*;
+import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
+import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
 
 public final class PocketSpaceManager {
 	public static final RegistryKey<World> WORLD_KEY = RegistryKey.of(RegistryKeys.WORLD,
@@ -79,6 +80,7 @@ public final class PocketSpaceManager {
 		ensureServer(player.getServer());
 		return player.isAlive() && !player.isSpectator() && !player.hasVehicle() && !player.hasPassengers()
             && !AnomalyEffects.teleportBlocked(player)
+				&& !Banishment.isReserved(player) && !DomainManager.enclosedTrapping(player.getWorld(), player.getPos())
 				&& !isPocket(player.getWorld()) && !CHANNELS.containsKey(player.getUuid())
 				&& player.getServer().getWorld(WORLD_KEY) != null;
 	}
@@ -368,9 +370,9 @@ public final class PocketSpaceManager {
                     AnomalyTeleportGuard.reject(player);
                 continue;
             }
-			if (gate.tick(insidePortal, onPortal)) {
-				leave(player, visit);
-				GATES.put(player.getUuid(), new PocketPortalGate());
+			if (gate.tick(insidePortal, onPortal && !Banishment.isReserved(player))) {
+				if (leave(player, visit)) GATES.remove(player.getUuid());
+				else gate.tick(true, false);
 			} else if (gate.counting() && player.age % 20 == 0) {
 				message(player, "exit_countdown", gate.remainingSeconds());
 			}
@@ -451,10 +453,11 @@ public final class PocketSpaceManager {
 				entry.setValue(new Eviction(room.scrollId, remaining));
 				continue;
 			}
+			boolean evacuated = true;
 			for (ServerPlayerEntity player : playersInRoom(server, room)) {
-				leave(player, PocketSpaceStorage.visit(player));
+				if (!leave(player, PocketSpaceStorage.visit(player))) evacuated = false;
 			}
-			wipe(server, pocket, room);
+			if (evacuated) wipe(server, pocket, room);
 			if (PocketSpaceStorage.findRoom(server, room.scrollId) == room) {
 				entry.setValue(new Eviction(room.scrollId, 20));
 			} else {
@@ -515,9 +518,15 @@ public final class PocketSpaceManager {
         if (AnomalyTeleportGuard.reject(player)) return;
 		PocketSpaceStorage.Visit visit = PocketSpaceStorage.visit(player);
 		visit.begin(channel.scrollId, channel.dimension, channel.position, channel.yaw, channel.pitch);
-        PocketSpaceStorage.saveVisit(player, visit);
-		teleportToPortal(player, pocket, room.layout());
-        portalTickets(pocket, room.layout(), player.getUuid(), false);
+		PocketSpaceStorage.saveVisit(player, visit);
+		// Chunk filtering needs the visit during teleport. A cancelled transfer must undo it.
+		if (!teleportToPortal(player, pocket, room.layout())) {
+			visit.clear();
+			PocketSpaceStorage.saveVisit(player, visit);
+			message(player, "unavailable");
+			return;
+		}
+		portalTickets(pocket, room.layout(), player.getUuid(), false);
 		GATES.put(player.getUuid(), new PocketPortalGate());
 		message(player, "arrival");
 	}
@@ -538,14 +547,16 @@ public final class PocketSpaceManager {
 		}
 	}
 
-	private static void teleportToPortal(ServerPlayerEntity player, ServerWorld pocket, PocketSpaceLayout layout) {
+	private static boolean teleportToPortal(ServerPlayerEntity player, ServerWorld pocket, PocketSpaceLayout layout) {
 		repairPortal(pocket, layout);
 		player.teleport(pocket, layout.centerX(), PocketSpaceLayout.FLOOR_Y + 1 + PocketSpaceLayout.PORTAL_TOP_HEIGHT,
 				layout.minZ() - 2, 0, 0);
+		if (player.getWorld() != pocket) return false;
 		player.setVelocity(Vec3d.ZERO);
 		player.fallDistance = 0;
 		AddonSoundRange.play(pocket, null, player.getBlockPos(), SoundEvents.ENTITY_ENDERMAN_TELEPORT,
 				SoundCategory.PLAYERS, 0.7f, 1.2f);
+		return true;
 	}
 
 	/**
@@ -567,17 +578,20 @@ public final class PocketSpaceManager {
 				cx, cy + 0.1, cz, 6, 0.7, 0.15, 0.7, 0.3);
 	}
 
-	private static void leave(ServerPlayerEntity player, PocketSpaceStorage.Visit visit) {
+	private static boolean leave(ServerPlayerEntity player, PocketSpaceStorage.Visit visit) {
+		if (!visit.active()) return false;
 		ServerWorld destination = player.getServer().getWorld(visit.dimension());
-		if (destination == null || isPocket(destination)) { message(player, "return_unavailable"); return; }
+		if (destination == null || isPocket(destination)) { message(player, "return_unavailable"); return false; }
 		Vec3d position = visit.position();
 		player.teleport(destination, position.x, position.y, position.z, visit.yaw(), visit.pitch());
+		if (player.getWorld() != destination) return false;
 		player.setVelocity(Vec3d.ZERO);
 		player.fallDistance = 0;
 		visit.clear();
         PocketSpaceStorage.saveVisit(player, visit);
 		AddonSoundRange.play(destination, null, player.getBlockPos(), SoundEvents.ENTITY_ENDERMAN_TELEPORT,
 				SoundCategory.PLAYERS, 0.7f, 1.0f);
+		return true;
 	}
 
 	private static void interrupt(ServerPlayerEntity player) {
