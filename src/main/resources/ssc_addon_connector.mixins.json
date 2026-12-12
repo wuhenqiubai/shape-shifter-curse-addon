@@ -2,6 +2,7 @@
   "required": true,
   "package": "net.jackcooper.shapeShifterCurseAddon.mixin.connector",
   "compatibilityLevel": "JAVA_21",
+  "plugin": "net.jackcooper.shapeShifterCurseAddon.mixin.plugin.SscAddonConnectorMixinConfigPlugin",
   "mixins": [
     "ChunkLoadingManagerAccessorConnectorMixin",
     "FrozenNativeStateAccessorConnectorMixin",

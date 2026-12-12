@@ -2,25 +2,15 @@ package net.jackcooper.shapeShifterCurseAddon.ability.bough;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.jackcooper.shapeShifterCurseAddon.ability.NightmareFearManager;
+import net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors;
 import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitEntity;
-import net.jackcooper.shapeShifterCurseAddon.mixin.entity.MobEntityGoalAccessor;
 import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.brain.Activity;
 import net.minecraft.entity.ai.brain.MemoryModuleType;
 import net.minecraft.entity.ai.goal.ActiveTargetGoal;
 import net.minecraft.entity.boss.dragon.EnderDragonEntity;
-import net.minecraft.entity.mob.AbstractPiglinEntity;
-import net.minecraft.entity.mob.Angerable;
-import net.minecraft.entity.mob.DrownedEntity;
-import net.minecraft.entity.mob.HoglinEntity;
-import net.minecraft.entity.mob.MagmaCubeEntity;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.mob.Monster;
-import net.minecraft.entity.mob.SlimeEntity;
-import net.minecraft.entity.mob.SpiderEntity;
-import net.minecraft.entity.mob.WardenEntity;
-import net.minecraft.entity.mob.ZoglinEntity;
+import net.minecraft.entity.mob.*;
 
 final class BrainFruitTargetGoal extends ActiveTargetGoal<BrainFruitEntity> {
     private static final int PIGLIN_ANGER_TICKS = 80;
@@ -36,7 +26,7 @@ final class BrainFruitTargetGoal extends ActiveTargetGoal<BrainFruitEntity> {
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
             if (!(entity instanceof MobEntity mob) || !(mob instanceof Monster) || mob instanceof Angerable
                     || mob instanceof WardenEntity || mob instanceof EnderDragonEntity || mob instanceof ZoglinEntity) return;
-            var selector = ((MobEntityGoalAccessor)mob).ssca$getTargetSelector();
+            var selector = Accessors.targetSelector(mob);
             if (selector.getGoals().stream().noneMatch(goal -> goal.getGoal() instanceof BrainFruitTargetGoal)) {
                 // Prefer the mob's normal targets whenever one is available.
                 selector.add(8, new BrainFruitTargetGoal(mob));

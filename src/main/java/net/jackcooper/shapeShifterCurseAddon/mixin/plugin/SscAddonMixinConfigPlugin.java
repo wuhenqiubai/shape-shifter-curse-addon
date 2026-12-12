@@ -46,21 +46,8 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
             "net.jackcooper.shapeShifterCurseAddon.mixin.client.AccessoriesVanillaVertexConsumerMixin";
     private static final String SODIUM_WRITER = "net/caffeinemc/mods/sodium/api/vertex/buffer/VertexBufferWriter";
 
-    // Connector 用 Mojmap 版访问器（动态加载，不写进 mixin 配置以免 AP 按 Yarn 校验）；Fabric 保留原 @Accessor。
-    private static final List<String> CONNECTOR_ONLY = List.of(
-        ".connector.ChunkLoadingManagerAccessorConnectorMixin",
-        ".connector.PocketTerrainWorkerAccessorConnectorMixin",
-        ".connector.ServerPlayNetworkHandlerAccessorConnectorMixin",
-        ".connector.ItemPickupOwnerAccessorConnectorMixin",
-        ".connector.LivingEntityTotemInvokerConnectorMixin",
-        ".connector.MobEntityGoalAccessorConnectorMixin",
-        ".connector.PersistentProjectileGroundAccessorConnectorMixin",
-        ".connector.ThrownEntityGravityAccessorConnectorMixin",
-        ".connector.PlayerEntityModelAccessorConnectorMixin",
-        ".connector.FrozenFormRootBoneConnectorMixin",
-        ".connector.FrozenNativeStateAccessorConnectorMixin",
-        ".connector.SpellPoisonDamageConnectorMixin"
-    );
+    // Fabric 版访问器在 Connector 下会因 refmap 指向 intermediary 名而失效，
+    // Connector 侧的 Mojmap 版本另放 ssc_addon_connector.mixins.json（整份由该配置的 plugin 门禁）。
     private static final List<String> FABRIC_ONLY = List.of(
         ".ChunkLoadingManagerAccessor",
         ".PocketTerrainWorkerAccessor",
@@ -111,12 +98,17 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
         }
     }
 
+    /**
+     * 唯一的 Connector 判定：SSCU 官方检测 + Sinytra 自己的类兜底。
+     * 两份 mixin 配置共用，避免两边判定漂移。
+     */
+    public static boolean isConnector() {
+        return isConnectorLoaded() || isConnectorRuntime();
+    }
+
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        boolean connectorRuntime = isConnectorLoaded() || isConnectorRuntime();
-        for (String suffix : CONNECTOR_ONLY) {
-            if (mixinClassName.endsWith(suffix)) return connectorRuntime;
-        }
+        boolean connectorRuntime = isConnector();
         for (String suffix : FABRIC_ONLY) {
             if (mixinClassName.endsWith(suffix)) return !connectorRuntime;
         }

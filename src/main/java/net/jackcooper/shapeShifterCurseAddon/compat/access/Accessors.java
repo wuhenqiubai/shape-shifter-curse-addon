@@ -6,6 +6,7 @@ import net.jackcooper.shapeShifterCurseAddon.mixin.ServerPlayNetworkHandlerAcces
 import net.jackcooper.shapeShifterCurseAddon.mixin.client.FrozenNativeStateAccessor;
 import net.jackcooper.shapeShifterCurseAddon.mixin.connector.*;
 import net.jackcooper.shapeShifterCurseAddon.mixin.entity.*;
+import net.jackcooper.shapeShifterCurseAddon.mixin.plugin.SscAddonMixinConfigPlugin;
 import net.jackcooper.shapeShifterCurseAddon.mixin.render.PlayerEntityModelAccessor;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.entity.AnimationState;
@@ -25,21 +26,12 @@ import net.minecraft.world.storage.StorageIoWorker;
 import java.util.UUID;
 
 /**
- * 访问器调度：Fabric 用原 @Accessor mixin，Connector 用 Mojmap 版（插件动态加载）。
- * 判断依据是运行期是否存在 Mojmap 类名，Fabric dev/prod 都走 Fabric 分支。
+ * 访问器调度：Fabric 用原 @Accessor mixin，Connector 用 Mojmap 版（ssc_addon_connector.mixins.json）。
+ * 两条配置由同一个 isConnector() 判定放行，这里必须用同一结论——否则会去强转未应用的 mixin 类。
  */
 public final class Accessors {
-    // 只认 Sinytra Connector 自己的类（NeoForge/Kilt 环境也会带 FML 类，不能用它们判断）。
-    private static final boolean CONNECTOR = detectConnector();
-
-    private static boolean detectConnector() {
-        try {
-            Class.forName("org.sinytra.connector.ConnectorEarlyLoader", false, Accessors.class.getClassLoader());
-            return true;
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
+    // 与 mixin 插件共用同一个判定，避免两边结论不一致（Fabric 判定成 Connector 会去强转未应用的 mixin）。
+    private static final boolean CONNECTOR = SscAddonMixinConfigPlugin.isConnector();
 
     public static void setViewDistance(ServerChunkLoadingManager manager, int distance) {
         if (CONNECTOR) ((ChunkLoadingManagerAccessorConnectorMixin) manager).sscAddon$setViewDistance(distance);
