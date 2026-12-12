@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.client.model;
 import com.eliotlash.mclib.math.Constant;
 import com.eliotlash.mclib.utils.Interpolations;
 import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitEntity;
+import software.bernie.geckolib.animation.Animation;
 import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.animation.EasingType;
@@ -13,9 +14,9 @@ import software.bernie.geckolib.animation.state.BoneSnapshot;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.loading.math.MathValue;
 import software.bernie.geckolib.model.GeoModel;
-import java.util.Map;
+
 import java.util.Arrays;
-import software.bernie.geckolib.core.animation.Animation;
+import java.util.Map;
 
 /** The fruit has a single controller, so its running clip can write each bone directly. */
 public final class BrainFruitPetals extends AnimationController<BrainFruitEntity> {

@@ -1,10 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.client.renderer;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.IdentityHashMap;
+import java.util.*;
 
 /** Cached normalized line geometry, shared by the world renderer and the offline preview.
  * A ground design plus seven distinct aerial designs, ordered from lowest to highest.
@@ -20,28 +16,32 @@ public final class MagicCircleGeometry {
 	public static final class Mesh {
 		private final Quad[] main;
 		private final Quad[] glow;
-		private final boolean[] joined;
+        private final boolean[] joined;
 		private Mesh(List<Stroke> strokes) {
 			main = new Quad[strokes.size()];
 			glow = new Quad[strokes.size()];
-			joined = new boolean[strokes.size()];
+            joined = new boolean[strokes.size()];
 			for (int i = 0; i < strokes.size(); i++) {
 				Stroke stroke = strokes.get(i);
 				main[i] = expand(stroke, stroke.width());
 				glow[i] = expand(stroke, stroke.width() * GLOW_WIDTH);
-				joined[i] = i > 0 && sharesEdge(strokes.get(i - 1), stroke);
+                joined[i] = i > 0 && sharesEdge(strokes.get(i - 1), stroke);
 			}
-		}
-		// Equal endpoint, normal and width produce the same two vertices in both expansions.
-		private static boolean sharesEdge(Stroke a, Stroke b) {
-			return a.color() == b.color() && Float.compare(a.alpha(), b.alpha()) == 0
-					&& Double.compare(a.width(), b.width()) == 0
-					&& Double.compare(a.x2(), b.x1()) == 0 && Double.compare(a.z2(), b.z1()) == 0
-					&& Double.compare(a.nx2(), b.nx1()) == 0 && Double.compare(a.nz2(), b.nz1()) == 0;
+        }
+
+        // Equal endpoint, normal and width produce the same two vertices in both expansions.
+        private static boolean sharesEdge(Stroke a, Stroke b) {
+            return a.color() == b.color() && Float.compare(a.alpha(), b.alpha()) == 0
+                && Double.compare(a.width(), b.width()) == 0
+                && Double.compare(a.x2(), b.x1()) == 0 && Double.compare(a.z2(), b.z1()) == 0
+                && Double.compare(a.nx2(), b.nx1()) == 0 && Double.compare(a.nz2(), b.nz1()) == 0;
 		}
 		public int size() { return main.length; }
 		public Quad quad(int index, boolean glowLayer) { return glowLayer ? glow[index] : main[index]; }
-		boolean joinsPrevious(int index) { return joined[index]; }
+
+        boolean joinsPrevious(int index) {
+            return joined[index];
+        }
 	}
 	public static final int GLOW_COLOR = 0xFF233F;
 	public static final double GLOW_WIDTH = 3.4;

@@ -2,7 +2,9 @@ package net.jackcooper.shapeShifterCurseAddon.spell.pocket;
 
 import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
 import net.jackcooper.shapeShifterCurseAddon.util.AtomicNbtFile;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.SharedConstants;
+import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
@@ -37,9 +39,9 @@ public final class PocketSpaceStorage {
 		return server.getOverworld().getPersistentStateManager();
 	}
 
-	private static Path dataFile(MinecraftServer server, String key) {
-		return server.getSavePath(WorldSavePath.ROOT).resolve("data").resolve(key + ".dat");
-	}
+    private static Path dataFile(MinecraftServer server, String key) {
+        return server.getSavePath(WorldSavePath.ROOT).resolve("data").resolve(key + ".dat");
+    }
 
 	public static Registry registry(MinecraftServer server) {
 		return states(server).getOrCreate(new PersistentState.Type<>(Registry::new, Registry::read, net.minecraft.datafixer.DataFixTypes.LEVEL), REGISTRY_KEY);
@@ -60,7 +62,7 @@ public final class PocketSpaceStorage {
 	 * 卷轴 NBT 只写一个 UUID。返回 null 表示无法分配。
 	 */
 	public static UUID bind(MinecraftServer server, ItemStack scroll) {
-		NbtCompound nbt = net.jackcooper.shapeShifterCurseAddon.util.ItemNbt.getOrNew(scroll);
+        NbtCompound nbt = ItemNbt.getOrNew(scroll);
 		Registry registry = registry(server);
 		if (nbt.containsUuid(SCROLL_ID)) {
 			UUID existing = nbt.getUuid(SCROLL_ID);
@@ -80,7 +82,7 @@ public final class PocketSpaceStorage {
 		registry.bySlot.put(slot, room);
 		registry.byScroll.put(scrollId, room);
 		registry.markDirty();
-		registry.save(dataFile(server, REGISTRY_KEY).toFile());
+        registry.save(dataFile(server, REGISTRY_KEY).toFile(), server.getRegistryManager());
 		nbt.putUuid(SCROLL_ID, scrollId);
 		LOGGER.info("卷轴绑定口袋空间：slot={} level={} scroll={}", slot, room.layout.level(), scrollId);
 		return scrollId;
@@ -119,19 +121,21 @@ public final class PocketSpaceStorage {
 		}
 	}
 
-	private static String visitKey(ServerPlayerEntity player) {
-		return "ssc_addon_pocket_visit_" + player.getUuid();
-	}
+    private static String visitKey(ServerPlayerEntity player) {
+        return "ssc_addon_pocket_visit_" + player.getUuid();
+    }
 
 	public static Visit visit(ServerPlayerEntity player) {
-		return states(player.getServer()).getOrCreate(new PersistentState.Type<>(Visit::new, Visit::read, net.minecraft.datafixer.DataFixTypes.LEVEL), visitKey(player));
-	}
+        return states(player.getServer()).getOrCreate(new PersistentState.Type<>(Visit::new, Visit::read, DataFixTypes.LEVEL), visitKey(player));
+    }
 
-	/** Persist the room and return location at the teleport boundary without flushing unrelated world data. */
-	static void saveVisit(ServerPlayerEntity player, Visit visit) {
-		MinecraftServer server = player.getServer();
-		registry(server).save(dataFile(server, REGISTRY_KEY).toFile());
-		visit.save(dataFile(server, visitKey(player)).toFile());
+    /**
+     * Persist the room and return location at the teleport boundary without flushing unrelated world data.
+     */
+    static void saveVisit(ServerPlayerEntity player, Visit visit) {
+        MinecraftServer server = player.getServer();
+        registry(server).save(dataFile(server, REGISTRY_KEY).toFile(), server.getRegistryManager());
+        visit.save(dataFile(server, visitKey(player)).toFile(), server.getRegistryManager());
 	}
 
 	public static void save(MinecraftServer server) {
@@ -144,7 +148,7 @@ public final class PocketSpaceStorage {
         final Map<UUID, Room> byScroll = new HashMap<>();
         final Map<Integer, UUID> pendingWipes = new HashMap<>();
 
-		static Registry read(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup lookup) {
+        static Registry read(NbtCompound nbt, RegistryWrapper.WrapperLookup lookup) {
 			Registry registry = new Registry();
             NbtList list = nbt.getList("Rooms", NbtElement.COMPOUND_TYPE);
 			for (int i = 0; i < list.size(); i++) {
@@ -184,8 +188,8 @@ public final class PocketSpaceStorage {
 			setDirty(false);
 		}
 
-		@Override
-        public void save(File file, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+        @Override
+        public void save(File file, RegistryWrapper.WrapperLookup registryLookup) {
 			if (!isDirty()) return;
 			try {
 				writeAtomic(file.toPath());

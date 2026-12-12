@@ -170,7 +170,8 @@
     "player.SscPlayerMixin",
     "player.WrathCriticalHitMixin",
     "power.SavedOriginNamespaceMixin",
-    "power.SavedPowerNamespaceMixin"
+    "power.SavedPowerNamespaceMixin",
+    "render.FormCubeMixin"
   ],
   "client": [
     "client.AbilityEffectSyncMixin",

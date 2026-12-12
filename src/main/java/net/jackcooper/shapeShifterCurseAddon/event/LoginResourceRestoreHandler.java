@@ -1,5 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.event;
 
+import io.github.apace100.apoli.component.PowerHolderComponent;
+import io.github.apace100.apoli.power.PowerType;
+import io.github.apace100.apoli.power.PowerTypeRegistry;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.jackcooper.shapeShifterCurseAddon.resource.BarKeys;
 import net.jackcooper.shapeShifterCurseAddon.resource.ResourceBars;
@@ -10,15 +13,13 @@ import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
+import net.onixary.shapeShifterCurseFabric.additional_power.ManaAttributePower;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
-import java.util.UUID;
-import io.github.apace100.apoli.component.PowerHolderComponent;
-import io.github.apace100.apoli.power.PowerType;
-import io.github.apace100.apoli.power.PowerTypeRegistry;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
-import net.onixary.shapeShifterCurseFabric.additional_power.ManaAttributePower;
+import java.util.UUID;
 
 /** Restore persistent resources at the end of SSC's form rebuild, before gameplay ticks. */
 public final class LoginResourceRestoreHandler {
@@ -26,10 +27,10 @@ public final class LoginResourceRestoreHandler {
 
     private record Pending(Map<Identifier, Integer> resources, double mana, String manaType) { }
     private static final Map<UUID, Pending> PENDING = new HashMap<>();
-    private static final Identifier FOX_MANA_POWER = new Identifier("ssc_addon", "form_upgrade_familiar_fox_mana_system_max_mana");
-    private static final Identifier LEGACY_FOX_MANA_POWER = new Identifier("my_addon", FOX_MANA_POWER.getPath());
-    private static final Identifier FOX_MANA_MODIFIER = new Identifier("ssc_addon", "upgrade_familiar_fox_max_mana");
-    private static final Identifier LEGACY_FOX_MANA_MODIFIER = new Identifier("my_addon", FOX_MANA_MODIFIER.getPath());
+    private static final Identifier FOX_MANA_POWER = Identifier.of("ssc_addon", "form_upgrade_familiar_fox_mana_system_max_mana");
+    private static final Identifier LEGACY_FOX_MANA_POWER = Identifier.of("my_addon", FOX_MANA_POWER.getPath());
+    private static final Identifier FOX_MANA_MODIFIER = Identifier.of("ssc_addon", "upgrade_familiar_fox_max_mana");
+    private static final Identifier LEGACY_FOX_MANA_MODIFIER = Identifier.of("my_addon", FOX_MANA_MODIFIER.getPath());
     private static final Set<Identifier> OTHER_PERSISTENT = Set.of(
             Identifier.of("ssc_addon", "form_mancianima_resistance"),
             Identifier.of("ssc_addon", "form_ocelot_nova_nine_lives"),
