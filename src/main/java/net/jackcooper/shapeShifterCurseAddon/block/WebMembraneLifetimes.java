@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.block;
 
+import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
@@ -17,7 +18,7 @@ final class WebMembraneLifetimes extends PersistentState {
     private final Map<Long, Long> deadlines = new HashMap<>();
 
     static WebMembraneLifetimes get(ServerWorld world) {
-        return world.getPersistentStateManager().getOrCreate(new PersistentState.Type<>(WebMembraneLifetimes::new, WebMembraneLifetimes::read, net.minecraft.datafixer.DataFixTypes.LEVEL), ID);
+        return world.getPersistentStateManager().getOrCreate(new PersistentState.Type<>(WebMembraneLifetimes::new, WebMembraneLifetimes::read, DataFixTypes.LEVEL), ID);
     }
 
     static void placed(ServerWorld world, BlockPos pos, int lifetime) {

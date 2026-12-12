@@ -14,6 +14,8 @@ import net.minecraft.entity.projectile.TridentEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.registry.DynamicRegistryManager;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
@@ -53,7 +55,7 @@ public class WaterSpearEntity extends TridentEntity {
 	public void readCustomDataFromNbt(NbtCompound nbt) {
 		super.readCustomDataFromNbt(nbt);
 		if (nbt.contains("WaterSpear", 10)) {
-			net.minecraft.registry.RegistryWrapper.WrapperLookup registries = this.getWorld() != null ? this.getWorld().getRegistryManager() : net.minecraft.registry.DynamicRegistryManager.EMPTY;
+            RegistryWrapper.WrapperLookup registries = this.getWorld() != null ? this.getWorld().getRegistryManager() : DynamicRegistryManager.EMPTY;
 			ItemStack spear = ItemStack.fromNbtOrEmpty(registries, nbt.getCompound("WaterSpear"));
 			if (!spear.isEmpty()) this.waterSpearStack = spear;
 		}
@@ -62,7 +64,7 @@ public class WaterSpearEntity extends TridentEntity {
 	@Override
 	public void writeCustomDataToNbt(NbtCompound nbt) {
 		super.writeCustomDataToNbt(nbt);
-		net.minecraft.registry.RegistryWrapper.WrapperLookup registries2 = this.getWorld() != null ? this.getWorld().getRegistryManager() : net.minecraft.registry.DynamicRegistryManager.EMPTY;
+        RegistryWrapper.WrapperLookup registries2 = this.getWorld() != null ? this.getWorld().getRegistryManager() : DynamicRegistryManager.EMPTY;
 		nbt.put("WaterSpear", this.waterSpearStack.encode(registries2));
 	}
 

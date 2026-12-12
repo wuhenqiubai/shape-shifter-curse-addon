@@ -39,6 +39,9 @@ import net.onixary.shapeShifterCurseFabric.minion.mobs.AnubisWolfMinionEntity;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 
+import net.minecraft.datafixer.DataFixTypes;
+import net.minecraft.registry.RegistryWrapper;
+
 /** Per-cast commands and brand hit deduplication. Only active commands are ticked. */
 public final class CourtSpellLink {
     private static final BalanceReader BAL=new BalanceReader("systems.form_casting");
@@ -88,13 +91,30 @@ public final class CourtSpellLink {
     private static final class Order {
         UUID owner,wolf,target;String dimension;long until,life;int previousAttack;boolean gone;
         NbtCompound write(){var n=new NbtCompound();n.putUuid("Owner",owner);n.putUuid("Wolf",wolf);if(target!=null)n.putUuid("Target",target);n.putString("World",dimension);n.putLong("Until",until);n.putLong("Life",life);n.putInt("Attack",previousAttack);n.putBoolean("Gone",gone);return n;}
-        static Order read(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup){if(!n.containsUuid("Owner")||!n.containsUuid("Wolf")||Identifier.tryParse(n.getString("World"))==null)return null;var o=new Order();o.owner=n.getUuid("Owner");o.wolf=n.getUuid("Wolf");o.target=n.containsUuid("Target")?n.getUuid("Target"):null;o.dimension=n.getString("World");o.until=n.getLong("Until");o.life=n.getLong("Life");o.previousAttack=n.getInt("Attack");o.gone=n.getBoolean("Gone");return o;}
+
+        static Order read(NbtCompound n, RegistryWrapper.WrapperLookup registryLookup) {
+            if (!n.containsUuid("Owner") || !n.containsUuid("Wolf") || Identifier.tryParse(n.getString("World")) == null)
+                return null;
+            var o = new Order();
+            o.owner = n.getUuid("Owner");
+            o.wolf = n.getUuid("Wolf");
+            o.target = n.containsUuid("Target") ? n.getUuid("Target") : null;
+            o.dimension = n.getString("World");
+            o.until = n.getLong("Until");
+            o.life = n.getLong("Life");
+            o.previousAttack = n.getInt("Attack");
+            o.gone = n.getBoolean("Gone");
+            return o;
+        }
     }
     private static final class Store extends PersistentState {
         final Map<UUID,Cast> casts=new HashMap<>();final Map<UUID,Order> orders=new HashMap<>();
-        static Store get(MinecraftServer server){return server.getOverworld().getPersistentStateManager().getOrCreate(new PersistentState.Type<>(Store::new, Store::read, net.minecraft.datafixer.DataFixTypes.LEVEL), "ssca_court_spell_links");}
 
-        static Store read(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+        static Store get(MinecraftServer server) {
+            return server.getOverworld().getPersistentStateManager().getOrCreate(new PersistentState.Type<>(Store::new, Store::read, DataFixTypes.LEVEL), "ssca_court_spell_links");
+        }
+
+        static Store read(NbtCompound n, RegistryWrapper.WrapperLookup registryLookup) {
             var s = new Store();
             var casts = n.getList("Casts", NbtElement.COMPOUND_TYPE);
             for (int i = 0; i < casts.size(); i++) {
@@ -108,7 +128,17 @@ public final class CourtSpellLink {
             }
             return s;
         }
-        @Override public NbtCompound writeNbt(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup){var cs=new NbtList();casts.values().forEach(c->cs.add(c.write()));n.put("Casts",cs);var os=new NbtList();orders.values().forEach(o->os.add(o.write()));n.put("Orders",os);return n;}
+
+        @Override
+        public NbtCompound writeNbt(NbtCompound n, RegistryWrapper.WrapperLookup registryLookup) {
+            var cs = new NbtList();
+            casts.values().forEach(c -> cs.add(c.write()));
+            n.put("Casts", cs);
+            var os = new NbtList();
+            orders.values().forEach(o -> os.add(o.write()));
+            n.put("Orders", os);
+            return n;
+        }
         Cast join(Cast proposed,long now){var c=casts.computeIfAbsent(proposed.id,id->proposed);if(!c.owner.equals(proposed.owner)||c.kind!=proposed.kind)return null;c.ordered|=proposed.ordered;c.hits.addAll(proposed.hits);c.members.addAll(proposed.members);c.expires=Math.max(c.expires,now+1200);markDirty();return c;}
     }
     public static void hit(Cast proposed,ServerPlayerEntity p,LivingEntity target){

@@ -6,6 +6,7 @@ import net.jackcooper.shapeShifterCurseAddon.spell.NeoMagic;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.text.Text;
 
@@ -18,7 +19,7 @@ public final class NeoStabilityHud {
     private static final int JADE=0xFF8CD6C0, AMBER=0xFFF0BE80, ROSE=0xFFED8D9C;
     private NeoStabilityHud(){}
 
-    public static void render(DrawContext context, net.minecraft.client.render.RenderTickCounter tickCounter) {
+    public static void render(DrawContext context, RenderTickCounter tickCounter) {
         var client = MinecraftClient.getInstance();
         if (client.player == null || client.options.hudHidden || !NeoClient.hud.getBoolean("Visible")) return;
         if (SSCAddonConfig.client().showDisintegrationDebugBar) {

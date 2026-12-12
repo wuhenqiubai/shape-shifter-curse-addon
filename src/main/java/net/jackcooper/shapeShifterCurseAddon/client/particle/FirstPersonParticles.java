@@ -9,6 +9,10 @@ import org.slf4j.LoggerFactory;
 
 import java.util.UUID;
 
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.RegistryByteBuf;
+import net.minecraft.network.packet.s2c.play.ParticleS2CPacket;
+
 public final class FirstPersonParticles {
     // All scopes execute on the client thread, including decoded network packets.
     // 2026-09-26 线程封闭修复：AsyncParticles 可能把粒子 tick 挪到工作线程，ssca$inheritDecoration
@@ -24,9 +28,9 @@ public final class FirstPersonParticles {
     public static void init() {
         ChannelPackets.registerClientReceiver(DecorationParticles.ID, (client, handler, buf, sender) -> {
             var dimension = buf.readIdentifier();
-            var registryBuf = new net.minecraft.network.RegistryByteBuf(io.netty.buffer.Unpooled.buffer(), client.world.getRegistryManager());
+            var registryBuf = new RegistryByteBuf(Unpooled.buffer(), client.world.getRegistryManager());
             registryBuf.writeBytes(buf, buf.readerIndex(), buf.readableBytes());
-            var packet = net.minecraft.network.packet.s2c.play.ParticleS2CPacket.CODEC.decode(registryBuf);
+            var packet = ParticleS2CPacket.CODEC.decode(registryBuf);
             buf = registryBuf;
             // 2026-09-26 协议 v1.1：信封尾部追加 1 字节弹道标记（0=普通装饰，1=弹道粒子豁免锥压制）。
             // 旧版发送端无此字节→ readBoolean 抛越界→按普通装饰处理，前后向兼容。

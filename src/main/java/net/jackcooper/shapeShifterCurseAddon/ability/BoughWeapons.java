@@ -4,6 +4,8 @@ import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
 import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
 import net.jackcooper.shapeShifterCurseAddon.item.BoughTailWeaponItem;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.AttributeModifiersComponent;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.player.PlayerEntity;
@@ -65,7 +67,7 @@ public final class BoughWeapons {
         if (!(user instanceof PlayerEntity player) || stack.isEmpty()) return Handling.ORDINARY;
         if (BoughForm.isStanding(player) && (isWeapon(stack) || stack.getItem() instanceof ToolItem
                 || stack.isIn(WEAPONS_AND_TOOLS)
-            || stack.getOrDefault(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS, net.minecraft.component.type.AttributeModifiersComponent.DEFAULT)
+            || stack.getOrDefault(DataComponentTypes.ATTRIBUTE_MODIFIERS, AttributeModifiersComponent.DEFAULT)
             .modifiers().stream().anyMatch(entry -> entry.attribute() == EntityAttributes.GENERIC_ATTACK_DAMAGE))) {
             return Handling.UPRIGHT;
         }

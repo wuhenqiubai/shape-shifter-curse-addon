@@ -18,6 +18,8 @@ import org.slf4j.LoggerFactory;
 
 import java.util.List;
 
+import it.unimi.dsi.fastutil.Pair;
+
 /**
  * 月织蛛动画调试 - 日志记录器。
  *
@@ -126,9 +128,9 @@ public final class SpiderMoonWeaverAnimDebugHud {
 		if (stack == null) return null;
 		try {
 			// AnimationStack.getLayers() 返回 List<Pair<Integer, IAnimation>>（无需反射）
-			List<it.unimi.dsi.fastutil.Pair<Integer, IAnimation>> layers = stack.getLayers();
+            List<Pair<Integer, IAnimation>> layers = stack.getLayers();
 			if (layers == null) return null;
-			for (it.unimi.dsi.fastutil.Pair<Integer, IAnimation> entry : layers) {
+            for (Pair<Integer, IAnimation> entry : layers) {
 				if (entry == null) continue;
 				AnimationController ctrl = findActivePlayer(entry.second());
 				if (ctrl != null) return ctrl;

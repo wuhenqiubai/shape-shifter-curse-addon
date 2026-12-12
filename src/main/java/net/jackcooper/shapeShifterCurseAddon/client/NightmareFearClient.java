@@ -3,17 +3,17 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
-import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
+import net.minecraft.registry.entry.RegistryEntry;
 
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 食梦魔「恐惧」客户端状态 —— 仅恐惧目标本人的客户端持有。
@@ -42,7 +42,7 @@ public final class NightmareFearClient {
 	/** 显形窗口：梦魔 UUID -> 显形到期客户端时间（梦魔攻击恐惧目标时显形 1s，期间不隐匿）。 */
 	private static final Map<UUID, Long> REVEALED = new ConcurrentHashMap<>();
 	/** Only the exact local carrier inserted by fear may be removed when fear ends. */
-	private static Map<net.minecraft.registry.entry.RegistryEntry<StatusEffect>, StatusEffectInstance> blindnessEffects;
+    private static Map<RegistryEntry<StatusEffect>, StatusEffectInstance> blindnessEffects;
 	private static StatusEffectInstance fearBlindness;
 
 	private NightmareFearClient() {
@@ -151,7 +151,7 @@ public final class NightmareFearClient {
 		// 光影下失明雾的黑色问题由 IrisShaderPackMixin 解决（内存替换光影失明雾为粉色 12→16 格版）；
 		// 无光影时由 FearFogMixin 覆盖雾距/雾色。粉球壳 FearSphereWallRenderer 增强界限感。
 		if (client.player != null) {
-			Map<net.minecraft.registry.entry.RegistryEntry<StatusEffect>, StatusEffectInstance> effects =
+            Map<RegistryEntry<StatusEffect>, StatusEffectInstance> effects =
 					client.player.getActiveStatusEffects();
 			updateBlindness(effects, feared);
 		} else {
@@ -160,7 +160,7 @@ public final class NightmareFearClient {
 		// Heartbeat timing and distance volume arrive through the server's ordinary targeted sound packets.
 	}
 
-	private static void updateBlindness(Map<net.minecraft.registry.entry.RegistryEntry<StatusEffect>, StatusEffectInstance> effects, boolean feared) {
+    private static void updateBlindness(Map<RegistryEntry<StatusEffect>, StatusEffectInstance> effects, boolean feared) {
 		if (effects != blindnessEffects) {
 			clearFearBlindness();
 			blindnessEffects = effects;

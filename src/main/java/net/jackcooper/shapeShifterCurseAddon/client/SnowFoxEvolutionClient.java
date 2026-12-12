@@ -1,26 +1,27 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowFoxMotion;
 import net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowFoxState;
 import net.jackcooper.shapeShifterCurseAddon.client.renderer.SnowFoxEffects;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.input.Input;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.client.render.Camera;
-import net.minecraft.client.input.Input;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+
 import java.util.ArrayList;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 public final class SnowFoxEvolutionClient {
     private static boolean primary, secondary;
@@ -141,7 +142,7 @@ public final class SnowFoxEvolutionClient {
         return recoveryStart.blend(CameraPose.current(camera, eye), state.age(delta) / 6);
     }
 
-    private static void hud(DrawContext draw, net.minecraft.client.render.RenderTickCounter tickCounter) {
+    private static void hud(DrawContext draw, RenderTickCounter tickCounter) {
         var mc=MinecraftClient.getInstance();
         if (mc.player==null || mc.options.hudHidden) return;
         var state=SnowFoxMotion.STATE.get(mc.player);

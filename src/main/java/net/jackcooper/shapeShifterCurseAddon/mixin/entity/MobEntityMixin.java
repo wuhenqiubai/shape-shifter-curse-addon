@@ -22,6 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.jackcooper.shapeShifterCurseAddon.entity.SoulLanternEntity;
 import net.jackcooper.shapeShifterCurseAddon.ability.SoulLanternTaunt;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import net.minecraft.registry.tag.EntityTypeTags;
 
 @Mixin(MobEntity.class)
 public abstract class MobEntityMixin implements SoulLanternTaunt.Lured {
@@ -50,7 +51,7 @@ public abstract class MobEntityMixin implements SoulLanternTaunt.Lured {
 	@Unique
 	private boolean ssc_addon$isNeutralMobPair(MobEntity mob, PlayerEntity player) {
 		if (FormUtils.isForm(player, FormIdentifiers.ANUBIS_WOLF_SP)) {
-			return mob.getType().isIn(net.minecraft.registry.tag.EntityTypeTags.UNDEAD);
+            return mob.getType().isIn(EntityTypeTags.UNDEAD);
 		}
 		if (FormUtils.isForm(player, FormIdentifiers.GOLDEN_SANDSTORM_SP)) {
 			return mob instanceof HuskEntity || FormUtils.isTransformativeWolf(mob);

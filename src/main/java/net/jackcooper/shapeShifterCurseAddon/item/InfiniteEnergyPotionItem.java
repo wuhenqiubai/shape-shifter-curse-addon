@@ -56,7 +56,7 @@ public class InfiniteEnergyPotionItem extends Item {
 
 	private final Type type;
 
-	public InfiniteEnergyPotionItem(net.minecraft.item.Item.Settings settings, Type type) {
+    public InfiniteEnergyPotionItem(Item.Settings settings, Type type) {
 		super(settings);
 		this.type = type;
 	}

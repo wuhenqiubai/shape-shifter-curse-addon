@@ -4,6 +4,7 @@ import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.FlyingItemEntity;
+import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -25,7 +26,10 @@ public final class OrcafisRockEntity extends ProjectileEntity implements FlyingI
 
     public OrcafisRockEntity(EntityType<? extends OrcafisRockEntity> type, World world) { super(type,world); }
     @Override public ItemStack getStack() { return ROCK; }
-    @Override protected void initDataTracker(net.minecraft.entity.data.DataTracker.Builder builder) { }
+
+    @Override
+    protected void initDataTracker(DataTracker.Builder builder) {
+    }
 
     public static Vec3d carriedCenter(Vec3d mouth,float yaw) {
         return mouth.add(Vec3d.fromPolar(0,yaw).multiply(.52)).add(0,.18,0);

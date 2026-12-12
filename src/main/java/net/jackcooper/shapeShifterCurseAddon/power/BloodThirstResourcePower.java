@@ -21,6 +21,7 @@ import net.minecraft.nbt.NbtElement;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
+import net.minecraft.registry.RegistryWrapper;
 
 /** Blood keeps its original Apoli power ID and integer save/sync format. */
 public final class BloodThirstResourcePower extends ResourcePower {
@@ -39,7 +40,7 @@ public final class BloodThirstResourcePower extends ResourcePower {
     }
 
     @Override
-    public void fromTag(NbtElement tag, net.minecraft.registry.RegistryWrapper.WrapperLookup lookup) {
+    public void fromTag(NbtElement tag, RegistryWrapper.WrapperLookup lookup) {
         super.fromTag(tag, lookup);
         // A client may receive the resource before the matching balance snapshot.
         if (!entity.getWorld().isClient) setValue(getValue());

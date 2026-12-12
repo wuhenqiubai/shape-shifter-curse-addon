@@ -1,18 +1,20 @@
 package net.jackcooper.shapeShifterCurseAddon.client.hud;
 
-import java.util.Map;
+import net.jackcooper.shapeShifterCurseAddon.client.NeoClient;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
-import net.jackcooper.shapeShifterCurseAddon.client.NeoClient;
+import net.minecraft.registry.entry.RegistryEntry;
+
+import java.util.Map;
 
 /** Visual carriers only: health loss is exclusively authoritative on the server. */
 public final class CollapsePenaltyClient {
-    private static Map<net.minecraft.registry.entry.RegistryEntry<StatusEffect>, StatusEffectInstance> effects;
+    private static Map<RegistryEntry<StatusEffect>, StatusEffectInstance> effects;
     @SuppressWarnings("unchecked")
-    private static final net.minecraft.registry.entry.RegistryEntry<StatusEffect>[] TYPES =
-            new net.minecraft.registry.entry.RegistryEntry[]{StatusEffects.NAUSEA, StatusEffects.BLINDNESS, StatusEffects.WITHER};
+    private static final RegistryEntry<StatusEffect>[] TYPES =
+        new RegistryEntry[]{StatusEffects.NAUSEA, StatusEffects.BLINDNESS, StatusEffects.WITHER};
     private static final StatusEffectInstance[] OWNED = new StatusEffectInstance[3];
     private CollapsePenaltyClient() {}
 

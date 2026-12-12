@@ -13,6 +13,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import net.minecraft.block.StainedGlassBlock;
+
 /**
  * Walkable rooms and fenced yards connected to the bed. Doorways split the flood so an open
  * front door can connect rooms without annexing the whole street. All searches stay in loaded chunks.
@@ -108,7 +110,7 @@ final class FamiliarHome {
             || state.isIn(BlockTags.WALLS) || state.isIn(BlockTags.STONE_BRICKS)
             || state.isIn(BlockTags.STAIRS) || state.isIn(BlockTags.SLABS)
             || state.isOf(Blocks.COBBLESTONE) || state.isOf(Blocks.BRICKS)
-            || state.getBlock() instanceof net.minecraft.block.StainedGlassBlock || state.getBlock() instanceof PaneBlock;
+            || state.getBlock() instanceof StainedGlassBlock || state.getBlock() instanceof PaneBlock;
     }
 
     private static boolean isDoor(BlockState state) {

@@ -12,6 +12,9 @@ import org.slf4j.LoggerFactory;
 
 import java.util.UUID;
 
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.RegistryByteBuf;
+
 /** Explicit opt-in for self decoration. Other viewers receive the original vanilla particle packet. */
 public final class DecorationParticles {
     public static final Identifier ID = Identifier.of("ssc_addon", "self_decoration_v1");
@@ -77,9 +80,9 @@ public final class DecorationParticles {
     /** 协议 v1.1：尾部追加 1 字节弹道标记（旧客户端读不到该字节按普通装饰处理，兼容）。 */
     private static void sendEnvelope(ServerWorld world, ServerPlayerEntity viewer, ParticleS2CPacket original,
                                      boolean projectile) {
-        var buf = new net.minecraft.network.RegistryByteBuf(io.netty.buffer.Unpooled.buffer(), world.getRegistryManager());
+        var buf = new RegistryByteBuf(Unpooled.buffer(), world.getRegistryManager());
         buf.writeIdentifier(world.getRegistryKey().getValue());
-        net.minecraft.network.packet.s2c.play.ParticleS2CPacket.CODEC.encode(buf, original);
+        ParticleS2CPacket.CODEC.encode(buf, original);
         buf.writeBoolean(projectile);
         ChannelPackets.send(viewer, ID, buf);
         if (!loggedOnce) {

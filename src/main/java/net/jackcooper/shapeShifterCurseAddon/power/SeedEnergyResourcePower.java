@@ -12,6 +12,7 @@ import net.minecraft.nbt.NbtElement;
 import net.minecraft.registry.Registry;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.registry.RegistryWrapper;
 
 /** The ten pips on the fruit bat's seed bar are its fixed capacity. */
 public final class SeedEnergyResourcePower extends ResourcePower {
@@ -38,7 +39,7 @@ public final class SeedEnergyResourcePower extends ResourcePower {
     }
 
     @Override
-    public void fromTag(NbtElement tag, net.minecraft.registry.RegistryWrapper.WrapperLookup lookup) {
+    public void fromTag(NbtElement tag, RegistryWrapper.WrapperLookup lookup) {
         super.fromTag(tag, lookup);
         // Apoli restores the raw integer directly, including old stock above ten.
         currentValue = MathHelper.clamp(currentValue, min, CAPACITY);

@@ -15,11 +15,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import net.minecraft.recipe.RecipeEntry;
+
 public record AltarViewerRecipe(Identifier id, List<Ingredient> grid, Ingredient catalyst, ItemStack fuel,
                                 ItemStack output, Text time, boolean shapeless) {
     public static List<AltarViewerRecipe> list(RecipeManager manager) {
         List<AltarViewerRecipe> recipes = new ArrayList<>();
-        for (net.minecraft.recipe.RecipeEntry<AltarRecipe> entry : manager.listAllOfType(RecipeUtils.ALTAR_RECIPE)) {
+        for (RecipeEntry<AltarRecipe> entry : manager.listAllOfType(RecipeUtils.ALTAR_RECIPE)) {
             if (!entry.id().getNamespace().equals("ssc_addon")) continue;
             AltarRecipe recipe = entry.value();
             if (recipe instanceof AltarShapedRecipe shaped) {

@@ -16,6 +16,7 @@ import net.jackcooper.shapeShifterCurseAddon.spell.DeathFinaleRules;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -115,7 +116,7 @@ public final class DeathFinaleClient {
         }
     }
 
-    private static void renderHud(DrawContext ctx, net.minecraft.client.render.RenderTickCounter tickCounter) {
+    private static void renderHud(DrawContext ctx, RenderTickCounter tickCounter) {
         var client = MinecraftClient.getInstance();
         if (world == null || client.world != world || client.player == null || !client.player.isAlive()
                 || client.player.isSpectator() || client.options.hudHidden) return;

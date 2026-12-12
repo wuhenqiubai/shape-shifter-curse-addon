@@ -11,6 +11,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.SweetBerryBushBlock;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.Leashable;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.goal.*;
 import net.minecraft.entity.ai.pathing.MobNavigation;
@@ -81,7 +82,7 @@ public final class TamedFamiliarEntity extends TameableEntity implements Familia
         // Vanilla would detach the lead before the empty-hand pet controls receive this click.
         UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             if (!(entity instanceof TamedFamiliarEntity pet) || player.isSpectator() || !pet.isOwner(player)
-                || ((net.minecraft.entity.Leashable) pet).getLeashHolder() != player || !player.getStackInHand(hand).isEmpty()
+                || ((Leashable) pet).getLeashHolder() != player || !player.getStackInHand(hand).isEmpty()
                 || (!player.isSneaking() && pet.mouth().isEmpty() && pet.posture() != Posture.SLEEPING))
                 return ActionResult.PASS;
             return pet.interactMob(player, hand);

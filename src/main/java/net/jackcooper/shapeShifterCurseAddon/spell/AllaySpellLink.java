@@ -21,6 +21,9 @@ import net.minecraft.world.PersistentState;
 import java.util.*;
 import java.util.function.Predicate;
 
+import net.minecraft.datafixer.DataFixTypes;
+import net.minecraft.registry.RegistryWrapper;
+
 /** Accepted cast snapshot; extra collapse is charged once, only after a real benefit. */
 public final class AllaySpellLink {
     private static final BalanceReader BAL=new BalanceReader("systems.form_casting");
@@ -106,7 +109,8 @@ public final class AllaySpellLink {
             n.putDouble("Cost",cost);n.putDouble("Extra",extraRate);n.putDouble("Heal",healRate);n.putDouble("HealMinimum",healMinimum);n.putDouble("Radius",healRange);n.putDouble("Chain",chainRange);
             n.putBoolean("Charged",charged);n.putBoolean("Chained",chained);return n;
         }
-        public static Cast read(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+
+        public static Cast read(NbtCompound n, RegistryWrapper.WrapperLookup registryLookup) {
             if(!n.containsUuid("Id")||!n.containsUuid("Owner"))return null;
             int kind=n.getInt("Kind");double cost=n.getDouble("Cost"),extra=n.getDouble("Extra"),heal=n.getDouble("Heal"),radius=n.getDouble("Radius"),chain=n.getDouble("Chain");
             double minimum=n.contains("HealMinimum",NbtElement.NUMBER_TYPE)?n.getDouble("HealMinimum"):BAL.d("allay_damage_heal_minimum",.25);
@@ -118,15 +122,21 @@ public final class AllaySpellLink {
     /** Kept outside player sync data; unloaded projectiles retain membership across restarts. */
     private static final class Store extends PersistentState {
         private final Map<UUID,Cast> casts=new HashMap<>();
-        static Store get(MinecraftServer server) {return server.getOverworld().getPersistentStateManager().getOrCreate(new PersistentState.Type<>(Store::new, Store::read, net.minecraft.datafixer.DataFixTypes.LEVEL), "ssca_allay_spell_links");}
-        static Store read(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+
+        static Store get(MinecraftServer server) {
+            return server.getOverworld().getPersistentStateManager().getOrCreate(new PersistentState.Type<>(Store::new, Store::read, DataFixTypes.LEVEL), "ssca_allay_spell_links");
+        }
+
+        static Store read(NbtCompound n, RegistryWrapper.WrapperLookup registryLookup) {
             Store store=new Store();for(String key:n.getKeys()){
                 NbtCompound entry=n.getCompound(key);Cast cast=Cast.read(entry,registryLookup);if(cast==null)continue;
                 UuidStringList.read(entry, "Members", cast.members);
                 if(!cast.members.isEmpty())store.casts.put(cast.id,cast);
             }return store;
         }
-        @Override public NbtCompound writeNbt(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+
+        @Override
+        public NbtCompound writeNbt(NbtCompound n, RegistryWrapper.WrapperLookup registryLookup) {
             casts.forEach((id, cast) -> {
                 NbtCompound entry = cast.write();
                 UuidStringList.write(entry, "Members", cast.members);

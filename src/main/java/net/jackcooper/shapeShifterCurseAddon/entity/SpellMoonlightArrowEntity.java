@@ -33,6 +33,9 @@ import net.minecraft.world.World;
 
 import java.util.UUID;
 
+import net.minecraft.registry.tag.EntityTypeTags;
+import net.minecraft.server.network.EntityTrackerEntry;
+
 /**
  * 月尘魔法·月光箭投射物（月辉系，jackcooper）。结构与 {@link SpellFireBoltEntity} 同范式：
  * 朝准星直线匀速飞行（无重力），命中造成魔法伤害；<b>对亡灵生物额外 +50% 伤害</b>后消失；
@@ -168,7 +171,7 @@ public class SpellMoonlightArrowEntity extends ProjectileEntity {
 		Entity target = entityHitResult.getEntity();
 		if (target instanceof LivingEntity livingTarget && !this.getWorld().isClient) {
 			// 对亡灵生物（僵尸/骷髅/幽灵等）额外增伤：每级 +10%（L1=+10% … L5=+50%）
-			float finalDamage = livingTarget.getType().isIn(net.minecraft.registry.tag.EntityTypeTags.UNDEAD) ? damage * (1.0f + 0.1f * getSpellLevel()) : damage;
+            float finalDamage = livingTarget.getType().isIn(EntityTypeTags.UNDEAD) ? damage * (1.0f + 0.1f * getSpellLevel()) : damage;
 			// 公共命中结算（白名单豁免 → 法术伤害 → 经验补发 → 流派钩子）：见 SpellHitHelper
             SpellHitHelper.HitResult hit =
                 SpellHitHelper.projectileHit(
@@ -237,7 +240,7 @@ public class SpellMoonlightArrowEntity extends ProjectileEntity {
 	}
 
 	@Override
-	public Packet<ClientPlayPacketListener> createSpawnPacket(net.minecraft.server.network.EntityTrackerEntry entityTrackerEntry) {
+    public Packet<ClientPlayPacketListener> createSpawnPacket(EntityTrackerEntry entityTrackerEntry) {
 		return new EntitySpawnS2CPacket(this, entityTrackerEntry);
 	}
 }

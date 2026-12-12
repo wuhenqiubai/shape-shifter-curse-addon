@@ -1,32 +1,28 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Random;
-import java.util.UUID;
+import io.netty.buffer.Unpooled;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.jackcooper.shapeShifterCurseAddon.client.particle.FirstPersonParticles;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals;
 import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals.Circle;
 import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals.Key;
 import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals.Kind;
 import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals.View;
 import net.jackcooper.shapeShifterCurseAddon.network.visual.SceneRecipes;
- import net.jackcooper.shapeShifterCurseAddon.network.visual.VisualSampleHistory;
+import net.jackcooper.shapeShifterCurseAddon.network.visual.VisualSampleHistory;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
+import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+
+import java.util.*;
 
 /** Cosmetic sampling only. The server retains every gameplay decision and scene lifetime. */
 @Environment(EnvType.CLIENT)
@@ -185,7 +181,7 @@ public final class ParametricVisualClient {
         });
         ChannelPackets.registerClientReceiver(ParametricVisuals.CIRCLE, (client, handler, buf, sender) -> {
             try {
-                var registryBuf = new net.minecraft.network.RegistryByteBuf(io.netty.buffer.Unpooled.buffer(), client.world.getRegistryManager());
+                var registryBuf = new RegistryByteBuf(Unpooled.buffer(), client.world.getRegistryManager());
                 registryBuf.writeBytes(buf, buf.readerIndex(), buf.readableBytes());
                 Identifier dimension = registryBuf.readIdentifier(); Circle circle = Circle.read(registryBuf); buf = registryBuf;
                 client.execute(() -> {

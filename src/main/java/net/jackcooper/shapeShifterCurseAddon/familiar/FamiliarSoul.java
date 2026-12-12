@@ -16,6 +16,8 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 
+import net.minecraft.registry.DynamicRegistryManager;
+
 /**
  * One death has one token, even when the same familiar is brought back more than once.
  */
@@ -122,7 +124,7 @@ public final class FamiliarSoul {
         token.putUuid("Id", id);
         token.putUuid("Owner", owner);
         if (pet.contains("CustomName", NbtElement.STRING_TYPE)) {
-            Text name = Text.Serialization.fromJson(pet.getString("CustomName"), net.minecraft.registry.DynamicRegistryManager.EMPTY);
+            Text name = Text.Serialization.fromJson(pet.getString("CustomName"), DynamicRegistryManager.EMPTY);
             if (name != null) token.putString("Name", name.getString());
         }
         return stack;

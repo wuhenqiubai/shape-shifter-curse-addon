@@ -17,6 +17,9 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.function.Supplier;
 
+import net.minecraft.datafixer.DataFixTypes;
+import net.minecraft.registry.RegistryWrapper;
+
 import static net.jackcooper.shapeShifterCurseAddon.spell.NeoModel.*;
 
 /** Overworld spell state. Older worlds are imported on first access without modifying the source file. */
@@ -97,7 +100,7 @@ public final class NeoState extends PersistentState {
 
     static NeoState load(PersistentStateManager manager,
                          Supplier<Path> directory) {
-        NeoState found = manager.get(new net.minecraft.world.PersistentState.Type<>(NeoState::new, NeoState::read, net.minecraft.datafixer.DataFixTypes.LEVEL), SAVE_KEY);
+        NeoState found = manager.get(new PersistentState.Type<>(NeoState::new, NeoState::read, DataFixTypes.LEVEL), SAVE_KEY);
         if (found != null) return found;
         var dataDir = directory.get();
         var path = dataDir.resolve(SAVE_KEY + ".dat");
@@ -108,7 +111,7 @@ public final class NeoState extends PersistentState {
         } else {
             try {
                 int version = SharedConstants.getGameVersion().getSaveVersion().getId();
-                found = read(manager.readNbt(OLD_SAVE_KEY, net.minecraft.datafixer.DataFixTypes.LEVEL, version).getCompound("data"), net.jackcooper.shapeShifterCurseAddon.util.RegistryAccess.get());
+                found = read(manager.readNbt(OLD_SAVE_KEY, DataFixTypes.LEVEL, version).getCompound("data"), net.jackcooper.shapeShifterCurseAddon.util.RegistryAccess.get());
             } catch (IOException error) {
                 throw new IllegalStateException("Cannot import spell data from " + oldPath, error);
             }
@@ -117,7 +120,8 @@ public final class NeoState extends PersistentState {
         found.markDirty();
         return found;
     }
-    private static NeoState read(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+
+    private static NeoState read(NbtCompound n, RegistryWrapper.WrapperLookup registryLookup) {
         if(n.getInt("Version") != VERSION) throw new IllegalStateException("Unknown neomagic save version");
         NeoState s = new NeoState();
         s.tutorialPolicyInitialized=n.getBoolean("TutorialPolicyInitialized");
@@ -159,7 +163,9 @@ public final class NeoState extends PersistentState {
             throw new IllegalStateException("Invalid research record");
     }
     public PlayerData player(UUID uuid) { return players.computeIfAbsent(uuid,k -> new PlayerData()); }
-    @Override public NbtCompound writeNbt(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+
+    @Override
+    public NbtCompound writeNbt(NbtCompound n, RegistryWrapper.WrapperLookup registryLookup) {
         n.putInt("Version",VERSION);
         n.putBoolean("TutorialPolicyInitialized",tutorialPolicyInitialized);
         n.putBoolean("TutorialAutoEnabled",tutorialAutoEnabled);

@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
+import net.jackcooper.shapeShifterCurseAddon.entity.AllayFriendMarkerEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -9,11 +10,10 @@ import net.minecraft.stat.Stats;
 import net.minecraft.util.Hand;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.entity.AllayFriendMarkerEntity;
 
 public class AllayFriendMarkerItem extends Item {
 
-	public AllayFriendMarkerItem(net.minecraft.item.Item.Settings settings) {
+    public AllayFriendMarkerItem(Item.Settings settings) {
 		super(settings);
 	}
 

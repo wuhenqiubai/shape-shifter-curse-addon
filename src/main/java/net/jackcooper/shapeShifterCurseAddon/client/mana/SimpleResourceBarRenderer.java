@@ -15,6 +15,7 @@ import net.jackcooper.shapeShifterCurseAddon.util.ManaBarPos;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Pair;
@@ -78,7 +79,7 @@ public abstract class SimpleResourceBarRenderer implements HudRenderCallback {
 	}
 
 	@Override
-	public void onHudRender(DrawContext context, net.minecraft.client.render.RenderTickCounter tickCounter) {
+    public void onHudRender(DrawContext context, RenderTickCounter tickCounter) {
 		if (!SSCAddonConfig.client().showManaBar || MC.options.hudHidden || MC.player == null) return;
 		PlayerEntity player = MC.player;
 		Identifier resource = resourceId();

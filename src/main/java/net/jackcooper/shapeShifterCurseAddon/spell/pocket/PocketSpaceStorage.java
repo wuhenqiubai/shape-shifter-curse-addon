@@ -44,7 +44,7 @@ public final class PocketSpaceStorage {
     }
 
 	public static Registry registry(MinecraftServer server) {
-		return states(server).getOrCreate(new PersistentState.Type<>(Registry::new, Registry::read, net.minecraft.datafixer.DataFixTypes.LEVEL), REGISTRY_KEY);
+        return states(server).getOrCreate(new PersistentState.Type<>(Registry::new, Registry::read, DataFixTypes.LEVEL), REGISTRY_KEY);
 	}
 
 	/** 卷轴 UUID → 房间（未绑定或已消除返回 null）。 */
@@ -276,7 +276,7 @@ public final class PocketSpaceStorage {
 			markDirty();
 		}
 
-		static Visit read(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup lookup) {
+        static Visit read(NbtCompound nbt, RegistryWrapper.WrapperLookup lookup) {
 			Visit visit = new Visit();
 			Identifier dimensionId = Identifier.tryParse(nbt.getString("Dimension"));
 			if (!nbt.containsUuid("Room") || dimensionId == null) return visit;

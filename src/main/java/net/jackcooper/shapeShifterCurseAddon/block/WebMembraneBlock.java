@@ -34,6 +34,8 @@ import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 
 import java.util.UUID;
 
+import com.mojang.serialization.MapCodec;
+
 /**
  * 蛛网膜：多面生长的薄层蛛网方块（可贴地面 / 墙面 / 天花板等任意面，机制同发光地衣）。
  * 非免疫生物踩上或接触时水平移动减速 30%；蜘蛛类实体、玩家及其已驯服宠物免疫。
@@ -54,13 +56,14 @@ public class WebMembraneBlock extends MultifaceGrowthBlock {
 	/** 踩网蓝色高亮（仅施法者可见）持续时长（tick）。 */
 	private static final int WEB_HIGHLIGHT_DURATION = 60;
 
-	public static final com.mojang.serialization.MapCodec<WebMembraneBlock> CODEC = createCodec(WebMembraneBlock::new);
+    public static final MapCodec<WebMembraneBlock> CODEC = createCodec(WebMembraneBlock::new);
 
 	public WebMembraneBlock(AbstractBlock.Settings settings) {
 		super(settings);
 	}
 
-	@Override protected com.mojang.serialization.MapCodec<? extends MultifaceGrowthBlock> getCodec() {
+    @Override
+    protected MapCodec<? extends MultifaceGrowthBlock> getCodec() {
 		return CODEC;
 	}
 

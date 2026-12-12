@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import net.minecraft.registry.tag.EntityTypeTags;
 
 /** Keep the existing wolf Harming-to-healing calculation after adding the undead entity group. */
 // Apply after SSC's priority-1000 mixin so this HEAD callback precedes its cancellable handler.
@@ -24,7 +25,7 @@ public abstract class WolfInstantDamageCompatibilityMixin {
     private boolean ssca$applyLegacyHarming(LivingEntity target, Entity source, Entity attacker,
                                             int amplifier, double proximity, boolean instant) {
         if (target.getWorld().isClient || (Object) this != StatusEffects.INSTANT_DAMAGE
-                || !(target instanceof PlayerEntity player) || !target.getType().isIn(net.minecraft.registry.tag.EntityTypeTags.UNDEAD)) return false;
+            || !(target instanceof PlayerEntity player) || !target.getType().isIn(EntityTypeTags.UNDEAD)) return false;
         var form = FormUtils.getPlayerForm(player);
         if (form == null || !(FormIdentifiers.ANUBIS_WOLF_SP.equals(form.getFormID())
                 || FormIdentifiers.GOLDEN_SANDSTORM_SP.equals(form.getFormID()))) return false;

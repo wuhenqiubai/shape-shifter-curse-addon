@@ -25,6 +25,7 @@ import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.renderer.layer.BlockAndItemGeoLayer;
 import software.bernie.geckolib.renderer.specialty.DynamicGeoEntityRenderer;
 import software.bernie.geckolib.util.RenderUtil;
+import net.minecraft.entity.Leashable;
 
 public class WitchFamiliarRenderer<T extends MobEntity & FamiliarEntity> extends DynamicGeoEntityRenderer<T> {
     private static final Identifier RED_COLLAR = Identifier.of("ssc_addon", "textures/entity/familiar_collar_red.png");
@@ -104,7 +105,7 @@ public class WitchFamiliarRenderer<T extends MobEntity & FamiliarEntity> extends
         // GeckoLib applies animations after preRender. Pose the active baked model before its root is drawn.
         String name = bone.getName();
         if (name.equals("body") && !reRender) applyLookAndTailMotion(fox, partialTick);
-        if (name.equals("leash_knot") && !reRender && ((net.minecraft.entity.Leashable) fox).getLeashHolder() != null) {
+        if (name.equals("leash_knot") && !reRender && ((Leashable) fox).getLeashHolder() != null) {
             pose.push();
             RenderUtil.translateMatrixToBone(pose, bone);
             RenderUtil.translateToPivotPoint(pose, bone);

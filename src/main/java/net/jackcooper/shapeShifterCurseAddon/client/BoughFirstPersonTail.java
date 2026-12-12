@@ -10,6 +10,7 @@ import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.minecraft.client.texture.SpriteAtlasTexture;
+import net.minecraft.client.util.SkinTextures;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -108,7 +109,7 @@ final class BoughFirstPersonTail {
         Vec3d pos = player.getLerpedPos(ctx.tickCounter().getTickDelta(true)).subtract(ctx.camera().getPos());
         root(ROOT, player, ctx.camera(), ctx.tickCounter().getTickDelta(true), action, sweepPitch);
         matrices.push();
-        form.setPlayer(player, player.getSkinTextures().model() == net.minecraft.client.util.SkinTextures.Model.SLIM);
+        form.setPlayer(player, player.getSkinTextures().model() == SkinTextures.Model.SLIM);
         try {
             matrices.translate(pos.x, pos.y, pos.z);
             var texture = form.realModel.getTextureResource(form.realAnimatable);

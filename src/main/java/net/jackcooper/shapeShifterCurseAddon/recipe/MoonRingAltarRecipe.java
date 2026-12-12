@@ -4,6 +4,7 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.recipe.Ingredient;
 import net.minecraft.recipe.RecipeMatcher;
 import net.minecraft.recipe.RecipeSerializer;
 import net.minecraft.recipe.input.RecipeInput;
@@ -26,7 +27,7 @@ public final class MoonRingAltarRecipe extends AltarShapedRecipe {
     public boolean matches(RecipeInput input, World world) {
         if (catalyst != null && input.getSize() > 9 && !catalyst.test(input.getStackInSlot(9))) return false;
         RecipeMatcher materials = new RecipeMatcher();
-        List<net.minecraft.recipe.Ingredient> ingredients = getIngredients();
+        List<Ingredient> ingredients = getIngredients();
         int slots = Math.min(9, input.getSize());
         for (int slot = 0; slot < slots; slot++) {
             ItemStack stack = input.getStackInSlot(slot);

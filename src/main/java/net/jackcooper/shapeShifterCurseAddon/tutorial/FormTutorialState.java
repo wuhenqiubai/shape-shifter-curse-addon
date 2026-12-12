@@ -15,6 +15,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.WorldSavePath;
 import net.minecraft.world.PersistentState;
+import net.minecraft.datafixer.DataFixTypes;
+import net.minecraft.registry.RegistryWrapper;
 
 /** Viewing records belong to a player in this save, independent of the form history. */
 public final class FormTutorialState extends PersistentState {
@@ -23,7 +25,7 @@ public final class FormTutorialState extends PersistentState {
 
     public static FormTutorialState get(MinecraftServer server) {
         var manager = server.getOverworld().getPersistentStateManager();
-        FormTutorialState state = manager.get(new net.minecraft.world.PersistentState.Type<>(FormTutorialState::new, FormTutorialState::read, net.minecraft.datafixer.DataFixTypes.LEVEL), SAVE_ID);
+        FormTutorialState state = manager.get(new PersistentState.Type<>(FormTutorialState::new, FormTutorialState::read, DataFixTypes.LEVEL), SAVE_ID);
         if (state != null) return state;
         var path = server.getSavePath(WorldSavePath.ROOT).resolve("data/" + SAVE_ID + ".dat");
         if (Files.exists(path)) throw new IllegalStateException("Unreadable form tutorial data: " + path);
@@ -45,7 +47,7 @@ public final class FormTutorialState extends PersistentState {
         return added;
     }
 
-    static FormTutorialState read(NbtCompound tag, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+    static FormTutorialState read(NbtCompound tag, RegistryWrapper.WrapperLookup registryLookup) {
         if (tag.getInt("Version") != 1 || !tag.contains("Players", NbtElement.COMPOUND_TYPE)) {
             throw new IllegalStateException("Invalid form tutorial save format");
         }
@@ -76,7 +78,7 @@ public final class FormTutorialState extends PersistentState {
     }
 
     @Override
-    public NbtCompound writeNbt(NbtCompound tag, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+    public NbtCompound writeNbt(NbtCompound tag, RegistryWrapper.WrapperLookup registryLookup) {
         tag.putInt("Version", 1);
         NbtCompound players = new NbtCompound();
         viewed.forEach((player, forms) -> {

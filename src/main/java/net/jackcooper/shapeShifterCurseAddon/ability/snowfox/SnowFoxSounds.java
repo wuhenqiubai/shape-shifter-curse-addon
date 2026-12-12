@@ -8,6 +8,7 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.registry.entry.RegistryEntry;
 
 public final class SnowFoxSounds {
     public static final SoundEvent GATHER = event("gather");
@@ -23,10 +24,10 @@ public final class SnowFoxSounds {
     }
 
     static void play(ServerPlayerEntity player, Vec3d pos, SoundEvent event, float volume, float pitch) {
-        play(player, pos, net.minecraft.registry.Registries.SOUND_EVENT.getEntry(event), volume, pitch);
+        play(player, pos, Registries.SOUND_EVENT.getEntry(event), volume, pitch);
     }
 
-    static void play(ServerPlayerEntity player, Vec3d pos, net.minecraft.registry.entry.RegistryEntry<SoundEvent> event, float volume, float pitch) {
+    static void play(ServerPlayerEntity player, Vec3d pos, RegistryEntry<SoundEvent> event, float volume, float pitch) {
         AddonSoundRange.play(player.getWorld(), null, pos.x, pos.y, pos.z, event, SoundCategory.PLAYERS, volume, pitch);
     }
 }

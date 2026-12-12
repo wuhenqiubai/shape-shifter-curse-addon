@@ -29,6 +29,8 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Set;
 
+import net.minecraft.network.RegistryByteBuf;
+
 public final class SnowFoxState implements AutoSyncedComponent, ServerTickingComponent {
     public enum Phase { IDLE, CHARGE, DIVE, SHELL, RECOVERY }
     private static final Identifier POWERS = Identifier.of("ssc_addon", "snow_fox_talents");
@@ -231,10 +233,14 @@ public final class SnowFoxState implements AutoSyncedComponent, ServerTickingCom
     public void readFromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         checkPowers = true;
     }
-    @Override public void writeSyncPacket(net.minecraft.network.RegistryByteBuf buf, ServerPlayerEntity recipient) {
+
+    @Override
+    public void writeSyncPacket(RegistryByteBuf buf, ServerPlayerEntity recipient) {
         buf.writeEnumConstant(phase); buf.writeLong(since); buf.writeFloat(displayMass);
     }
-    @Override public void applySyncPacket(net.minecraft.network.RegistryByteBuf buf) {
+
+    @Override
+    public void applySyncPacket(RegistryByteBuf buf) {
         phase = buf.readEnumConstant(Phase.class); since = buf.readLong(); displayMass = buf.readFloat();
     }
 }

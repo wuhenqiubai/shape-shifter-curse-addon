@@ -10,6 +10,7 @@ import net.onixary.shapeShifterCurseFabric.items.RegCustomItem;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public final class MerchantSpellTrades {
 	private MerchantSpellTrades() {}
@@ -46,7 +47,7 @@ void sscAddon$setLibrarianScrollsRolled(boolean rolled);
 					new ItemStack(RegCustomItem.MOONDUST_CRYSTAL_SHARD, price(tier.crystals(), random));
 			ItemStack scroll = ScrollData.create(spell.getId().getPath(), level);
 			return new TradeOffer(new TradedItem(Items.EMERALD, emeralds.getCount()),
-crystals.isEmpty() ? java.util.Optional.empty() : java.util.Optional.of(new TradedItem(RegCustomItem.MOONDUST_CRYSTAL_SHARD, crystals.getCount())),
+                crystals.isEmpty() ? Optional.empty() : Optional.of(new TradedItem(RegCustomItem.MOONDUST_CRYSTAL_SHARD, crystals.getCount())),
 scroll, stock, 0, 0.0F);
 		}
 	}

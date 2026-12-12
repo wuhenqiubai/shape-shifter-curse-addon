@@ -13,6 +13,7 @@ import net.minecraft.util.UseAction;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.minecraft.component.DataComponentTypes;
 
 @Mixin(LivingEntity.class)
 abstract class BoughUseMixin {
@@ -24,7 +25,7 @@ abstract class BoughUseMixin {
         if (!((Object)this instanceof PlayerEntity player) || player.isUsingItem()) return;
         ssca$chargePhase = 0;
         ItemStack stack = player.getStackInHand(hand);
-        if ((stack.contains(net.minecraft.component.DataComponentTypes.FOOD) || stack.getUseAction() == UseAction.EAT) && BoughWoodFood.appliesTo(player)
+        if ((stack.contains(DataComponentTypes.FOOD) || stack.getUseAction() == UseAction.EAT) && BoughWoodFood.appliesTo(player)
                 && ((BoughEatingStack)(Object)stack).ssca$eatingTicks() == 0) ci.cancel();
     }
 

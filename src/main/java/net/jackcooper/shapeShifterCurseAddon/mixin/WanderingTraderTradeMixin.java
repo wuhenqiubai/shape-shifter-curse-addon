@@ -1,18 +1,20 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin;
 
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.spell.WanderingSpellTrades;
 import net.minecraft.entity.passive.WanderingTraderEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.village.TradeOffer;
 import net.minecraft.village.TradeOfferList;
 import net.minecraft.village.TradedItem;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.spell.WanderingSpellTrades;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.Optional;
 
 /**
  * 流浪商人的阿努比斯水晶与已解析卷轴分别抽取，均为追加报价。
@@ -48,7 +50,7 @@ public abstract class WanderingTraderTradeMixin {
 		// 仅可购买1次，不给商人经验，无价格波动
 		TradeOffer crystalOffer = new TradeOffer(
 				new TradedItem(Items.DIAMOND, diamondCount),
-				java.util.Optional.of(new TradedItem(Items.EMERALD, emeraldCount)),
+            Optional.of(new TradedItem(Items.EMERALD, emeraldCount)),
 				new ItemStack(SscAddon.ANUBIS_CRYSTAL),
 				1,   // 最大交易次数
 				0,   // 商人经验

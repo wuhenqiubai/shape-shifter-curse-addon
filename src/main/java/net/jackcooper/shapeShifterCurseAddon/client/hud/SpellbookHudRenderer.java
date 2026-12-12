@@ -9,17 +9,18 @@ import net.jackcooper.shapeShifterCurseAddon.client.SpellcastClient;
 import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonConfig;
 import net.jackcooper.shapeShifterCurseAddon.spell.*;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneScheme;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.LightmapTextureManager;
+import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Language;
 import net.onixary.shapeShifterCurseFabric.util.UIPositionUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 
 /** Three equal vanilla iron slots. The independent stability bar owns all cost/risk information. */
 @Environment(EnvType.CLIENT)
@@ -67,7 +68,7 @@ public class SpellbookHudRenderer implements HudRenderCallback {
     }
 
     /** Called once by InGameHud, immediately before vanilla chat. */
-    public static void renderBeforeChat(DrawContext context, net.minecraft.client.render.RenderTickCounter tickCounter) {
+    public static void renderBeforeChat(DrawContext context, RenderTickCounter tickCounter) {
         BEFORE_CHAT.onHudRender(context, tickCounter);
     }
 
@@ -172,7 +173,7 @@ public class SpellbookHudRenderer implements HudRenderCallback {
     }
 
     @Override
-    public void onHudRender(DrawContext context, net.minecraft.client.render.RenderTickCounter tickCounter) {
+    public void onHudRender(DrawContext context, RenderTickCounter tickCounter) {
         MinecraftClient mc = MinecraftClient.getInstance();
         var cfg = SSCAddonConfig.client();
         if (!cfg.showSpellbookHud || mc.player == null || mc.world == null || mc.options.hudHidden) return;

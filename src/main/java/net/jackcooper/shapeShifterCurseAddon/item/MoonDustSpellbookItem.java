@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
 import net.jackcooper.shapeShifterCurseAddon.network.NeoNetwork;
 import net.jackcooper.shapeShifterCurseAddon.screen.SpellbookScreenHandler;
@@ -67,7 +68,7 @@ public class MoonDustSpellbookItem extends AccessoryItem {
 
 				@Override
 				public PacketByteBuf getScreenOpeningData(ServerPlayerEntity player) {
-					PacketByteBuf buf = net.fabricmc.fabric.api.networking.v1.PacketByteBufs.create();
+                    PacketByteBuf buf = PacketByteBufs.create();
 					buf.writeInt(SpellbookData.getSlotCount(stack));
 					buf.writeInt(SpellbookData.getLevel(stack));
 					buf.writeInt(SpellbookData.getExpTen(stack));

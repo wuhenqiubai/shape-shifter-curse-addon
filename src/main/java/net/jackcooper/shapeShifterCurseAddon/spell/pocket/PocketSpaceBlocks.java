@@ -81,7 +81,11 @@ public final class PocketSpaceBlocks {
 		}
 	public static final MapCodec<InvisibleBedrockBlock> CODEC = createCodec(InvisibleBedrockBlock::new);
 	private InvisibleBedrockBlock(AbstractBlock.Settings settings) { super(settings); }
-	@Override protected MapCodec<? extends net.minecraft.block.BlockWithEntity> getCodec() { return CODEC; }
+
+        @Override
+        protected MapCodec<? extends BlockWithEntity> getCodec() {
+            return CODEC;
+        }
 
 		@Override
 		public BlockRenderType getRenderType(BlockState state) {
@@ -146,7 +150,8 @@ public final class PocketSpaceBlocks {
 			setDefaultState(getStateManager().getDefaultState().with(PORTAL_FACING, Direction.NORTH));
 		}
 
-		@Override protected MapCodec<? extends net.minecraft.block.BlockWithEntity> getCodec() {
+        @Override
+        protected MapCodec<? extends BlockWithEntity> getCodec() {
 			return CODEC;
 		}
 

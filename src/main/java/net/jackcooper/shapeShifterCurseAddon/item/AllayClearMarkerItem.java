@@ -13,7 +13,7 @@ import net.jackcooper.shapeShifterCurseAddon.entity.AllayClearMarkerEntity;
 
 public class AllayClearMarkerItem extends Item {
 
-	public AllayClearMarkerItem(net.minecraft.item.Item.Settings settings) {
+    public AllayClearMarkerItem(Item.Settings settings) {
 		super(settings);
 	}
 

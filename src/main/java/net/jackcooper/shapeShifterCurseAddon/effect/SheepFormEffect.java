@@ -2,10 +2,12 @@ package net.jackcooper.shapeShifterCurseAddon.effect;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.attribute.AttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectCategory;
+import net.minecraft.registry.Registries;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
@@ -59,7 +61,7 @@ public class SheepFormEffect extends StatusEffect {
 		}
 		// 1.21 的 onRemoved 不再携带实体，末刻在此恢复形态属性。
 		if (!entity.getWorld().isClient) {
-			var self = entity.getStatusEffect(net.minecraft.registry.Registries.STATUS_EFFECT.getEntry(this));
+            var self = entity.getStatusEffect(Registries.STATUS_EFFECT.getEntry(this));
 			if (self != null && self.getDuration() <= 1) SheepFormRestoreHandler.onSheepEnd(entity);
 		}
 		return true;
@@ -73,7 +75,7 @@ public class SheepFormEffect extends StatusEffect {
 	}
 
 	@Override
-	public void onRemoved(net.minecraft.entity.attribute.AttributeContainer attributes) {
+    public void onRemoved(AttributeContainer attributes) {
 		super.onRemoved(attributes);
 		// 实体不可得：自然到期在 applyUpdateEffect 末刻恢复；提前移除（喝奶/净化）由调用方自行恢复。
 	}

@@ -14,6 +14,8 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
+import net.minecraft.datafixer.DataFixTypes;
+
 /**
  * 形态技能统一施放与冷却权威服务（计划书 §4.2 拟议接口的落地实现）。
  *
@@ -130,7 +132,7 @@ public class SkillCastManager extends PersistentState {
     /** 获取服务端实例（overworld PersistentState 挂载；每个逻辑服一份）。 */
     public static SkillCastManager get(ServerWorld world) {
         SkillCastManager mgr = world.getServer().getOverworld().getPersistentStateManager()
-                .getOrCreate(new PersistentState.Type<>(SkillCastManager::new, (nbt, lookup) -> SkillCastManager.fromNbt(nbt), net.minecraft.datafixer.DataFixTypes.LEVEL), KEY);
+            .getOrCreate(new PersistentState.Type<>(SkillCastManager::new, (nbt, lookup) -> SkillCastManager.fromNbt(nbt), DataFixTypes.LEVEL), KEY);
         instance = mgr;
         mgr.onServerStarted(world.getServer().getOverworld().getTime());
         mgr.lastWorldTick = world.getServer().getOverworld().getTime();

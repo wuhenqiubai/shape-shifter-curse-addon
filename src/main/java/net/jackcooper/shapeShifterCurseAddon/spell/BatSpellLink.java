@@ -31,6 +31,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 
+import net.minecraft.datafixer.DataFixTypes;
+import net.minecraft.registry.RegistryWrapper;
+
 /** Per-cast blood payment and bounded, server-owned spell-debuff transmission. */
 public final class BatSpellLink {
     private static final BalanceReader BAL=new BalanceReader("systems.form_casting");
@@ -160,8 +163,12 @@ public final class BatSpellLink {
         final Map<UUID,Set<Node>> index=new HashMap<>();
         void index(Node node){index.computeIfAbsent(node.target,id->Collections.newSetFromMap(new IdentityHashMap<>())).add(node);}
         void unindex(Node node){var nodes=index.get(node.target);if(nodes!=null){nodes.remove(node);if(nodes.isEmpty())index.remove(node.target);}}
-        static Store get(MinecraftServer server){return server.getOverworld().getPersistentStateManager().getOrCreate(new PersistentState.Type<>(Store::new, Store::read, net.minecraft.datafixer.DataFixTypes.LEVEL), "ssca_bat_spell_links");}
-        static Store read(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup){
+
+        static Store get(MinecraftServer server) {
+            return server.getOverworld().getPersistentStateManager().getOrCreate(new PersistentState.Type<>(Store::new, Store::read, DataFixTypes.LEVEL), "ssca_bat_spell_links");
+        }
+
+        static Store read(NbtCompound n, RegistryWrapper.WrapperLookup registryLookup) {
             Store s=new Store();if(!n.contains("Data",NbtElement.BYTE_ARRAY_TYPE))return s;
             Saved saved=NeoState.JSON.fromJson(new String(n.getByteArray("Data"),StandardCharsets.UTF_8),Saved.class);
             if(saved==null||saved.groups==null)throw new IllegalArgumentException("Invalid bat spell state");
@@ -173,7 +180,13 @@ public final class BatSpellLink {
                 }
             }s.saved=saved;saved.groups.values().forEach(g->g.nodes.values().forEach(s::index));return s;
         }
-        @Override public NbtCompound writeNbt(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup){n.putInt("Version",1);n.putByteArray("Data",NeoState.JSON.toJson(saved).getBytes(StandardCharsets.UTF_8));return n;}
+
+        @Override
+        public NbtCompound writeNbt(NbtCompound n, RegistryWrapper.WrapperLookup registryLookup) {
+            n.putInt("Version", 1);
+            n.putByteArray("Data", NeoState.JSON.toJson(saved).getBytes(StandardCharsets.UTF_8));
+            return n;
+        }
     }
 
     public static final class Cast {
@@ -193,7 +206,19 @@ public final class BatSpellLink {
         }
         public NbtCompound write(){NbtCompound n=new NbtCompound();n.putUuid("Id",id);n.putUuid("Owner",owner);n.putDouble("Radius",radius);n.putInt("Dwell",dwell);n.putInt("Children",children);n.putInt("Generations",generations);n.putInt("NpcBonus",npcBonus);return n;}
         private boolean valid(){return id!=null&&owner!=null&&Double.isFinite(radius)&&radius>0&&radius<=16&&dwell>=1&&dwell<=1200&&children>=1&&children<=2&&generations>=1&&generations<=3&&npcBonus>=0&&npcBonus<=255;}
-        public static Cast read(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup){if(!n.containsUuid("Id")||!n.containsUuid("Owner"))return null;Cast c=new Cast();c.id=n.getUuid("Id");c.owner=n.getUuid("Owner");c.radius=n.getDouble("Radius");c.dwell=n.getInt("Dwell");c.children=n.getInt("Children");c.generations=n.getInt("Generations");c.npcBonus=n.getInt("NpcBonus");return c.valid()?c:null;}
+
+        public static Cast read(NbtCompound n, RegistryWrapper.WrapperLookup registryLookup) {
+            if (!n.containsUuid("Id") || !n.containsUuid("Owner")) return null;
+            Cast c = new Cast();
+            c.id = n.getUuid("Id");
+            c.owner = n.getUuid("Owner");
+            c.radius = n.getDouble("Radius");
+            c.dwell = n.getInt("Dwell");
+            c.children = n.getInt("Children");
+            c.generations = n.getInt("Generations");
+            c.npcBonus = n.getInt("NpcBonus");
+            return c.valid() ? c : null;
+        }
     }
     private static List<Debuff> active(Node n,LivingEntity source,long now){
         List<Debuff> active=new ArrayList<>();

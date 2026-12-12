@@ -1,13 +1,16 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
-import net.jackcooper.shapeShifterCurseAddon.spell.*;
+import net.jackcooper.shapeShifterCurseAddon.spell.ScrollData;
+import net.jackcooper.shapeShifterCurseAddon.spell.Spell;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpellRegistry;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.*;
-import net.minecraft.item.*;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.text.Text;
-import net.minecraft.world.World;
-import net.minecraft.item.Item.TooltipContext;
+
 import java.util.List;
 
 public final class SpellFormationItem extends Item {
@@ -32,7 +35,9 @@ public final class SpellFormationItem extends Item {
                 .append(Text.translatable("research.ssc_addon.runes.modified_suffix"))
                 .formatted(spell.getRarity(ScrollData.getLevel(stack)).color);
     }
-    @Override public void appendTooltip(ItemStack stack,Item.TooltipContext context,List<Text> lines,net.minecraft.item.tooltip.TooltipType tooltipType){
+
+    @Override
+    public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> lines, TooltipType tooltipType) {
         if (!RuneScheme.isModified(stack)) {
             SscAddon.MAGIC_SCROLL.appendTooltip(stack, context, lines, tooltipType);
             return;

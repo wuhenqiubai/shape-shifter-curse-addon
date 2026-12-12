@@ -11,6 +11,7 @@ import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.render.tech.EntityOverlayRenderSystem;
+import org.joml.Vector3f;
 
 /** SSC cocoon overlay pipeline with an addon-owned vanilla ice PNG and cube_all geometry. */
 public final class FrozenShellRenderer extends EntityOverlayRenderSystem.OverlayData {
@@ -59,9 +60,9 @@ public final class FrozenShellRenderer extends EntityOverlayRenderSystem.Overlay
             for (int corner = 0; corner < 4; corner++) {
                 var position = FACES[face][corner];
                 var uv = UV[corner];
-                org.joml.Vector3f pos = new org.joml.Vector3f(position[0], position[1], position[2]);
+                Vector3f pos = new Vector3f(position[0], position[1], position[2]);
                 entry.getPositionMatrix().transformPosition(pos);
-                org.joml.Vector3f nrm = new org.joml.Vector3f(normal.getOffsetX(), normal.getOffsetY(), normal.getOffsetZ());
+                Vector3f nrm = new Vector3f(normal.getOffsetX(), normal.getOffsetY(), normal.getOffsetZ());
                 nrm.mul(entry.getNormalMatrix());
                 alpha.vertex(pos.x(), pos.y(), pos.z())
                         .color(255,255,255,255).texture(uv[0],uv[1])

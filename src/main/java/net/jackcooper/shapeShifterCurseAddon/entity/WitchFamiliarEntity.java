@@ -7,10 +7,7 @@ import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.SweetBerryBushBlock;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityStatuses;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.*;
 import net.minecraft.entity.ai.goal.*;
 import net.minecraft.entity.attribute.DefaultAttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributes;
@@ -156,7 +153,7 @@ public class WitchFamiliarEntity extends HostileEntity implements FamiliarEntity
             pet.startRiding(vehicle, true);
         }
         for (Entity passenger : List.copyOf(getPassengerList())) passenger.startRiding(pet, true);
-        Entity holder = ((net.minecraft.entity.Leashable) this).getLeashHolder();
+        Entity holder = ((Leashable) this).getLeashHolder();
         if (holder != null) {
             detachLeash(true, false);
             pet.attachLeash(holder, true);

@@ -5,9 +5,11 @@ import net.minecraft.component.type.PotionContentsComponent;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
+import net.minecraft.registry.Registries;
 import net.minecraft.registry.entry.RegistryEntry;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,7 +33,7 @@ public final class PotionStacks {
 
     /** 药水类型自带效果 + 自定义效果的合并视图（等价旧版 PotionUtil.getPotionEffects）。 */
     public static List<StatusEffectInstance> allEffects(ItemStack stack) {
-        List<StatusEffectInstance> list = new java.util.ArrayList<>();
+        List<StatusEffectInstance> list = new ArrayList<>();
         for (StatusEffectInstance effect : contents(stack).getEffects()) list.add(effect);
         return list;
     }
@@ -52,7 +54,7 @@ public final class PotionStacks {
     }
 
     public static ItemStack setPotion(ItemStack stack, Potion potion) {
-        return setPotion(stack, net.minecraft.registry.Registries.POTION.getEntry(potion));
+        return setPotion(stack, Registries.POTION.getEntry(potion));
     }
 
     public static ItemStack setPotion(ItemStack stack, RegistryEntry<Potion> potion) {

@@ -8,6 +8,7 @@ import io.github.apace100.apoli.component.PowerHolderComponent;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.item.*;
 import net.jackcooper.shapeShifterCurseAddon.util.PotionStacks;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
@@ -95,7 +96,7 @@ public abstract class ScreenHandlerMixin {
 					// Check if cursor has a music disc - allow charging
 					ItemStack cursorStack = this.getCursorStack();
 					// Try to charge the jukebox with the disc
-					if (cursorStack != null && !cursorStack.isEmpty() && cursorStack.contains(net.minecraft.component.DataComponentTypes.JUKEBOX_PLAYABLE) &&
+                    if (cursorStack != null && !cursorStack.isEmpty() && cursorStack.contains(DataComponentTypes.JUKEBOX_PLAYABLE) &&
 							AllayJukeboxItem.tryChargeWithDisc(stack, cursorStack)) {
 						// Play charge sound
 						player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(),

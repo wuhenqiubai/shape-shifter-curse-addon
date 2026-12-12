@@ -13,18 +13,20 @@ import net.jackcooper.shapeShifterCurseAddon.client.hud.SkillHudLayout.Panel;
 import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
 import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonConfig;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownHolder;
+import net.jackcooper.shapeShifterCurseAddon.skill.FormSkills;
 import net.jackcooper.shapeShifterCurseAddon.state.RegParasiticFruitStateComponent;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
 import net.onixary.shapeShifterCurseFabric.util.UIPositionUtils;
+
 import java.util.*;
-import net.jackcooper.shapeShifterCurseAddon.skill.FormSkills;
 
 @Environment(EnvType.CLIENT)
 public class SkillCooldownBarRenderer implements HudRenderCallback {
@@ -63,7 +65,7 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 	private Object lastWorld;
 
 	@Override
-	public void onHudRender(DrawContext context, net.minecraft.client.render.RenderTickCounter tickCounter) {
+    public void onHudRender(DrawContext context, RenderTickCounter tickCounter) {
 		SSCAddonClientConfig config = SSCAddonConfig.client();
 		if (!config.showCdBar) return;
 		config.migrateSkillHudLayout();

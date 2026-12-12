@@ -30,6 +30,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
+import net.minecraft.datafixer.DataFixTypes;
+import net.minecraft.registry.RegistryWrapper;
+
 public final class FamiliarSouls extends PersistentState {
     private final Map<UUID, FamiliarSoul> souls = new HashMap<>();
     private final Set<UUID> active = new HashSet<>();
@@ -37,7 +40,7 @@ public final class FamiliarSouls extends PersistentState {
 
     public static FamiliarSouls get(ServerWorld world) {
         return world.getServer().getOverworld().getPersistentStateManager().getOrCreate(
-            new PersistentState.Type<>(FamiliarSouls::new, FamiliarSouls::read, net.minecraft.datafixer.DataFixTypes.LEVEL),
+            new PersistentState.Type<>(FamiliarSouls::new, FamiliarSouls::read, DataFixTypes.LEVEL),
             "ssc_addon_familiar_souls");
     }
 
@@ -98,7 +101,7 @@ public final class FamiliarSouls extends PersistentState {
         return FamiliarSoulSearch.safe(world, owner.getBlockPos()) ? owner.getPos() : null;
     }
 
-    private static FamiliarSouls read(NbtCompound data, net.minecraft.registry.RegistryWrapper.WrapperLookup registries) {
+    private static FamiliarSouls read(NbtCompound data, RegistryWrapper.WrapperLookup registries) {
         FamiliarSouls state = new FamiliarSouls();
         for (NbtElement element : data.getList("Souls", NbtElement.COMPOUND_TYPE)) {
             FamiliarSoul soul = FamiliarSoul.read((NbtCompound) element);
@@ -110,7 +113,7 @@ public final class FamiliarSouls extends PersistentState {
     }
 
     @Override
-    public NbtCompound writeNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registries) {
+    public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         NbtList list = new NbtList();
         for (FamiliarSoul soul : souls.values()) list.add(soul.write());
         nbt.put("Souls", list);

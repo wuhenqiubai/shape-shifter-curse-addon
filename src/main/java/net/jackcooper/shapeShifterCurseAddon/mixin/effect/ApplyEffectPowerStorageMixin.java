@@ -6,6 +6,7 @@ import net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughPotions;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffect;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.onixary.shapeShifterCurseFabric.additional_power.ApplyEffectPower;
 import net.onixary.shapeShifterCurseFabric.status_effects.EntangledEffectUtils;
 import net.onixary.shapeShifterCurseFabric.status_effects.other_effects.EntangledEffect;
@@ -18,7 +19,7 @@ abstract class ApplyEffectPowerStorageMixin {
     @WrapOperation(method = "*", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/entity/LivingEntity;removeStatusEffect(Lnet/minecraft/registry/entry/RegistryEntry;)Z"))
     private static boolean ssca$keepLivePotion(LivingEntity entity,
-                                               net.minecraft.registry.entry.RegistryEntry<StatusEffect> type,
+                                               RegistryEntry<StatusEffect> type,
                                                Operation<Boolean> remove) {
         StatusEffect effect = type.value();
         if (!BoughPotions.canStore(entity, effect)) return remove.call(entity, type);

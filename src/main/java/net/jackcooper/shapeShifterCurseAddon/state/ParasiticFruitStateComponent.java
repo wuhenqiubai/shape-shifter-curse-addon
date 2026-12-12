@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.state;
 import net.jackcooper.shapeShifterCurseAddon.ability.fruit.FruitSelection;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
@@ -47,10 +48,14 @@ public final class ParasiticFruitStateComponent implements AutoSyncedComponent {
     public void writeToNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         nbt.putInt("selection", selection.ordinal());
     }
-    @Override public void writeSyncPacket(net.minecraft.network.RegistryByteBuf buf, ServerPlayerEntity recipient) {
+
+    @Override
+    public void writeSyncPacket(RegistryByteBuf buf, ServerPlayerEntity recipient) {
         buf.writeVarInt(selection.ordinal()); buf.writeBoolean(charging); buf.writeVarInt(chargeTicks);
     }
-    @Override public void applySyncPacket(net.minecraft.network.RegistryByteBuf buf) {
+
+    @Override
+    public void applySyncPacket(RegistryByteBuf buf) {
         selection = FruitSelection.fromId(buf.readVarInt()); charge(buf.readBoolean(), buf.readVarInt());
     }
 }

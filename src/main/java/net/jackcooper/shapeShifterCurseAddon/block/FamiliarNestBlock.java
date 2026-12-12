@@ -23,6 +23,7 @@ import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
+import com.mojang.serialization.MapCodec;
 
 public final class FamiliarNestBlock extends BlockWithEntity {
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
@@ -80,7 +81,7 @@ public final class FamiliarNestBlock extends BlockWithEntity {
     }
 
     @Override
-    protected com.mojang.serialization.MapCodec<? extends BlockWithEntity> getCodec() {
+    protected MapCodec<? extends BlockWithEntity> getCodec() {
         return createCodec(FamiliarNestBlock::new);
     }
 

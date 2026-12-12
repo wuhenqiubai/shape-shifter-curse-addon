@@ -24,6 +24,7 @@ import net.jackcooper.shapeShifterCurseAddon.spell.NeoRuntime;
 import net.jackcooper.shapeShifterCurseAddon.util.PotionStacks;
 import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import org.jetbrains.annotations.Nullable;
+import net.minecraft.item.tooltip.TooltipType;
 
 /** 月尘药水只降低现有崩解度，不改变安全阈值、形态资源或精通。 */
 public final class MoonDustReliefItem extends Item {
@@ -68,7 +69,9 @@ public final class MoonDustReliefItem extends Item {
     public double relief() { return this == VIAL ? BOTTLE.relief() / PotionTestTubes.PORTIONS : BAL.d(kind + "_relief", defaultRelief); }
     public static boolean isBottled(ItemStack stack) { return stack.isOf(BOTTLE) || stack.isOf(SPLASH); }
     @Override public UseAction getUseAction(ItemStack stack) { return splash ? UseAction.NONE : UseAction.DRINK; }
-    @Override public int getMaxUseTime(ItemStack stack, net.minecraft.entity.LivingEntity user) {
+
+    @Override
+    public int getMaxUseTime(ItemStack stack, LivingEntity user) {
         return splash ? 0 : this == VIAL ? PotionTestTubes.drinkTicks(BOTTLE.getMaxUseTime(new ItemStack(BOTTLE), null)) : BAL.i(kind + "_drink_ticks", defaultTicks);
     }
 
@@ -121,7 +124,7 @@ public final class MoonDustReliefItem extends Item {
     }
 
     @Override public void appendTooltip(ItemStack stack, Item.TooltipContext context,
-                                        List<Text> lines, net.minecraft.item.tooltip.TooltipType tooltipType) {
+                                        List<Text> lines, TooltipType tooltipType) {
         lines.add(Text.translatable(splash ? "tooltip.ssc_addon.moon_dust_splash"
                         : "tooltip.ssc_addon.moon_dust_relief", (int) relief()).formatted(Formatting.AQUA));
         if (this == VIAL) lines.add(Text.translatable("tooltip.ssc_addon.test_tube_stack").formatted(Formatting.GRAY));

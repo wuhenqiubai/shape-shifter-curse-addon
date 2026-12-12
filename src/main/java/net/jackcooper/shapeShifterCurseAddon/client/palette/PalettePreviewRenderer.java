@@ -10,6 +10,7 @@ import net.onixary.shapeShifterCurseFabric.player_form.skin.PlayerSkinComponent;
 import net.onixary.shapeShifterCurseFabric.player_form.skin.RegPlayerSkinComponent;
 import net.onixary.shapeShifterCurseFabric.util.FormTextureUtils;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 /**
  * 在附属自定义 Screen 内渲染玩家当前形态的小预览（附属内部副本）。
@@ -96,7 +97,7 @@ public final class PalettePreviewRenderer {
         entity.headYaw = entity.getYaw();
         entity.prevHeadYaw = entity.getYaw();
         try {
-            InventoryScreen.drawEntity(context, (float)x, (float)y, size, new org.joml.Vector3f(0.0f, entity.getHeight() / 2.0f, 0.0f), body, head, entity);
+            InventoryScreen.drawEntity(context, (float) x, (float) y, size, new Vector3f(0.0f, entity.getHeight() / 2.0f, 0.0f), body, head, entity);
         } finally {
             entity.bodyYaw = bh;
             entity.prevBodyYaw = pby;

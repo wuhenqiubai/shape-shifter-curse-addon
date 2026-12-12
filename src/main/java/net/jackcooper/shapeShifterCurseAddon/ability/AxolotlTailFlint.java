@@ -26,6 +26,7 @@ import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
 import org.ladysnake.cca.api.v3.component.ComponentKey;
 import org.ladysnake.cca.api.v3.component.ComponentRegistry;
 import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
+import net.minecraft.entity.EquipmentSlot;
 
 public final class AxolotlTailFlint implements AutoSyncedComponent {
     public static final ComponentKey<AxolotlTailFlint> STATE = ComponentRegistry.getOrCreate(
@@ -116,7 +117,7 @@ public final class AxolotlTailFlint implements AutoSyncedComponent {
                         player.getSoundCategory(), 1.0F, 1.0F);
                 player.emitGameEvent(GameEvent.ITEM_INTERACT_FINISH);
                 player.incrementStat(Stats.USED.getOrCreateStat(Items.FLINT_AND_STEEL));
-                player.getOffHandStack().damage(1, player, net.minecraft.entity.EquipmentSlot.OFFHAND);
+                player.getOffHandStack().damage(1, player, EquipmentSlot.OFFHAND);
                 if (player.getOffHandStack().isEmpty()) state.mounted = false;
                 STATE.sync(serverPlayer);
             }

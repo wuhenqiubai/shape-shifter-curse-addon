@@ -9,6 +9,7 @@ import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.spell.*;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -186,7 +187,7 @@ public final class SpellCastHud {
 		localCancelling = false;
 	}
 
-	private static void render(DrawContext context, net.minecraft.client.render.RenderTickCounter tickCounter) {
+    private static void render(DrawContext context, RenderTickCounter tickCounter) {
         float tickDelta = tickCounter.getTickDelta(true);
         HudScaling.render(context, 4, () -> renderUnscaled(context, tickDelta));
     }

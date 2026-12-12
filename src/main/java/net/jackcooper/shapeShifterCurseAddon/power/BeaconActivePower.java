@@ -10,6 +10,7 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
+import net.minecraft.registry.RegistryWrapper;
 
 /** The beacon keeps its integer resource and save format. Only a raised flag can need repair. */
 public final class BeaconActivePower extends ResourcePower {
@@ -31,7 +32,7 @@ public final class BeaconActivePower extends ResourcePower {
     }
 
     @Override
-    public void fromTag(NbtElement tag, net.minecraft.registry.RegistryWrapper.WrapperLookup lookup) {
+    public void fromTag(NbtElement tag, RegistryWrapper.WrapperLookup lookup) {
         super.fromTag(tag, lookup);
         notifyIfRaised(getValue());
     }

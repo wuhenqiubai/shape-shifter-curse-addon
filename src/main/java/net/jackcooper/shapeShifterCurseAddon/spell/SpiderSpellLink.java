@@ -31,6 +31,8 @@ import net.onixary.shapeShifterCurseFabric.status_effects.EntangledEffectUtils;
 
 import java.util.*;
 
+import net.minecraft.datafixer.DataFixTypes;
+
 /** 蜘蛛施法联动：仅起手/实际碰撞/跳杀命中工作，不添加每tick扫描或网络消息。 */
 public final class SpiderSpellLink {
     private static final BalanceReader BAL = new BalanceReader("systems.form_casting");
@@ -90,7 +92,7 @@ public final class SpiderSpellLink {
         }
         private final Map<UUID,Entry> casts=new HashMap<>();
         static WeaveLedger get(MinecraftServer server) {
-            return server.getOverworld().getPersistentStateManager().getOrCreate(new PersistentState.Type<>(WeaveLedger::new, WeaveLedger::read, net.minecraft.datafixer.DataFixTypes.LEVEL), KEY);
+            return server.getOverworld().getPersistentStateManager().getOrCreate(new PersistentState.Type<>(WeaveLedger::new, WeaveLedger::read, DataFixTypes.LEVEL), KEY);
         }
 
         static WeaveLedger read(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {

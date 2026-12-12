@@ -28,6 +28,7 @@ import net.onixary.shapeShifterCurseFabric.mana.ManaComponent;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
 
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * 契灵 - 次要技能：瞬移
@@ -222,7 +223,7 @@ public final class MancianimaTeleport {
 				marker.getX(), marker.getY() + 1.0, marker.getZ(),
 				40, 0.3, 0.8, 0.3, 0.6);
 		// 传送
-		marker.teleport(world, landing.x, landing.y, landing.z, java.util.Set.of(), marker.getYaw(), marker.getPitch());
+        marker.teleport(world, landing.x, landing.y, landing.z, Set.of(), marker.getYaw(), marker.getPitch());
 		// 让契灵看向目标
 		double dx = target.getX() - landing.x;
 		double dz = target.getZ() - landing.z;

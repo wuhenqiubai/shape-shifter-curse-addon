@@ -1,19 +1,21 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.render;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.AxolotlTailFlint;
+import net.jackcooper.shapeShifterCurseAddon.client.UpgradeAxolotlSpearRenderState;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.feature.HeldItemFeatureRenderer;
+import net.minecraft.client.render.model.json.ModelTransformationMode;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.CustomModelDataComponent;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.util.Arm;
-import net.minecraft.client.render.model.json.ModelTransformationMode;
-import net.jackcooper.shapeShifterCurseAddon.ability.AxolotlTailFlint;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.client.UpgradeAxolotlSpearRenderState;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -47,7 +49,7 @@ public class UpgradeAxolotlThirdPersonSpearMixin {
 		if (entity instanceof AbstractClientPlayerEntity
 				&& UpgradeAxolotlSpearRenderState.isCharging(entity.getUuid())) {
 			ItemStack spear = new ItemStack(SscAddon.WATER_SPEAR);
-			spear.set(net.minecraft.component.DataComponentTypes.CUSTOM_MODEL_DATA, new net.minecraft.component.type.CustomModelDataComponent(1));
+            spear.set(DataComponentTypes.CUSTOM_MODEL_DATA, new CustomModelDataComponent(1));
 			return spear;
 		}
 		return original.call(entity);

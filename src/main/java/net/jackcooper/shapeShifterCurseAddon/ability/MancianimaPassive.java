@@ -294,7 +294,7 @@ public final class MancianimaPassive {
 			if (!leaderAssigned) {
 				// 首位 Pillager 带上不祥之旗作为队长
 				p.setPatrolLeader(true);
-				p.equipStack(EquipmentSlot.HEAD, Raid.getOminousBanner(world.getRegistryManager().getWrapperOrThrow(net.minecraft.registry.RegistryKeys.BANNER_PATTERN)));
+                p.equipStack(EquipmentSlot.HEAD, Raid.getOminousBanner(world.getRegistryManager().getWrapperOrThrow(RegistryKeys.BANNER_PATTERN)));
 				leaderAssigned = true;
 			}
 			world.spawnEntity(p);

@@ -23,6 +23,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import net.minecraft.recipe.RecipeEntry;
+import net.minecraft.registry.entry.RegistryEntry;
+
 /** Viewer-neutral examples. Only recipes present in the current recipe manager are advertised. */
 public final class SscViewerRecipes {
     private SscViewerRecipes() {}
@@ -52,7 +55,7 @@ public final class SscViewerRecipes {
         return manager.values().stream().flatMap(entry -> examples(entry).stream()).toList();
     }
 
-    public static List<Crafting> examples(net.minecraft.recipe.RecipeEntry<?> entry) {
+    public static List<Crafting> examples(RecipeEntry<?> entry) {
         Recipe<?> recipe = entry.value();
         List<Crafting> result = new ArrayList<>();
         if (recipe instanceof TestTubeFillingRecipe) {
@@ -129,7 +132,7 @@ public final class SscViewerRecipes {
         return result;
     }
 
-    private static Crafting example(net.minecraft.recipe.RecipeEntry<?> entry, String variant, List<List<ItemStack>> grid,
+    private static Crafting example(RecipeEntry<?> entry, String variant, List<List<ItemStack>> grid,
                                     ItemStack output, boolean shapeless, boolean dynamic, String note) {
         Recipe<?> recipe = entry.value();
         Identifier source = entry.id();
@@ -157,7 +160,7 @@ public final class SscViewerRecipes {
         return result;
     }
 
-    public static List<ItemStack> potions(net.minecraft.registry.entry.RegistryEntry<Potion>... potions) {
+    public static List<ItemStack> potions(RegistryEntry<Potion>... potions) {
         List<ItemStack> result = new ArrayList<>();
         for (var potion : potions) for (Item bottle : List.of(Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION))
             result.add(PotionStacks.setPotion(new ItemStack(bottle), potion.value()));

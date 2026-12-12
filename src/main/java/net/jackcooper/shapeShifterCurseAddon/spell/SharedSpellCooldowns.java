@@ -19,6 +19,8 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 
+import net.minecraft.datafixer.DataFixTypes;
+
 /**
  * 玩家级法术共享冷却（jackcooper，阶段 B / 计划书 §15.2）。
  *
@@ -144,7 +146,7 @@ public final class SharedSpellCooldowns extends PersistentState {
 			return null;
 		}
 		PersistentStateManager m = server.getOverworld().getPersistentStateManager();
-		return m.getOrCreate(new PersistentState.Type<>(SharedSpellCooldowns::new, SharedSpellCooldowns::readNbt, net.minecraft.datafixer.DataFixTypes.LEVEL), KEY);
+        return m.getOrCreate(new PersistentState.Type<>(SharedSpellCooldowns::new, SharedSpellCooldowns::readNbt, DataFixTypes.LEVEL), KEY);
 	}
 
     private static SharedSpellCooldowns readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {

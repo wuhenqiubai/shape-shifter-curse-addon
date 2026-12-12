@@ -194,7 +194,7 @@ public class SnowFoxSpTeleportAttack {
 		behindPos = safeDestination(player, behindPos);
 		if (behindPos == null) return;
 
-		player.teleport((net.minecraft.server.world.ServerWorld) player.getWorld(), behindPos.x, behindPos.y, behindPos.z, player.getYaw(), player.getPitch());
+        player.teleport((ServerWorld) player.getWorld(), behindPos.x, behindPos.y, behindPos.z, player.getYaw(), player.getPitch());
 
 		Vec3d toTarget = targetPos.subtract(behindPos).normalize();
 		float yaw = (float) Math.toDegrees(Math.atan2(-toTarget.x, toTarget.z));

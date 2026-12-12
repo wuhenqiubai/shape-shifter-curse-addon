@@ -9,6 +9,9 @@ import java.nio.file.Files;
 import java.security.SecureRandom;
 import java.util.UUID;
 
+import net.minecraft.datafixer.DataFixTypes;
+import net.minecraft.registry.RegistryWrapper;
+
 public final class WorldRuneState extends PersistentState {
     public static final int VERSION = 2;
     private static final String KEY = "ssc_addon_rune_language";
@@ -32,7 +35,7 @@ public final class WorldRuneState extends PersistentState {
     }
     public static WorldRuneState get(MinecraftServer server) {
         var manager=server.getOverworld().getPersistentStateManager();
-        WorldRuneState state=manager.get(new net.minecraft.world.PersistentState.Type<>(WorldRuneState::new, (nbt, registryLookup) -> new WorldRuneState(nbt), net.minecraft.datafixer.DataFixTypes.LEVEL),KEY);
+        WorldRuneState state = manager.get(new PersistentState.Type<>(WorldRuneState::new, (nbt, registryLookup) -> new WorldRuneState(nbt), DataFixTypes.LEVEL), KEY);
         if(state!=null)return state;
         // PersistentStateManager logs decoding errors and returns null. Never replace an existing language.
         var saved = server.getSavePath(WorldSavePath.ROOT).resolve("data").resolve(KEY + ".dat");
@@ -46,7 +49,9 @@ public final class WorldRuneState extends PersistentState {
         UUID id = UUID.randomUUID(); schemes.put(id.toString(), definition.copy()); markDirty(); return id;
     }
     public NbtCompound scheme(UUID id) { return schemes.contains(id.toString()) ? schemes.getCompound(id.toString()).copy() : null; }
-    @Override public NbtCompound writeNbt(NbtCompound n, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+
+    @Override
+    public NbtCompound writeNbt(NbtCompound n, RegistryWrapper.WrapperLookup registryLookup) {
         n.putInt("Version", VERSION); n.putUuid("World", worldId); n.putLong("Seed", seed); n.putIntArray("Meanings", language.meanings()); n.putIntArray("Rules", language.rules());
         n.put("Patterns", legacyPatterns.copy()); n.put("RuneSchemes", schemes.copy()); return n;
     }

@@ -31,7 +31,7 @@ import java.util.List;
  */
 public class PsionicOrbItem extends Item {
 
-    public PsionicOrbItem(net.minecraft.item.Item.Settings settings) {
+    public PsionicOrbItem(Item.Settings settings) {
         super(settings);
     }
 

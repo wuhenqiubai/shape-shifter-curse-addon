@@ -1,16 +1,19 @@
 package net.jackcooper.shapeShifterCurseAddon.compat.rei;
 
-import me.shedaniel.rei.plugin.common.displays.crafting.DefaultCraftingDisplay;
 import me.shedaniel.rei.api.common.util.EntryIngredients;
+import me.shedaniel.rei.plugin.common.displays.crafting.DefaultCraftingDisplay;
 import net.jackcooper.shapeShifterCurseAddon.compat.recipeviewer.SscViewerRecipes.Crafting;
 import net.minecraft.recipe.Recipe;
-import java.util.*;
+import net.minecraft.recipe.RecipeEntry;
+
+import java.util.List;
+import java.util.Optional;
 
 public final class SscSpecialCraftingDisplay extends DefaultCraftingDisplay<Recipe<?>> {
     private final Crafting recipe;
     public SscSpecialCraftingDisplay(Crafting recipe) {
         super(recipe.gridFor(recipe.width()).stream().limit(recipe.width() * recipe.height()).map(EntryIngredients::ofItemStacks).toList(),
-            List.of(EntryIngredients.of(recipe.output())), Optional.<net.minecraft.recipe.RecipeEntry<Recipe<?>>>empty());
+            List.of(EntryIngredients.of(recipe.output())), Optional.<RecipeEntry<Recipe<?>>>empty());
         this.recipe = recipe;
     }
     public Crafting recipe() { return recipe; }

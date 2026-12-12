@@ -1,6 +1,9 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.PotionContentsComponent;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -16,10 +19,9 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.util.UseAction;
 import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 凋零药水（自定义可堆叠药水，饮用 / 喷溅 / 滞留 三型）。
@@ -48,7 +50,7 @@ public class WitherPotionItem extends Item {
 
 	private final Type type;
 
-	public WitherPotionItem(net.minecraft.item.Item.Settings settings, Type type) {
+    public WitherPotionItem(Item.Settings settings, Type type) {
 		super(settings);
 		this.type = type;
 	}
@@ -133,9 +135,9 @@ public class WitherPotionItem extends Item {
 	/** 生成携带凋零效果的原版投掷药水（喷溅 / 滞留），复用原版 AOE / 地面云机制。仅服务端调用。 */
 	private void spawnThrownPotion(World world, PlayerEntity user) {
 		ItemStack thrown = new ItemStack(type == Type.LINGERING ? Items.LINGERING_POTION : Items.SPLASH_POTION);
-		net.minecraft.component.type.PotionContentsComponent contents = new net.minecraft.component.type.PotionContentsComponent(
-				java.util.Optional.empty(),
-				java.util.Optional.of(POTION_COLOR),
+        PotionContentsComponent contents = new PotionContentsComponent(
+            Optional.empty(),
+            Optional.of(POTION_COLOR),
 				List.of(new StatusEffectInstance(StatusEffects.WITHER, WITHER_DURATION, WITHER_AMPLIFIER)));
 		thrown.set(DataComponentTypes.POTION_CONTENTS, contents);
 		PotionEntity entity = new PotionEntity(world, user);

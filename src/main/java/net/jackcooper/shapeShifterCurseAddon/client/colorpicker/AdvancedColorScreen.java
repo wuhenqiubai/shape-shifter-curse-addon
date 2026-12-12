@@ -19,6 +19,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntConsumer;
 
+import org.joml.Vector3f;
+
 /**
  * 高级调色 GUI：
  *  - 顶部：标题 + 启用复选框
@@ -517,7 +519,7 @@ public class AdvancedColorScreen extends Screen {
             player.headYaw = player.getYaw();
             player.prevHeadYaw = player.getYaw();
             try {
-                InventoryScreen.drawEntity(ctx, (float)cx, (float)cy, 40, new org.joml.Vector3f(0.0f, player.getHeight() / 2.0f + 0.0625f * player.getScale(), 0.0f), body, head, player);
+                InventoryScreen.drawEntity(ctx, (float) cx, (float) cy, 40, new Vector3f(0.0f, player.getHeight() / 2.0f + 0.0625f * player.getScale(), 0.0f), body, head, player);
             } finally {
                 player.bodyYaw = bh; player.prevBodyYaw = pby;
                 player.setYaw(yaw); player.setPitch(pitch);

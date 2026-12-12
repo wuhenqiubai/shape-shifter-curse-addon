@@ -16,6 +16,8 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
+import net.minecraft.block.BambooShootBlock;
+
 // 寄生果蝠被动：周期性给身周农作物随机一次催生 randomTick
 // 跨玩家不叠加：同一坐标在一个 tickInterval 周期内只会被任一玩家判定一次
 public class FruitBatPlantGrowthPower extends Power {
@@ -98,7 +100,7 @@ public class FruitBatPlantGrowthPower extends Power {
                 || b instanceof CocoaBlock       // 可可豆
                 || b instanceof SugarCaneBlock   // 甘蔗
                 || b instanceof BambooBlock      // 竹子
-                || b instanceof net.minecraft.block.BambooShootBlock
+            || b instanceof BambooShootBlock
                 || b instanceof NetherWartBlock  // 地狱疣
                 || b instanceof SaplingBlock     // 树苗
                 || b instanceof SweetBerryBushBlock // 甜浆果丛
