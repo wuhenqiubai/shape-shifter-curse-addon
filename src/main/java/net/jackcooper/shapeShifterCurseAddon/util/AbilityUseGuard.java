@@ -1,7 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.util;
 
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitEntity;
+import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitLife;
+import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitProjection;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.onixary.shapeShifterCurseFabric.status_effects.RegOtherStatusEffects;
 
 /** Full control prevents active abilities; movement-only roots and casting slows do not. */
@@ -13,7 +17,9 @@ public final class AbilityUseGuard {
     }
 
     public static boolean fullyControlled(LivingEntity entity) {
-        return entity != null && (entity.hasStatusEffect(SscAddon.entry(SscAddon.STUN))
+        return entity != null && (BrainFruitEntity.locksControls(entity) || entity instanceof ServerPlayerEntity player && (BrainFruitProjection.controlling(player)
+                        || player.isSpectator() && BrainFruitLife.regrowing(player))
+                || entity.hasStatusEffect(SscAddon.entry(SscAddon.STUN))
                 || entity.hasStatusEffect(SscAddon.entry(SscAddon.FROZEN))
                 || entity.hasStatusEffect(SscAddon.entry(SscAddon.PLAYING_DEAD))
                 || entity.hasStatusEffect(SscAddon.entry(RegOtherStatusEffects.ENTANGLED_FULL_EFFECT)));

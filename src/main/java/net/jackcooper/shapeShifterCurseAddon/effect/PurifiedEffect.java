@@ -7,6 +7,7 @@ import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
 import net.jackcooper.shapeShifterCurseAddon.spell.WrathMark;
 import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
 import net.minecraft.entity.LivingEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.SoulLanternEntity;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectCategory;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -31,7 +32,11 @@ public class PurifiedEffect extends StatusEffect {
 	@Override
 	public void onApplied(LivingEntity entity, int amplifier) {
 		super.onApplied(entity, amplifier);
-        WrathMark.purify(entity);
+        if (entity instanceof SoulLanternEntity && !entity.getWorld().isClient) {
+	    entity.discard();
+	    return;
+	}
+		WrathMark.purify(entity);
 		// Interrupt immediately, before a last-tick release or its cooldown can win the tick order.
 		interruptCasting(entity);
 	}

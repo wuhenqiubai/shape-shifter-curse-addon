@@ -35,6 +35,49 @@ import net.jackcooper.shapeShifterCurseAddon.enchantment.RegAddonEnchantments;
 import net.jackcooper.shapeShifterCurseAddon.entity.*;
 import net.jackcooper.shapeShifterCurseAddon.event.*;
 import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionRegistry;
+import net.jackcooper.shapeShifterCurseAddon.entity.AllayClearMarkerEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.AllayFriendMarkerEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.AxolotlShifterEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.BeepSheepEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.FoxFireballEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.GuardianFoxfireEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.SoulLanternEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitEntity;
+import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitLife;
+import net.jackcooper.shapeShifterCurseAddon.entity.FrostArrayEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.FrostBallEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.FrostStormEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.FrostThornEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.GhostCatEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.InfectionSporeBombEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.LaserBeamEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.LunarSpiritBoltEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.LunarSpiritEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.ParasiticSeedProjectile;
+import net.jackcooper.shapeShifterCurseAddon.entity.RegAddonEntities;
+import net.jackcooper.shapeShifterCurseAddon.entity.SpellCurseMarkEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.SpellFireBoltEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.SpellFrostSpikeEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.SpellMeteorEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.SpellMoonlightArrowEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.ThrownWaterSpearEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.TidalOrbEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.WitchFamiliarEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.TamedFamiliarEntity;
+import net.jackcooper.shapeShifterCurseAddon.event.AddonFormAdvancementHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.AxolotlShifterSpawnHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.CursedMoonSpMessageHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.FluorescentDodgeHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.LoginHealthRestoreHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.LoginResourceRestoreHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.SheepFormGuard;
+import net.jackcooper.shapeShifterCurseAddon.event.SscAddonInteractionEvents;
+import net.jackcooper.shapeShifterCurseAddon.event.SscAddonPlayerEvents;
+import net.jackcooper.shapeShifterCurseAddon.event.SscAddonServerEvents;
+import net.jackcooper.shapeShifterCurseAddon.event.SscaDamageVetoHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.StorySleepTimeGuardHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.VillagerTradeGuardHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.WitchFamiliarSpawnHandler;
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarNetworking;
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSouls;
 import net.jackcooper.shapeShifterCurseAddon.forms.SscAddonForms;
@@ -242,6 +285,12 @@ public class SscAddon implements ModInitializer {
     public static final SimpleParticleType FAMILIAR_SPIRIT_MOTE =
         Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "familiar_spirit_mote"), FabricParticleTypes.simple());
 	// red 狐火火球投射物
+    public static final EntityType<GuardianFoxfireEntity> GUARDIAN_FOXFIRE_ENTITY =
+            registerEntity("guardian_foxfire", SpawnGroup.MISC, GuardianFoxfireEntity::new, 0.22F, 0.22F, 64, 3);
+    public static final EntityType<SoulLanternEntity> SOUL_LANTERN_ENTITY =
+            registerEntity("soul_lantern", SpawnGroup.MISC, SoulLanternEntity::new, 0.66F, 1.0F, 48, 10);
+    public static final EntityType<BrainFruitEntity> BRAIN_FRUIT_ENTITY =
+            registerEntity("brain_fruit", SpawnGroup.MISC, BrainFruitEntity::new, 1.4F, 1.6F, 64, 3);
 	public static final EntityType<FoxFireballEntity> FOX_FIREBALL_ENTITY =
 			registerEntity("fox_fireball", SpawnGroup.MISC, FoxFireballEntity::new, 0.25f, 0.25f, 64, 2);
 	// 寄生果蝠「感染孢子炸弹」投掷物
@@ -337,11 +386,12 @@ public class SscAddon implements ModInitializer {
 	public void onInitialize() {
         ServerLifecycleEvents.SERVER_STARTING.register(server -> RegistryAccess.set(server.getRegistryManager()));
         BoughStance.register();
-        SnowFoxMotion.register();
+		BrainFruitLife.register();
+		SnowFoxMotion.register();
         DualAccessoryEquipment.init();
         NetworkCompatibility.init();
         Registry.register(Registries.CRITERION,
-            Identifier.of("ssc_addon", "on_transform_addon_form"), ON_TRANSFORM_ADDON_FORM);
+	    Identifier.of("ssc_addon", "on_transform_addon_form"), ON_TRANSFORM_ADDON_FORM);
 		registerConfig();
         RegAddonEffects.registerStatusEffects();
         RegAddonItems.register();
@@ -400,7 +450,7 @@ public class SscAddon implements ModInitializer {
         BloodThirstResourcePower.registerReloadPreservation();
 		// balance 数据包数值同步（阶段 3）：服务端权威容器 + 网络接收器（重载/登录广播在 ServerEvents 挂）
         BalanceIntegration.initServer(
-            SscBalanceSchema.create());
+	    SscBalanceSchema.create());
         BalanceIntegration.registerServerReceivers();
 		VillagerTradeGuardHandler.register();
 		FluorescentDodgeHandler.register();
@@ -429,7 +479,9 @@ public class SscAddon implements ModInitializer {
         FabricDefaultAttributeRegistry.register(TAMED_FAMILIAR_ENTITY, WitchFamiliarEntity.createWitchFamiliarAttributes());
 		FabricDefaultAttributeRegistry.register(AXOLOTL_SHIFTER_ENTITY, AxolotlShifterEntity.createAxolotlShifterAttributes());
         FabricDefaultAttributeRegistry.register(GHOST_CAT_ENTITY, GhostCatEntity.createGhostCatAttributes());
-        FabricDefaultAttributeRegistry.register(LUNAR_SPIRIT_ENTITY, LunarSpiritEntity.createLunarSpiritAttributes());
+        FabricDefaultAttributeRegistry.register(SOUL_LANTERN_ENTITY, SoulLanternEntity.attributes());
+        FabricDefaultAttributeRegistry.register(BRAIN_FRUIT_ENTITY, BrainFruitEntity.attributes());
+		FabricDefaultAttributeRegistry.register(LUNAR_SPIRIT_ENTITY, LunarSpiritEntity.createLunarSpiritAttributes());
 	}
 
 	// 注册辅助方法（消除重复的 Registry.register 样板）

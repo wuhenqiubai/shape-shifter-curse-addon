@@ -9,14 +9,28 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import net.jackcooper.shapeShifterCurseAddon.client.BrainFruitCamera;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.jackcooper.shapeShifterCurseAddon.client.BrainFruitView;
 
 @Mixin(MinecraftClient.class)
 abstract class BoughAttackInputMixin {
     @Shadow private int attackCooldown;
 
+    @Inject(method = "doItemUse", at = @At("HEAD"), cancellable = true)
+    private void ssca$chooseFruitLanding(CallbackInfo ci) {
+        if (BrainFruitView.watching() || BrainFruitCamera.choose()) ci.cancel();
+    }
+
+    @Inject(method = "handleBlockBreaking", at = @At("HEAD"), cancellable = true)
+    private void ssca$blockCameraMining(boolean breaking, CallbackInfo ci) {
+        if (BrainFruitView.watching() || BrainFruitCamera.controlling()) ci.cancel();
+    }
+
     @Inject(method = "doAttack", at = @At("HEAD"), cancellable = true)
     private void ssca$boughAttack(CallbackInfoReturnable<Boolean> cir) {
         MinecraftClient client = (MinecraftClient) (Object) this;
+        if (BrainFruitView.watching() || BrainFruitCamera.controlling()) { cir.setReturnValue(false); return; }
         BoughClient.handAttackInput(client);
         if (attackCooldown <= 0 && BoughClient.blocksAttack(client)) cir.setReturnValue(false);
     }

@@ -19,9 +19,22 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.jackcooper.shapeShifterCurseAddon.entity.SoulLanternEntity;
+import net.jackcooper.shapeShifterCurseAddon.ability.SoulLanternTaunt;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 @Mixin(MobEntity.class)
-public abstract class MobEntityMixin {
+public abstract class MobEntityMixin implements SoulLanternTaunt.Lured {
+    @Unique private SoulLanternEntity ssca$lure;
+    @Override public SoulLanternEntity ssca$lure() { return ssca$lure; }
+    @Override public void ssca$setLure(SoulLanternEntity lamp) { ssca$lure = lamp; }
+
+    // A target goal can replace the forced target during the same tick as the aura scan.
+    @ModifyVariable(method = "setTarget", at = @At("HEAD"), argsOnly = true)
+    private LivingEntity ssca$keepLure(LivingEntity proposed) {
+        return ssca$lure != null && ssca$lure.canLure((MobEntity)(Object)this) ? ssca$lure : proposed;
+    }
+
 
 	/**
 	 * 每个生物实例独立记录：最后一次看到挑衅玩家的世界时间（-1=未追踪）

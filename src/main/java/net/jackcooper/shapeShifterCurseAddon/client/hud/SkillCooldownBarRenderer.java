@@ -23,8 +23,8 @@ import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
 import net.onixary.shapeShifterCurseFabric.util.UIPositionUtils;
-
 import java.util.*;
+import net.jackcooper.shapeShifterCurseAddon.skill.FormSkills;
 
 @Environment(EnvType.CLIENT)
 public class SkillCooldownBarRenderer implements HudRenderCallback {
@@ -227,9 +227,9 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 			}
 			double internalReady = readInternalReady(player, skill);
             if (formId.equals(FormIdentifiers.BAT_PARASITIC_FRUIT) && skill.primary()) {
-                internalReady = RegParasiticFruitStateComponent.STATE.maybeGet(player)
-                    .map(c -> c.chargeFraction()).orElse(-1.0);
-            }
+		    internalReady = RegParasiticFruitStateComponent.STATE.maybeGet(player)
+		        .map(c -> c.chargeFraction()).orElse(-1.0);
+		}
 			if (formId.equals(FormIdentifiers.SNOW_FOX_FROSTSPINE) && !skill.primary()) {
 				// 凝棘（次技能）蓄力进度：读每 tick 缓存的法阵实体 PROGRESS（服务端权威，0-100 tick）
 				// 无缓存值（未蓄力/已被强停）= -1，侧边条不显示
@@ -329,7 +329,9 @@ public class SkillCooldownBarRenderer implements HudRenderCallback {
 				}
 			}
 			boolean empowerForm = formId.equals(FormIdentifiers.FAMILIAR_FOX_SP) || formId.equals(FormIdentifiers.FAMILIAR_FOX_RED);
-			if (empowerForm) {
+			if (skill == SkillHudCatalog.GUARDIAN_FOXFIRE) {
+                internalReady = FormSkills.FLAMES.get(player).remaining() / 3.0;
+            } else if (empowerForm && skill != SkillHudCatalog.SOUL_LANTERN) {
 				int empowerState = PowerUtils.getClientResourceValue(player, FormIdentifiers.EMPOWER_STATE);
 				boolean empowered = (empowerState & KillEmpowerManager.STATE_READY) != 0;
 				boolean empowerRing = (empowerState & KillEmpowerManager.STATE_RING) != 0;

@@ -26,6 +26,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitEntity;
 
 @Mixin(value = MouthItemFeature.class, remap = false)
 abstract class BoughHeldItemsMixin {
@@ -57,6 +58,7 @@ abstract class BoughHeldItemsMixin {
     @Unique
     private boolean ssca$draw(LivingEntity entity, ItemStack item, MatrixStack matrices,
                               VertexConsumerProvider buffers, int light, boolean mouth) {
+        if (entity.getVehicle() instanceof BrainFruitEntity) return true;
         if (!(entity instanceof AbstractClientPlayerEntity player) || !BoughStance.isFeral(player)) return false;
         var form = FormRenderUtils.searchFirstRenderer(player, r -> r.realModel.AnimationSystem instanceof BoughAnimation);
         if (form == null) return false;
