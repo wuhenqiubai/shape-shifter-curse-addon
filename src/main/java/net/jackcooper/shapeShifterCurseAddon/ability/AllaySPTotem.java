@@ -1,10 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
-import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
+import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -12,7 +14,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
@@ -21,17 +22,12 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.util.math.Box;
-
-import java.util.Iterator;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.Map;
-
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.world.World;
+
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
 
 public class AllaySPTotem {
 
@@ -280,9 +276,9 @@ public class AllaySPTotem {
 				// e. Trigger Effect on DYING ENTITY
 				entity.setHealth(1.0F);
 				entity.clearStatusEffects();
-				entity.addStatusEffect(new StatusEffectInstance(StatusEffects.ABSORPTION, 100, 1)); // 5 seconds
-				entity.addStatusEffect(new StatusEffectInstance(StatusEffects.REGENERATION, 900, 1)); // 45 seconds
-				entity.addStatusEffect(new StatusEffectInstance(StatusEffects.FIRE_RESISTANCE, 800, 0)); // 40 seconds
+                entity.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.ABSORPTION, 100, 1))); // 5 seconds
+                entity.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.REGENERATION, 900, 1))); // 45 seconds
+                entity.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.FIRE_RESISTANCE, 800, 0))); // 40 seconds
 
 				// Visuals: Totem of Undying particle/sound
 				entity.getWorld().sendEntityStatus(entity, (byte) 35);

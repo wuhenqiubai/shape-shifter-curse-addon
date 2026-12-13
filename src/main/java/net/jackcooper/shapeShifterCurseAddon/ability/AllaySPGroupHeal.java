@@ -23,6 +23,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
+
 /**
  * SP悦灵群体治疗 - 白名单治疗系统
  * <p>
@@ -124,7 +126,7 @@ public class AllaySPGroupHeal {
 			applySoloBlessing(allayPlayer);
 		} else {
 			healTarget(allayPlayer);
-			allayPlayer.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, resistanceTicks, 0, false, true, true));
+            allayPlayer.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.RESISTANCE, resistanceTicks, 0, false, true, true)));
 		}
 		spawnHealParticles(world, allayPlayer);
 		// 只有SP悦灵自己能听见
@@ -139,7 +141,7 @@ public class AllaySPGroupHeal {
 			// 统一走 WhitelistUtils.isBuffTarget，同时遵从服务端 whitelistEnabled 总开关
 			if (WhitelistUtils.isBuffTarget(allayPlayer, entity)) {
 				healTarget(entity);
-				entity.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, resistanceTicks, 0, false, true, true));
+                entity.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.RESISTANCE, resistanceTicks, 0, false, true, true)));
 				spawnHealParticles(world, entity);
 				// 播放声音：治疗者听见私有声音，其他人听见空间声音
 				AddonSoundRange.play(allayPlayer, SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, SoundCategory.PLAYERS, 0.5f, 1.0f);
@@ -165,8 +167,8 @@ public class AllaySPGroupHeal {
 	private static void applySoloBlessing(ServerPlayerEntity allayPlayer) {
 		int soloBlessingTicks = BAL.i("solo_blessing_ticks", SOLO_BLESSING_TICKS);
 		healTarget(allayPlayer);
-		allayPlayer.addStatusEffect(new StatusEffectInstance(StatusEffects.STRENGTH, soloBlessingTicks, 1, false, true, true));
-		allayPlayer.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, soloBlessingTicks, 1, false, true, true));
+        allayPlayer.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.STRENGTH, soloBlessingTicks, 1, false, true, true)));
+        allayPlayer.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.RESISTANCE, soloBlessingTicks, 1, false, true, true)));
 		setResourceValue(allayPlayer, SOLO_DAMAGE_TIMER_ID, soloBlessingTicks);
 	}
 
@@ -178,8 +180,8 @@ public class AllaySPGroupHeal {
         if (absorption > 0) {
             // Vanilla absorption grants 4 HP per amplifier level; round to its available granularity.
             int amplifier = Math.max(0, Math.round(absorption / 4.0f) - 1);
-            entity.addStatusEffect(new StatusEffectInstance(StatusEffects.ABSORPTION,
-                    BAL.i("heal_absorption_ticks", HEAL_ABSORPTION_TICKS), amplifier, false, true, true));
+            entity.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.ABSORPTION,
+                BAL.i("heal_absorption_ticks", HEAL_ABSORPTION_TICKS), amplifier, false, true, true)));
         }
 	}
 

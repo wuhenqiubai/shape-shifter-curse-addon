@@ -3,13 +3,9 @@ package net.jackcooper.shapeShifterCurseAddon.item;
 import net.jackcooper.shapeShifterCurseAddon.EvolutionStoneItem;
 import net.jackcooper.shapeShifterCurseAddon.SpUpgradeItem;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.minecraft.component.type.FoodComponent;
-import net.minecraft.item.ArmorItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-import net.minecraft.item.ToolMaterials;
 import net.jackcooper.shapeShifterCurseAddon.block.RegAddonBlocks;
-import net.minecraft.item.VerticallyAttachableBlockItem;
+import net.minecraft.component.type.FoodComponent;
+import net.minecraft.item.*;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
@@ -38,6 +34,8 @@ public final class RegAddonItems {
 	public static final Item FIGURINE_BLIND_BOX = new FigurineBlindBoxItem(new Item.Settings());
 	public static final Item EVOLUTION_MEMORY_STONE = new Item(new Item.Settings());
 	public static final Item MOONMARROW_MEMORY_RING = new MoonmarrowMemoryRingItem(new Item.Settings());
+
+    public static final Item ORCAFIS_BAIT = new OrcafisBaitItem(new Item.Settings().maxCount(16));
 	public static final Item ORCAFIS_HEART = new Item(new Item.Settings());
 	public static final Item ORCAFIS_SPINE = new Item(new Item.Settings());
 	public static final Item ORCAFIS_MEAT = new Item(new Item.Settings().food(
@@ -237,6 +235,7 @@ public final class RegAddonItems {
         registerItem("witch_familiar_spawn_egg", SscAddon.WITCH_FAMILIAR_SPAWN_EGG);
         registerItem("axolotl_shifter_spawn_egg", SscAddon.AXOLOTL_SHIFTER_SPAWN_EGG);
         registerItem("orcafis_spawn_egg", SscAddon.ORCAFIS_SPAWN_EGG);
+        registerItem("orcafis_bait", ORCAFIS_BAIT);
 		registerItem("orcafis_heart", ORCAFIS_HEART);
 		registerItem("orcafis_spine", ORCAFIS_SPINE);
 		registerItem("orcafis_meat", ORCAFIS_MEAT);

@@ -13,6 +13,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.*;
 import net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowFoxMotion;
+import net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowMemorySkills;
 import net.jackcooper.shapeShifterCurseAddon.action.SscAddonActions;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration;
 import net.jackcooper.shapeShifterCurseAddon.block.InfusionAltarBlockEntity;
@@ -40,9 +41,9 @@ import net.onixary.shapeShifterCurseFabric.player_form.skin.RegPlayerSkinCompone
 import net.onixary.shapeShifterCurseFabric.player_form.utils.PlayerFormComponent;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
 import org.ladysnake.cca.api.v3.component.ComponentProvider;
+
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMemorySkills;
 
 
 public class SscAddonNetworking {
@@ -529,6 +530,16 @@ public class SscAddonNetworking {
 			ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> MancianimaMemorySkills.cast(player, index)));
 		});
 
+        ChannelPackets.registerGlobalReceiver(SnowMemorySkills.INPUT, (server, player, handler, buf, responseSender) -> {
+            if (buf.readableBytes() != 1) return;
+            int key = buf.readUnsignedByte();
+            if (key == SnowMemorySkills.STOP_BREATH) {
+                ServerPacketExecutor.execute(server, player, handler, () -> SnowMemorySkills.stopBreath(player));
+            } else if (key == 2 || key == 3 || key == 6 || key == 7) {
+                ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> SnowMemorySkills.press(player, key)));
+            }
+        });
+
 		// 白名单 GUI - 添加
 		ChannelPackets.registerGlobalReceiver(PACKET_WHITELIST_GUI_ADD, (server, player, handler, buf, responseSender) -> {
 			UUID target = buf.readUuid();
@@ -823,7 +834,8 @@ public class SscAddonNetworking {
 			String routeId = buf.readString(256);
 			ServerPacketExecutor.execute(server, player, handler, () -> {
 				if (player.networkHandler != handler || player.isRemoved()
-                        || !EVOLUTION_BUDGET.accept(handler, EvolutionRequestBudget.Action.SELECT, server.getTicks())) return;
+                    || !EVOLUTION_BUDGET.accept(handler, EvolutionRequestBudget.Action.SELECT, server.getTicks()))
+                    return;
 				EvolutionManager.selectRoute(player, routeId);
 			});
 		});
@@ -832,7 +844,8 @@ public class SscAddonNetworking {
 			String branchId = buf.readString(256);
 			ServerPacketExecutor.execute(server, player, handler, () -> {
 				if (player.networkHandler != handler || player.isRemoved()
-                        || !EVOLUTION_BUDGET.accept(handler, EvolutionRequestBudget.Action.SELECT, server.getTicks())) return;
+                    || !EVOLUTION_BUDGET.accept(handler, EvolutionRequestBudget.Action.SELECT, server.getTicks()))
+                    return;
 				EvolutionManager.selectBranch(player, branchId);
 			});
 		});
@@ -841,7 +854,8 @@ public class SscAddonNetworking {
 			String nodeId = buf.readString(256);
 			ServerPacketExecutor.execute(server, player, handler, () -> {
 				if (player.networkHandler != handler || player.isRemoved()
-                        || !EVOLUTION_BUDGET.accept(handler, EvolutionRequestBudget.Action.PURCHASE, server.getTicks())) return;
+                    || !EVOLUTION_BUDGET.accept(handler, EvolutionRequestBudget.Action.PURCHASE, server.getTicks()))
+                    return;
 				EvolutionManager.tryUnlock(player, nodeId);
 			});
 		});
@@ -853,7 +867,8 @@ public class SscAddonNetworking {
 			for (int i = 0; i < count; i++) ids.add(buf.readString(256));
 			ServerPacketExecutor.execute(server, player, handler, () -> {
 				if (player.networkHandler != handler || player.isRemoved()
-                        || !EVOLUTION_BUDGET.accept(handler, EvolutionRequestBudget.Action.PURCHASE, server.getTicks())) return;
+                    || !EVOLUTION_BUDGET.accept(handler, EvolutionRequestBudget.Action.PURCHASE, server.getTicks()))
+                    return;
 				EvolutionManager.tryUnlockBatch(player, ids);
 			});
 		});
@@ -863,7 +878,8 @@ public class SscAddonNetworking {
 			String formId = buf.readString(256);
 			ServerPacketExecutor.execute(server, player, handler, () -> {
 				if (player.networkHandler != handler || player.isRemoved()
-                        || !EVOLUTION_BUDGET.accept(handler, EvolutionRequestBudget.Action.START, server.getTicks())) return;
+                    || !EVOLUTION_BUDGET.accept(handler, EvolutionRequestBudget.Action.START, server.getTicks()))
+                    return;
 				EvolutionManager.startSscaRoute(player, formId);
 			});
 		});
@@ -873,7 +889,8 @@ public class SscAddonNetworking {
 			String formId = buf.readString(256);
 			ServerPacketExecutor.execute(server, player, handler, () -> {
 				if (player.networkHandler != handler || player.isRemoved()
-                        || !EVOLUTION_BUDGET.accept(handler, EvolutionRequestBudget.Action.START, server.getTicks())) return;
+                    || !EVOLUTION_BUDGET.accept(handler, EvolutionRequestBudget.Action.START, server.getTicks()))
+                    return;
 				EvolutionManager.startJobChange(player, formId);
 			});
 		});
@@ -882,7 +899,7 @@ public class SscAddonNetworking {
 		ChannelPackets.registerGlobalReceiver(PACKET_EVO_OPEN, (server, player, handler, buf, responseSender) -> {
 			ServerPacketExecutor.execute(server, player, handler, () -> {
 				if (player.networkHandler != handler || player.isRemoved()
-                        || !EVOLUTION_BUDGET.accept(handler, EvolutionRequestBudget.Action.OPEN, server.getTicks())) return;
+                    || !EVOLUTION_BUDGET.accept(handler, EvolutionRequestBudget.Action.OPEN, server.getTicks())) return;
 				EvolutionManager.checkAndMigrate(player);
 			});
 		});

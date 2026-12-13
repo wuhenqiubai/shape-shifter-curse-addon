@@ -111,10 +111,8 @@ public class FrostBallEntity extends ProjectileEntity implements FlyingItemEntit
 
 		// 无重力移动
 		Vec3d velocity = this.getVelocity();
-		this.setPosition(this.getX() + velocity.x, this.getY() + velocity.y, this.getZ() + velocity.z);
-
-		// 检测碰撞
 		HitResult hitResult = ProjectileUtil.getCollision(this, this::canHit);
+        this.setPosition(this.getX() + velocity.x, this.getY() + velocity.y, this.getZ() + velocity.z);
 		if (hitResult.getType() != HitResult.Type.MISS) {
 			this.onCollision(hitResult);
 		}
@@ -236,7 +234,8 @@ public class FrostBallEntity extends ProjectileEntity implements FlyingItemEntit
 
 	@Override
 	protected boolean canHit(Entity entity) {
-		return super.canHit(entity) && entity != this.getOwner() && entity instanceof LivingEntity;
+        return super.canHit(entity) && entity != this.getOwner()
+            && (entity instanceof LivingEntity || entity instanceof FrostWallPillarEntity);
 	}
 
 	@Override

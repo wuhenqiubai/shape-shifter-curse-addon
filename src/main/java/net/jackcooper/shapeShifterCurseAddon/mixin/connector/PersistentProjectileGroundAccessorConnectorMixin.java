@@ -14,4 +14,7 @@ public interface PersistentProjectileGroundAccessorConnectorMixin {
 
     @Invoker(value = "getWaterInertia", remap = false)
     float ssca$dragInWater();
+
+    @Invoker(value = "setPierceLevel", remap = false)
+    void ssca$setPierceLevel(byte level);
 }

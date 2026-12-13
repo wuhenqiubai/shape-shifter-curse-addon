@@ -12,4 +12,7 @@ public interface PersistentProjectileGroundAccessor {
 
     @Invoker("getDragInWater")
     float ssca$dragInWater();
+
+    @Invoker("setPierceLevel")
+    void ssca$setPierceLevel(byte level);
 }

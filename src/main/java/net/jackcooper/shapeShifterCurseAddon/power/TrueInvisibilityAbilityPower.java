@@ -33,6 +33,8 @@ import net.minecraft.util.Identifier;
 
 import java.util.List;
 
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
+
 public class TrueInvisibilityAbilityPower extends ActiveCooldownPower implements SkillCooldownHolder {
 
     private final SkillCooldownSpec spec;
@@ -148,7 +150,8 @@ public class TrueInvisibilityAbilityPower extends ActiveCooldownPower implements
 			// through vanilla status synchronization; removal by purification is never reversed.
 			if (currentEffect.getDuration() < 8) entity.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.TRUE_INVISIBILITY), 40, 0, false, false, true));
 			StatusEffectInstance vanilla = entity.getStatusEffect(StatusEffects.INVISIBILITY);
-			if (vanilla != null && vanilla.getDuration() < 8) entity.addStatusEffect(new StatusEffectInstance(StatusEffects.INVISIBILITY, 40, 0, false, false, false));
+            if (vanilla != null && vanilla.getDuration() < 8)
+                entity.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.INVISIBILITY, 40, 0, false, false, false)));
 		}
 
 		// Decrease grace period if > 0
@@ -286,7 +289,7 @@ public class TrueInvisibilityAbilityPower extends ActiveCooldownPower implements
 
 			// Add Buffs: Guaranteed Crit & Speed II for 5 seconds
 			entity.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.GUARANTEED_CRIT), 100, 0, false, false, true));
-            entity.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 100, 1, false, false, true));
+            entity.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.SPEED, 100, 1, false, false, true)));
 
 		} else {
 			// Action Break: Glass Break

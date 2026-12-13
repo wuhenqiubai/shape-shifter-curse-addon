@@ -1,8 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.entity;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalFloatRef;
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.*;
+import net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowRangedSkills;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyEffects;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.FrozenControl;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
@@ -18,72 +23,44 @@ import net.jackcooper.shapeShifterCurseAddon.item.PortableMoisturizerItem;
 import net.jackcooper.shapeShifterCurseAddon.power.EffectEfficiencyReductionPower;
 import net.jackcooper.shapeShifterCurseAddon.power.ParasiticFruitSeedPower;
 import net.jackcooper.shapeShifterCurseAddon.spell.*;
+import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
+import net.jackcooper.shapeShifterCurseAddon.spell.banishment.BanishmentInteractions;
+import net.jackcooper.shapeShifterCurseAddon.spell.spells.TaotieSovereignSpell;
 import net.jackcooper.shapeShifterCurseAddon.util.*;
 import net.minecraft.component.type.FoodComponent;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.effect.StatusEffectCategory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.EntityTypeTags;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.world.World;
-import net.onixary.shapeShifterCurseFabric.minion.mobs.AnubisWolfMinionEntity;
-import org.spongepowered.asm.mixin.Unique;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.llamalad7.mixinextras.sugar.Share;
-import com.llamalad7.mixinextras.sugar.ref.LocalFloatRef;
-import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaBackstab;
-import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
-import net.jackcooper.shapeShifterCurseAddon.spell.banishment.BanishmentInteractions;
-import net.jackcooper.shapeShifterCurseAddon.effect.SpellPoison;
-import net.jackcooper.shapeShifterCurseAddon.spell.spells.TaotieSovereignSpell;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.damage.DamageType;
 import net.minecraft.entity.damage.DamageTypes;
+import net.minecraft.entity.effect.StatusEffect;
+import net.minecraft.entity.effect.StatusEffectCategory;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.HuskEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.ability.GoldenSandstormRegen;
-import net.jackcooper.shapeShifterCurseAddon.ability.AllaySPRangedHitPassive;
-import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkManager;
-import net.jackcooper.shapeShifterCurseAddon.ability.BatDesmodusBloodThirst;
-import net.jackcooper.shapeShifterCurseAddon.ability.InfectionSporeManager;
-import net.jackcooper.shapeShifterCurseAddon.effect.BatPoisonEffect;
-import net.jackcooper.shapeShifterCurseAddon.ability.NineLivesManager;
-import net.jackcooper.shapeShifterCurseAddon.ability.SnowFoxSpTeleportAttack;
-import net.jackcooper.shapeShifterCurseAddon.ability.SnowFoxSpMeleeAbility;
-import net.jackcooper.shapeShifterCurseAddon.ability.VortexChargeManager;
-import net.jackcooper.shapeShifterCurseAddon.ability.WindSpiritClawManager;
-import net.jackcooper.shapeShifterCurseAddon.ability.NpcCombatEnhancements;
-import net.jackcooper.shapeShifterCurseAddon.ability.NpcCombatState;
-import net.jackcooper.shapeShifterCurseAddon.ability.NpcCombatStateAccess;
-import net.jackcooper.shapeShifterCurseAddon.ability.SpiderMoonWeaverSwingManager;
-import net.jackcooper.shapeShifterCurseAddon.effect.SheepFormRestoreHandler;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
-import net.jackcooper.shapeShifterCurseAddon.effect.FrostFreezeEffect;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.UndeadNeutralState;
+import net.minecraft.world.World;
+import net.onixary.shapeShifterCurseFabric.minion.mobs.AnubisWolfMinionEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
@@ -91,22 +68,11 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
+
 import java.util.UUID;
-import net.jackcooper.shapeShifterCurseAddon.ability.AnubisWolfSpSoulEnergy;
-import net.jackcooper.shapeShifterCurseAddon.ability.BeepSheepFormManager;
-import net.jackcooper.shapeShifterCurseAddon.ability.FrostArmorManager;
-import net.jackcooper.shapeShifterCurseAddon.ability.NightmareDreamManager;
-import net.jackcooper.shapeShifterCurseAddon.ability.NightmareFearManager;
-import net.jackcooper.shapeShifterCurseAddon.ability.WitherFrenzyManager;
-import net.jackcooper.shapeShifterCurseAddon.effect.CurseMarkEffect;
-import net.jackcooper.shapeShifterCurseAddon.spell.CalamityPact;
-import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
-import net.jackcooper.shapeShifterCurseAddon.spell.FrostArmorState;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellDamageSource;
 
 @Mixin(LivingEntity.class)
-public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess, SheepFormRestoreHandler.MobSnapshotAccess, BatPoisonEffect.OwnerAccess {
+public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess, SheepFormRestoreHandler.MobSnapshotAccess, BatPoisonEffect.OwnerAccess, SpellHitHelper.BonusTarget {
 	@Shadow protected float lastDamageTaken;
 	@Unique private DamageSource ssca$sunsetBonus;
 
@@ -393,6 +359,15 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
         if (DomainManager.blocksEffect((LivingEntity) (Object) this, source, effect.getEffectType() == SscAddon.PURIFIED))
             cir.setReturnValue(false);
 	}
+
+    @Inject(method = "addStatusEffect(Lnet/minecraft/entity/effect/StatusEffectInstance;Lnet/minecraft/entity/Entity;)Z",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/LivingEntity;canHaveStatusEffect(Lnet/minecraft/entity/effect/StatusEffectInstance;)Z"))
+    private void ssca$attributeFrost(StatusEffectInstance effect, Entity source, CallbackInfoReturnable<Boolean> cir) {
+        if (effect.getEffectType() != SscAddon.FROST_FALL && effect.getEffectType() != SscAddon.FROST_FREEZE) return;
+        LivingEntity victim = (LivingEntity) (Object) this;
+        if (victim.getWorld().isClient || victim.getStatusEffect(effect.getEffectType()) == effect) return;
+        ((SnowRangedSkills.FrostOwner) effect).ssca$setFrostOwner(source instanceof ServerPlayerEntity p ? p.getUuid() : null);
+    }
 
 	/**
 	 * 契灵·绑定脚环灵气：被劫掠阵营 NPC 攻击、且攻击者 16 格内有装备绑定脚环的契灵玩家时，本次伤害 ×1.2。
@@ -1202,16 +1177,26 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 		if (bonus.get() <= 0 || !(source.getAttacker() instanceof ServerPlayerEntity caster)) return;
 		LivingEntity victim = (LivingEntity) (Object) this;
 		if (!victim.isAlive()) return;
+        DamageSource previousBonus = ssca$sunsetBonus;
+        ssca$sunsetBonus = SpellDamageSource.of(victim.getDamageSources(), caster);
+        try {
+            ssca$applySpellBonus(ssca$sunsetBonus, bonus.get());
+        } finally {
+            ssca$sunsetBonus = previousBonus;
+        }
+    }
+
+    @Override
+    public void ssca$applySpellBonus(DamageSource source, float amount) {
+        LivingEntity victim = (LivingEntity) (Object) this;
 		int hurtWindow = victim.timeUntilRegen;
 		float previousDamage = lastDamageTaken;
-		ssca$sunsetBonus = SpellDamageSource.of(victim.getDamageSources(), caster);
 		try {
 			victim.timeUntilRegen = 0;
-			victim.damage(ssca$sunsetBonus, bonus.get());
+            victim.damage(source, amount);
 		} finally {
 			victim.timeUntilRegen = hurtWindow;
 			lastDamageTaken = previousDamage;
-			ssca$sunsetBonus = null;
 		}
 	}
 }

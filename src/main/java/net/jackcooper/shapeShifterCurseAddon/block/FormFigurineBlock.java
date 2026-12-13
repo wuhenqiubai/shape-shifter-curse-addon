@@ -1,14 +1,9 @@
 package net.jackcooper.shapeShifterCurseAddon.block;
 
 import com.mojang.serialization.MapCodec;
-import java.util.EnumMap;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.jackcooper.shapeShifterCurseAddon.item.RegAddonItems;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.HorizontalFacingBlock;
-import net.minecraft.block.MapColor;
-import net.minecraft.block.ShapeContext;
+import net.minecraft.block.*;
 import net.minecraft.block.piston.PistonBehavior;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BlockStateComponent;
@@ -29,6 +24,8 @@ import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.WorldView;
+
+import java.util.EnumMap;
 
 public final class FormFigurineBlock extends HorizontalFacingBlock {
     private static final Identifier ID = Identifier.of("ssc_addon", "form_figurine");
@@ -67,7 +64,7 @@ public final class FormFigurineBlock extends HorizontalFacingBlock {
                 .icon(() -> stackFor(Figurine.DEFAULT))
                 .entries((context, entries) -> {
                     entries.add(RegAddonItems.FIGURINE_BLIND_BOX);
-                    for (Figurine form : Figurine.values()) entries.add(stackFor(form));
+                    for (Figurine form : Figurine.COLLECTION) entries.add(stackFor(form));
                 })
                 .build());
     }

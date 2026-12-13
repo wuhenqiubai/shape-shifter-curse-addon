@@ -2,6 +2,7 @@ package net.jackcooper.shapeShifterCurseAddon.mixin.input;
 
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.FrozenControl;
+import net.jackcooper.shapeShifterCurseAddon.client.BoughTransformView;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.TransformManager;
@@ -53,7 +54,7 @@ public class StunnedKeyBindingMixin {
         boolean movement = SSCA_MOVEMENT_KEYS.contains(key);
         if (!movement && !SSCA_ACTION_KEYS.contains(key)) return false;
         if (player.hasStatusEffect(SscAddon.entry(SscAddon.STUN)) || player.hasStatusEffect(SscAddon.entry(SscAddon.PLAYING_DEAD))
-            || TransformManager.transformTimer >= 0) return true;
+            || TransformManager.transformTimer >= 0 || BoughTransformView.watching()) return true;
         // 变羊保留移动；定身保留技能与攻击。
         return movement ? player.hasStatusEffect(SscAddon.entry(SscAddon.ROOTED)) : player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM));
 	}

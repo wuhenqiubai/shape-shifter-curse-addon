@@ -44,6 +44,8 @@ import org.joml.Vector3f;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
+
 /**
  * 朔望「九命灵猫」主/次主动技能 + 闪避 管理器（服务端权威）。
  * <p>
@@ -260,8 +262,8 @@ public final class NovaSkillManager {
         TRACKED_PLAYERS.add(player.getUuid());
         // 代码减速 70%（属性修改器 ADD_MULTIPLIED_TOTAL -0.70，精确非药水缓慢）+ 抗性 III
         applyChargeSlow(player);
-        player.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE,
-                session.chargeTime(), 2, false, false, true));
+        player.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.RESISTANCE,
+            session.chargeTime(), 2, false, false, true)));
         // 蓄力起手：深沉能量汇聚（导管激活低调版）+ TNT 点燃引信声，预示危险充能
         AddonSoundRange.play(player.getWorld(), null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.BLOCK_CONDUIT_ACTIVATE, SoundCategory.PLAYERS, 1.0F, 0.6F);

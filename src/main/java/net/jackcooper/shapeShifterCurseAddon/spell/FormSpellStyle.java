@@ -20,8 +20,9 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
-import java.util.function.ToDoubleFunction;
+
 import java.util.function.Predicate;
+import java.util.function.ToDoubleFunction;
 
 /** 本次施法的形态协同快照；原生mana与身体崩解度分别支付。 */
 public final class FormSpellStyle {
@@ -33,6 +34,11 @@ public final class FormSpellStyle {
     public static CourtSpellLink.Cast currentCourt(){var style=EFFECT.get();return style==null?null:style.court;}
     public static BatSpellLink.Cast currentBat(){var style=EFFECT.get();return style==null?null:style.bat;}
     public static ServerPlayerEntity currentCaster(){var style=EFFECT.get();return style==null?null:style.player;}
+
+    public static MoistureHealing currentHealing(ServerPlayerEntity caster) {
+        var style = EFFECT.get();
+        return style != null && style.player == caster ? style.healing : null;
+    }
     /** Client wiring supplies the server-authoritative active-cast snapshot without loading client classes here. */
     public static ToDoubleFunction<PlayerEntity> clientRangeSnapshot = player -> Double.NaN;
     private TrueInvisibilityAbilityPower cloak;
@@ -198,9 +204,9 @@ public final class FormSpellStyle {
     }
     /** 仅法术的生命回复进入此处；原生装死、自然回血和反转伤害沿用原结算。 */
     public static void heal(ServerPlayerEntity caster,LivingEntity target,float amount) {
-        var cast=EFFECT.get();
-        if(cast==null||cast.player!=caster||cast.healing==null)target.heal(amount);
-        else cast.healing.heal(target,amount,value->target.heal((float)value));
+        var healing = currentHealing(caster);
+        if (healing == null) target.heal(amount);
+        else healing.heal(target, amount, value -> target.heal((float) value));
     }
     public static boolean legalTarget(ServerPlayerEntity player,LivingEntity target) {
         return target!=player&&target.isAlive()&&!target.isRemoved()&&!target.isSpectator()

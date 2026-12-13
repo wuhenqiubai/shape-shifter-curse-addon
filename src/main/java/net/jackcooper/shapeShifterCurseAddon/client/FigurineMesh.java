@@ -2,15 +2,6 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 
 import com.google.common.base.CaseFormat;
 import com.google.gson.JsonObject;
-import java.util.ArrayList;
-import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.function.Function;
 import net.jackcooper.shapeShifterCurseAddon.block.Figurine;
 import net.jackcooper.shapeShifterCurseAddon.client.model.BoughGeometry;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
@@ -37,6 +28,9 @@ import software.bernie.geckolib.loading.FileLoader;
 import software.bernie.geckolib.loading.object.BakedModelFactory;
 import software.bernie.geckolib.loading.object.GeometryTree;
 import software.bernie.geckolib.util.RenderUtil;
+
+import java.util.*;
+import java.util.function.Function;
 
 final class FigurineMesh {
     private static final List<String> PLAYER_PARTS = List.of("head", "hat", "body", "jacket",
@@ -113,8 +107,10 @@ final class FigurineMesh {
         var matrices = new MatrixStack();
         matrices.translate(0, 1.5, 0);
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(180));
-        String skin = form == Figurine.ORIGINAL_SHIFTER ? "alex" : "steve";
-        var body = new SkinLayer(sprite(Identifier.of("minecraft", "textures/entity/player/wide/" + skin + ".png")), 0);
+        Identifier skin = form == Figurine.ORIGINAL_SHIFTER
+            ? Identifier.of("shape-shifter-curse", "textures/entity/base_player/ssc_base_skin.png")
+            : Identifier.of("minecraft", "textures/entity/player/wide/steve.png");
+        var body = new SkinLayer(sprite(skin), 0);
         var overlay = config.has("overlay") ? new SkinLayer(sprite(Identifier.of(config.get("overlay").getAsString())), .002f) : null;
         for (String name : PLAYER_PARTS) {
             if (hidden.contains(name)) continue;

@@ -12,8 +12,9 @@ public final class BoughEffectLayers {
     }
 
     public static StatusEffectInstance fromAbility(StatusEffectInstance effect) {
-        if (effect.getEffectType().value().getCategory() == StatusEffectCategory.HARMFUL
-            && effect instanceof Origin origin) origin.ssca$setAbilityEffect(true);
+        // 树妖只储存负面药水，噬光也需要区分同名的形态增益和限时药水。
+        if (effect.getEffectType().value().getCategory() != StatusEffectCategory.NEUTRAL)
+            ((Origin) effect).ssca$setAbilityEffect(true);
         return effect;
     }
 

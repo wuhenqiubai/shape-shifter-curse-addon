@@ -24,6 +24,7 @@ import net.jackcooper.shapeShifterCurseAddon.compat.recipeviewer.SscViewerRecipe
 import net.jackcooper.shapeShifterCurseAddon.item.PortableMoisturizerItem;
 import net.jackcooper.shapeShifterCurseAddon.item.PotionTestTubes;
 import net.jackcooper.shapeShifterCurseAddon.recipe.UpgradeMoisturizerRecipe;
+import net.jackcooper.shapeShifterCurseAddon.screen.EnergyBottlerScreenHandler;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -69,8 +70,10 @@ public class SSCA_JEIPlugin implements IModPlugin {
         manager.hideRecipes(RecipeTypes.CRAFTING, duplicates);
     }
     @Override public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
-        registration.addRecipeTransferHandler(new SscClickTransferHandler<>(CraftingScreenHandler.class, registration.getTransferHelper()), SPECIAL_CRAFTING);
-        registration.addRecipeTransferHandler(new SscClickTransferHandler<>(PlayerScreenHandler.class, registration.getTransferHelper()), SPECIAL_CRAFTING);
+        var helper = registration.getTransferHelper();
+        registration.addRecipeTransferHandler(new SscClickTransferHandler<>(CraftingScreenHandler.class, SPECIAL_CRAFTING, helper), SPECIAL_CRAFTING);
+        registration.addRecipeTransferHandler(new SscClickTransferHandler<>(PlayerScreenHandler.class, SPECIAL_CRAFTING, helper), SPECIAL_CRAFTING);
+        registration.addRecipeTransferHandler(new SscClickTransferHandler<>(EnergyBottlerScreenHandler.class, PROCESSING, helper), PROCESSING);
     }
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         registration.addRecipeCatalyst(Items.CRAFTING_TABLE, SPECIAL_CRAFTING);

@@ -41,6 +41,10 @@ final class AltarDisplay extends BasicDisplay {
         return ID;
     }
 
+    AltarViewerRecipe recipe() {
+        return recipe;
+    }
+
     static final class Category implements DisplayCategory<AltarDisplay> {
         @Override
         public CategoryIdentifier<AltarDisplay> getCategoryIdentifier() {

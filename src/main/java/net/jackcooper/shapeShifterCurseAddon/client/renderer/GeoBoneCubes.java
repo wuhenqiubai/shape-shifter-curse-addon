@@ -2,16 +2,12 @@ package net.jackcooper.shapeShifterCurseAddon.client.renderer;
 
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.util.math.MatrixStack;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
-import org.joml.Vector4f;
+import org.joml.*;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.util.RenderUtil;
 
 /** Draw the baked cubes of one bone, leaving its stack and the shared GeckoLib model untouched. */
-final class OrcafisGeometry {
+public final class GeoBoneCubes {
     private final Matrix4f local = new Matrix4f();
     private final Matrix3f localNormals = new Matrix3f();
     private final Quaternionf rotation = new Quaternionf();
@@ -20,11 +16,16 @@ final class OrcafisGeometry {
 
     void draw(MatrixStack matrices, GeoBone bone, VertexConsumer buffer, int light, int overlay, int color) {
         var entry = matrices.peek();
+        draw(entry.getPositionMatrix(), entry.getNormalMatrix(), bone, buffer, light, overlay, color, false);
+    }
+
+    public void draw(Matrix4f base, Matrix3f baseNormals, GeoBone bone, VertexConsumer buffer, int light, int overlay,
+                     int color, boolean cullBackFaces) {
         var cubes = bone.getCubes();
         for (int i = 0; i < cubes.size(); i++) {
             var cube = cubes.get(i);
-            Matrix4f position = entry.getPositionMatrix();
-            Matrix3f normals = entry.getNormalMatrix();
+            Matrix4f position = base;
+            Matrix3f normals = baseNormals;
             var angles = cube.rotation();
             if (angles.lengthSquared() != 0) {
                 var pivot = cube.pivot();
@@ -41,8 +42,12 @@ final class OrcafisGeometry {
                 if (face == null) continue;
                 normals.transform(face.normal(), normal);
                 RenderUtil.fixInvertedFlatCube(cube, normal);
-                for (var point : face.vertices()) {
+                var points = face.vertices();
+                for (int j = 0; j < points.length; j++) {
+                    var point = points[j];
                     position.transform(vertex.set(point.position(), 1));
+                    // In a perspective world pass the eye is at the origin. Test once per planar face.
+                    if (cullBackFaces && j == 0 && normal.dot(vertex.x, vertex.y, vertex.z) > .0001f) break;
                     buffer.vertex(vertex.x, vertex.y, vertex.z, color,
                             point.texU(), point.texV(), overlay, light, normal.x, normal.y, normal.z);
                 }

@@ -16,16 +16,12 @@ import software.bernie.geckolib.animation.keyframe.Keyframe;
 import software.bernie.geckolib.animation.keyframe.KeyframeStack;
 import software.bernie.geckolib.loading.json.typeadapter.BakedAnimationsAdapter;
 import software.bernie.geckolib.loading.object.BakedAnimations;
+
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.*;
 
 /** Rebuilds section bounds using the authored geometry and the same clips sampled by the renderer. */
 final class OrcafisCollisionRig {
@@ -47,6 +43,11 @@ final class OrcafisCollisionRig {
     private OrcafisCollisionRig() {
         for (int i = 0; i < matrices.length; i++) matrices[i] = new Matrix4f();
         for (int i = 0; i < bounds.length; i++) bounds[i] = new Bounds();
+    }
+
+    // Build the shared bone/clip tables and the server thread's sampler before the first mob tick.
+    static void prepare() {
+        SAMPLER.get();
     }
 
     record Pose(Box[] boxes, Vec3d mouth) {

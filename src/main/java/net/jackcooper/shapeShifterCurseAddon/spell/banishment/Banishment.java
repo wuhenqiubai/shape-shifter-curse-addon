@@ -9,17 +9,10 @@ import net.fabricmc.fabric.api.event.player.*;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.jackcooper.shapeShifterCurseAddon.entity.FrostWallPillarEntity;
 import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
-import net.minecraft.block.AbstractCauldronBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.CakeBlock;
-import net.minecraft.block.CandleCakeBlock;
-import net.minecraft.block.EnderChestBlock;
-import net.minecraft.block.FlowerPotBlock;
-import net.minecraft.block.PumpkinBlock;
-import net.minecraft.block.TntBlock;
+import net.minecraft.block.*;
 import net.minecraft.entity.AreaEffectCloudEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -28,12 +21,7 @@ import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.BucketItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.item.SpawnEggItem;
+import net.minecraft.item.*;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -192,6 +180,7 @@ public final class Banishment {
     }
 
     private static Entity attackOwner(Entity entity) {
+        if (entity instanceof FrostWallPillarEntity pillar) return pillar.getCaster();
         if (entity instanceof ProjectileEntity projectile) return projectile.getOwner();
         if (entity instanceof AreaEffectCloudEntity cloud) return cloud.getOwner();
         if (entity instanceof TntEntity tnt) return tnt.getOwner();

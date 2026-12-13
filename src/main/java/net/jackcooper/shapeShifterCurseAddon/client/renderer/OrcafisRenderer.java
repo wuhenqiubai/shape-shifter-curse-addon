@@ -1,35 +1,28 @@
 package net.jackcooper.shapeShifterCurseAddon.client.renderer;
 
-import net.jackcooper.shapeShifterCurseAddon.entity.OrcafisSounds;
-import net.jackcooper.shapeShifterCurseAddon.entity.OrcafisWallProfile;
-
 import net.jackcooper.shapeShifterCurseAddon.client.model.OrcafisModel;
-import net.jackcooper.shapeShifterCurseAddon.entity.OrcafisEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.*;
 import net.jackcooper.shapeShifterCurseAddon.entity.OrcafisEntity.Motion;
-import net.jackcooper.shapeShifterCurseAddon.entity.OrcafisTidePulse;
-import net.jackcooper.shapeShifterCurseAddon.entity.OrcafisSplashWave;
-import net.jackcooper.shapeShifterCurseAddon.entity.OrcafisLandAttacks;
-import net.jackcooper.shapeShifterCurseAddon.entity.OrcafisRockEntity;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Heightmap;
-import software.bernie.geckolib.renderer.GeoEntityRenderer;
-import software.bernie.geckolib.cache.object.GeoBone;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.renderer.GeoEntityRenderer;
 
 public final class OrcafisRenderer extends GeoEntityRenderer<OrcafisEntity> {
-    private final OrcafisGeometry geometry = new OrcafisGeometry();
+    private final GeoBoneCubes geometry = new GeoBoneCubes();
     private final OrcafisWaterPoseBlend waterPose = new OrcafisWaterPoseBlend();
     private final Matrix4f renderInverse = new Matrix4f();
     private Vec3d upperLip, lowerLip;

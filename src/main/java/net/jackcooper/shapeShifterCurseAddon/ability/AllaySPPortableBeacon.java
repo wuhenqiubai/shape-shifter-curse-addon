@@ -33,6 +33,8 @@ import net.minecraft.world.World;
 
 import java.util.*;
 
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
+
 /** Server-owned portable beacon: one payment clock and a whitelisted Haste II aura per owner. */
 public final class AllaySPPortableBeacon {
     private static final Identifier ACTIVE = Identifier.of("ssc_addon", "form_allay_sp_beacon_active");
@@ -215,7 +217,7 @@ public final class AllaySPPortableBeacon {
     }
 
     private static StatusEffectInstance haste() {
-        return new StatusEffectInstance(StatusEffects.HASTE, 100, 1, false, true, true);
+        return fromAbility(new StatusEffectInstance(StatusEffects.HASTE, 100, 1, false, true, true));
     }
 
     public static void deactivateBeacon(ServerPlayerEntity player) {

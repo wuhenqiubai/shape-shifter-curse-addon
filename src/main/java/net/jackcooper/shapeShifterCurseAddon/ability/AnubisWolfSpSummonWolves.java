@@ -35,6 +35,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
+
 /**
  * SP阿努比斯之狼次要技能 - 冥狼裁庭
  * 召唤AnubisWolfMinionEntity（与受击/攻击时召唤的胡狼相同实体）协助战斗。
@@ -408,8 +410,8 @@ public class AnubisWolfSpSummonWolves {
 						BAL.d("domain_bonus_attack", DOMAIN_BONUS_ATTACK), EntityAttributeModifier.Operation.ADD_VALUE));
 			}
 			// 速度I效果
-			wolf.addStatusEffect(new StatusEffectInstance(
-					StatusEffects.SPEED, wolfDuration, 0, false, false, true));
+            wolf.addStatusEffect(fromAbility(new StatusEffectInstance(
+                StatusEffects.SPEED, wolfDuration, 0, false, false, true)));
 		}
 
 		// 饰品效果：降低冥狼攻击力25%、血量35%
@@ -449,8 +451,8 @@ public class AnubisWolfSpSummonWolves {
 				BlockPos below = wolf.getBlockPos().down();
                 if (world.getBlockState(below).isOf(Blocks.SOUL_SAND)
                     || world.getBlockState(wolf.getBlockPos()).isOf(Blocks.SOUL_SAND)) {
-					wolf.addStatusEffect(new StatusEffectInstance(
-							StatusEffects.SPEED, 25, 2, false, false, false));
+                    wolf.addStatusEffect(fromAbility(new StatusEffectInstance(
+                        StatusEffects.SPEED, 25, 2, false, false, false)));
 				}
 			}
 		}

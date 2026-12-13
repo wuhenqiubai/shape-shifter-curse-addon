@@ -59,33 +59,39 @@ public final class SpellRegistry implements SimpleSynchronousResourceReloadListe
         register(new IceBarrageSpell());    // 冰锥齐射
         register(new FrostNovaSpell());     // 冰霜新星
         register(new FrostArmorSpell());    // 霜甲术
+        register(new FrostWallSpell());
 		// —— 月辉系（对立诅咒）——
         register(new MoonlightArrowSpell());  // 月光箭
         register(new LunarMendSpell());       // 月华治愈
         register(new LunarVeilSpell());       // 月幕
         register(new LunarPhaseSpell());      // 月相（按住描边锁定，松手百分比换血）
+        register(new ReturningMoonSpell());
 		// —— 诅咒系（对立月辉）——
         register(new CurseMarkSpell());       // 诅咒标记
         register(new DreadWhisperSpell());    // 恐惧低语
         register(new CorruptMistSpell());     // 腐蚀之雾
         register(new WrathMarkSpell());
+        register(new CurseCircleSpell());
 		// —— 召唤系（对立虚无）——
         register(new SummonLunarSpiritSpell()); // 召唤月灵
         register(new CompanionResonanceSpell()); // 伙伴共鸣
         register(new BeepSheepSpell());        // 羊了个羊（鸡蛋式咩弹，命中变羊）
         register(new CalamityPactSpell());
+        register(new SummonStoneGolemSpell());
 		// —— 虚无系（对立召唤）——
         register(new VoidDevourSpell());      // 虚空吞噬
         register(new VoidErosionSpell());     // 虚空侵蚀
         register(new FalseWitchcraftSpell());
+        register(new LightEaterSpell());
         register(new DeathFinaleSpell());
-		// —— 空间系（独立，位移探索向）——
+        // —— 空间系 ——
         register(new SpaceBlinkSpell());      // 空间跳跃
         register(new SpaceStrideSpell());     // 空间漫步
         register(new SpaceRecallSpell());     // 空间归途
         register(new PocketSpaceSpell());     // 随身空间
-        register(new DomainSpell());
         register(new BanishmentSpell());
+        register(new DomainSpell());
+        register(new FinalitySpell());
 	}
     public synchronized void commitPending() {
         if (pendingConfigs == null) return;

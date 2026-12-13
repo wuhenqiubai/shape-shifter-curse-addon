@@ -2,6 +2,7 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
 import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonConfig;
+import net.jackcooper.shapeShifterCurseAddon.skill.FormSkillLoadout;
 import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
@@ -9,7 +10,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.util.Identifier;
-import net.jackcooper.shapeShifterCurseAddon.skill.FormSkillLoadout;
 import net.onixary.shapeShifterCurseFabric.client.ShapeShifterCurseFabricClient;
 import net.onixary.shapeShifterCurseFabric.magic.MagicUtils;
 import net.onixary.shapeShifterCurseFabric.magic.PressKeyMagic;
@@ -149,6 +149,10 @@ public class SscAddonKeybindings {
 		}
 		Identifier form = getCurrentFormId();
 		String formPath = form == null ? null : form.getPath();
+        // Stance switching uses the physical primary slot even after its original skill is unequipped.
+        if (FormIdentifiers.SNOW_FOX_SP.equals(form) && MinecraftClient.getInstance().player.isSneaking()) {
+            return primary && slotPressed(formPath, true);
+        }
 		int slot = FormSkillLoadout.slotOf(MinecraftClient.getInstance().player, form, primary ? 0 : 1);
         return settleSecondary(primary, formPath, slot >= 0 && slotPressed(formPath, slot == 0));
     }

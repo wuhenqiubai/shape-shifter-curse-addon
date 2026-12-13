@@ -20,6 +20,8 @@ import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
 
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
+
 /** 跳蛛共用原蜘蛛购买记录，效果接入跳杀和毒液，不引入蛛网法力。 */
 public final class SpiderSalticidaePerks {
     public static final Identifier FEEDING_1 = addon("perk_spider_salticidae_feeding_1");
@@ -116,7 +118,8 @@ public final class SpiderSalticidaePerks {
 
     public static void rewardDirectHit(ServerPlayerEntity player, LivingEntity target, float healthLost, float healing, int strengthTicks) {
         if (healthLost <= 0 || !isSupported(FormUtils.getPlayerForm(player)) || WhitelistUtils.isProtected(player, target)) return;
-        if (strengthTicks > 0) player.addStatusEffect(new StatusEffectInstance(StatusEffects.STRENGTH, strengthTicks, 1));
+        if (strengthTicks > 0)
+            player.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.STRENGTH, strengthTicks, 1)));
         if (healing > 0 && !target.isAlive()) player.heal(healing);
     }
 

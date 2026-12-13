@@ -1,22 +1,24 @@
 package net.jackcooper.shapeShifterCurseAddon.skill;
 
-import java.util.Objects;
 import net.jackcooper.shapeShifterCurseAddon.ability.FrostSpikeManager;
 import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMemorySkills;
 import net.jackcooper.shapeShifterCurseAddon.ability.ParasiticCombatTracker;
+import net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowMemorySkills;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager;
+import net.jackcooper.shapeShifterCurseAddon.item.RegAddonItems;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.Hand;
-import net.minecraft.text.Text;
-import net.jackcooper.shapeShifterCurseAddon.item.RegAddonItems;
 import net.minecraft.screen.Property;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
+import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
 
 public final class FormSkillsHandler extends ScreenHandler {
     public static final int READY = 0, IN_COMBAT = 1, USING_SKILL = 2;
@@ -53,6 +55,7 @@ public final class FormSkillsHandler extends ScreenHandler {
     private static int lockReason(ServerPlayerEntity player) {
         if (ParasiticCombatTracker.isInCombat(player)) return IN_COMBAT;
         if (FrostSpikeManager.hasActiveCharge(player) || MancianimaMemorySkills.isActive(player)
+            || SnowMemorySkills.hasActiveCast(player)
                 || SkillCastManager.get(player.getServerWorld()).hasActiveCast(player.getUuid())) {
             return USING_SKILL;
         }
@@ -70,6 +73,10 @@ public final class FormSkillsHandler extends ScreenHandler {
     @Override public boolean onButtonClick(PlayerEntity actor, int button) {
         if (!(actor instanceof ServerPlayerEntity player) || !canUse(actor)) return false;
         FormSkillLoadout loadout = FormSkills.LOADOUT.get(player);
+        // 0..15 equip (catalog index * 2 + physical slot), 16+ learn (catalog index).
+        // The catalog index identifies the edited stance, independently of the active stance.
+        lock.set(lockReason(player));
+        if (lock.get() != READY && (button < LEARN || FormSkillLoadout.snowFox(form))) return false;
         if (button >= LEARN) {
             if (!holdsRing() || !loadout.learn(form, button - LEARN)) return false;
             if (!player.getAbilities().creativeMode) player.getStackInHand(ringHand).decrement(1);
@@ -77,11 +84,9 @@ public final class FormSkillsHandler extends ScreenHandler {
             return true;
         }
         if (button < 0 || !loadout.knows(form, button / 2)) return false;
-        lock.set(lockReason(player));
-        if (lock.get() != READY) return false;
         boolean primary = button % 2 == 0;
         String selected = FormSkillLoadout.skill(form, button / 2);
-        FormSkillLoadout.Pair old = loadout.equipped(form);
+        FormSkillLoadout.Pair old = loadout.equipped(form, button / 2 >= FormSkillLoadout.RANGED_START);
         if (FormSkillLoadout.GUARDIAN.equals(old.slot(primary)) && !selected.equals(old.slot(!primary))
                 && !selected.equals(old.slot(primary)) && FormSkills.FLAMES.get(player).remaining() > 0) {
             player.sendMessage(Text.translatable("gui.ssc_addon.form_skills.expend_foxfire"), true);

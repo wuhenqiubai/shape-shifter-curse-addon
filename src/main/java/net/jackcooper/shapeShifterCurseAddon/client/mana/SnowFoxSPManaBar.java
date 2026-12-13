@@ -2,8 +2,10 @@ package net.jackcooper.shapeShifterCurseAddon.client.mana;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowMemorySkills;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.util.Identifier;
 
 /** SP 雪狐霜寒条（80×5）：按近战/远程切换状态选用两套贴图。 */
@@ -34,6 +36,17 @@ public class SnowFoxSPManaBar extends SimpleResourceBarRenderer {
 	protected Identifier texEmpty() {
 		return isRanged() ? RANGED_EMPTY : MELEE_EMPTY;
 	}
+
+    @Override
+    protected void drawOverlay(DrawContext context, int x, int y) {
+        int points = SnowMemorySkills.mantlePoints(MinecraftClient.getInstance().player);
+        if (points <= 0) return;
+        for (int i = 0; i < 8; i++) {
+            int left = x + i * 10;
+            context.fill(left, y - 5, left + 9, y - 1, 0xE524384B);
+            if (i < points) context.fill(left + 1, y - 4, left + 8, y - 2, 0xFFADFAFF);
+        }
+    }
 
 	private static boolean isRanged() {
 		return PowerUtils.getClientResourceValue(

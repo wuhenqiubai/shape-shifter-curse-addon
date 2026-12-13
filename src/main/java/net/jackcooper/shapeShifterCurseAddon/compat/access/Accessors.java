@@ -81,6 +81,11 @@ public final class Accessors {
             : ((PersistentProjectileGroundAccessor) arrow).ssca$dragInWater();
     }
 
+    public static void setPierceLevel(PersistentProjectileEntity arrow, byte level) {
+        if (CONNECTOR) ((PersistentProjectileGroundAccessorConnectorMixin) arrow).ssca$setPierceLevel(level);
+        else ((PersistentProjectileGroundAccessor) arrow).ssca$setPierceLevel(level);
+    }
+
     public static double gravity(ThrownEntity shot) {
         return CONNECTOR ? ((ThrownEntityGravityAccessorConnectorMixin) shot).ssca$gravity()
             : ((ThrownEntityGravityAccessor) shot).ssca$gravity();

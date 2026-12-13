@@ -22,6 +22,8 @@ import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.registry.tag.EntityTypeTags;
+import net.minecraft.server.network.EntityTrackerEntry;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
@@ -32,9 +34,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 import java.util.UUID;
-
-import net.minecraft.registry.tag.EntityTypeTags;
-import net.minecraft.server.network.EntityTrackerEntry;
 
 /**
  * 月尘魔法·月光箭投射物（月辉系，jackcooper）。结构与 {@link SpellFireBoltEntity} 同范式：
@@ -133,11 +132,9 @@ public class SpellMoonlightArrowEntity extends ProjectileEntity {
 		// 无重力匀速移动
 		Vec3d velocity = this.getVelocity();
         boolean limited = ((FormSpellStyle.HomingProjectile) this).ssca$hasRangeLimit();
-        if(!limited)this.setPosition(this.getPos().add(velocity));
-
-		// 碰撞检测
+        // Check the segment before moving so a nearby wall also stops the first tick.
 		HitResult hitResult = ProjectileUtil.getCollision(this, this::canHit);
-		if(limited)this.setPosition(this.getPos().add(velocity));
+        this.setPosition(this.getPos().add(velocity));
 		if (hitResult.getType() != HitResult.Type.MISS) {
 			this.onCollision(hitResult);
 		}
@@ -169,6 +166,7 @@ public class SpellMoonlightArrowEntity extends ProjectileEntity {
 	protected void onEntityHit(EntityHitResult entityHitResult) {
 		super.onEntityHit(entityHitResult);
 		Entity target = entityHitResult.getEntity();
+        if (target instanceof FrostWallPillarEntity pillar) pillar.hitBySpell(this, damage);
 		if (target instanceof LivingEntity livingTarget && !this.getWorld().isClient) {
 			// 对亡灵生物（僵尸/骷髅/幽灵等）额外增伤：每级 +10%（L1=+10% … L5=+50%）
             float finalDamage = livingTarget.getType().isIn(EntityTypeTags.UNDEAD) ? damage * (1.0f + 0.1f * getSpellLevel()) : damage;
@@ -204,6 +202,7 @@ public class SpellMoonlightArrowEntity extends ProjectileEntity {
 
 	@Override
 	protected boolean canHit(Entity entity) {
+        if (entity instanceof FrostWallPillarEntity) return super.canHit(entity);
 		// 排除盔甲架（与月灵光弹同口径）：假人不产返还/经验
 		return super.canHit(entity) && entity != this.getOwner()
 				&& entity instanceof LivingEntity && !(entity instanceof ArmorStandEntity);

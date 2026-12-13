@@ -20,6 +20,8 @@ import net.minecraft.util.Identifier;
 
 import java.util.List;
 
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
+
 public class PreInvisibilityEffect extends StatusEffect {
 	public PreInvisibilityEffect() {
 		super(StatusEffectCategory.BENEFICIAL, 0x101010); // Dark color
@@ -62,7 +64,7 @@ public class PreInvisibilityEffect extends StatusEffect {
 			// 4. Apply True Invisibility
 			entity.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.TRUE_INVISIBILITY), duration, 0, false, false, true));
 			// 同步叠加原版隐身，确保服务器把“不可见”状态同步给其他客户端。
-			entity.addStatusEffect(new StatusEffectInstance(StatusEffects.INVISIBILITY, duration, 0, false, false, false));
+            entity.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.INVISIBILITY, duration, 0, false, false, false)));
 			if (entity.hasStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY))) {
 				for (TrueInvisibilityAbilityPower power : powers) power.onInvisibilityReleased();
 			}

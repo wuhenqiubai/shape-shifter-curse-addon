@@ -48,6 +48,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
+
 /**
  * 幽雾化形 - 吸血蝙蝠形态核心主动技能。
  * 按下后玩家模型消散为一团雾（原版隐身 → SSC 形态渲染自动跳过），
@@ -236,7 +238,7 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements SkillCo
 		}
 		entity.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.MIST_FORM), effectDuration, 0, false, false, true));
 		// 原版隐身：FormRenderFeature 在 isInvisible() 时跳过形态模型渲染，从而实现“模型消失”
-		entity.addStatusEffect(new StatusEffectInstance(StatusEffects.INVISIBILITY, effectDuration, 0, false, false, false));
+        entity.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.INVISIBILITY, effectDuration, 0, false, false, false)));
 		refreshMistScale(true);
 		entity.calculateDimensions();
 		wasMist = true;
@@ -347,7 +349,7 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements SkillCo
 		StatusEffectInstance mistInst = entity.getStatusEffect(SscAddon.entry(SscAddon.MIST_FORM));
 		if (mistInst == null || mistInst.getDuration() < chargeDuration() + 5) {
 			entity.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.MIST_FORM), chargeDuration() + 5, 0, false, false, true));
-			entity.addStatusEffect(new StatusEffectInstance(StatusEffects.INVISIBILITY, chargeDuration() + 5, 0, false, false, false));
+            entity.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.INVISIBILITY, chargeDuration() + 5, 0, false, false, false)));
 		}
 		if (entity.getWorld() instanceof ServerWorld sw) {
 			AddonSoundRange.play(sw, null, entity.getX(), entity.getY(), entity.getZ(),

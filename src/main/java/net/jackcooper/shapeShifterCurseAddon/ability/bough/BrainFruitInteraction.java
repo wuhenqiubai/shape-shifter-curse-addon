@@ -20,6 +20,8 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.TypedActionResult;
 
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
+
 public final class BrainFruitInteraction {
     private static final String[] ACTIONS = {"store", "recover", "rest", "move"};
     public static final Identifier MENU = Identifier.of("ssc_addon", "brain_fruit_menu");
@@ -99,7 +101,7 @@ public final class BrainFruitInteraction {
             fruit.storage().removeStack(i, 1);
             player.getHungerManager().add(10, 0.8F);
             player.heal(6);
-            player.addStatusEffect(new StatusEffectInstance(StatusEffects.ABSORPTION, 60 * 20, 0));
+            player.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.ABSORPTION, 60 * 20, 0)));
             fruit.fed(now + MEAL_COOLDOWN);
             return;
         }

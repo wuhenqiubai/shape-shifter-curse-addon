@@ -12,8 +12,10 @@ import net.minecraft.item.Items;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.Potions;
 import net.minecraft.recipe.Recipe;
+import net.minecraft.recipe.RecipeEntry;
 import net.minecraft.recipe.RecipeManager;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.items.RegCustomItem;
@@ -22,9 +24,6 @@ import net.onixary.shapeShifterCurseFabric.items.RegCustomPotions;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-
-import net.minecraft.recipe.RecipeEntry;
-import net.minecraft.registry.entry.RegistryEntry;
 
 /** Viewer-neutral examples. Only recipes present in the current recipe manager are advertised. */
 public final class SscViewerRecipes {
@@ -53,6 +52,10 @@ public final class SscViewerRecipes {
 
     public static List<Crafting> crafting(RecipeManager manager) {
         return manager.values().stream().flatMap(entry -> examples(entry).stream()).toList();
+    }
+
+    public static List<Crafting> examples(Identifier id, Recipe<?> recipe) {
+        return examples(new RecipeEntry<>(id, recipe));
     }
 
     public static List<Crafting> examples(RecipeEntry<?> entry) {

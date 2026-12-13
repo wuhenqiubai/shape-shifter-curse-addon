@@ -2,6 +2,7 @@ package net.jackcooper.shapeShifterCurseAddon.mixin.client;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import net.jackcooper.shapeShifterCurseAddon.client.BoughTransformView;
 import net.jackcooper.shapeShifterCurseAddon.client.BrainFruitCamera;
 import net.jackcooper.shapeShifterCurseAddon.client.BrainFruitView;
 import net.minecraft.client.MinecraftClient;
@@ -41,6 +42,15 @@ abstract class BrainFruitViewMixin {
         }
         if (camera != client.gameRenderer.getCamera()) {
             original.call(world, focus, third, inverse, delta);
+            return;
+        }
+        if (focus == client.player && BoughTransformView.watching()) {
+            original.call(world, focus, false, false, delta);
+            var shot = BoughTransformView.camera(client.player, delta);
+            setPos(shot.center());
+            setRotation(shot.yaw(), shot.pitch());
+            moveBy(-clipToSpace(shot.distance()), 0, 0);
+            thirdPerson = true;
             return;
         }
         if (!BrainFruitView.update(client, camera)) {

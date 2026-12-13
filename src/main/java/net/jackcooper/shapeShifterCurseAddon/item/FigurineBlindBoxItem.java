@@ -1,6 +1,5 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
-import java.util.List;
 import net.jackcooper.shapeShifterCurseAddon.block.Figurine;
 import net.jackcooper.shapeShifterCurseAddon.state.PendingFigurine;
 import net.minecraft.entity.LivingEntity;
@@ -12,17 +11,12 @@ import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.stat.Stats;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Hand;
-import net.minecraft.util.TypedActionResult;
-import net.minecraft.util.UseAction;
-import net.minecraft.util.Util;
+import net.minecraft.util.*;
 import net.minecraft.world.World;
-import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 final class FigurineBlindBoxItem extends Item {
-    private static final Figurine[] FIGURINES = Figurine.values();
-
     FigurineBlindBoxItem(Settings settings) {
         super(settings);
     }
@@ -51,11 +45,11 @@ final class FigurineBlindBoxItem extends Item {
         stack.decrement(1);
         player.incrementStat(Stats.USED.getOrCreateStat(this));
         player.getItemCooldownManager().set(this, 4);
-        pending.open(player, Util.getRandom(FIGURINES, player.getRandom()), hand, stack.isEmpty());
+        pending.open(player, Util.getRandom(Figurine.COLLECTION, player.getRandom()), hand, stack.isEmpty());
         return stack.isEmpty() ? ItemStack.EMPTY : stack;
     }
 
     @Override public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType tooltipType) {
-        tooltip.add(Text.translatable("item.ssc_addon.figurine_blind_box.tooltip", FIGURINES.length).formatted(Formatting.GRAY));
+        tooltip.add(Text.translatable("item.ssc_addon.figurine_blind_box.tooltip", Figurine.COLLECTION.size()).formatted(Formatting.GRAY));
     }
 }

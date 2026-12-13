@@ -1,12 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.jackcooper.shapeShifterCurseAddon.client.sound.BrainFruitBurrowSound;
-import net.jackcooper.shapeShifterCurseAddon.client.model.BoughGeometry;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughStance;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughTailStrike;
+import net.jackcooper.shapeShifterCurseAddon.client.model.BoughGeometry;
+import net.jackcooper.shapeShifterCurseAddon.client.sound.BrainFruitBurrowSound;
 import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
@@ -30,12 +30,15 @@ public final class BoughClient {
 
     public static void register() {
         BrainFruitCamera.register();
+        BoughTransformView.register();
         BrainFruitBurrowSound.register();
         BoughBladeParticle.register();
         BoughParryVisual.register();
         BoughPounceMovement.register();
         ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES)
                 .registerReloadListener(BoughClips.INSTANCE);
+        ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES)
+            .registerReloadListener(BoughDragRenderer.INSTANCE);
         ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES)
                 .registerReloadListener(BoughAttachments.INSTANCE);
         ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES)
