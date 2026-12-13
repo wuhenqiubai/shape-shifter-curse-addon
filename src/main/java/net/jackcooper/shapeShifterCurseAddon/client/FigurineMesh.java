@@ -107,9 +107,9 @@ final class FigurineMesh {
         var matrices = new MatrixStack();
         matrices.translate(0, 1.5, 0);
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(180));
-        Identifier skin = form == Figurine.ORIGINAL_SHIFTER
-            ? Identifier.of("shape-shifter-curse", "textures/entity/base_player/ssc_base_skin.png")
-            : Identifier.of("minecraft", "textures/entity/player/wide/steve.png");
+        Identifier skin = form == Figurine.ORIGINAL_BEFORE_ENABLE
+                ? Identifier.of("minecraft", "textures/entity/player/wide/steve.png")
+                : Identifier.of("shape-shifter-curse", "textures/entity/base_player/ssc_base_skin.png");
         var body = new SkinLayer(sprite(skin), 0);
         var overlay = config.has("overlay") ? new SkinLayer(sprite(Identifier.of(config.get("overlay").getAsString())), .002f) : null;
         for (String name : PLAYER_PARTS) {

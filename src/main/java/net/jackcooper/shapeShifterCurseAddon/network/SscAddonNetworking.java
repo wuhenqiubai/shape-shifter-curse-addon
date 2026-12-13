@@ -22,8 +22,10 @@ import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
 import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionManager;
 import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionRegistry;
 import net.jackcooper.shapeShifterCurseAddon.evolution.RegEvolutionComponent;
+import net.jackcooper.shapeShifterCurseAddon.palette.EyeWhites;
 import net.jackcooper.shapeShifterCurseAddon.screen.InfusionAltarScreenHandler;
 import net.jackcooper.shapeShifterCurseAddon.spell.*;
+import net.jackcooper.shapeShifterCurseAddon.state.EyeWhiteComponent;
 import net.jackcooper.shapeShifterCurseAddon.state.RegSpiderMoonWeaverStateComponent;
 import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
@@ -483,6 +485,11 @@ public class SscAddonNetworking {
 	}
 
 	public static void registerServerReceivers() {
+        ChannelPackets.registerGlobalReceiver(EyeWhiteComponent.ID, (server, player, handler, buf, sender) -> {
+            if (buf.readableBytes() != 2 * Integer.BYTES) return;
+            var colors = new EyeWhites(buf.readInt(), buf.readInt());
+            ServerPacketExecutor.execute(server, player, handler, false, () -> EyeWhiteComponent.set(player, colors));
+        });
 		AbyssalExtinguish.registerServerReceiver();
 		FigurineRevealPacket.registerServerReceiver();
         registerEvolutionRouteSync();

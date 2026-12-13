@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.client.palette;
 
 import net.jackcooper.shapeShifterCurseAddon.client.colorpicker.ColorPreviewTextures;
+import net.jackcooper.shapeShifterCurseAddon.palette.EyeWhites;
 import net.jackcooper.shapeShifterCurseAddon.palette.PaletteCodec;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
@@ -35,7 +36,7 @@ public final class PalettePreviewRenderer {
 
         FormTextureUtils.ColorSetting backupColor = null;
         boolean backupEnabled = false;
-        boolean swapped = false;
+        EyeWhites whites = null;
         PlayerSkinComponent skin = null;
 
         if (previewCode != null && !previewCode.isEmpty()) {
@@ -58,17 +59,17 @@ public final class PalettePreviewRenderer {
                         d.primaryGreyReverse(), d.accent1GreyReverse(), d.accent2GreyReverse());
                 skin.setFormColor(preview);
                 skin.setEnableFormColor(true);
-                swapped = true;
+                whites = d.eyeWhites();
             } catch (PaletteCodec.DecodeException ignored) {
                 // 解码失败：回退到当前真实配色
             }
         }
 
         try {
-            ColorPreviewTextures.drawPreset(swapped,
+            ColorPreviewTextures.drawPreset(whites,
                     () -> drawEntityFollowMouse(context, x, y, size, mouseX, mouseY, player));
         } finally {
-            if (swapped) {
+            if (whites != null) {
                 skin.setFormColor(backupColor);
                 skin.setEnableFormColor(backupEnabled);
             }

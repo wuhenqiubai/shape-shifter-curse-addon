@@ -6,6 +6,7 @@ import net.jackcooper.shapeShifterCurseAddon.client.colorpicker.AdvancedColorScr
 import net.jackcooper.shapeShifterCurseAddon.client.colorpicker.ColorPreviewTextures;
 import net.jackcooper.shapeShifterCurseAddon.client.colorpicker.ColorTutorialOverlay;
 import net.jackcooper.shapeShifterCurseAddon.palette.PaletteCodec;
+import net.jackcooper.shapeShifterCurseAddon.state.EyeWhiteComponent;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -162,7 +163,7 @@ public class PalettePresetsScreen extends Screen {
 
             row.codeField = new TextFieldWidget(this.textRenderer, x, y, CODE_W, 18,
                     Text.translatable("text.ssc_addon.palette.code_placeholder"));
-            row.codeField.setMaxLength(64);
+            row.codeField.setMaxLength(PaletteCodec.MAX_LENGTH);
             row.codeField.setText(slots.get(idx).code);
             row.codeField.setChangedListener(s -> onCodeFieldChanged(idx, s, row.codeField));
             addDrawableChild(row.codeField);
@@ -357,7 +358,6 @@ public class PalettePresetsScreen extends Screen {
         }
         // 独立打开（无编辑器父屏）：保持原有「直接落盘 + 广播」语义
         PaletteConfigSync.apply(data);
-        p.networkHandler.sendChatCommand("ssc_addon palette apply " + slot.code);
         setStatus("text.ssc_addon.palette.status.apply_sent", idx + 1);
     }
 
@@ -380,6 +380,11 @@ public class PalettePresetsScreen extends Screen {
         ClientPlayerEntity p = MinecraftClient.getInstance().player;
         if (p == null) { setStatus("text.ssc_addon.palette.status.no_player"); return; }
         try {
+            if (parent instanceof AdvancedColorScreen owner) {
+                MinecraftClient.getInstance().keyboard.setClipboard(owner.getWorkingForPreview().paletteCode());
+                setStatus("text.ssc_addon.palette.status.current_exported");
+                return;
+            }
             PlayerSkinComponent skin = RegPlayerSkinComponent.SKIN_SETTINGS.get(p);
             FormTextureUtils.ColorSetting cs = skin.getFormColor();
             String code = PaletteCodec.encode(
@@ -388,7 +393,7 @@ public class PalettePresetsScreen extends Screen {
                     FormTextureUtils.ABGR2RGBA(cs.getAccentColor2()),
                     FormTextureUtils.ABGR2RGBA(cs.getEyeColorA()),
                     FormTextureUtils.ABGR2RGBA(cs.getEyeColorB()),
-                    cs.getPrimaryGreyReverse(), cs.getAccent1GreyReverse(), cs.getAccent2GreyReverse());
+                cs.getPrimaryGreyReverse(), cs.getAccent1GreyReverse(), cs.getAccent2GreyReverse(), EyeWhiteComponent.get(p));
             MinecraftClient.getInstance().keyboard.setClipboard(code);
             setStatus("text.ssc_addon.palette.status.current_exported");
         } catch (RuntimeException e) {

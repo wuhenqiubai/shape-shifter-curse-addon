@@ -19,7 +19,6 @@ import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.networking.ModPackets;
-import net.onixary.shapeShifterCurseFabric.networking.ModPacketsS2C;
 
 import java.util.Map;
 
@@ -103,8 +102,7 @@ public final class ClientConfigurationSync {
         if (!ChannelPackets.canSendToServer(ModPackets.UPDATE_CUSTOM_SETTING)
             || !ChannelPackets.canSendToServer(ModPackets.UPDATE_CUSTOM_COLOR)) return;
         try {
-            ModPacketsS2C.sendUpdateCustomSetting(true);
-            AdvancedColorBridge.sendColors(AdvancedColorBridge.snapshotFromConfig());
+            AdvancedColorBridge.syncAppearance();
             Identifier repair = ChannelPackets.canSendToServer(SscAddonNetworking.PACKET_REQUEST_FORM_SYNC_V2)
                     ? SscAddonNetworking.PACKET_REQUEST_FORM_SYNC_V2 : SscAddonNetworking.PACKET_REQUEST_ALL_FORM_SYNC;
             if (ChannelPackets.canSendToServer(repair)) ChannelPackets.sendToServer(repair, PacketByteBufs.empty());
