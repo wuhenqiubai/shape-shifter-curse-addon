@@ -71,7 +71,7 @@ public class MagicScrollItem extends Item {
 	@Override
 	public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
 		ItemStack stack = user.getStackInHand(hand);
-        if (AbilityUseGuard.blocked(user)) return TypedActionResult.fail(stack);
+        if (AbilityUseGuard.cannotStart(user)) return TypedActionResult.fail(stack);
 		if (ArcaneAnalysis.isUnanalyzed(stack)) {
 			if (!world.isClient) user.sendMessage(Text.translatable("message.ssc_addon.analysis.required").formatted(Formatting.RED), true);
 			return TypedActionResult.fail(stack);
@@ -106,10 +106,10 @@ public class MagicScrollItem extends Item {
 		}
         boolean selectOnHold = spell instanceof LockedTargetSpell;
         if (user instanceof ServerPlayerEntity sp) {
-            if (selectOnHold) {
-                if (SpellChannelManager.isCasting(sp) || !RuneScheme.validScroll(sp,stack,spell)) return TypedActionResult.fail(stack);
-            } else if (!startSolo(sp,hand,stack,spell)) return TypedActionResult.fail(stack);
-        }
+	    if (selectOnHold) {
+	        if (SpellChannelManager.isCasting(sp) || !RuneScheme.validScroll(sp,stack,spell)) return TypedActionResult.fail(stack);
+	    } else if (!startSolo(sp,hand,stack,spell)) return TypedActionResult.fail(stack);
+	}
         user.setCurrentHand(hand);
         return TypedActionResult.consume(stack);
     }

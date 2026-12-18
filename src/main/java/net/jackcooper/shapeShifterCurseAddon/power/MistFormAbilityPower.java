@@ -12,7 +12,9 @@ import io.github.apace100.calio.data.SerializableData;
 import io.github.apace100.calio.data.SerializableDataTypes;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.BatDesmodusBloodThirst;
+import net.jackcooper.shapeShifterCurseAddon.ability.BatSkills;
 import net.jackcooper.shapeShifterCurseAddon.ability.NpcCombatEnhancements;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager;
@@ -21,6 +23,7 @@ import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
 import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals;
 import net.jackcooper.shapeShifterCurseAddon.network.visual.recipes.MistFormRecipes;
+import net.jackcooper.shapeShifterCurseAddon.skill.FormSkillLoadout;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
@@ -301,6 +304,7 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements SkillCo
 		} else {
 			source = entity.getDamageSources().mobAttack(entity);
 		}
+        GrudgeVines.area(entity, entity.getPos(), aoeRadius());
 		Box box = entity.getBoundingBox().expand(aoeRadius());
 		double radiusSq = aoeRadius() * aoeRadius();
 		List<LivingEntity> targets = serverWorld.getEntitiesByClass(LivingEntity.class, box,
@@ -534,6 +538,8 @@ public class MistFormAbilityPower extends ActiveCooldownPower implements SkillCo
 
 	@Override
 	public void onUse() {
+        if (entity instanceof ServerPlayerEntity player && (BatSkills.active(player)
+            || FormSkillLoadout.slotOf(player, FormIdentifiers.BAT_DESMODUS, 0) < 0)) return;
         if (entity instanceof ServerPlayerEntity syncPlayer
             && !BalanceIntegration.isPlayerReady(syncPlayer)) return;
 		if (entity == null || entity.getWorld().isClient) return;

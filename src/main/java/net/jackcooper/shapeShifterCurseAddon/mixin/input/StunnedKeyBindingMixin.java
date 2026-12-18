@@ -1,8 +1,10 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.input;
 
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.FrozenControl;
 import net.jackcooper.shapeShifterCurseAddon.client.BoughTransformView;
+import net.jackcooper.shapeShifterCurseAddon.effect.RegAddonEffects;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.TransformManager;
@@ -56,7 +58,8 @@ public class StunnedKeyBindingMixin {
         if (player.hasStatusEffect(SscAddon.entry(SscAddon.STUN)) || player.hasStatusEffect(SscAddon.entry(SscAddon.PLAYING_DEAD))
             || TransformManager.transformTimer >= 0 || BoughTransformView.watching()) return true;
         // 变羊保留移动；定身保留技能与攻击。
-        return movement ? player.hasStatusEffect(SscAddon.entry(SscAddon.ROOTED)) : player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM));
+        return movement ? GrudgeVines.bound(player) || player.hasStatusEffect(SscAddon.entry(SscAddon.ROOTED)) || player.hasStatusEffect(SscAddon.entry(RegAddonEffects.SAND_BOUND))
+            : player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM));
 	}
 
 	@Inject(method = "wasPressed", at = @At("HEAD"), cancellable = true)

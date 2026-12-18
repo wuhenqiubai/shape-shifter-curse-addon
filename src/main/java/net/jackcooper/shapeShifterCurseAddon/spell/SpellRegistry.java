@@ -13,10 +13,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.JsonHelper;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.*;
 
 /**
  * 魔法注册表（jackcooper）：id → {@link Spell}。仿 Iron's Spellbooks 的注册架构——
@@ -37,12 +34,87 @@ import java.util.Map;
  */
 public final class SpellRegistry implements SimpleSynchronousResourceReloadListener {
 	private static final Map<Identifier, Spell> SPELLS = new LinkedHashMap<>();
+    // 卷轴只存本模组的路径。索引仅由注册填充，避免渲染每个面时重新构造并校验标识。
+    private static final Map<String, Identifier> LOCAL_IDS = new HashMap<>();
 	/** 原始 JSON 文本镜像（id path → json），供 S2C 同步给客机。 */
 	private volatile Map<String, String> rawJson = Map.of();
     private volatile Map<String, SpellConfig> serverConfigs = Map.of();
     private volatile Map<String, SpellConfig> clientConfigs = Map.of();
     private Map<String, String> pendingRaw;
     private Map<String, SpellConfig> pendingConfigs;
+
+    public SpellConfig configFor(String path, SpellConfig fallback) {
+        var configs = BalanceIntegration.isClientThread()
+            ? clientConfigs : serverConfigs;
+        return configs.getOrDefault(path, fallback);
+    }
+
+    public synchronized void commitPending() {
+        if (pendingConfigs == null) return;
+        rawJson = pendingRaw;
+        serverConfigs = pendingConfigs;
+        discardPending();
+    }
+
+    public synchronized void discardPending() {
+        pendingConfigs = null;
+        pendingRaw = null;
+    }
+
+    public synchronized void clearServer() {
+        discardPending();
+        serverConfigs = Map.of();
+        rawJson = Map.of();
+    }
+
+    public void clearClient() {
+        clientConfigs = Map.of();
+    }
+
+    public void sendTo(ServerPlayerEntity player) {
+        sendTo(player, false);
+    }
+
+    public void sendTo(ServerPlayerEntity player, boolean force) {
+        JsonSnapshotSync.send(player,
+            SscAddonNetworking.PACKET_SPELL_CONFIG_SYNC, getRawJson(), force);
+    }
+
+    public static final SpellRegistry INSTANCE = new SpellRegistry();
+    private static final Identifier LISTENER_ID = Identifier.of("ssc_addon", "spell_configs");
+    private static final String DIR = "spells";
+
+    private SpellRegistry() {
+    }
+
+    // ---- 行为类注册（mod 初始化期，一次性）----
+
+    public static void register(Spell spell) {
+        Identifier id = spell.getId();
+        SPELLS.put(id, spell);
+        if ("ssc_addon".equals(id.getNamespace())) {
+            LOCAL_IDS.put(id.getPath(), id);
+        }
+    }
+
+    public static Spell get(Identifier id) {
+        return id == null ? null : SPELLS.get(id);
+    }
+
+    /**
+     * 按 path 取魔法（命名空间恒 {@code ssc_addon}）。
+     */
+    public static Spell get(String path) {
+        if (path == null || path.isEmpty()) {
+            return null;
+        }
+        Identifier id = LOCAL_IDS.get(path);
+        return SPELLS.get(id != null ? id : Identifier.of("ssc_addon", path));
+    }
+
+    public static Collection<Spell> all() {
+        return SPELLS.values();
+    }
 
 	/** 注册所有内置魔法行为类（数值等待 JSON 注入）。
 	 *  按系别聚簇注册（与 {@link FormationElement} 枚举序一致：火→冰→月辉→诅咒→召唤→虚无→空间），
@@ -93,60 +165,6 @@ public final class SpellRegistry implements SimpleSynchronousResourceReloadListe
         register(new DomainSpell());
         register(new FinalitySpell());
 	}
-    public synchronized void commitPending() {
-        if (pendingConfigs == null) return;
-        rawJson = pendingRaw;
-        serverConfigs = pendingConfigs;
-        discardPending();
-    }
-    public synchronized void discardPending() { pendingConfigs = null; pendingRaw = null; }
-    public synchronized void clearServer() { discardPending(); serverConfigs = Map.of(); rawJson = Map.of(); }
-    public void clearClient() { clientConfigs = Map.of(); }
-
-    public SpellConfig configFor(String path, SpellConfig fallback) {
-        var configs = BalanceIntegration.isClientThread()
-                ? clientConfigs : serverConfigs;
-        return configs.getOrDefault(path, fallback);
-    }
-
-    public void sendTo(ServerPlayerEntity player) {
-        sendTo(player, false);
-    }
-
-	public static final SpellRegistry INSTANCE = new SpellRegistry();
-	private static final Identifier LISTENER_ID = Identifier.of("ssc_addon", "spell_configs");
-	private static final String DIR = "spells";
-
-	private SpellRegistry() {
-	}
-
-	// ---- 行为类注册（mod 初始化期，一次性）----
-
-	public static void register(Spell spell) {
-		SPELLS.put(spell.getId(), spell);
-	}
-
-	public static Spell get(Identifier id) {
-		return id == null ? null : SPELLS.get(id);
-	}
-
-	/** 按 path 取魔法（命名空间恒 {@code ssc_addon}）。 */
-	public static Spell get(String path) {
-		if (path == null || path.isEmpty()) {
-			return null;
-		}
-		return SPELLS.get(Identifier.of("ssc_addon", path));
-	}
-
-	public static Collection<Spell> all() {
-		return SPELLS.values();
-	}
-
-    public void sendTo(ServerPlayerEntity player, boolean force) {
-        JsonSnapshotSync.send(player,
-            SscAddonNetworking.PACKET_SPELL_CONFIG_SYNC, getRawJson(), force);
-    }
-
 	// ---- datapack reload（服务端 / 单人；客机走 applyClientSync 镜像）----
 
 	@Override

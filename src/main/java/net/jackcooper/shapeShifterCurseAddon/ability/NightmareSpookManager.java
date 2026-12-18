@@ -31,8 +31,6 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.HashSet;
-import java.util.Set;
 
 /**
  * 食梦魔（Nightmare）次要技能「惊吓」（Spook）—— 服务端权威。
@@ -259,6 +257,7 @@ public final class NightmareSpookManager {
 			// 距离 4 格 → 起跳扑脸
 			if (dist <= BAL.d("cat_leap_distance", CAT_LEAP_DISTANCE)) {
 				st.phase = 1;
+                cat.setAttacking(true);
 				st.jumpFromX = catPos.x;
 				st.jumpFromY = catPos.y;
 				st.jumpFromZ = catPos.z;

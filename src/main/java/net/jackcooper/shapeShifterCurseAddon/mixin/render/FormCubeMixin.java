@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import net.jackcooper.shapeShifterCurseAddon.client.renderer.SandBody;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.onixary.shapeShifterCurseFabric.render.form_render.FormAnimatable;
@@ -55,6 +56,7 @@ abstract class FormCubeMixin extends GeoObjectRenderer<FormAnimatable> {
 
             var entry = matrices.peek();
             ssca$pose.set(entry.getPositionMatrix());
+            if (SandBody.capture(cube, ssca$pose)) return;
             for (GeoQuad face : cube.quads()) {
                 if (face == null) continue;
                 entry.getNormalMatrix().transform(ssca$normal.set(face.normal()));

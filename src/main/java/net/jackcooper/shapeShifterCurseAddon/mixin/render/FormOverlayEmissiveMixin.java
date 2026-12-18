@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.render;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.jackcooper.shapeShifterCurseAddon.client.renderer.FormOverlayRenderLayers;
@@ -20,20 +21,22 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.List;
+
 /** Fixes SSC and addon forms through their shared renderer, without changing SSC itself. */
 @Mixin(value = FormRenderFeature.class, remap = false)
 public abstract class FormOverlayEmissiveMixin {
-    @Inject(method = "rM_PartB", at = @At("HEAD"), require = 1)
-    private static void ssca$bindOverlayPlayer(PlayerEntityRenderer renderer, AbstractClientPlayerEntity player,
-                                               float yaw, float tickDelta, MatrixStack matrices,
-                                               VertexConsumerProvider consumers, int light, CallbackInfo ci) {
-        // This pass runs before the Geo feature binds its player. Shared renderers must not
-        // resolve a previous player's custom skin or palette for the overlay/emissive pair.
-        if (player.isSpectator()) return;
+    @ModifyExpressionValue(method = "rM_PartB", at = @At(value = "INVOKE",
+        target = "Lnet/onixary/shapeShifterCurseFabric/render/form_render/FormRenderUtils;getPlayerAllFormRenderer"), require = 1)
+    private static List<FormRenderer> ssca$bindOverlayPlayer(List<FormRenderer> forms, PlayerEntityRenderer renderer,
+                                                             AbstractClientPlayerEntity player) {
+        // Older SSC builds need the player bound before texture lookup. Reuse this pass's own list.
         boolean slim = Accessors.thinArms(renderer.getModel());
-        for (FormRenderer formRenderer : FormRenderUtils.getPlayerAllFormRenderer(player)) {
+        for (int i = 0; i < forms.size(); i++) {
+            FormRenderer formRenderer = forms.get(i);
             if (formRenderer != null) formRenderer.setPlayer(player, slim);
         }
+        return forms;
     }
 
     @WrapOperation(method = "rM_PartB", at = @At(value = "INVOKE", remap = true,

@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import net.jackcooper.shapeShifterCurseAddon.action.SscAddonActions;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
@@ -58,6 +59,7 @@ public final class KillEmpowerCast {
 		final float base;
 		if (redForm) base = amulet ? 9.0f : 5.0f; else base = amulet ? 8.0f : 4.0f;	// Red 环基伤 5→9；SP 环基伤 4→8（护符 +4）
 		final double ringRadius = amulet ? 3.6 : 6.0;
+        GrudgeVines.area(player,player.getPos(),ringRadius);
 		Box box = player.getBoundingBox().expand(ringRadius);
 		RegistryKey<DamageType> genericKey = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.of("minecraft", "generic"));
 		world.getEntitiesByClass(LivingEntity.class, box, e -> e != player && e.isAlive() && !e.isSpectator()).forEach(e -> {

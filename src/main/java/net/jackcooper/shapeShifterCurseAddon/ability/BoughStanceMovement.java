@@ -1,20 +1,17 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.evolution.BoughTree;
+import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.network.packet.s2c.play.PositionFlag;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
-
-import java.util.Set;
 
 final class BoughStanceMovement {
     private static final int POUNCE_TICKS = 4;
@@ -32,6 +29,7 @@ final class BoughStanceMovement {
 
     void change(ServerPlayerEntity player, boolean prone) {
         clear(player);
+        if (!EvolutionTalents.isActive(player, prone ? BoughTree.POUNCE : BoughTree.RISE)) return;
         String cooldown = prone ? BoughStance.POUNCE_COOLDOWN : BoughStance.RISE_COOLDOWN;
         if (SkillCooldowns.remaining(player, cooldown) > 0) return;
         if (!prone) {
@@ -73,13 +71,7 @@ final class BoughStanceMovement {
         Vec3d before = player.getPos();
         player.move(MovementType.SELF, movement);
         player.setVelocity(Vec3d.ZERO);
-        if (ChannelPackets.canSend(player, BoughStance.POUNCE_STEP)) {
-            var stepPacket = PacketByteBufs.create();
-            stepPacket.writeDouble(player.getX()).writeDouble(player.getY()).writeDouble(player.getZ());
-            ChannelPackets.send(player, BoughStance.POUNCE_STEP, stepPacket);
-        }
-        player.networkHandler.requestTeleport(player.getX(), player.getY(), player.getZ(), player.getYaw(), player.getPitch(),
-            Set.of(PositionFlag.X_ROT, PositionFlag.Y_ROT));
+        GroundStep.sync(player, player.getPos());
         lastPush = player.getWorld().getTime();
         if (--remainingPushes == 0 || player.getPos().squaredDistanceTo(nextPosition) > 1.0E-8) clear(player);
         else nextPosition = nextPosition.add(step);

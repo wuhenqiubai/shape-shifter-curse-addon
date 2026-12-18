@@ -4,8 +4,8 @@ import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughStance;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughStoredEffects;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
@@ -36,15 +36,7 @@ public final class BoughForm extends NormalForm {
         applyScaleFunc(prone ? NORMAL_SCALE_FUNC_BUILDER.apply(1f, 0.6f) : RESET_SCALE_FUNC);
     }
 
-    // 树妖（bough）上游尚未完成：暂不注册形态，玩家无法选中/获得；旧存档里的 bough 会回落到初始形态。
-    private static final boolean ENABLED = false;
-
-    public static boolean isEnabled() {
-        return ENABLED;
-    }
-
     public static void register() {
-        if (!ENABLED) return;
         RegPlayerForms.registerPlayerForm(STANDING);
         var group = new NormalGroup(Identifier.of("ssc_addon", "group_bough"));
         group.registerForm(4, 1, STANDING);

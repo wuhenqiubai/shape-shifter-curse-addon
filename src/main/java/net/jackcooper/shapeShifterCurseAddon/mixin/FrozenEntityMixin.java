@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.mixin;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.TideInterception;
 import net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowMeleeSkills;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyEffects;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyManager;
@@ -25,6 +26,10 @@ public abstract class FrozenEntityMixin {
         LivingEntity target = (LivingEntity)(Object)this;
         // Apoli evaluates the frost shield and spends its resource at damage HEAD.
         // Keep the mantle outside that call so only the unabsorbed part reaches the shield.
+        if (!target.getWorld().isClient && amount > 0) {
+            amount = TideInterception.guard(target, source, amount);
+            if (amount <= 0) return false;
+        }
         if (target instanceof ServerPlayerEntity player && amount > 0) {
             amount = SnowMeleeSkills.absorb(player, source, amount);
             if (amount == 0) return false;

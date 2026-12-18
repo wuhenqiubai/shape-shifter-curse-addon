@@ -1,0 +1,46 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.fruit_honey_drop.grow": {
+      "loop": "hold_on_last_frame",
+      "animation_length": 5,
+      "bones": {
+        "@animation.fruit_plant.grow": {},
+        "pendant": {"scale":{"0":[0.001,0.001,0.001],"3.4":[0.001,0.001,0.001],"4.08":[0.46,0.46,0.46],"4.76":[1.1,1.1,1.1],"5":[1,1,1]}}
+      }
+    },
+    "animation.fruit_honey_drop.idle": {
+      "loop": true,
+      "animation_length": 4,
+      "bones": {
+        "@animation.fruit_plant.idle": {}
+      }
+    },
+    "animation.fruit_honey_drop.aim": {
+      "loop": "hold_on_last_frame",
+      "animation_length": 1.6,
+      "bones": {
+        "@animation.fruit_plant.aim": {}
+      }
+    },
+    "animation.fruit_honey_drop.fire": {
+      "loop": true,
+      "animation_length": 1.5,
+      "bones": {
+        "@animation.fruit_plant.fire": {},
+        "branch": {"rotation":{"0":[0,0,0],"0.33":[-9,0,0],"0.76":[21,0,0],"0.94":[10,0,0],"1.23":[-4,0,0],"1.5":[0,0,0]}},
+        "pendant": {"rotation":{"0":[0,0,0],"0.28":[3.2,0,0],"0.7":[-35,0,0],"0.85":[-44,0,0],"1.18":[1.5,0,0],"1.5":[0,0,0]}},
+        "golden_drop": {"scale":{"0":[1,1,1],"0.61":[1.54,1.54,1.54],"0.8":[1.2,1.2,1.2],"0.82":[0.001,0.001,0.001],"1":[0.001,0.001,0.001],"1.4":[1,1,1],"1.5":[1,1,1]}},
+        "crown": {"position":[0,"0.23 * math.sin(query.anim_time * 240)",0]},
+        "eyes": {"scale":{"0":[1,1,1],"0.6":[1,1,1],"0.68":[1,0.25,1],"0.76":[1,1,1],"1.5":[1,1,1]}}
+      }
+    },
+    "animation.fruit_honey_drop.wilt": {
+      "loop": "hold_on_last_frame",
+      "animation_length": 1.12,
+      "bones": {
+        "@animation.fruit_plant.wilt": {}
+      }
+    }
+  }
+}

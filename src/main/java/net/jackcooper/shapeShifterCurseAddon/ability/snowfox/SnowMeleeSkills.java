@@ -3,8 +3,10 @@ package net.jackcooper.shapeShifterCurseAddon.ability.snowfox;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.SnowFoxSpMeleeAbility;
 import net.jackcooper.shapeShifterCurseAddon.ability.SnowFoxSpTeleportAttack;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
 import net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles;
+import net.jackcooper.shapeShifterCurseAddon.network.SkillBarSync;
 import net.jackcooper.shapeShifterCurseAddon.skill.FormSkillLoadout;
 import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
 import net.jackcooper.shapeShifterCurseAddon.spell.FrostSpellLink;
@@ -36,7 +38,8 @@ public final class SnowMeleeSkills {
     public static final int MANTLE_COST = 25, BREATH_COST = 5;
     private static final String MANTLE = "ssc_addon:" + FormSkillLoadout.SNOW_MANTLE;
     private static final String BREATH = "ssc_addon:" + FormSkillLoadout.SNOW_BREATH;
-    private static final int MANTLE_STRENGTH = 8, BREATH_DURATION = 40;
+    public static final int MANTLE_STRENGTH = 8;
+    private static final int BREATH_DURATION = 40;
     private static final double SHATTER_RADIUS = 3, BREATH_RANGE = 4;
     private static final double HALF_ANGLE_COS = Math.cos(Math.toRadians(30));
     private static final BlockStateParticleEffect ICE = new BlockStateParticleEffect(ParticleTypes.BLOCK, Blocks.ICE.getDefaultState());
@@ -107,6 +110,7 @@ public final class SnowMeleeSkills {
             if (cast < 0) return;
             Breath breath = new Breath(cast, now, new HashMap<>());
             BREATHS.put(id, breath);
+            SkillBarSync.countdown(player, BREATH, BREATH_DURATION);
             spray(player, breath, now);
         }
     }
@@ -152,7 +156,10 @@ public final class SnowMeleeSkills {
 
     public static void releaseBreath(ServerPlayerEntity player) {
         Breath breath = BREATHS.remove(player.getUuid());
-        if (breath != null) SkillCooldowns.ended(player, BREATH, breath.castId);
+        if (breath != null) {
+            SkillBarSync.clear(player, BREATH);
+            SkillCooldowns.ended(player, BREATH, breath.castId);
+        }
     }
 
     public static void clear(ServerPlayerEntity player) {
@@ -195,6 +202,7 @@ public final class SnowMeleeSkills {
     }
 
     private static void shatter(ServerPlayerEntity player, float remaining) {
+        if (remaining > 0) GrudgeVines.area(player, player.getPos(), SHATTER_RADIUS);
         Vec3d center = player.getBoundingBox().getCenter();
         var world = player.getServerWorld();
         SnowFoxSounds.play(player, center, SoundEvents.BLOCK_GLASS_BREAK, 1.1f, .7f);

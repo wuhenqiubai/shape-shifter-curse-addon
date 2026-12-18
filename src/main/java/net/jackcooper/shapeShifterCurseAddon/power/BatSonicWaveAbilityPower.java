@@ -10,14 +10,18 @@ import io.github.apace100.apoli.util.HudRender;
 import io.github.apace100.calio.data.SerializableData;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.BatDesmodusBloodThirst;
+import net.jackcooper.shapeShifterCurseAddon.ability.BatSkills;
 import net.jackcooper.shapeShifterCurseAddon.ability.NpcCombatEnhancements;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownHolder;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
+import net.jackcooper.shapeShifterCurseAddon.skill.FormSkillLoadout;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.LivingEntity;
@@ -124,8 +128,10 @@ public class BatSonicWaveAbilityPower extends ActiveCooldownPower implements Ski
 
 	@Override
 	public void onUse() {
-		if (entity instanceof ServerPlayerEntity syncPlayer
-				&& !BalanceIntegration.isPlayerReady(syncPlayer)) return;
+        if (entity instanceof ServerPlayerEntity player && (BatSkills.active(player)
+            || FormSkillLoadout.slotOf(player, FormIdentifiers.BAT_DESMODUS, 1) < 0)) return;
+        if (entity instanceof ServerPlayerEntity syncPlayer
+            && !BalanceIntegration.isPlayerReady(syncPlayer)) return;
 		if (entity == null || entity.getWorld().isClient) return;
 		if (entity.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) return;
 		if (!isInternalCooldownReady()) return;
@@ -137,6 +143,7 @@ public class BatSonicWaveAbilityPower extends ActiveCooldownPower implements Ski
 	}
 
 	private void fire() {
+        GrudgeVines.area(entity, entity.getPos(), halfWidth());
 		ServerWorld world = (ServerWorld) entity.getWorld();
 		Vec3d eye = entity.getEyePos();
 		Vec3d look = entity.getRotationVec(1.0F).normalize();

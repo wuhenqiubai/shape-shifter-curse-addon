@@ -2,6 +2,7 @@ package net.jackcooper.shapeShifterCurseAddon.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
 import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
 import net.jackcooper.shapeShifterCurseAddon.spell.banishment.BanishmentInteractions;
@@ -17,8 +18,8 @@ import net.minecraft.server.network.ServerPlayerInteractionManager;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.world.World;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -91,4 +92,10 @@ public abstract class DomainNetworkBoundaryMixin {
                                      Set<PositionFlag> flags, CallbackInfo ci) {
 		if (DomainManager.blocksTeleport(player, player.getWorld(), new Vec3d(x, y, z))) ci.cancel();
 	}
+
+    @Inject(method = "requestTeleport(DDDFFLjava/util/Set;)V", at = @At("RETURN"))
+    private void ssca$vineTeleport(double x, double y, double z, float yaw, float pitch,
+                                   Set<PositionFlag> flags, CallbackInfo ci) {
+        if (GrudgeVines.bound(player)) GrudgeVines.teleported(player);
+    }
 }

@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.jackcooper.shapeShifterCurseAddon.client.BoughAnimation;
 import net.jackcooper.shapeShifterCurseAddon.client.model.BoughGeometry;
+import net.jackcooper.shapeShifterCurseAddon.client.renderer.SandBody;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.util.math.MatrixStack;
@@ -18,10 +19,9 @@ public interface BoughEmptyLayerMixin {
     // SSC uses this light for its fullbright pass. Keep bone transforms and layer callbacks intact.
     @WrapWithCondition(method = "renderRecursively", at = @At(value = "INVOKE",
             target = "Lsoftware/bernie/geckolib/renderer/GeoRenderer;renderCubesOfBone"), require = 1)
-    private boolean ssca$drawBoughCubes(GeoRenderer<?> renderer, MatrixStack matrices, GeoBone bone,
-                                       VertexConsumer buffer, int light, int overlay, float r, float g, float b, float a,
-                                       @Local(argsOnly = true) RenderLayer layer) {
-        return light != Integer.MAX_VALUE - 1 || !(renderer instanceof FormRenderer form)
+    private boolean ssca$drawBoughCubes(GeoRenderer instance, MatrixStack poseStack, GeoBone bone, VertexConsumer buffer, int packedLight, int packedOverlay, int colour, @Local(argsOnly = true) RenderLayer layer) {
+        SandBody.selectBone(instance, bone);
+        return packedLight != Integer.MAX_VALUE - 1 || !(instance instanceof FormRenderer form)
                 || !(form.realModel.AnimationSystem instanceof BoughAnimation)
                 || !BoughGeometry.INSTANCE.isEmptyLayer(layer);
     }

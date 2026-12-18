@@ -3,14 +3,14 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.KeyBinding;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
+import net.jackcooper.shapeShifterCurseAddon.skill.FormSkillLoadout;
 import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.option.KeyBinding;
 import net.onixary.shapeShifterCurseFabric.client.ShapeShifterCurseFabricClient;
 
 /**
@@ -51,7 +51,8 @@ public final class SpiderMoonWeaverWebClient {
 	private static void onClientTick(MinecraftClient client) {
 		ClientPlayerEntity player = client.player;
 		KeyBinding key = SscAddonKeybindings.getPrimaryKey();
-		if (player == null || client.world == null || key == null || !FormUtils.isForm(player, FormIdentifiers.SPIDER_MOON_WEAVER)) {
+		if (player == null || client.world == null || key == null || !FormUtils.isForm(player, FormIdentifiers.SPIDER_MOON_WEAVER)
+                || FormSkillLoadout.slotOf(player, FormIdentifiers.SPIDER_MOON_WEAVER, 0) < 0) {
 			wasPressed = false;
 			modeKeyDown = false;
 			startSent = false;

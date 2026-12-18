@@ -4,6 +4,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.jackcooper.shapeShifterCurseAddon.ability.NightmareFearManager;
 import net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors;
 import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitEntity;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.FruitGarden;
+import net.jackcooper.shapeShifterCurseAddon.entity.FruitTurret;
 import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.brain.Activity;
@@ -53,6 +55,15 @@ final class BrainFruitTargetGoal extends ActiveTargetGoal<BrainFruitEntity> {
         return super.canStart();
     }
 
+    @Override protected void findClosestTarget() {
+        // Piglins and hoglins have attack memories instead of a player ActiveTargetGoal.
+        if (brainCombat) {
+            targetEntity = FruitGarden.nearestTarget(mob, null, getFollowRange());
+            if (targetEntity != null) return;
+        }
+        super.findClosestTarget();
+    }
+
     @Override public void start() {
         if (!brainCombat) {
             super.start();
@@ -65,7 +76,12 @@ final class BrainFruitTargetGoal extends ActiveTargetGoal<BrainFruitEntity> {
     }
 
     @Override public boolean shouldContinue() {
-        if (currentTarget() != targetEntity || !canAttackFruit(mob, targetEntity)) return false;
+        if (currentTarget() != targetEntity) return false;
+        if (brainCombat && targetEntity instanceof FruitTurret plant) {
+            double range = getFollowRange();
+            return plant.canBeHuntedBy(mob) && mob.squaredDistanceTo(plant) <= range * range;
+        }
+        if (!canAttackFruit(mob, targetEntity)) return false;
         return brainCombat ? targetPredicate.test(mob, targetEntity) : super.shouldContinue();
     }
 

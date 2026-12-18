@@ -153,6 +153,7 @@ public final class ExplosionRenderer {
 			if (client.world != world) { clearSequences(); world = client.world; }
 			if (world == null) return;
 			if(!RANGE_SUPPRESSED.isEmpty())RANGE_SUPPRESSED.values().removeIf(until->world.getTime()>until);
+            if (SEQUENCES.isEmpty()) return;
 			SEQUENCES.values().removeIf(view -> {
 				if (world.getTime() - view.receivedAt <= 45) return false;
 				view.effects.stop();
@@ -163,20 +164,61 @@ public final class ExplosionRenderer {
 		});
 	}
 
+    private static void applySnapshot(Map<UUID, View> parsed, long receivedAt) {
+        SEQUENCES.entrySet().removeIf(entry -> {
+            if (parsed.containsKey(entry.getKey())) return false;
+            if (!entry.getValue().detonated) entry.getValue().effects.stop();
+            return true;
+        });
+        parsed.forEach((id, incoming) -> {
+            View view = SEQUENCES.computeIfAbsent(id, key -> incoming);
+            view.elapsed = incoming.elapsed;
+            view.originalPre = incoming.originalPre;
+            view.preparation = incoming.preparation;
+            view.detonated = incoming.detonated;
+            view.suppressedAt = incoming.suppressedAt;
+            if (view.suppressedAt >= 0) {
+                view.effects.interrupt(view.center, incoming.elapsed == view.suppressedAt && !RANGE_SUPPRESSED.containsKey(id));
+            }
+            view.receivedAt = receivedAt;
+            // 快照半径同样随包刷新（服务端 reload 后新起手序列会带新值；旧包 0 走回退）
+            if (incoming.coreRadius > 0) view.coreRadius = incoming.coreRadius;
+            if (incoming.outerRadius > 0) view.outerRadius = incoming.outerRadius;
+        });
+    }
+
+    private static void clearSequences() {
+        SEQUENCES.values().forEach(view -> view.effects.stop());
+        SEQUENCES.clear();
+        RANGE_SUPPRESSED.clear();
+    }
+
+    /**
+     * 在世界渲染末阶段绘制；保留深度测试使法阵/光柱/球被地形与实体正常遮挡。
+     */
+    private static final class WorldRenderEventsHolder {
+        static void register() {
+            WorldRenderEvents.LAST
+                .register(ExplosionRenderer::render);
+        }
+    }
+
+    private static boolean hasExplosionCaster(ClientWorld scene) {
+        if (!CastingVisualState.hasVisuals()) return false;
+        for (var player : scene.getPlayers()) {
+            if (player.isAlive() && !player.isSpectator() && CastingVisualState.isExplosion(player.getUuid()))
+                return true;
+        }
+        return false;
+    }
+
 	private static void render(WorldRenderContext context) {
 		if (context.world() == null) return;
-		Vec3d camera = context.camera().getPos();
         Vec3d selected = SpellcastClient.targetSelectionPreview(context.tickCounter().getTickDelta(true));
-		// 常态早退：无目标指针、无施法者法阵、无爆炸序列时不动渲染状态机，
-		// 直接 return（省 BUFFER.begin + 7 次 RenderSystem 切换 + 空绘制）。
-		boolean anyCaster = false;
-		for (var player : context.world().getPlayers()) {
-			if (player.isAlive() && !player.isSpectator() && CastingVisualState.isExplosion(player.getUuid())) {
-				anyCaster = true;
-				break;
-			}
-		}
-		if (selected == null && !anyCaster && (world == null || world != context.world() || SEQUENCES.isEmpty())) return;
+        // 选点指针、施法者法阵和爆炸余辉各自独立，任一存在都要绘制。
+        if (selected == null && (world != context.world() || SEQUENCES.isEmpty())
+            && !hasExplosionCaster(context.world())) return;
+        Vec3d camera = context.camera().getPos();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableCull();
@@ -189,8 +231,8 @@ public final class ExplosionRenderer {
             RenderSystem.depthMask(true);
             RenderSystem.enableCull();
             RenderSystem.disableBlend();
-        }
-    }
+		}
+	}
 
     private static void flush() {
         var data = BUFFER.endNullable();
@@ -212,7 +254,7 @@ public final class ExplosionRenderer {
 			matrices.pop();
 		}
 		// Spell ID travels with the shared casting visual state, including other players.
-		for (var player : context.world().getPlayers()) {
+        if (CastingVisualState.hasVisuals()) for (var player : context.world().getPlayers()) {
 			if (!player.isAlive() || player.isSpectator() || !CastingVisualState.isExplosion(player.getUuid())) continue;
 			Vec3d feet = player.getLerpedPos(context.tickCounter().getTickDelta(true));
 			if (feet.squaredDistanceTo(camera) > ExplosionRules.VIEW_RANGE * ExplosionRules.VIEW_RANGE) continue;
@@ -246,35 +288,6 @@ public final class ExplosionRenderer {
 			matrices.pop();
 		}
         flush();
-	}
-
-	private static void applySnapshot(Map<UUID, View> parsed, long receivedAt) {
-		SEQUENCES.entrySet().removeIf(entry -> {
-			if (parsed.containsKey(entry.getKey())) return false;
-			if (!entry.getValue().detonated) entry.getValue().effects.stop();
-			return true;
-		});
-		parsed.forEach((id, incoming) -> {
-			View view = SEQUENCES.computeIfAbsent(id, key -> incoming);
-			view.elapsed = incoming.elapsed;
-			view.originalPre = incoming.originalPre;
-			view.preparation = incoming.preparation;
-			view.detonated = incoming.detonated;
-			view.suppressedAt = incoming.suppressedAt;
-			if (view.suppressedAt >= 0) {
-				view.effects.interrupt(view.center, incoming.elapsed == view.suppressedAt && !RANGE_SUPPRESSED.containsKey(id));
-			}
-			view.receivedAt = receivedAt;
-			// 快照半径同样随包刷新（服务端 reload 后新起手序列会带新值；旧包 0 走回退）
-			if (incoming.coreRadius > 0) view.coreRadius = incoming.coreRadius;
-			if (incoming.outerRadius > 0) view.outerRadius = incoming.outerRadius;
-		});
-	}
-
-	private static void clearSequences() {
-		SEQUENCES.values().forEach(view -> view.effects.stop());
-		SEQUENCES.clear();
-		RANGE_SUPPRESSED.clear();
 	}
 
 	/** 落点法阵：2 格半径红紫双色，与玩家脚底共用统一图案。 */
@@ -466,14 +479,6 @@ public final class ExplosionRenderer {
 	}
 
 	// ---- 几何工具 ----
-
-	/** 在世界渲染末阶段绘制；保留深度测试使法阵/光柱/球被地形与实体正常遮挡。 */
-	private static final class WorldRenderEventsHolder {
-		static void register() {
-            WorldRenderEvents.LAST
-					.register(ExplosionRenderer::render);
-		}
-	}
 
 	/** 竖直四边形（光柱侧面）。 */
 	private static void quad(VertexConsumer vertices, Matrix4f matrix,

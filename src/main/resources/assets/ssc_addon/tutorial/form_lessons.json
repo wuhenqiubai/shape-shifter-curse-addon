@@ -21,6 +21,20 @@
       "power": "ssc_addon:form_axolotl_sp_play_dead",
       "focus": "SELF"
     },
+    "tide_guard": {
+      "kind": "ACTIVE",
+      "diagram": "SHIELD",
+      "icon": "ssc_addon:textures/gui/skill_icons/tide_guard.png",
+      "power": "ssc_addon:tide_guard",
+      "focus": "SELF"
+    },
+    "ebb_tide": {
+      "kind": "ACTIVE",
+      "diagram": "AREA",
+      "icon": "ssc_addon:textures/gui/skill_icons/ebb_tide.png",
+      "power": "ssc_addon:ebb_tide",
+      "focus": "SELF"
+    },
     "water_burst": {
       "kind": "ACTIVE",
       "diagram": "DASH",
@@ -94,6 +108,20 @@
       "icon": "ssc_addon:textures/gui/skill_icons/vortex_guide.png",
       "node": "become_water",
       "focus": "SELF"
+    },
+    "prism_pearl": {
+      "kind": "ACTIVE",
+      "diagram": "PROJECTILE",
+      "icon": "ssc_addon:textures/gui/skill_icons/prism_pearl.png",
+      "power": "ssc_addon:prism_pearl",
+      "focus": "TARGET"
+    },
+    "ricochet_light": {
+      "kind": "ACTIVE",
+      "diagram": "PROJECTILE",
+      "icon": "ssc_addon:textures/gui/skill_icons/ricochet_light.png",
+      "power": "ssc_addon:ricochet_light",
+      "focus": "TARGET"
     },
     "fluorescent_laser": {
       "kind": "ACTIVE",
@@ -421,6 +449,20 @@
       "icon": "ssc_addon:textures/gui/skill_icons/frost_forge.png",
       "focus": "TARGET"
     },
+    "frost_hunt_mark": {
+      "kind": "ACTIVE",
+      "diagram": "PROJECTILE",
+      "icon": "ssc_addon:textures/gui/skill_icons/frost_hunt_mark.png",
+      "focus": "TARGET",
+      "power": "ssc_addon:frost_hunt_mark"
+    },
+    "suspended_thorn": {
+      "kind": "ACTIVE",
+      "diagram": "PROJECTILE",
+      "icon": "ssc_addon:textures/gui/skill_icons/suspended_thorn.png",
+      "focus": "TARGET",
+      "power": "ssc_addon:suspended_thorn"
+    },
     "thorn_catalysis": {
       "kind": "PASSIVE",
       "diagram": "SPELL",
@@ -662,6 +704,20 @@
       "icon": "ssc_addon:textures/gui/skill_icons/wind_claws.png",
       "focus": "TARGET"
     },
+    "wind_tornado": {
+      "kind": "ACTIVE",
+      "diagram": "AREA",
+      "icon": "ssc_addon:textures/gui/skill_icons/wind_tornado.png",
+      "power": "ssc_addon:wind_tornado",
+      "focus": "TARGET"
+    },
+    "wind_wall": {
+      "kind": "ACTIVE",
+      "diagram": "SHIELD",
+      "icon": "ssc_addon:textures/gui/skill_icons/wind_wall.png",
+      "power": "ssc_addon:wind_wall",
+      "focus": "TARGET"
+    },
     "wind_dash": {
       "kind": "ACTIVE",
       "diagram": "DASH",
@@ -714,6 +770,20 @@
       "power": "ssc_addon:form_ocelot_nova_leap",
       "focus": "TARGET"
     },
+    "nova_lend_life": {
+      "kind": "ACTIVE",
+      "diagram": "SHIELD",
+      "icon": "ssc_addon:textures/gui/skill_icons/nova_lend_life.png",
+      "power": "ssc_addon:nova_lend_life",
+      "focus": "ALLY"
+    },
+    "nova_shared_life": {
+      "kind": "ACTIVE",
+      "diagram": "AREA",
+      "icon": "ssc_addon:textures/gui/skill_icons/nova_shared_life.png",
+      "power": "ssc_addon:nova_shared_life",
+      "focus": "ALLY"
+    },
     "nine_lives": {
       "kind": "PASSIVE",
       "diagram": "HEAL",
@@ -737,6 +807,26 @@
       "diagram": "SPELL",
       "icon": "ssc_addon:textures/gui/skill_icons/nova_explosion.png",
       "focus": "TARGET"
+    },
+    "soul_fall": {
+      "kind": "ACTIVE",
+      "diagram": "AREA",
+      "icon": "ssc_addon:textures/gui/skill_icons/soul_fall.png",
+      "power": "ssc_addon:soul_fall",
+      "focus": "TARGET"
+    },
+    "nether_sever": {
+      "kind": "ACTIVE",
+      "diagram": "MARK",
+      "icon": "ssc_addon:textures/gui/skill_icons/nether_sever.png",
+      "power": "ssc_addon:nether_sever",
+      "focus": "TARGET"
+    },
+    "soul_return": {
+      "kind": "PASSIVE",
+      "diagram": "RESOURCE",
+      "icon": "ssc_addon:textures/gui/skill_icons/death_domain.png",
+      "focus": "SELF"
     },
     "death_domain": {
       "kind": "ACTIVE",
@@ -812,6 +902,20 @@
       "icon": "ssc_addon:textures/gui/skill_icons/death_domain.png",
       "focus": "TARGET"
     },
+    "quicksand": {
+      "kind": "ACTIVE",
+      "diagram": "AREA",
+      "icon": "ssc_addon:textures/gui/skill_icons/quicksand.png",
+      "power": "ssc_addon:quicksand",
+      "focus": "SELF"
+    },
+    "sand_stride": {
+      "kind": "ACTIVE",
+      "diagram": "DASH",
+      "icon": "ssc_addon:textures/gui/skill_icons/sand_stride.png",
+      "power": "ssc_addon:sand_stride",
+      "focus": "SELF"
+    },
     "sandstorm": {
       "kind": "ACTIVE",
       "diagram": "AREA",
@@ -855,6 +959,20 @@
       "diagram": "SHIELD",
       "icon": "ssc_addon:textures/gui/skill_icons/wither_sand.png",
       "focus": "SELF"
+    },
+    "bat_dive": {
+      "kind": "ACTIVE",
+      "diagram": "DASH",
+      "icon": "ssc_addon:textures/gui/skill_icons/bat_dive.png",
+      "power": "ssc_addon:bat_dive",
+      "focus": "TARGET"
+    },
+    "blood_orb": {
+      "kind": "ACTIVE",
+      "diagram": "AREA",
+      "icon": "ssc_addon:textures/gui/skill_icons/blood_orb.png",
+      "power": "ssc_addon:blood_orb",
+      "focus": "TARGET"
     },
     "mist": {
       "kind": "ACTIVE",
@@ -937,6 +1055,20 @@
       "power": "ssc_addon:form_bat_parasitic_fruit_parasitic_seed",
       "focus": "TARGET"
     },
+    "fruit_turret": {
+      "kind": "ACTIVE",
+      "diagram": "AREA",
+      "icon": "ssc_addon:textures/gui/skill_icons/fruit_turret.png",
+      "power": "ssc_addon:fruit_turret",
+      "focus": "SELF"
+    },
+    "grudge_vine": {
+      "kind": "ACTIVE",
+      "diagram": "AREA",
+      "icon": "ssc_addon:textures/gui/skill_icons/grudge_vine.png",
+      "power": "ssc_addon:grudge_vine",
+      "focus": "TARGET"
+    },
     "spore": {
       "kind": "ACTIVE",
       "diagram": "AREA",
@@ -994,6 +1126,20 @@
       "power": "ssc_addon:form_spider_moon_weaver_swing",
       "focus": "TARGET"
     },
+    "moon_snare": {
+      "kind": "ACTIVE",
+      "diagram": "WEB",
+      "icon": "ssc_addon:textures/gui/skill_icons/moon_snare.png",
+      "power": "ssc_addon:moon_snare",
+      "focus": "TARGET"
+    },
+    "moon_curtain": {
+      "kind": "ACTIVE",
+      "diagram": "WEB",
+      "icon": "ssc_addon:textures/gui/skill_icons/moon_curtain.png",
+      "power": "ssc_addon:moon_curtain",
+      "focus": "TARGET"
+    },
     "web_affinity": {
       "kind": "PASSIVE",
       "diagram": "SHIELD",
@@ -1029,6 +1175,20 @@
       "diagram": "DASH",
       "icon": "ssc_addon:textures/gui/skill_icons/jump_kill.png",
       "power": "ssc_addon:form_spider_salticidae_jump_kill",
+      "focus": "TARGET"
+    },
+    "stomp_leap": {
+      "kind": "ACTIVE",
+      "diagram": "DASH",
+      "icon": "ssc_addon:textures/gui/skill_icons/stomp_leap.png",
+      "power": "ssc_addon:stomp_leap",
+      "focus": "TARGET"
+    },
+    "fang_volley": {
+      "kind": "ACTIVE",
+      "diagram": "PROJECTILE",
+      "icon": "ssc_addon:textures/gui/skill_icons/fang_volley.png",
+      "power": "ssc_addon:fang_volley",
       "focus": "TARGET"
     },
     "safety_silk": {
@@ -1530,6 +1690,8 @@
       "vortex",
       "vortex_protection",
       "play_dead",
+      "tide_guard",
+      "ebb_tide",
       "water_burst",
       "spear_craft",
       "rain_wetness",
@@ -1555,6 +1717,8 @@
     "ssc_addon:axolotl_fluorescent": [
       "fluorescent_laser",
       "tidal_wave",
+      "prism_pearl",
+      "ricochet_light",
       "mucus_dodge",
       "fall_immunity",
       "fluorescent_moisture",
@@ -1568,6 +1732,8 @@
     "ssc_addon:axolotl_aling": [
       "aling_laser",
       "aling_tide",
+      "prism_pearl",
+      "ricochet_light",
       "mucus_dodge",
       "fall_immunity",
       "aling_moisture",
@@ -1668,6 +1834,8 @@
       "thorn_grow",
       "thorn_fire",
       "frost_forge",
+      "frost_hunt_mark",
+      "suspended_thorn",
       "thorn_armor",
       "thorn_retaliation",
       "thorn_catalysis",
@@ -1740,6 +1908,8 @@
       "wind_dash",
       "wind_claws",
       "claw_boost",
+      "wind_tornado",
+      "wind_wall",
       "landing_surge",
       "wind_pressure",
       "mobile_casting",
@@ -1749,6 +1919,8 @@
     "ssc_addon:ocelot_nova": [
       "nova",
       "spirit_leap",
+      "nova_lend_life",
+      "nova_shared_life",
       "nine_lives",
       "lives_regen",
       "nova_evasion",
@@ -1760,6 +1932,9 @@
       "death_domain",
       "enhanced_domain",
       "nether_wolves",
+      "soul_fall",
+      "nether_sever",
+      "soul_return",
       "soul_energy",
       "court_command",
       "soul_scrutiny",
@@ -1775,6 +1950,8 @@
     "ssc_addon:anubis_wolf_golden_sandstorm": [
       "sandstorm",
       "brand_detonate",
+      "quicksand",
+      "sand_stride",
       "erosion_mark",
       "erosion_burst",
       "sand_recovery",
@@ -1788,6 +1965,8 @@
       "mist",
       "mist_burst",
       "sonic",
+      "bat_dive",
+      "blood_orb",
       "blood_resource",
       "blood_stages",
       "blood_aura",
@@ -1803,6 +1982,8 @@
       "fruit_ground",
       "fruit_limit",
       "spore",
+      "fruit_turret",
+      "grudge_vine",
       "fruit_cloud",
       "seed_energy",
       "seed_food",
@@ -1818,6 +1999,8 @@
       "web_bridge",
       "web_swing",
       "web_tether",
+      "moon_snare",
+      "moon_curtain",
       "web_affinity",
       "moon_poison",
       "cocoon_hunter",
@@ -1834,6 +2017,8 @@
       "silk_limits",
       "venom",
       "venom_dash",
+      "stomp_leap",
+      "fang_volley",
       "venom_fang",
       "spider_melee",
       "spider_jump",

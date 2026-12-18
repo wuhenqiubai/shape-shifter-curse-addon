@@ -1,5 +1,9 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.client;
 
+import net.jackcooper.shapeShifterCurseAddon.client.FruitGardenClient;
+import net.jackcooper.shapeShifterCurseAddon.client.renderer.BatVisuals;
+import net.jackcooper.shapeShifterCurseAddon.client.renderer.SandSurface;
+import net.jackcooper.shapeShifterCurseAddon.client.renderer.SandBody;
 import net.jackcooper.shapeShifterCurseAddon.client.BoughBindingRootsRenderer;
 import net.jackcooper.shapeShifterCurseAddon.client.BoughDragRenderer;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
@@ -19,7 +23,8 @@ abstract class BoughBindingRootsRenderMixin {
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void ssca$hideBuriedPlayer(Entity entity, double x, double y, double z, float yaw, float delta,
                                        MatrixStack matrices, VertexConsumerProvider vertices, int light, CallbackInfo ci) {
-        if (entity instanceof AbstractClientPlayerEntity player && BoughDragRenderer.underground(player, delta))
+        if (entity instanceof AbstractClientPlayerEntity player && (BoughDragRenderer.underground(player, delta)
+                || BatVisuals.attached(player) || SandBody.hidden(player,delta)))
             ci.cancel();
     }
 
@@ -27,6 +32,10 @@ abstract class BoughBindingRootsRenderMixin {
             "Lnet/minecraft/client/render/entity/EntityRenderer;render(Lnet/minecraft/entity/Entity;FFLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V"))
     private void ssca$drawRoots(Entity entity, double x, double y, double z, float yaw, float delta,
                                 MatrixStack matrices, VertexConsumerProvider vertices, int light, CallbackInfo ci) {
-        if (entity instanceof LivingEntity target) BoughBindingRootsRenderer.render(target, delta, matrices, vertices, light);
+        if (entity instanceof LivingEntity target) {
+            BoughBindingRootsRenderer.render(target, delta, matrices, vertices, light);
+            SandSurface.binding(target,delta,matrices,vertices);
+            FruitGardenClient.renderVines(target,delta,matrices,vertices,light);
+        }
     }
 }

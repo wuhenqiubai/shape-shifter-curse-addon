@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.effect.BatPoisonEffect;
+import net.jackcooper.shapeShifterCurseAddon.entity.FruitTurret;
 import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals;
 import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals.Kind;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
@@ -95,6 +96,7 @@ public final class InfectionSporeManager {
 
     /** 施加感染。命中已感染目标时直接重置时长（保留 caster）。 */
     public static void infect(ServerPlayerEntity caster, LivingEntity target, int durationTicks) {
+        if (target instanceof FruitTurret) return;
         if (!(target.getWorld() instanceof ServerWorld serverWorld)) return;
         if (target == caster) return;
         // 施加专属「中毒」buff（图标 + 周期扣血，效果同中毒；扣血由 buff 负责，本管理器不再直接伤害）
@@ -133,6 +135,7 @@ public final class InfectionSporeManager {
 
     /** 对友方目标施加治疗孢子。命中已在治疗中的目标时直接重置时长（保留 nextHealTick 节拍）。 */
     public static void applyFriendHeal(ServerPlayerEntity caster, LivingEntity target, int durationTicks) {
+        if (target instanceof FruitTurret) return;
         if (!(target.getWorld() instanceof ServerWorld serverWorld)) return;
         UUID targetUuid = target.getUuid();
         long now = serverWorld.getTime();
@@ -206,7 +209,7 @@ public final class InfectionSporeManager {
         Box box = host.getBoundingBox().expand(spreadRadius);
         double sqRadius = spreadRadius * spreadRadius;
         List<LivingEntity> candidates = world.getEntitiesByClass(LivingEntity.class, box,
-                e -> e != host && e.isAlive() && host.squaredDistanceTo(e) <= sqRadius
+            e -> e != host && !(e instanceof FruitTurret) && e.isAlive() && host.squaredDistanceTo(e) <= sqRadius
                         && !ENTRIES.containsKey(e.getUuid()));
 
         if (candidates.isEmpty()) return;

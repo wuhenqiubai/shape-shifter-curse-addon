@@ -262,6 +262,17 @@ public final class SscBalanceSchema {
                 .doubleParam("pull_radius_weak", 10.0, 0.5, 64.0, EN + "FrostStormEntity", "PULL_RADIUS_WEAK")
                 .doubleParam("damage_per_second", 2.0, 0.0, 100.0, EN + "FrostStormEntity", "DAMAGE_PER_SECOND")
                 .doubleParam("pull_speed", 0.1, 0.0, 4.0, EN + "FrostStormEntity", "PULL_SPEED");
+        b.scope("abilities.frost_hunt_mark")
+                .doubleParam("range", 32.0, 1.0, 96.0, AB + "FrostSpikeManager", "MARK_RANGE")
+                .intParam("duration", 120, 1, 1200, AB + "FrostSpikeManager", "MARK_TICKS")
+                .intParam("tracking_ticks", 60, 1, 200, EN + "FrostThornEntity", "TRACKING_TICKS")
+                .doubleParam("turn_rate", 0.32, 0.0, 0.49, EN + "FrostThornEntity", "TURN_RATE");
+        b.scope("abilities.suspended_thorn")
+                .doubleParam("placement_range", 6.0, 1.0, 32.0, AB + "FrostSpikeManager", "PLACEMENT_RANGE")
+                .intParam("duration", 200, 1, 1200, AB + "FrostSpikeManager", "SUSPEND_TICKS")
+                .doubleParam("speed", 2.4, 0.05, 4.0, EN + "FrostThornEntity", "SUSPENDED_SPEED")
+                .doubleParam("straight_dist", 40.0, 1.0, 128.0, EN + "FrostThornEntity", "SUSPENDED_RANGE")
+                .doubleParam("damage", 10.0, 0.0, 1000.0, EN + "FrostThornEntity", "SUSPENDED_DAMAGE");
         b.scope("abilities.frost_thorn")
                 .doubleParam("speed", 0.8, 0.05, 4.0, EN + "FrostThornEntity", "SPEED")
                 .doubleParam("straight_dist", 16.0, 1.0, 64.0, EN + "FrostThornEntity", "STRAIGHT_DIST")
@@ -486,6 +497,40 @@ public final class SscBalanceSchema {
                 .doubleParam("forward_lunge", 0.28, 0.0, 2.0, AB + "WindSpiritClawManager", "FORWARD_LUNGE")
                 .intParam("buff_duration", 10, 1, 100, AB + "WindSpiritClawManager", "BUFF_DURATION")
                 .doubleParam("buff_mult", 1.5, 0.0, 10.0, AB + "WindSpiritClawManager", "BUFF_MULT");
+        b.scope("abilities.prism_pearl")
+                .intParam("duration", 400, 20, 3600)
+                .doubleParam("placement_range", 8, 1, 32)
+                .doubleParam("range", 24, 1, 64)
+                .doubleParam("damage", 16, 0, 1000);
+        b.scope("abilities.ricochet_light")
+                .doubleParam("range", 32, 1, 64)
+                .doubleParam("damage", 10, 0, 1000);
+        b.scope("abilities.tide_guard")
+                .intParam("duration", 100, 1, 1200)
+                .intParam("upkeep", 5, 0, 300)
+                .intParam("block_cost", 8, 1, 300)
+                .doubleParam("area_reduction", .8, 0, 1);
+        b.scope("abilities.ebb_tide")
+                .intParam("duration", 20, 1, 200)
+                .intParam("cost", 45, 0, 300)
+                .doubleParam("radius", 6, 1, 24)
+                .doubleParam("damage", 6, 0, 1000)
+                .doubleParam("push", 1.65, 0, 4)
+                .intParam("slow_ticks", 40, 0, 1200);
+        b.scope("abilities.wind_tornado")
+                .intParam("duration", 60, 10, 600)
+                .doubleParam("distance", 12.0, 1.0, 32.0)
+                .doubleParam("radius", 3.0, 1.0, 12.0)
+                .doubleParam("height", 4.0, 1.0, 12.0)
+                .doubleParam("damage", 4.0, 0.0, 1000.0);
+        b.scope("abilities.wind_wall")
+                .intParam("duration", 120, 10, 1200)
+                .doubleParam("range", 16.0, 1.0, 48.0)
+                .doubleParam("radius", 5.0, 1.0, 16.0)
+                .doubleParam("height", 4.0, 1.0, 12.0)
+                .doubleParam("speed", 0.2, 0.0, 1.0)
+                .doubleParam("slow", 0.2, 0.0, 0.95)
+                .doubleParam("pull_multiplier", 1.5, 1.0, 4.0);
         b.scope("abilities.wind_dash")                     // WindDashManager：风驰
                 .doubleParam("target_height", 5.0, 1.0, 32.0, AB + "WindDashManager", "TARGET_HEIGHT")
                 .doubleParam("rise_fast_speed", 0.45, 0.05, 4.0, AB + "WindDashManager", "RISE_FAST_SPEED")
@@ -506,6 +551,15 @@ public final class SscBalanceSchema {
                 .doubleParam("range", 8.0, 1.0, 64.0, AB + "WindSpiritWindPressureManager", "RANGE")
                 .doubleParam("slow_factor", 0.7, 0.0, 1.0, AB + "WindSpiritWindPressureManager", "SLOW_FACTOR")
                 .intParam("apply_within_age", 5, 1, 100, AB + "WindSpiritWindPressureManager", "APPLY_WITHIN_AGE");
+        b.scope("abilities.nova_lend_life")
+                .intParam("duration", 600, 20, 3600)
+                .doubleParam("range", 24, 1, 64)
+                .doubleParam("tether", 32, 1, 128);
+        b.scope("abilities.nova_shared_life")
+                .intParam("duration", 160, 20, 1200)
+                .doubleParam("range", 16, 1, 64)
+                .doubleParam("radius", 6, 1, 20)
+                .doubleParam("vertical", 3, 1, 16);
         b.scope("abilities.nova")                          // NovaSkillManager：朔望双技能
                 .doubleParam("base_dodge", 0.15, 0.0, 1.0, AB + "NovaSkillManager", "BASE_DODGE")
                 .doubleParam("dodge_per_leap", 0.20, 0.0, 1.0, AB + "NovaSkillManager", "DODGE_PER_LEAP")

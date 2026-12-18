@@ -1,0 +1,46 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.fruit_nut_lobber.grow": {
+      "loop": "hold_on_last_frame",
+      "animation_length": 5,
+      "bones": {
+        "@animation.fruit_plant.grow": {},
+        "acorn": {"scale":{"0":[0.001,0.001,0.001],"3.85":[0.001,0.001,0.001],"4.52":[1.026,1.026,1.026],"4.95":[1,1,1]}}
+      }
+    },
+    "animation.fruit_nut_lobber.idle": {
+      "loop": true,
+      "animation_length": 4,
+      "bones": {
+        "@animation.fruit_plant.idle": {}
+      }
+    },
+    "animation.fruit_nut_lobber.aim": {
+      "loop": "hold_on_last_frame",
+      "animation_length": 1.6,
+      "bones": {
+        "@animation.fruit_plant.aim": {}
+      }
+    },
+    "animation.fruit_nut_lobber.fire": {
+      "loop": true,
+      "animation_length": 2,
+      "bones": {
+        "@animation.fruit_plant.fire": {},
+        "stalk": {"rotation":{"0":[0,0,0],"0.37":[-8,0,0],"0.76":[-19,0,0],"0.89":[-13,0,0],"1.05":[17,0,0],"1.31":[-6,0,0],"1.69":[0,0,0],"2":[0,0,0]}},
+        "sling": {"rotation":{"0":[0,0,0],"0.41":[-12,0,0],"0.79":[-31,0,0],"0.94":[-6,0,0],"1.06":[37,0,0],"1.22":[32,0,0],"1.48":[-7,0,0],"1.69":[0,0,0],"2":[0,0,0]}},
+        "acorn": {"scale":{"0":[1,1,1],"0.982":[1,1,1],"0.995":[0.001,0.001,0.001],"1.43":[0.001,0.001,0.001],"1.81":[1.025,1.025,1.025],"2":[1,1,1]}},
+        "crown": {"position":[0,"0.23 * math.sin(query.anim_time * 180)",0]},
+        "eyes": {"scale":{"0":[1,1,1],"0.68":[1,1,1],"0.76":[1,0.25,1],"0.84":[1,1,1],"2":[1,1,1]}}
+      }
+    },
+    "animation.fruit_nut_lobber.wilt": {
+      "loop": "hold_on_last_frame",
+      "animation_length": 1.12,
+      "bones": {
+        "@animation.fruit_plant.wilt": {}
+      }
+    }
+  }
+}

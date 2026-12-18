@@ -2,24 +2,19 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.compat.DualAccessoryEquipment;
+import net.jackcooper.shapeShifterCurseAddon.entity.FrostThornEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.TidalOrbEntity;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.entity.FrostArrayEntity;
-import net.jackcooper.shapeShifterCurseAddon.entity.FrostThornEntity;
-import net.jackcooper.shapeShifterCurseAddon.entity.TidalOrbEntity;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * 客户端每 tick 数据缓存（jackcooper，2026-09-23）：把「不逐帧变化、但被 HUD 每帧查询」
@@ -28,11 +23,9 @@ import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormCompon
  *   <li>佩戴魔法书 ItemStack（{@link #equippedBook()}，含 null 负缓存）——原每帧全饰品扫描 +
  *       Curios 反射链（{@link SpellcastClient#getEquippedBook} 同源复用）；</li>
  *   <li>指定饰品物品的佩戴布尔（{@link #isWearing}）——护符/吊坠等装备判定；</li>
- *   <li>寒棘狐法阵进度与环绕冰锥存在性（{@link #frostForgeProgress} / {@link #hasHoverThorn}）
- *       ——原每帧实体盒扫描。</li>
+ *   <li>寒棘狐的环绕冰锥数量和荧光幼灵的潮汐球持续时间。</li>
  * </ul>
  * 粒度为 1 tick（20 次/秒）：换装/装备变化后 HUD 最多延迟 1 tick（50ms）反映，无感；
- * 进度条为 1t 步进（寒棘狐蓄力条 0-100t，5%/步，视觉平滑度与帧率解耦后依旧连贯）。
  * 本地玩家为空/换世界时自动清空。
  */
 @Environment(EnvType.CLIENT)
@@ -45,9 +38,8 @@ public final class ClientTickCache {
 	private static ClientPlayerEntity cachedPlayer;
 	@Nullable
 	private static ItemStack equippedBook;
-	private static final Map<Item, Boolean> WEARING = new ConcurrentHashMap<>();
-	private static float frostForgeProgress = -1f;
-	private static boolean frostProgressRead;
+    private static boolean wearingSeaCrystal;
+    private static boolean wearingBlueFire;
 	private static boolean hoverCountRead;
 	private static int hoverThornCount;
 	/** 荧光幼灵/阿澪：潮汐球拴人剩余占比（-1 无拴人球；每 tick 扫一次，避免 HUD 每帧实体盒扫描）。 */
@@ -68,20 +60,19 @@ public final class ClientTickCache {
 		cachedWorld = client.world;
 		cachedPlayer = client.player;
 		cachedTick = now;
-		// 佩戴魔法书（含 null 负缓存：未佩戴玩家不做二次扫描）
-		ItemStack book = TrinketUtils.findFirstEquipped(client.player,
-            stack -> stack.getItem() == SscAddon.MOON_DUST_SPELLBOOK);
-		equippedBook = book == null || book.isEmpty() ? null : book;
-		// 荧光幼灵海晶吊坠 / 使魔蓝火护符（固定几项，避免动态增删）
-		WEARING.clear();
-        WEARING.put(SscAddon.SEA_CRYSTAL_PENDANT,
-            TrinketUtils.isWearing(client.player, SscAddon.SEA_CRYSTAL_PENDANT));
-        WEARING.put(SscAddon.BLUE_FIRE_AMULET,
-            TrinketUtils.isWearing(client.player, SscAddon.BLUE_FIRE_AMULET));
+        // 沿用有效槽位顺序，保留第一本魔法书的实际栈。
+        equippedBook = null;
+        wearingSeaCrystal = wearingBlueFire = false;
+        var equipment = DualAccessoryEquipment.effective(client.player);
+        for (int i = 0; i < equipment.size(); i++) {
+            ItemStack stack = equipment.get(i).stack();
+            if (equippedBook == null && stack.isOf(SscAddon.MOON_DUST_SPELLBOOK)) equippedBook = stack;
+            if (stack.isOf(SscAddon.SEA_CRYSTAL_PENDANT)) wearingSeaCrystal = true;
+            if (stack.isOf(SscAddon.BLUE_FIRE_AMULET)) wearingBlueFire = true;
+        }
 		// 寒棘狐数据在对应 HUD 首次读取时查询，其他形态不遍历实体。
-		frostForgeProgress = -1f;
 		hoverThornCount = 0;
-		frostProgressRead = hoverCountRead = false;
+        hoverCountRead = false;
 		// 荧光幼灵/阿澪：潮汐球拴人剩余（仅拴人阶段；分母 = 拴人总时长，阿澪 +20% 与服务端同源）
 		tidalTetherFraction = -1.0;
         var form = client.player.getComponent(RegPlayerFormComponent.PLAYER_FORM).nowForm;
@@ -105,9 +96,8 @@ public final class ClientTickCache {
 		cachedWorld = null;
 		cachedPlayer = null;
 		equippedBook = null;
-		WEARING.clear();
-		frostForgeProgress = -1f;
-		frostProgressRead = hoverCountRead = false;
+        wearingSeaCrystal = wearingBlueFire = false;
+        hoverCountRead = false;
 		hoverThornCount = 0;
 		tidalTetherFraction = -1.0;
 	}
@@ -122,19 +112,8 @@ public final class ClientTickCache {
 	/** 指定饰品物品是否佩戴（本 tick 未刷新时同步兜底刷新一次；未登记的物品返回 false）。 */
 	public static boolean isWearing(Item item) {
 		ensureFresh();
-		return Boolean.TRUE.equals(WEARING.getOrDefault(item, false));
-	}
-
-	/** 寒棘狐法阵蓄力进度（0-1；无实体 -1）。 */
-	public static float frostForgeProgress() {
-		ensureFresh();
-		if (cachedPlayer != null && !frostProgressRead) {
-            var arrays = cachedWorld.getEntitiesByClass(FrostArrayEntity.class,
-					cachedPlayer.getBoundingBox().expand(4.0), a -> a.getTrackedOwnerId() == cachedPlayer.getId());
-			if (!arrays.isEmpty()) frostForgeProgress = Math.max(0f, Math.min(1f, arrays.get(0).getProgress() / 100f));
-			frostProgressRead = true;
-		}
-		return frostForgeProgress;
+        return item == SscAddon.SEA_CRYSTAL_PENDANT && wearingSeaCrystal
+            || item == SscAddon.BLUE_FIRE_AMULET && wearingBlueFire;
 	}
 
 	/** 寒棘狐环绕冰锥是否存在（凝棘门槛）。 */

@@ -19,10 +19,12 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.RaycastContext;
-
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+
+import net.jackcooper.shapeShifterCurseAddon.evolution.BoughTree;
+import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
 
 public final class BrainFruitProjection {
     public static final Identifier VIEW = Identifier.of("ssc_addon", "brain_fruit_view");
@@ -84,7 +86,8 @@ public final class BrainFruitProjection {
     private static boolean valid(ServerPlayerEntity player, BrainFruitEntity fruit) {
         return player.isAlive() && !player.isSpectator() && !player.hasVehicle() && player.getWorld() == fruit.getWorld()
                 && player.squaredDistanceTo(fruit) <= 36 && fruit.isAlive()
-                && !fruit.busy() && BrainFruitLife.isCurrent(fruit) && BrainFruitLife.isBough(player);
+            && !fruit.busy() && BrainFruitLife.isCurrent(fruit) && BrainFruitLife.isBough(player)
+            && EvolutionTalents.isActive(player, BoughTree.SOUL);
     }
 
     private static boolean coolingDown(ServerPlayerEntity player) {
@@ -108,12 +111,13 @@ public final class BrainFruitProjection {
         }
     }
 
-    static void begin(ServerPlayerEntity player, BrainFruitEntity fruit) {
-        if (!valid(player, fruit) || coolingDown(player)) return;
+    static boolean begin(ServerPlayerEntity player, BrainFruitEntity fruit) {
+        if (!valid(player, fruit) || coolingDown(player)) return false;
         sessions.put(player.getUuid(), fruit);
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeVarInt(fruit.getId());
         ChannelPackets.send(player, VIEW, buf);
+        return true;
     }
 
     public static void end(ServerPlayerEntity player) {

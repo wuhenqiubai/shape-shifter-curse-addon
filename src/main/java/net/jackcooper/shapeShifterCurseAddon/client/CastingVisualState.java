@@ -53,10 +53,12 @@ public final class CastingVisualState {
     public static Collection<Cancellation> cancellations() {
         return CANCELLATIONS.values();
     }
-
-    public static Suppression readSuppression(PacketByteBuf buf) {
+	public static boolean hasVisuals() {
+		return !ACTIVE.isEmpty() || !CANCELLATIONS.isEmpty();
+	}
+	public static Suppression readSuppression(PacketByteBuf buf) {
 		var dimension=buf.readIdentifier();var caster=buf.readUuid();
-        var position = new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble());
+	    var position = new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble());
 		int color=buf.readInt();return new Suppression(dimension,caster,position,color,buf.readBoolean()?buf.readUuid():null);
 	}
 
@@ -122,11 +124,11 @@ public final class CastingVisualState {
 
 	private static void tick(MinecraftClient client) {
 		checkWorld(client);
-		if (client.world == null) return;
+		if (client.world == null || !hasVisuals()) return;
 		long now = client.world.getTime();
 		ACTIVE.values().removeIf(entry -> now > entry.expiresAt);
         if (!CANCELLATIONS.isEmpty())
-            CANCELLATIONS.values().removeIf(entry -> now - entry.started() > ExplosionRules.AFTER_GLOW_TICKS);
+	    CANCELLATIONS.values().removeIf(entry -> now - entry.started() > ExplosionRules.AFTER_GLOW_TICKS);
 		if (now % 2 != 0) return;
 		for (var player : client.world.getPlayers()) {
 			Entry entry = ACTIVE.get(player.getUuid());

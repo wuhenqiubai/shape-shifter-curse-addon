@@ -6,6 +6,7 @@ import io.github.apace100.apoli.power.PowerTypeRegistry;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.jackcooper.shapeShifterCurseAddon.resource.BarKeys;
 import net.jackcooper.shapeShifterCurseAddon.resource.ResourceBars;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.NamespaceMigration;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 import net.minecraft.nbt.NbtCompound;
@@ -32,9 +33,10 @@ public final class LoginResourceRestoreHandler {
     private static final Identifier FOX_MANA_MODIFIER = Identifier.of("ssc_addon", "upgrade_familiar_fox_max_mana");
     private static final Identifier LEGACY_FOX_MANA_MODIFIER = Identifier.of("my_addon", FOX_MANA_MODIFIER.getPath());
     private static final Set<Identifier> OTHER_PERSISTENT = Set.of(
-            Identifier.of("ssc_addon", "form_mancianima_resistance"),
-            Identifier.of("ssc_addon", "form_ocelot_nova_nine_lives"),
-            Identifier.of("ssc_addon", "form_snow_fox_sp_switch_state"));
+        Identifier.of("ssc_addon", "form_mancianima_resistance"),
+        FormIdentifiers.OCELOT_NOVA_NINE_LIVES,
+        FormIdentifiers.OCELOT_NOVA_PAWS,
+        Identifier.of("ssc_addon", "form_snow_fox_sp_switch_state"));
 
     /** Only actual persistent resource bars participate; timers, charge and toggle states do not. */
     public static boolean isPersistentResource(Identifier id) {

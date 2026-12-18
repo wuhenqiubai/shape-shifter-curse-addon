@@ -1,5 +1,15 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.minecraft.entity.Entity;
+import net.jackcooper.shapeShifterCurseAddon.util.SkillBlocker;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.TypeFilter;
+
+import java.util.ArrayList;
+
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.resource.BarKeys;
@@ -28,7 +38,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 通过击杀/战斗积累灵魂能量（最大100点），满能量时下一次死亡领域施放将被增强：
  * - 半径 24→32
  * - 充能时间 2秒→1秒
- * - 持续时间 15秒→20秒
+ * - 持续时间 15秒→25秒
  * - 凋零II 替代 凋零I
  * - 自动召唤6只冥狼
  * 能量满时消耗全部能量施放增强领域。
@@ -61,6 +71,51 @@ public class AnubisWolfSpSoulEnergy {
 
 	// 阶段 5：服务端权威快照读取（快照未初始化回退默认常量）
 	private static final BalanceReader BAL = new BalanceReader("abilities.anubis_soul_energy");
+
+    private static final Identifier HUNT = Identifier.of("ssc_addon", "form_anubis_wolf_sp_wither_hunt_wither_detected");
+    private static final TypeFilter<Entity, LivingEntity> LIVING = TypeFilter.instanceOf(LivingEntity.class);
+
+    // 追猎每半秒只需要首个匹配。魂归每秒复用这次查询，累加到满值即止。
+    public static void tick(ServerPlayerEntity player) {
+        int phase = (player.age + player.getId()) % 20;
+        if (phase % 4 != 0 && phase % 10 != 0) return;
+        if (!FormUtils.isAnubisWolfSP(player) || !player.isAlive() || player.isSpectator()) {
+            NetherSever.hideHint(player);
+            return;
+        }
+        if (phase % 4 == 0) NetherSever.updateHint(player);
+        if (phase % 10 != 0) return;
+        boolean hunt = !SkillBlocker.isSkillBlocked(player, "anubis_wolf", "wither_hunt");
+        int missing = phase == 0 && !SkillBlocker.isSkillBlocked(player, "anubis_wolf", "soul_return")
+            ? ResourceBars.maxOf(player, BarKeys.ANUBIS_SOUL) - getEnergy(player) : 0;
+        int gain = missing > 0 ? witherLevel(player) : 0;
+        boolean collect = gain < missing;
+        boolean nearby = false;
+        if (hunt || collect) {
+            int radius = hunt ? 24 : 16;
+            var targets = new ArrayList<LivingEntity>();
+            player.getServerWorld().collectEntitiesByType(LIVING, player.getBoundingBox().expand(radius),
+                e -> e != player && !e.isSpectator() && e.isAlive() && e.hasStatusEffect(StatusEffects.WITHER)
+                    && (hunt ? player.squaredDistanceTo(e) < 576 : player.squaredDistanceTo(e) <= 256),
+                targets, collect ? Integer.MAX_VALUE : 1);
+            nearby = !targets.isEmpty();
+            if (collect) {
+                for (var target : targets) {
+                    if (player.squaredDistanceTo(target) > 256 || WhitelistUtils.ownedBy(player, target)
+                        || WhitelistUtils.isProtected(player, target)) continue;
+                    gain += witherLevel(target);
+                    if (gain >= missing) break;
+                }
+            }
+        }
+        PowerUtils.setResourceValueAndSync(player, HUNT, hunt && nearby ? 1 : 0);
+        if (gain > 0) addEnergy(player, Math.min(gain, missing));
+    }
+
+    private static int witherLevel(LivingEntity entity) {
+        var wither = entity.getStatusEffect(StatusEffects.WITHER);
+        return wither == null ? 0 : wither.getAmplifier() + 1;
+    }
 
 	private AnubisWolfSpSoulEnergy() {
 	}
@@ -97,7 +152,7 @@ public class AnubisWolfSpSoulEnergy {
 	 */
 	public static boolean isFullEnergy(ServerPlayerEntity player) {
 		int max = ResourceBars.maxOf(player, BarKeys.ANUBIS_SOUL);
-		return max > 0 && getEnergy(player) >= max;
+        return max > 0 && getEnergy(player) >= max && !NetherSever.reserved(player);
 	}
 
 	/**
@@ -133,14 +188,6 @@ public class AnubisWolfSpSoulEnergy {
     private static final Map<UUID, Map<UUID, Long>> WITHER_SOURCES = new ConcurrentHashMap<>();
 	/** 凋零来源过期宽限（tick）：效果到期后精简存活时间，避免残留误归因。 */
 	private static final long WITHER_SOURCE_GRACE = 40L;
-	/** 满能提示音：跨入满值时播（与原 addEnergy 内联逻辑等价）。 */
-    private static final BarTrigger ANUBIS_FULL_TRIGGER =
-			(player, oldV, newV, max) -> {
-				if (oldV < max && newV >= max) {
-					AddonSoundRange.play(player.getWorld(), null, player.getX(), player.getY(), player.getZ(),
-							SoundEvents.ENTITY_WITHER_SPAWN, SoundCategory.PLAYERS, 0.6f, 1.2f);
-				}
-			};
 
 	/** 注册凋零来源（由 SscAddonLivingEntityMixin 在阿努比斯玩家施加凋零时调用）。 */
 	public static void registerWitherSource(LivingEntity victim, ServerPlayerEntity player, int witherDurationTicks) {
@@ -181,8 +228,23 @@ public class AnubisWolfSpSoulEnergy {
 		WITHER_SOURCES.remove(victim.getUuid());
 	}
 
-	static {
-		// 挂到统一框架（可插拔：移除本行即去掉音效，不影响其它逻辑）
+    /**
+     * 仅在跨入满值时清除四招的旧冷却。保留瞄准和蓄力，成功施放仍按各招规则结算。
+     */
+    private static final BarTrigger ANUBIS_FULL_TRIGGER =
+        (player, oldV, newV, max) -> {
+            if (oldV < max && newV >= max) {
+                AnubisWolfSpDeathDomain.refreshAtFullSoul(player);
+                SkillCooldowns.reset(player, AnubisWolfSpSummonWolves.SKILL_ID);
+                SkillCooldowns.reset(player, SoulFall.SKILL);
+                SkillCooldowns.reset(player, NetherSever.SKILL);
+                AddonSoundRange.play(player.getWorld(), null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.ENTITY_WITHER_SPAWN, SoundCategory.PLAYERS, 0.6f, 1.2f);
+            }
+        };
+
+    static {
+        // 所有积魂途径共用同一次满魂触发。
 		BarKeys.ANUBIS_SOUL.addTrigger(ANUBIS_FULL_TRIGGER);
 	}
 

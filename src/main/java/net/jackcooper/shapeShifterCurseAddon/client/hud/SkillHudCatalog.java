@@ -7,13 +7,20 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.*;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.FruitGarden;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.FruitSelection;
+import net.jackcooper.shapeShifterCurseAddon.ability.silk.MoonSilk;
 import net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowMeleeSkills;
 import net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowMemorySkills;
 import net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowRangedSkills;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration;
 import net.jackcooper.shapeShifterCurseAddon.client.ClientTickCache;
+import net.jackcooper.shapeShifterCurseAddon.client.SkillCooldownClient;
+import net.jackcooper.shapeShifterCurseAddon.client.renderer.JudgeClient;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownHolder;
 import net.jackcooper.shapeShifterCurseAddon.evolution.AxolotlTree;
+import net.jackcooper.shapeShifterCurseAddon.evolution.BoughTree;
 import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
 import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
 import net.jackcooper.shapeShifterCurseAddon.skill.FormSkillLoadout;
@@ -39,8 +46,8 @@ import java.util.function.Predicate;
 @Environment(EnvType.CLIENT)
 public final class SkillHudCatalog {
     private static final List<SkillHudLayout.Entry<Skill>> BOUGH_STANCE_BONUSES = List.of(
-        new SkillHudLayout.Entry<>(skill("bough_pounce", BoughStance.POUNCE_COOLDOWN, false), SkillHudLayout.Slot.LOWER),
-        new SkillHudLayout.Entry<>(skill("bough_rising_stride", BoughStance.RISE_COOLDOWN, false), SkillHudLayout.Slot.UPPER));
+        new SkillHudLayout.Entry<>(skill("bough_pounce", BoughStance.POUNCE_COOLDOWN, null, 0, BoughTree.POUNCE, false), SkillHudLayout.Slot.LOWER),
+        new SkillHudLayout.Entry<>(skill("bough_rising_stride", BoughStance.RISE_COOLDOWN, null, 0, BoughTree.RISE, false), SkillHudLayout.Slot.UPPER));
 
     private static final Identifier AXOLOTL_WATER_DASH_CD = Identifier.of("ssc_addon", "form_upgrade_axolotl_dash_hud_water");
     private static final Identifier AXOLOTL_LAND_DASH_CD = Identifier.of("ssc_addon", "form_upgrade_axolotl_dash_hud_land");
@@ -58,7 +65,7 @@ public final class SkillHudCatalog {
                 if (internalCooldown.getPath().equals("form_axolotl_fluorescent_shot_cd"))
                     return balanceInt("abilities.fluorescent_laser", "shot_ticks", internalTicks);
                 if (internalCooldown.getPath().equals("form_mancianima_link_cd"))
-                    return clientExtra("ssc_addon:form_familiar_fox_mancianima_soul_teleport", "link", internalTicks);
+                    return clientExtra(cooldown, "link", internalTicks);
             }
             return internalTicks;
         }
@@ -106,9 +113,8 @@ public final class SkillHudCatalog {
     /**
      * 客户端读技能 power 的 extra_cooldowns（power 数据随数据包同步到客户端）。
      */
-    private static int clientExtra(String powerId, String key, int fallback) {
+    private static int clientExtra(Identifier id, String key, int fallback) {
         var player = MinecraftClient.getInstance().player;
-        Identifier id = Identifier.tryParse(powerId);
         if (player == null || id == null || !PowerTypeRegistry.contains(id)) return fallback;
         // 用 PowerType<?> 局部变量接住 raw 返回值，避免 unchecked 泛型警告（同 SkillCooldownBarRenderer 模式）
         PowerType<?> type = PowerTypeRegistry.get(id);
@@ -151,6 +157,19 @@ public final class SkillHudCatalog {
     private static boolean moonWeaverAttackMode(PlayerEntity player) {
         return RegSpiderMoonWeaverStateComponent.SPIDER_MOON_WEAVER_STATE.get(player).getMode()
             == SpiderMoonWeaverStateComponent.MODE_ATTACK;
+    }
+
+    private static final Map<FruitSelection, Identifier> FRUIT_ICONS = new EnumMap<>(FruitSelection.class);
+
+    static {
+        for (FruitSelection selection : FruitSelection.values()) {
+            FRUIT_ICONS.put(selection, Identifier.of("ssc_addon", "textures/gui/skill_icons/fruit_" + selection.key() + ".png"));
+        }
+    }
+
+    private static Identifier fruitIcon(PlayerEntity player) {
+        var state = RegParasiticFruitStateComponent.STATE.getNullable(player);
+        return FRUIT_ICONS.get(state == null ? FruitSelection.AUTO : state.selection());
     }
 
     private static final Map<String, List<Skill>> FORMS = new HashMap<>();
@@ -257,10 +276,7 @@ public final class SkillHudCatalog {
         FORMS.put("bat_parasitic_fruit", List.of(
             skill("parasitic_seed", "form_bat_parasitic_fruit_parasitic_seed", true),
             skill("spore_bomb", "form_bat_parasitic_fruit_spore_bomb", false),
-            new Skill(Identifier.of("ssc_addon", "textures/gui/skill_icons/fruit_auto.png"), null, null, 0, null, false, null,
-                p -> Identifier.of("ssc_addon", "textures/gui/skill_icons/fruit_" +
-                    RegParasiticFruitStateComponent.STATE.maybeGet(p)
-                        .map(c -> c.selection().key()).orElse("auto") + ".png"))));
+            new Skill(FRUIT_ICONS.get(FruitSelection.AUTO), null, null, 0, null, false, null, SkillHudCatalog::fruitIcon)));
         pair("golden_sandstorm_sp", "wither_sand", "form_golden_sandstorm_sp_wither_sand", "brand_detonation", "form_golden_sandstorm_sp_erosion_brand");
         pair("ocelot_nova", "nova_explosion", "form_ocelot_nova_charge", "spirit_leap", "form_ocelot_nova_leap");
         pair("ocelot_wind_spirit", "wind_dash", "form_ocelot_wind_spirit_wind_dash", "wind_claws", "form_ocelot_wind_spirit_claw_buff");
@@ -278,7 +294,7 @@ public final class SkillHudCatalog {
             skill("purify", "form_allay_sp_purify_key_activation", true),
             // 群体治疗：需能量 100（服务端 mana_resource >= 100）
             skill("group_heal", "form_allay_sp_group_heal_key_activation", false,
-                p -> hasResource(p, Identifier.of("ssc_addon", "form_allay_sp_mana_resource"), 100)))); // 门槛值与 form_allay_sp_group_heal.json 同步维护
+                p -> hasResource(p, FormIdentifiers.ALLAY_MANA_RESOURCE, 100)))); // 门槛值与 form_allay_sp_group_heal.json 同步维护
         FORMS.put("fallen_allay_sp", List.of(
             skill("summon_vex", "form_fallen_allay_sp_active_vex_key_activation", true),
             skill("shadow_scream", "form_fallen_allay_sp_active_scream_key_activation", false)));
@@ -383,10 +399,44 @@ public final class SkillHudCatalog {
         player -> hasMana(player, balanceInt("abilities.mancianima_swap", "mana_cost", MancianimaMemorySkills.SWAP_MANA_COST)));
     private static final Skill MANCIANIMA_SUNSET = skill(FormSkillLoadout.SUNSET, FormSkillLoadout.SUNSET, false,
         player -> hasMana(player, balanceInt("abilities.mancianima_sunset", "mana_cost", MancianimaMemorySkills.SUNSET_MANA_COST)));
+    private static final Skill LEND_LIFE = skill(FormSkillLoadout.LEND_LIFE, FormSkillLoadout.LEND_LIFE, false,
+        p -> hasResource(p, FormIdentifiers.OCELOT_NOVA_NINE_LIVES, 1));
+    private static final Skill SHARED_LIFE = skill(FormSkillLoadout.SHARED_LIFE, FormSkillLoadout.SHARED_LIFE, false,
+        p -> hasResource(p, FormIdentifiers.OCELOT_NOVA_NINE_LIVES, 1));
+    private static final Skill STOMP_LEAP = skill(FormSkillLoadout.STOMP_LEAP, FormSkillLoadout.STOMP_LEAP, false);
+    static final Skill FANG_VOLLEY = skill(FormSkillLoadout.FANG_VOLLEY, FormSkillLoadout.FANG_VOLLEY, false);
+    static final Skill MOON_SNARE = skill(FormSkillLoadout.MOON_SNARE, FormSkillLoadout.MOON_SNARE, false,
+        p -> hasMana(p, MoonSilk.SNARE.cost));
+    static final Skill MOON_CURTAIN = skill(FormSkillLoadout.MOON_CURTAIN, FormSkillLoadout.MOON_CURTAIN, false,
+        p -> hasMana(p, MoonSilk.CURTAIN.cost));
+    private static final Skill FRUIT_TURRET = skill(FormSkillLoadout.FRUIT_TURRET, FormSkillLoadout.FRUIT_TURRET, false, FruitGarden::canPay);
+    private static final Skill GRUDGE_VINE = skill(FormSkillLoadout.GRUDGE_VINE, FormSkillLoadout.GRUDGE_VINE, false, FruitGarden::canPay);
+    private static final Skill BAT_DIVE = skill(FormSkillLoadout.BAT_DIVE, FormSkillLoadout.BAT_DIVE, false);
+    private static final Skill BLOOD_ORB = skill(FormSkillLoadout.BLOOD_ORB, FormSkillLoadout.BLOOD_ORB, false,
+        BatSkills::canPay);
+    private static final Skill QUICKSAND = skill(FormSkillLoadout.QUICKSAND, FormSkillLoadout.QUICKSAND, false);
+    private static final Skill SAND_STRIDE = skill(FormSkillLoadout.SAND_STRIDE, FormSkillLoadout.SAND_STRIDE, false);
+    private static final Skill SOUL_FALL = skill(FormSkillLoadout.SOUL_FALL, FormSkillLoadout.SOUL_FALL, false);
+    private static final Skill NETHER_SEVER = skill(FormSkillLoadout.NETHER_SEVER, FormSkillLoadout.NETHER_SEVER, false,
+        JudgeClient::hasSeverTarget);
+    private static final Skill PRISM = skill(FormSkillLoadout.PRISM, FormSkillLoadout.PRISM, false);
+    private static final Skill RICOCHET = skill(FormSkillLoadout.RICOCHET, FormSkillLoadout.RICOCHET, false);
+    private static final Skill TIDE_GUARD = skill(FormSkillLoadout.TIDE_GUARD, FormSkillLoadout.TIDE_GUARD, false,
+        player -> TideSkills.canPay(player, true));
+    private static final Skill EBB = skill(FormSkillLoadout.EBB, FormSkillLoadout.EBB, false,
+        player -> TideSkills.canPay(player, false));
+    private static final Skill TORNADO = skill(FormSkillLoadout.TORNADO, FormSkillLoadout.TORNADO, false);
+    private static final Skill WIND_WALL = skill(FormSkillLoadout.WIND_WALL, FormSkillLoadout.WIND_WALL, false);
+    private static final Skill HUNT_MARK = skill(FormSkillLoadout.HUNT_MARK, FormSkillLoadout.HUNT_MARK, false);
+    static final Skill SUSPENDED_THORN = skill(FormSkillLoadout.SUSPENDED_THORN, FormSkillLoadout.SUSPENDED_THORN, false,
+        player -> {
+            var cast = SkillCooldownClient.get("ssc_addon:" + FormSkillLoadout.SUSPENDED_THORN);
+            return cast != null && cast.phase() == SkillCastManager.PHASE_ACTIVE || ClientTickCache.hasHoverThorn();
+        });
     private static final Skill SNOW_MANTLE = snowMemory(FormSkillLoadout.SNOW_MANTLE, SnowMeleeSkills.MANTLE_COST);
     private static final Skill SNOW_BREATH = snowMemory(FormSkillLoadout.SNOW_BREATH, SnowMeleeSkills.BREATH_COST);
     private static final Skill SNOW_RECALL = snowMemory(FormSkillLoadout.SNOW_RECALL, SnowRangedSkills.RECALL_COST);
-    private static final Skill SNOW_SIPHON = snowMemory(FormSkillLoadout.SNOW_SIPHON, 0);
+    static final Skill SNOW_SIPHON = snowMemory(FormSkillLoadout.SNOW_SIPHON, 0);
 
     private static Skill snowMemory(String id, int cost) {
         return skill(id, id, false, player -> cost == 0 || hasResource(player, FormIdentifiers.SNOW_FOX_RESOURCE, cost));
@@ -407,6 +457,28 @@ public final class SkillHudCatalog {
             case FormSkillLoadout.SNOW_BREATH -> SNOW_BREATH;
             case FormSkillLoadout.SNOW_RECALL -> SNOW_RECALL;
             case FormSkillLoadout.SNOW_SIPHON -> SNOW_SIPHON;
+            case FormSkillLoadout.LEND_LIFE -> LEND_LIFE;
+            case FormSkillLoadout.SHARED_LIFE -> SHARED_LIFE;
+            case FormSkillLoadout.STOMP_LEAP -> STOMP_LEAP;
+            case FormSkillLoadout.FANG_VOLLEY -> FANG_VOLLEY;
+            case FormSkillLoadout.MOON_SNARE -> MOON_SNARE;
+            case FormSkillLoadout.MOON_CURTAIN -> MOON_CURTAIN;
+            case FormSkillLoadout.FRUIT_TURRET -> FRUIT_TURRET;
+            case FormSkillLoadout.GRUDGE_VINE -> GRUDGE_VINE;
+            case FormSkillLoadout.BAT_DIVE -> BAT_DIVE;
+            case FormSkillLoadout.BLOOD_ORB -> BLOOD_ORB;
+            case FormSkillLoadout.QUICKSAND -> QUICKSAND;
+            case FormSkillLoadout.SAND_STRIDE -> SAND_STRIDE;
+            case FormSkillLoadout.SOUL_FALL -> SOUL_FALL;
+            case FormSkillLoadout.NETHER_SEVER -> NETHER_SEVER;
+            case FormSkillLoadout.PRISM -> PRISM;
+            case FormSkillLoadout.RICOCHET -> RICOCHET;
+            case FormSkillLoadout.TIDE_GUARD -> TIDE_GUARD;
+            case FormSkillLoadout.EBB -> EBB;
+            case FormSkillLoadout.TORNADO -> TORNADO;
+            case FormSkillLoadout.WIND_WALL -> WIND_WALL;
+            case FormSkillLoadout.HUNT_MARK -> HUNT_MARK;
+            case FormSkillLoadout.SUSPENDED_THORN -> SUSPENDED_THORN;
             default -> throw new IllegalArgumentException("Unknown memory skill " + id);
         };
     }
@@ -443,7 +515,6 @@ public final class SkillHudCatalog {
 
     public static List<SkillHudLayout.Entry<Skill>> entriesForHud(Identifier form, PlayerEntity player) {
         if (form == null || player == null) return List.of();
-        if (BoughForm.ID.equals(form)) return BOUGH_STANCE_BONUSES;
         if (player != hudCachePlayer || player.getWorld().getTime() != hudCacheTick) {
             hudCachePlayer = player;
             hudCacheTick = player.getWorld().getTime();
@@ -453,18 +524,25 @@ public final class SkillHudCatalog {
         FormSkillLoadout.Pair equipped = FormSkills.LOADOUT.get(player).equipped(form, ranged);
         var cached = HUD_CACHE.get(form);
         if (cached != null && Objects.equals(cached.equipped(), equipped)) return cached.entries();
+        if (BoughForm.ID.equals(form)) {
+            var entries = BOUGH_STANCE_BONUSES.stream().filter(entry -> isAvailable(entry.skill(), player)).toList();
+            HUD_CACHE.put(form, new CachedHud(equipped, entries));
+            return entries;
+        }
         List<Skill> unlocked = forForm(form, player).stream().filter(skill -> isAvailable(skill, player)).toList();
         var holder = PowerHolderComponent.KEY.get(player);
         var component = RegPlayerFormComponent.PLAYER_FORM.get(player);
         Identifier canonicalForm = FormIdMigration.canonical(form);
         var learned = PERK_SKILLS.stream().filter(perk -> perk.isLearned(canonicalForm, component, holder))
             .map(perk -> perk.forForm(canonicalForm)).filter(skill -> isAvailable(skill, player)).toList();
+        if ((FormIdentifiers.BAT_PARASITIC_FRUIT.equals(canonicalForm)
+            || FormIdentifiers.SPIDER_MOON_WEAVER.equals(canonicalForm)) && unlocked.size() > 2
+            && FormSkillLoadout.slotOf(player, canonicalForm, 0) < 0) unlocked = unlocked.subList(0, 2);
         if (FormIdentifiers.UPGRADE_AXOLOTL.equals(canonicalForm)) {
             // Movement keys do not occupy the spear/healing pair. Keep the unlocked
             // underwater dash in the lower small slot, ahead of purchased Perks.
             var extras = new ArrayList<Skill>();
-            unlocked.stream().filter(skill -> powerId("form_upgrade_axolotl_dash_hud_water")
-                .equals(skill.cooldown())).forEach(extras::add);
+            unlocked.stream().filter(SkillHudCatalog::upgradeAxolotlMovement).forEach(extras::add);
             extras.addAll(learned);
             unlocked = unlocked.stream().filter(skill -> !upgradeAxolotlMovement(skill)).toList();
             learned = List.copyOf(extras);
@@ -483,6 +561,6 @@ public final class SkillHudCatalog {
     }
 
     private static boolean upgradeAxolotlMovement(Skill skill) {
-        return powerId("form_upgrade_axolotl_dash_hud_water").equals(skill.cooldown());
-    }
+        return AXOLOTL_WATER_DASH_CD.equals(skill.cooldown());
+        }
 }

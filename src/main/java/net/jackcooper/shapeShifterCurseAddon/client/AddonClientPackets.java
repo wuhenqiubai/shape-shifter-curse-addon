@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.ability.ErosionBrandClientState;
 import net.jackcooper.shapeShifterCurseAddon.ability.GoldenSandstormErosionBrand;
 import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkClientState;
@@ -11,7 +12,6 @@ import net.jackcooper.shapeShifterCurseAddon.client.renderer.TidalTetherBeamRend
 import net.jackcooper.shapeShifterCurseAddon.client.screen.WhitelistManageScreen;
 import net.jackcooper.shapeShifterCurseAddon.entity.SpiderSwingBullet;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.network.FigurineRevealPacket;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
@@ -107,7 +107,7 @@ final class AddonClientPackets {
             if (count < 0 || count > 10000) return;
             Map<UUID, String> marks = readMarkColors(buf, count);
             int stageTicks = buf.readableBytes() >= Integer.BYTES
-                ? Math.max(0, Math.min(MancianimaMarkManager.STAGE_GATE_TICKS, buf.readInt())) : 0;
+                ? Math.max(0, Math.min(600, buf.readInt())) : 0;
             var receivedWorld = client.world;
             client.execute(() -> {
                 if (client.getNetworkHandler() != handler || client.world != receivedWorld) return;

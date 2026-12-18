@@ -31,6 +31,10 @@ import net.minecraft.util.Pair;
 import net.onixary.shapeShifterCurseFabric.ShapeShifterCurseFabric;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
 
+import java.util.List;
+
+import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
+
 public class SscAddonConditions {
 
 	private SscAddonConditions() {
@@ -118,6 +122,16 @@ public class SscAddonConditions {
 					return !WhitelistUtils.isProtected(player, living);
 				}));
 
+        // 主动汲取只保护明确列出的玩家。先检查目标，避免其他数据包的生物标签绕过保护。
+        registerBiEntity(new ConditionFactory<>(Identifier.of("ssc_addon", "player_drain_allowed"),
+            new SerializableData(), (data, pair) -> {
+            if (!(pair.getRight() instanceof PlayerEntity target)) return true;
+            return pair.getLeft() instanceof ServerPlayerEntity actor
+                && target.isAlive() && !target.isSpectator() && !target.isCreative() && !target.isInvulnerable()
+                && actor.getServer().isPvpEnabled() && actor.shouldDamagePlayer(target)
+                && !WhitelistUtils.explicitFriend(actor, target) && !DomainManager.blocksTargeting(actor, target);
+        }));
+
 		// 食梦魔「入梦」门控（Apoli JSON 侧用）：actor（施加者）被 target（食梦魔）入梦 → false（效果不施加）。
 		// 用于 apply_effect 等无法带 source 的 JSON 动作，与服务端 addStatusEffect 拦截器同语义。
 		registerBiEntity(new ConditionFactory<>(Identifier.of("ssc_addon", "not_dream_blocked"),
@@ -201,10 +215,13 @@ public class SscAddonConditions {
 					return true; // Non-player entities not blocked
 				}));
 
-        register(new ConditionFactory<>(Identifier.of("ssc_addon", "equipped_snow_skill"),
-            new SerializableData().add("index", SerializableDataTypes.INT),
-            (data, entity) -> entity instanceof PlayerEntity player
-                && FormSkillLoadout.slotOf(player, FormUtils.getCurrentFormId(player), data.getInt("index")) >= 0));
+        // 保留旧数据包的雪狐条件名称，新形态共用同一套配装检查。
+        for (String name : List.of("equipped_snow_skill", "equipped_form_skill")) {
+            register(new ConditionFactory<>(Identifier.of("ssc_addon", name),
+                new SerializableData().add("index", SerializableDataTypes.INT),
+                (data, entity) -> entity instanceof PlayerEntity player
+                    && FormSkillLoadout.slotOf(player, FormUtils.getCurrentFormId(player), data.getInt("index")) >= 0));
+        }
 
         register(new ConditionFactory<>(Identifier.of("ssc_addon", "equipped_familiar_ring"),
 	        new SerializableData(), (data, entity) -> entity instanceof PlayerEntity player

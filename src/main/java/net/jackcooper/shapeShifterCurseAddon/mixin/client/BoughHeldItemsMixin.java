@@ -4,6 +4,7 @@ import net.jackcooper.shapeShifterCurseAddon.ability.BoughStance;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughWeapons;
 import net.jackcooper.shapeShifterCurseAddon.client.BoughAnimation;
 import net.jackcooper.shapeShifterCurseAddon.client.BoughAttachments;
+import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.VertexConsumerProvider;
@@ -26,7 +27,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitEntity;
 
 @Mixin(value = MouthItemFeature.class, remap = false)
 abstract class BoughHeldItemsMixin {
@@ -47,7 +47,8 @@ abstract class BoughHeldItemsMixin {
     @Inject(method = "renderItemInMouth", at = @At("HEAD"), cancellable = true)
     private void ssca$boughMouth(MatrixStack matrices, VertexConsumerProvider buffers, int light,
                                  LivingEntity entity, ItemStack item, float yaw, float pitch, CallbackInfo ci) {
-        if (entity instanceof AbstractClientPlayerEntity player && BoughWeapons.mainHandOnTail(player)) {
+        if (entity instanceof AbstractClientPlayerEntity player
+            && (BoughWeapons.mainHandOnTail(player) || BoughAnimation.carriesBlockItem(player))) {
             ci.cancel();
             return;
         }

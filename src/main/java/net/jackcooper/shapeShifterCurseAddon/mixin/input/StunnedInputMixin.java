@@ -1,7 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.input;
 
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.FrozenControl;
+import net.jackcooper.shapeShifterCurseAddon.client.TideClient;
+import net.jackcooper.shapeShifterCurseAddon.client.renderer.BatVisuals;
+import net.jackcooper.shapeShifterCurseAddon.client.renderer.SandClient;
+import net.jackcooper.shapeShifterCurseAddon.client.renderer.StompVisuals;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -19,7 +24,8 @@ public class StunnedInputMixin {
 
     @Unique
     private boolean ssca$blocksHandActions() {
-        return player != null && (player.hasStatusEffect(SscAddon.entry(SscAddon.STUN))
+        return player != null && (GrudgeVines.bound(player) || TideClient.holdingShield() || SandClient.buried(player) || BatVisuals.active(player)
+            || StompVisuals.locked(player) || player.hasStatusEffect(SscAddon.entry(SscAddon.STUN))
             || FrozenControl.blocked(player) || player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM)));
     }
 

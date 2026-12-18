@@ -1,6 +1,16 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
+import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.network.CountdownSync;
+import net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles;
+import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
+import net.jackcooper.shapeShifterCurseAddon.skill.FormSkillLoadout;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.util.*;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
@@ -17,24 +27,11 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
-import net.jackcooper.shapeShifterCurseAddon.network.CountdownSync;
-import net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles;
-import net.jackcooper.shapeShifterCurseAddon.util.LineOfSightUtils;
 import java.util.concurrent.atomic.AtomicReference;
-import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 
 /**
  * 风灵（月髓环豹猫） - 「疾风连爪」左键连击技能（服务端状态机）。
@@ -236,6 +233,7 @@ public final class WindSpiritClawManager {
         float dmg = (float) BAL.d("base_damage", BASE_DAMAGE) * vanillaFactor * clawFactor;
 
         double radius = BAL.d("radius", RADIUS);
+        GrudgeVines.area(player, center, radius);
         Box box = new Box(center.subtract(radius, radius, radius), center.add(radius, radius, radius));
         for (Entity e : sw.getOtherEntities(player, box)) {
             if (!(e instanceof LivingEntity living)) continue;
@@ -338,7 +336,7 @@ public final class WindSpiritClawManager {
 
     /** 副技能（sp_secondary）：0.5 秒内徒手/形态伤害 +50%，cd 2 秒。 */
     public static void activateSecondaryBuff(ServerPlayerEntity player) {
-        if (!FormUtils.isOcelotSP(player)) return;
+        if (!FormUtils.isOcelotSP(player) || FormSkillLoadout.slotOf(player, FormIdentifiers.OCELOT_SP, 1) < 0) return;
         if (!SkillCooldowns.ready(player, SKILL_ID)) return; // CD 中
         SkillCooldowns.instant(player, SKILL_ID);
         BUFF_TICKS.put(player.getUuid(), BAL.i("buff_duration", BUFF_DURATION));

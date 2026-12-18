@@ -16,8 +16,8 @@ import net.jackcooper.shapeShifterCurseAddon.effect.SheepFormRestoreHandler;
 import net.jackcooper.shapeShifterCurseAddon.effect.StunEffect;
 import net.jackcooper.shapeShifterCurseAddon.energy.EnergyNetwork;
 import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionManager;
-import net.jackcooper.shapeShifterCurseAddon.power.WaterSpearCraftPower;
 import net.jackcooper.shapeShifterCurseAddon.item.OrcafisScaleArmorItem;
+import net.jackcooper.shapeShifterCurseAddon.power.WaterSpearCraftPower;
 import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
@@ -94,6 +94,7 @@ public final class SscAddonServerEvents {
 				GoldenSandstormWitherSand.tick(player);
 				GoldenSandstormRegen.tick(player);
 				BatDesmodusBloodThirst.tick(player);
+                PlayerMomentum.sample(player);
 				MancianimaPassive.tick(player);
 				VortexChargeManager.tick(player);
 				// 野猫系昼夜移速被动（代码实现：持久修饰符替代药水周期施加，消除 FOV 弹动）
@@ -116,7 +117,9 @@ public final class SscAddonServerEvents {
 				FluorescentTidalManager.tick(player);
 				FluorescentLaserManager.tick(player);
 				// 冥裁者凋零阶梯 / 凋零抗性追踪（凋零持续时长分层 + tick 跳过计数）
-				WitherFrenzyManager.tick(player);			// 食梦魔「入梦」状态推进（到期出梦清理 + 粉红描边同步）
+                AnubisWolfSpSoulEnergy.tick(player);
+                WitherFrenzyManager.tick(player);
+                // 食梦魔「入梦」状态推进（到期出梦清理 + 粉红描边同步）
                 NightmareDreamManager.tick(player);
 				// 食梦魔「恐惧」状态推进（入梦锁定/心跳/1s隐匿窗口/到期出梦+免疫）
                 NightmareFearManager.tick(player);

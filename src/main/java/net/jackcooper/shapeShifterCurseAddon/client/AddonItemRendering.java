@@ -128,29 +128,26 @@ final class AddonItemRendering {
             (stack, world, entity, seed) ->
                 FormationData.getElement(stack) == FormationElement.UNIVERSAL ? 1.0F : 0.0F);
 
-        ColorProviderRegistry.ITEM.register(
-            (stack, tintIndex) -> {
-                if (tintIndex != 1) {
-                    return -1; // layer0 纸体不染色
-                }
-                return ColorHelper.Argb.fullAlpha(formationTint(FormationData.getElement(stack)));
-            },
-            RegAddonItems.FORMATION
-        );
-        ColorProviderRegistry.ITEM.register(
-            (stack, tintIndex) -> {
-                if (tintIndex != 1) {
-                    return -1; // layer0 纸体不染色
-                }
-                Spell spell = ScrollData.getSpell(stack);
-                if (spell == null) {
-                    return ColorHelper.Argb.fullAlpha(0xB8B8B8); // 空白卷轴：灰白图案
-                }
-                return ColorHelper.Argb.fullAlpha(formationTint(FormationElement.byId(spell.getConfig().element)));
-            },
-            RegAddonItems.MAGIC_SCROLL, RegAddonItems.SPELL_FORMATION
-        );
-    }
+		ColorProviderRegistry.ITEM.register(
+				(stack, tintIndex) -> {
+					if (tintIndex != 1) {
+						return 0xFFFFFF; // layer0 纸体不染色
+					}
+					return formationTint(FormationData.getElement(stack));
+				},
+				RegAddonItems.FORMATION
+		);
+		ColorProviderRegistry.ITEM.register(
+				(stack, tintIndex) -> {
+					if (tintIndex != 1) {
+						return 0xFFFFFF; // layer0 纸体不染色
+					}
+					Spell spell = ScrollData.getSpell(stack);
+					return formationTint(spell == null ? null : spell.getElement());
+				},
+				RegAddonItems.MAGIC_SCROLL, RegAddonItems.SPELL_FORMATION
+		);
+	}
 
     private static int formationTint(FormationElement element) {
         return element == null ? 0xB8B8B8 : element.color;

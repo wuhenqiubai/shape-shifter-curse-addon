@@ -12,6 +12,9 @@ import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.loader.api.FabricLoader;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.*;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.FruitGarden;
+import net.jackcooper.shapeShifterCurseAddon.ability.silk.MoonSilk;
+import net.jackcooper.shapeShifterCurseAddon.ability.silk.MoonSilkManager;
 import net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowFoxMotion;
 import net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowMemorySkills;
 import net.jackcooper.shapeShifterCurseAddon.action.SscAddonActions;
@@ -24,10 +27,12 @@ import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionRegistry;
 import net.jackcooper.shapeShifterCurseAddon.evolution.RegEvolutionComponent;
 import net.jackcooper.shapeShifterCurseAddon.palette.EyeWhites;
 import net.jackcooper.shapeShifterCurseAddon.screen.InfusionAltarScreenHandler;
+import net.jackcooper.shapeShifterCurseAddon.skill.FormSkillLoadout;
 import net.jackcooper.shapeShifterCurseAddon.spell.*;
 import net.jackcooper.shapeShifterCurseAddon.state.EyeWhiteComponent;
 import net.jackcooper.shapeShifterCurseAddon.state.RegSpiderMoonWeaverStateComponent;
 import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityPose;
@@ -38,6 +43,7 @@ import net.minecraft.server.network.ServerPlayNetworkHandler;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.Vec3d;
 import net.onixary.shapeShifterCurseFabric.integration.origins.registry.ModComponents;
 import net.onixary.shapeShifterCurseFabric.player_form.skin.RegPlayerSkinComponent;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.PlayerFormComponent;
@@ -113,10 +119,13 @@ public class SscAddonNetworking {
 	public static final Identifier PACKET_FROST_SPIKE_CHARGE_RELEASE = Identifier.of("ssc_addon", "frost_spike_charge_release");
 	/** C2S：寒棘狐冰刺 - 点按发射一根冰锥。无 payload。 */
 	public static final Identifier PACKET_FROST_SPIKE_FIRE = Identifier.of("ssc_addon", "frost_spike_fire");
+    public static final Identifier PACKET_HUNT_MARK = Identifier.of("ssc_addon", "frost_hunt_mark");
+    public static final Identifier PACKET_SUSPENDED_THORN = Identifier.of("ssc_addon", "suspended_thorn");
 	/** C2S：寒棘狐凝棘（次技能） - 长按开始蓄力（每 1s 消耗一个环绕冰锥强化）。无 payload。 */
 	public static final Identifier PACKET_FROST_SPIKE_SECONDARY_START = Identifier.of("ssc_addon", "frost_spike_secondary_start");
 	/** C2S：寒棘狐凝棘（次技能） - 松开发射一根强化冰锥。无 payload。 */
 	public static final Identifier PACKET_FROST_SPIKE_SECONDARY_RELEASE = Identifier.of("ssc_addon", "frost_spike_secondary_release");
+    public static final Identifier SALTICIDAE_INPUT = Identifier.of("ssc_addon", "salticidae_input");
 	/** C2S：跳蛛跳杀 - 主键按下开始蓄力（蓄越久索敌越远）。无 payload。 */
 	public static final Identifier PACKET_JUMP_KILL_CHARGE_START = Identifier.of("ssc_addon", "jump_kill_charge_start");
 	/** C2S：跳蛛跳杀 - 主键松开向前跳扑锁定目标。无 payload。 */
@@ -736,7 +745,15 @@ public class SscAddonNetworking {
 		ChannelPackets.registerGlobalReceiver(PACKET_FROST_SPIKE_CHARGE_RELEASE, (server, player, handler, buf, responseSender) -> {
             ServerPacketExecutor.execute(server, player, handler, false, () -> runSkillCleanup(player, () -> FrostSpikeManager.stopCharge(player)));
 		});
-		ChannelPackets.registerGlobalReceiver(PACKET_FROST_SPIKE_FIRE, (server, player, handler, buf, responseSender) -> {
+        ChannelPackets.registerGlobalReceiver(PACKET_HUNT_MARK, (server, player, handler, buf, responseSender) -> {
+            if (buf.isReadable()) return;
+            ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> FrostSpikeManager.mark(player)));
+        });
+        ChannelPackets.registerGlobalReceiver(PACKET_SUSPENDED_THORN, (server, player, handler, buf, responseSender) -> {
+            if (buf.isReadable()) return;
+            ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> FrostSpikeManager.suspendOrFire(player)));
+        });
+        ChannelPackets.registerGlobalReceiver(PACKET_FROST_SPIKE_FIRE, (server, player, handler, buf, responseSender) -> {
             ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> FrostSpikeManager.fire(player)));
 		});
 		// SSCA 寒棘狐凝棘（次技能） - 蓄力开始 / 发射
@@ -747,15 +764,31 @@ public class SscAddonNetworking {
             ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> FrostSpikeManager.releaseSecondary(player)));
 		});
 		// SSCA 跳蛛跳杀 - 蓄力开始 / 松开跳杀
-		ChannelPackets.registerGlobalReceiver(PACKET_JUMP_KILL_CHARGE_START, (server, player, handler, buf, responseSender) -> {
-            ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> JumpKillManager.startCharge(player)));
+        ChannelPackets.registerGlobalReceiver(PACKET_JUMP_KILL_CHARGE_START, (server, player, handler, buf, responseSender) -> {
+            ServerPacketExecutor.execute(server, player, handler, () -> {
+                if (FormSkillLoadout.slotOf(player, FormIdentifiers.SPIDER_SALTICIDAE, 0) < 0) return;
+                // 安全丝能打断下砸，只放行这次回拉，保留强控和变形限制。
+                if (StompLeap.locked(player)) {
+                    if (JumpKillManager.hasActiveSilk(player) && !AbilityUseGuard.fullyControlled(player)
+                        && !player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM)) && BalanceIntegration.isPlayerReady(player)
+                        && SpellChannelManager.onSkillAction(player)) {
+                        JumpKillManager.startCharge(player);
+                    }
+                    return;
+                }
+                runSkillAction(player, () -> JumpKillManager.startCharge(player));
+            });
 		});
 		ChannelPackets.registerGlobalReceiver(PACKET_JUMP_KILL_CHARGE_RELEASE, (server, player, handler, buf, responseSender) -> {
             ServerPacketExecutor.execute(server, player, handler, () -> runSkillCleanup(player, () -> JumpKillManager.release(player)));
 		});
 		// SSCA 跳蛛毒液（次技能） - 按下触发
-		ChannelPackets.registerGlobalReceiver(PACKET_VENOM_SKILL_PRESS, (server, player, handler, buf, responseSender) -> {
-            ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> VenomSkillManager.onPress(player)));
+        ChannelPackets.registerGlobalReceiver(PACKET_VENOM_SKILL_PRESS, (server, player, handler, buf, responseSender) -> {
+            ServerPacketExecutor.execute(server, player, handler, () -> {
+                if (FormSkillLoadout.slotOf(player, FormIdentifiers.SPIDER_SALTICIDAE, 1) >= 0) {
+                    runSkillAction(player, () -> VenomSkillManager.onPress(player));
+                }
+            });
 		});
 		// SSCA 月织蛛蛛丝荡漾 - 摆荡中上报绳长 + 收放意图（服务端权威扣 mana）
 		ChannelPackets.registerGlobalReceiver(PACKET_SPIDER_MOON_WEAVER_SWING_SYNC, (server, player, handler, buf, responseSender) -> {
@@ -803,6 +836,97 @@ public class SscAddonNetworking {
             ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> WindSpiritClawManager.activateSecondaryBuff(player)));
 		});
 
+        ChannelPackets.registerGlobalReceiver(MoonSilk.INPUT, (server, player, handler, buf, reply) -> {
+            if (buf.readableBytes() != 9) return;
+            int id = buf.readUnsignedByte();
+            float pitch = buf.readFloat(), yaw = buf.readFloat();
+            if (id >= MoonSilk.Action.values().length || !Float.isFinite(pitch) || Math.abs(pitch) > 90
+                || !Float.isFinite(yaw)) return;
+            var action = MoonSilk.Action.values()[id];
+            ServerPacketExecutor.execute(server, player, handler, () -> {
+                Vec3d look = Vec3d.fromPolar(pitch, yaw);
+                if (action == MoonSilk.Action.CANCEL) MoonSilkManager.input(player, action, look);
+                else runSkillAction(player, () -> MoonSilkManager.input(player, action, look));
+            });
+        });
+        ChannelPackets.registerGlobalReceiver(FruitGarden.INPUT, (server, player, handler, buf, reply) -> {
+            if (buf.readableBytes() != 1) return;
+            int action = buf.readUnsignedByte();
+            if (action > FruitGarden.THROW) return;
+            ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> FruitGarden.press(player, action)));
+        });
+        ChannelPackets.registerGlobalReceiver(SALTICIDAE_INPUT, (server, player, handler, buf, reply) -> {
+            if (buf.readableBytes() == 2) {
+                int side = buf.readByte(), forward = buf.readByte();
+                if (Math.abs(side) <= 1 && Math.abs(forward) <= 1) {
+                    ServerPacketExecutor.execute(server, player, handler, () -> StompLeap.steer(player, side, forward));
+                }
+                return;
+            }
+            if (buf.readableBytes() != 1) return;
+            int index = buf.readUnsignedByte();
+            if (index != 2 && index != 3) return;
+            ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> {
+                if (index == 2) StompLeap.press(player);
+                else FangVolley.start(player);
+            }));
+        });
+        ChannelPackets.registerGlobalReceiver(BatSkills.INPUT, (server, player, handler, buf, reply) -> {
+            if (buf.readableBytes() != 1) return;
+            int index = buf.readUnsignedByte();
+            if (index != 2 && index != 3) return;
+            ServerPacketExecutor.execute(server, player, handler, () -> {
+                if (index == 2 && BatSkills.detach(player)) return;
+                runSkillAction(player, () -> BatSkills.start(player, index));
+            });
+        });
+        ChannelPackets.registerGlobalReceiver(SandSkills.INPUT, (server, player, handler, buf, reply) -> {
+            if (buf.readableBytes() != 1) return;
+            int index = buf.readUnsignedByte();
+            if (index != 2 && index != 3) return;
+            ServerPacketExecutor.execute(server, player, handler, () -> {
+                if (SandSkills.active(player, index)) SandSkills.end(player, index);
+                else if (!SandSkills.travelling(player)) runSkillAction(player, () -> SandSkills.start(player, index));
+            });
+        });
+        ChannelPackets.registerGlobalReceiver(SandSkills.STEER, (server, player, handler, buf, reply) -> {
+            if (buf.readableBytes() != 2) return;
+            byte x = buf.readByte(), z = buf.readByte();
+            ServerPacketExecutor.execute(server, player, handler, () -> SandSkills.steer(player, x, z));
+        });
+        ChannelPackets.registerGlobalReceiver(SoulFall.INPUT, (server, player, handler, buf, reply) -> {
+            if (buf.readableBytes() != 1) return;
+            int action = buf.readUnsignedByte();
+            if (action > SoulFall.SEVER) return;
+            ServerPacketExecutor.execute(server, player, handler, () -> {
+                if (action == SoulFall.CANCEL || action == SoulFall.RELEASE) SoulFall.press(player, action);
+                else if (!SoulFall.silenced(player)) runSkillAction(player, () -> SoulFall.press(player, action));
+            });
+        });
+        ChannelPackets.registerGlobalReceiver(PrismSkills.INPUT, (server, player, handler, buf, reply) -> {
+            if (buf.readableBytes() != 1) return;
+            int index = buf.readUnsignedByte();
+            if (index != 2 && index != 3) return;
+            ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> PrismSkills.press(player, index)));
+        });
+        ChannelPackets.registerGlobalReceiver(TideSkills.INPUT, (server, player, handler, buf, reply) -> {
+            if (buf.readableBytes() != 1) return;
+            int index = buf.readUnsignedByte();
+            if (index != 2 && index != 3) return;
+            ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> TideSkills.press(player, index)));
+        });
+        ChannelPackets.registerGlobalReceiver(NovaRescue.INPUT, (server, player, handler, buf, reply) -> {
+            if (buf.readableBytes() != 1) return;
+            int index = buf.readUnsignedByte();
+            if (index != 2 && index != 3) return;
+            ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> NovaRescue.press(player, index)));
+        });
+        ChannelPackets.registerGlobalReceiver(WindFields.INPUT, (server, player, handler, buf, reply) -> {
+            if (buf.readableBytes() != 1) return;
+            int index = buf.readUnsignedByte();
+            if (index != 2 && index != 3) return;
+            ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> WindFields.press(player, index)));
+        });
 		// 风灵「风之冲刺」：主技能键（服务端按当前阶段分支：起飞 / 悬浮中冲刺）
 		ChannelPackets.registerGlobalReceiver(PACKET_WIND_DASH, (server, player, handler, buf, responseSender) -> {
             ServerPacketExecutor.execute(server, player, handler, () -> runSkillAction(player, () -> WindDashManager.onKeyPress(player)));

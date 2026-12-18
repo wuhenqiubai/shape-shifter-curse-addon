@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
@@ -134,6 +135,7 @@ public final class Finality {
     }
 
     private void attract(ServerPlayerEntity caster) {
+        if (age % PULSE == 0 && power > 0) GrudgeVines.area(caster, center, radius);
         for (var target : world.getEntitiesByClass(LivingEntity.class, bounds,
             e -> FormSpellStyle.legalTarget(caster, e))) {
             Vec3d delta = center.subtract(target.getBoundingBox().getCenter());

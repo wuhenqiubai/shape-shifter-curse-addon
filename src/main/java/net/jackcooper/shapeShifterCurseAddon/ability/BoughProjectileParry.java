@@ -1,13 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors;
-import net.jackcooper.shapeShifterCurseAddon.entity.FoxFireballEntity;
-import net.jackcooper.shapeShifterCurseAddon.entity.SpellMeteorEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.*;
 import net.jackcooper.shapeShifterCurseAddon.mixin.entity.BoughProjectileAccessor;
-import net.minecraft.entity.projectile.AbstractFireballEntity;
-import net.minecraft.entity.projectile.PersistentProjectileEntity;
-import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.entity.projectile.ProjectileUtil;
+import net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle;
+import net.minecraft.entity.projectile.*;
+import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
+import net.minecraft.entity.projectile.thrown.ExperienceBottleEntity;
 import net.minecraft.entity.projectile.thrown.ThrownEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -60,6 +59,12 @@ final class BoughProjectileParry {
         direction = BoughParryStroke.Sector.at(anchor, BoughStance.TAIL_BLOCK_FRONT).legacyId;
     }
 
+    boolean precedes(BoughProjectileParry other) {
+        if (other == null) return true;
+        if (reachable != other.reachable) return reachable;
+        return startTick < other.startTick || startTick == other.startTick && targetId < other.targetId;
+    }
+
     static boolean flying(ProjectileEntity shot) {
         return airborne(shot) && (flightStep(shot).lengthSquared() > 1e-6
             || shot instanceof AbstractFireballEntity fire && (fire.accelerationPower != 0));
@@ -68,6 +73,20 @@ final class BoughProjectileParry {
     static boolean airborne(ProjectileEntity shot) {
         return !shot.isRemoved() && !(shot instanceof PersistentProjectileEntity arrow
             && Accessors.embedded(arrow));
+    }
+
+    static Vec3d barrierStep(ProjectileEntity shot) {
+        if (!airborne(shot) || shot instanceof FishingBobberEntity
+            || shot instanceof EnderPearlEntity || shot instanceof ExperienceBottleEntity
+            || shot instanceof AllayFriendMarkerEntity || shot instanceof AllayClearMarkerEntity
+            || shot instanceof PersistentProjectileEntity arrow && arrow.isNoClip()
+            || shot instanceof ReturningMoonEntity moon && moon.isReturning()
+            || shot instanceof FrostThornEntity thorn && (thorn.isHover() || thorn.isSuspended())) return Vec3d.ZERO;
+        Vec3d v = flightStep(shot);
+        if (shot instanceof FormSpellStyle.HomingProjectile guided && guided.ssca$isHoming()) {
+            v = guided.ssca$guidedVelocity(v);
+        }
+        return v;
     }
 
     static Vec3d flightStep(ProjectileEntity shot) {
@@ -100,6 +119,20 @@ final class BoughProjectileParry {
 
     static BoughProjectileParry onEntry(ServerPlayerEntity player, ProjectileEntity shot, Vec3d movement, long now) {
         return forecast(player, shot, movement, now, now);
+    }
+
+    boolean needsUpdate(ServerPlayerEntity player, Vec3d step, long now) {
+        if (now - warned >= 40 || (now - sampled < SCAN_INTERVAL && now != cutTick)) return false;
+        double remaining = Math.max(1, startTick + BoughParryStroke.PACKET_CONTACT_OFFSET - now);
+        double tolerance = now == cutTick ? .0001 : .20;
+        return Math.abs(MathHelper.wrapDegrees(player.bodyYaw - yaw)) > (now == cutTick ? .01 : 15)
+            || movement.squaredDistanceTo(step) * remaining * remaining > tolerance * tolerance
+            || origin.add(movement.multiply(now - sampled)).squaredDistanceTo(player.getPos()) > tolerance * tolerance;
+    }
+
+    BoughProjectileParry update(ServerPlayerEntity player, ProjectileEntity shot, Vec3d step, long now) {
+        if (flightStep(shot).dotProduct(incoming) <= 0) return null;
+        return forecast(player, shot, step, warned, now);
     }
 
     private static BoughProjectileParry forecast(ServerPlayerEntity player, ProjectileEntity shot,
@@ -217,40 +250,6 @@ final class BoughProjectileParry {
         return new Vec3d(-cos * v.x - sin * v.z, v.y, -sin * v.x + cos * v.z);
     }
 
-    static boolean unobstructed(ServerWorld world, ServerPlayerEntity player, ProjectileEntity shot, Vec3d hit, Vec3d center) {
-        Vec3d shoulder = player.getPos().add(0, .78 * player.getHeight() / 1.08, 0);
-        if (world.raycast(new RaycastContext(shoulder, hit, RaycastContext.ShapeType.COLLIDER,
-            RaycastContext.FluidHandling.NONE, player)).getType() != HitResult.Type.MISS) return false;
-        if (shot instanceof PersistentProjectileEntity arrow && arrow.isNoClip()) return true;
-        if (!hit.equals(center) && world.raycast(new RaycastContext(hit, center, RaycastContext.ShapeType.COLLIDER,
-            RaycastContext.FluidHandling.NONE, player)).getType() != HitResult.Type.MISS) return false;
-        Vec3d start = shot.getPos();
-        if (world.raycast(new RaycastContext(start, center, RaycastContext.ShapeType.COLLIDER,
-                RaycastContext.FluidHandling.NONE, shot)).getType() != HitResult.Type.MISS) return false;
-        return ProjectileUtil.getEntityCollision(world, shot, start, center,
-            shot.getBoundingBox().stretch(center.subtract(start)).expand(1), ((BoughProjectileAccessor) shot)::ssca$canHit) == null;
-    }
-
-    boolean precedes(BoughProjectileParry other) {
-        if (other == null) return true;
-        if (reachable != other.reachable) return reachable;
-        return startTick < other.startTick || startTick == other.startTick && targetId < other.targetId;
-    }
-
-    boolean needsUpdate(ServerPlayerEntity player, Vec3d step, long now) {
-        if (now - warned >= 40 || (now - sampled < SCAN_INTERVAL && now != cutTick)) return false;
-        double remaining = Math.max(1, startTick + BoughParryStroke.PACKET_CONTACT_OFFSET - now);
-        double tolerance = now == cutTick ? .0001 : .20;
-        return Math.abs(MathHelper.wrapDegrees(player.bodyYaw - yaw)) > (now == cutTick ? .01 : 15)
-            || movement.squaredDistanceTo(step) * remaining * remaining > tolerance * tolerance
-            || origin.add(movement.multiply(now - sampled)).squaredDistanceTo(player.getPos()) > tolerance * tolerance;
-    }
-
-    BoughProjectileParry update(ServerPlayerEntity player, ProjectileEntity shot, Vec3d step, long now) {
-        if (flightStep(shot).dotProduct(incoming) <= 0) return null;
-        return forecast(player, shot, step, warned, now);
-    }
-
     /**
      * Returns the part of this tick when the arrow passes closest to the fixed strike position.
      */
@@ -283,7 +282,21 @@ final class BoughProjectileParry {
         return center.add(surfaceOffset);
     }
 
+    static boolean unobstructed(ServerWorld world, ServerPlayerEntity player, ProjectileEntity shot, Vec3d hit, Vec3d center) {
+        Vec3d shoulder = player.getPos().add(0, .78 * player.getHeight() / 1.08, 0);
+        if (world.raycast(new RaycastContext(shoulder, hit, RaycastContext.ShapeType.COLLIDER,
+            RaycastContext.FluidHandling.NONE, player)).getType() != HitResult.Type.MISS) return false;
+        if (shot instanceof PersistentProjectileEntity arrow && arrow.isNoClip()) return true;
+        if (!hit.equals(center) && world.raycast(new RaycastContext(hit, center, RaycastContext.ShapeType.COLLIDER,
+            RaycastContext.FluidHandling.NONE, player)).getType() != HitResult.Type.MISS) return false;
+        return clearFlight(world, shot, center);
+    }
 
-
-
+    static boolean clearFlight(ServerWorld world, ProjectileEntity shot, Vec3d center) {
+        Vec3d start = shot.getPos();
+        if (world.raycast(new RaycastContext(start, center, RaycastContext.ShapeType.COLLIDER,
+            RaycastContext.FluidHandling.NONE, shot)).getType() != HitResult.Type.MISS) return false;
+        return ProjectileUtil.getEntityCollision(world, shot, start, center,
+            shot.getBoundingBox().stretch(center.subtract(start)).expand(1), ((BoughProjectileAccessor) shot)::ssca$canHit) == null;
+    }
 }

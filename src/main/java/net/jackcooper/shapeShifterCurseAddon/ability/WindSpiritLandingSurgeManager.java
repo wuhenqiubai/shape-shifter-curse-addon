@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
@@ -136,6 +137,7 @@ public final class WindSpiritLandingSurgeManager {
         // 触发风涌：AOE
         double radius = BAL.d("radius", RADIUS);
         Vec3d center = player.getPos();
+        GrudgeVines.area(player,center,radius);
         Box box = new Box(center.subtract(radius, radius, radius), center.add(radius, radius, radius));
         float damage = (float) BAL.d("damage", DAMAGE);
         for (Entity e : world.getOtherEntities(player, box)) {

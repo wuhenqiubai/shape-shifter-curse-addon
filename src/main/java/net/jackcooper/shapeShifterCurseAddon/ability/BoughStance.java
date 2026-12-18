@@ -5,8 +5,12 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.jackcooper.shapeShifterCurseAddon.evolution.BoughTree;
+import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
 import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
 import net.jackcooper.shapeShifterCurseAddon.item.BoughTailWeaponItem;
 import net.jackcooper.shapeShifterCurseAddon.mixin.entity.BoughProjectileAccessor;
@@ -18,7 +22,10 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.boss.dragon.EnderDragonPart;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.ShearsItem;
+import net.minecraft.item.ToolItem;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -43,6 +50,7 @@ public final class BoughStance {
     public static final Identifier MISS = Identifier.of("ssc_addon", "bough_tail_miss");
     public static final Identifier ANIMATE = Identifier.of("ssc_addon", "bough_tail_attack");
     public static final Identifier ANIMATED_TRAIL = Identifier.of("ssc_addon", "bough_animated_trail");
+    public static final Identifier BLOCK_WORK = Identifier.of("ssc_addon", "bough_block_work");
     public static final Identifier PARRY = Identifier.of("ssc_addon", "bough_parry");
     public static final Identifier PARRY_HIT = Identifier.of("ssc_addon", "bough_parry_hit");
 
@@ -79,7 +87,23 @@ public final class BoughStance {
         return BoughForm.isProne(player);
     }
 
-    private BoughStance() {
+    public static boolean mouthTool(ItemStack stack) {
+        return !stack.isEmpty() && !BoughWeapons.isTailCompatible(stack)
+            && (stack.getItem() instanceof ToolItem || stack.getItem() instanceof ShearsItem);
+    }
+
+    public static void sendBlockWork(ServerPlayerEntity player) {
+        if (!isFeral(player)) return;
+        // Observers may receive the equipment change first, especially for the last block.
+        PacketByteBuf out = PacketByteBufs.create();
+        out.writeVarInt(player.getId());
+        out.writeVarInt(Item.getRawId(player.getMainHandStack().getItem()));
+        for (ServerPlayerEntity viewer : PlayerLookup.tracking(player)) {
+            if (viewer != player && ServerPlayNetworking.canSend(viewer, BLOCK_WORK)) {
+                ChannelPackets.send(viewer, BLOCK_WORK, out);
+            }
+        }
+        if (ServerPlayNetworking.canSend(player, BLOCK_WORK)) ChannelPackets.send(player, BLOCK_WORK, out);
     }
 
     public static boolean hasTailAttack(PlayerEntity player) {
@@ -93,7 +117,6 @@ public final class BoughStance {
     }
 
     public static void register() {
-        if (!BoughForm.isEnabled()) return; // 树妖禁用时不注册任何世界 tick / 实体事件
         BoughTailStrike.registerParticles();
         ServerTickEvents.START_WORLD_TICK.register(BoughStance::tickParries);
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
@@ -119,6 +142,13 @@ public final class BoughStance {
             }
         });
         ServerPlayerEvents.COPY_FROM.register(BoughWoodFood::copyOnRespawn);
+        PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
+            // Instant breaks have neither a held mining state nor vanilla crack updates.
+            if (player instanceof ServerPlayerEntity miner && mouthTool(miner.getMainHandStack()) && isFeral(miner)
+                && (miner.isCreative() || state.calcBlockBreakingDelta(miner, world, pos) >= 1f)) {
+                sendBlockWork(miner);
+            }
+        });
         ChannelPackets.registerGlobalReceiver(TOGGLE, (server, player, handler, buf, sender) ->
                 server.execute(() -> {
                     if (!canAct(player) || !isBough(player)) return;
@@ -460,7 +490,8 @@ public final class BoughStance {
     }
 
     private static boolean canDefend(ServerPlayerEntity player) {
-        return player.isAlive() && !player.isSpectator() && !player.isSleeping() && isFeral(player);
+        return player.isAlive() && !player.isSpectator() && !player.isSleeping() && isFeral(player)
+            && EvolutionTalents.isActive(player, BoughTree.PARRY);
     }
 
     /** Called just before the projectile's own movement, including fast shots entering from outside the warning range. */

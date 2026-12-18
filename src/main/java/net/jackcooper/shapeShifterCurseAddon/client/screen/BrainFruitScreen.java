@@ -5,6 +5,8 @@ import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitInteraction;
 import net.jackcooper.shapeShifterCurseAddon.ability.bough.BrainFruitProjection;
 import net.jackcooper.shapeShifterCurseAddon.client.SkillCooldownClient;
+import net.jackcooper.shapeShifterCurseAddon.evolution.BoughTree;
+import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -49,10 +51,12 @@ public final class BrainFruitScreen extends Screen {
     private void updateCooldown() {
         var state = SkillCooldownClient.get(BrainFruitProjection.MOVEMENT, true);
         int seconds = state == null ? 0 : (state.remainingNow(SkillCooldownClient.now()) + 19) / 20;
+        if (client == null || !EvolutionTalents.isActive(client.player, BoughTree.SOUL)) seconds = -2;
         if (seconds == displayedSeconds) return;
         displayedSeconds = seconds;
         movement.active = seconds == 0;
-        movement.setMessage(movement.active ? Text.translatable("brain_fruit.ssc_addon.move")
+        movement.setMessage(seconds < 0 ? Text.translatable("brain_fruit.ssc_addon.move_locked")
+            : movement.active ? Text.translatable("brain_fruit.ssc_addon.move")
                 : Text.translatable("brain_fruit.ssc_addon.move_cooldown", seconds));
     }
 

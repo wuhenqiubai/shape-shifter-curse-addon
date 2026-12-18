@@ -1,5 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.spell.spells;
 
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
+import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.spell.*;
@@ -9,7 +11,6 @@ import net.jackcooper.shapeShifterCurseAddon.util.SpellFxUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
-import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -18,10 +19,8 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
-import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
 
-import net.jackcooper.shapeShifterCurseAddon.spell.FormationElement;
-import net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper;
+import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
 
 /**
  * 虚空吞噬（虚无系，蓝色基底，jackcooper）：按住施法键在准星落点显示瞄准圈（最远 16 格，
@@ -111,7 +110,8 @@ public class VoidDevourSpell extends Spell {
 		}
 		// 落点 AOE：半径 effectiveRadius(level) 内敌人受伤害 + 失明（白名单免伤）
 		double radius = effectiveRadius(level);
-        var entities = serverWorld.getEntitiesByClass(LivingEntity.class,
+        if (power>0) GrudgeVines.area(caster,impact,radius);
+		var entities = serverWorld.getEntitiesByClass(LivingEntity.class,
 	    new Box(impact, impact).expand(radius + 2),
 				e -> e != caster && e.isAlive());
 		int hitCount = 0;

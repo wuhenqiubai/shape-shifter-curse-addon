@@ -2,9 +2,12 @@ package net.jackcooper.shapeShifterCurseAddon.mixin.entity;
 
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaAggroTracker;
-import net.jackcooper.shapeShifterCurseAddon.ability.NightmareFearManager;
-import net.jackcooper.shapeShifterCurseAddon.entity.TamedFamiliarEntity;
 import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaSunset;
+import net.jackcooper.shapeShifterCurseAddon.ability.NightmareFearManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.SoulLanternTaunt;
+import net.jackcooper.shapeShifterCurseAddon.entity.FruitTurret;
+import net.jackcooper.shapeShifterCurseAddon.entity.SoulLanternEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.TamedFamiliarEntity;
 import net.jackcooper.shapeShifterCurseAddon.entity.WitchFamiliarEntity;
 import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
@@ -15,15 +18,14 @@ import net.minecraft.entity.mob.*;
 import net.minecraft.entity.passive.IronGolemEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.raid.RaiderEntity;
+import net.minecraft.registry.tag.EntityTypeTags;
+import net.minecraft.util.math.MathHelper;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import net.jackcooper.shapeShifterCurseAddon.entity.SoulLanternEntity;
-import net.jackcooper.shapeShifterCurseAddon.ability.SoulLanternTaunt;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import net.minecraft.registry.tag.EntityTypeTags;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(MobEntity.class)
 public abstract class MobEntityMixin implements SoulLanternTaunt.Lured {
@@ -181,6 +183,19 @@ public abstract class MobEntityMixin implements SoulLanternTaunt.Lured {
 			ssc_addon$lastSawProvokedTarget = -1;
 			return;
 		}
+
+        if (target instanceof FruitTurret plant) {
+            if (!plant.canBeHuntedBy(mob)) {
+                mob.setTarget(null);
+                return;
+            }
+            // Solid boxes stop at touching faces, while Box.intersects requires overlap.
+            if (mob instanceof SlimeEntity slime && slime.age % 10 == 0
+                && slime.getBoundingBox().expand(MathHelper.EPSILON).intersects(plant.getBoundingBox())
+                && slime.getVisibilityCache().canSee(plant)) {
+                slime.tryAttack(plant);
+            }
+        }
 
 		// 2. 真隐身脱战
 		if (target.hasStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY)) || Banishment.separated(mob, target)) {

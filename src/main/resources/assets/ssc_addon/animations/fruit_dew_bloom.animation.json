@@ -1,0 +1,265 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.fruit_dew_bloom.grow": {
+      "loop": "hold_on_last_frame",
+      "animation_length": 5,
+      "bones": {
+        "@animation.fruit_plant.grow": {},
+        "nectar": {
+          "scale": {
+            "0": [
+              0.001,
+              0.001,
+              0.001
+            ],
+            "4.05": [
+              0.001,
+              0.001,
+              0.001
+            ],
+            "4.84": [
+              1.16,
+              1.16,
+              1.16
+            ],
+            "5": [
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      }
+    },
+    "animation.fruit_dew_bloom.idle": {
+      "loop": true,
+      "animation_length": 4,
+      "bones": {
+        "@animation.fruit_plant.idle": {},
+        "nectar": {
+          "position": {
+            "0": [
+              0,
+              0,
+              0
+            ],
+            "1": [
+              0,
+              0.81,
+              0
+            ],
+            "2": [
+              0,
+              0,
+              0
+            ],
+            "3": [
+              0,
+              -0.56,
+              0
+            ],
+            "4": [
+              0,
+              0,
+              0
+            ]
+          },
+          "rotation": {
+            "0": [
+              0,
+              0,
+              0
+            ],
+            "4": [
+              0,
+              360,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "animation.fruit_dew_bloom.aim": {
+      "loop": "hold_on_last_frame",
+      "animation_length": 1.6,
+      "bones": {
+        "@animation.fruit_plant.aim": {}
+      }
+    },
+    "animation.fruit_dew_bloom.fire": {
+      "loop": true,
+      "animation_length": 2,
+      "bones": {
+        "@animation.fruit_plant.fire": {},
+        "nectar": {
+          "position": {
+            "0": [
+              0,
+              0,
+              0
+            ],
+            "0.72": [
+              0,
+              -0.13,
+              0
+            ],
+            "0.96": [
+              0,
+              2.7,
+              0
+            ],
+            "1.21": [
+              0,
+              1.8,
+              0
+            ],
+            "2": [
+              0,
+              0,
+              0
+            ]
+          },
+          "scale": {
+            "0": [
+              1,
+              1,
+              1
+            ],
+            "0.77": [
+              1.11,
+              1.11,
+              1.11
+            ],
+            "0.93": [
+              0.77,
+              0.77,
+              0.77
+            ],
+            "1.28": [
+              1.04,
+              1.04,
+              1.04
+            ],
+            "2": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        "stalk": {
+          "scale": {
+            "0": [
+              1,
+              1,
+              1
+            ],
+            "0.71": [
+              1.04,
+              0.83,
+              1.04
+            ],
+            "0.97": [
+              1,
+              1.1,
+              1
+            ],
+            "1.35": [
+              1,
+              1,
+              1
+            ],
+            "2": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        "crown": {
+          "position": [
+            0,
+            "0.23 * math.sin(query.anim_time * 180)",
+            0
+          ]
+        },
+        "eyes": {
+          "scale": {
+            "0": [
+              1,
+              1,
+              1
+            ],
+            "0.65": [
+              1,
+              1,
+              1
+            ],
+            "0.73": [
+              1,
+              0.25,
+              1
+            ],
+            "0.81": [
+              1,
+              1,
+              1
+            ],
+            "2": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        "lotus_0|lotus_1|lotus_2|lotus_3|lotus_4|lotus_5|lotus_6|lotus_7": {
+          "rotation": {
+            "0": [
+              0,
+              0,
+              0
+            ],
+            "0.45": [
+              -29,
+              0,
+              0
+            ],
+            "0.71": [
+              -35,
+              0,
+              0
+            ],
+            "0.94": [
+              16,
+              0,
+              0
+            ],
+            "1.12": [
+              9,
+              0,
+              0
+            ],
+            "1.56": [
+              -4,
+              0,
+              0
+            ],
+            "2": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "animation.fruit_dew_bloom.wilt": {
+      "loop": "hold_on_last_frame",
+      "animation_length": 1.12,
+      "bones": {
+        "@animation.fruit_plant.wilt": {}
+      }
+    }
+  }
+}

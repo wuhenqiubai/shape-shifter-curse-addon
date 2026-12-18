@@ -1,32 +1,34 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
+import com.zigythebird.playeranim.accessors.IAnimatedPlayer;
+import com.zigythebird.playeranimcore.animation.layered.AnimationStack;
+import com.zigythebird.playeranimcore.animation.layered.ModifierLayer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.jackcooper.shapeShifterCurseAddon.anomaly.FrozenControl;
+import net.jackcooper.shapeShifterCurseAddon.entity.OrcafisEntity;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import org.apache.commons.lang3.mutable.MutableDouble;
+import software.bernie.geckolib.animatable.GeoAnimatable;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.Animation;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.model.GeoModel;
+
 import java.lang.ref.WeakReference;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
-import com.zigythebird.playeranimcore.animation.layered.AnimationStack;
-import com.zigythebird.playeranim.accessors.IAnimatedPlayer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
-import net.jackcooper.shapeShifterCurseAddon.anomaly.FrozenControl;
-import net.jackcooper.shapeShifterCurseAddon.entity.OrcafisEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animation.AnimationState;
-import software.bernie.geckolib.animation.AnimatableManager;
-import software.bernie.geckolib.animation.AnimationController;
-import software.bernie.geckolib.animation.Animation;
-import software.bernie.geckolib.model.GeoModel;
-import com.zigythebird.playeranimcore.animation.layered.ModifierLayer;
 
 /** Pauses playback state as well as the rendered pose. No entity age is rewritten. */
 public final class FrozenAnimationDrivers {
     private static final Map<LivingEntity, Timeline> CLOCKS = new WeakHashMap<>();
     private static final Set<LivingEntity> TICKING = Collections.newSetFromMap(new WeakHashMap<>());
     private static final Map<AnimationStack, StackOwner> STACKS = new WeakHashMap<>();
-    private static final Map<AnimatableManager<?>, Double> PLAYHEADS = new WeakHashMap<>();
+    private static final Map<AnimatableManager<?>, MutableDouble> PLAYHEADS = new WeakHashMap<>();
     private static final Map<AnimationController<?>, WeakReference<LivingEntity>> GEO_OWNERS = new WeakHashMap<>();
     private static final Map<LivingEntity, Set<AnimationController<?>>> GEO_CONTROLLERS = new WeakHashMap<>();
     private static final Map<AnimationController<?>, Boolean> GEO_RESUME = new WeakHashMap<>();
@@ -109,7 +111,7 @@ public final class FrozenAnimationDrivers {
     }
     public static double geoTime(AnimatableManager<?> manager,double raw) {
         double time = animationTime(raw);
-        PLAYHEADS.put(manager,time);
+        PLAYHEADS.computeIfAbsent(manager, ignored -> new MutableDouble()).setValue(time);
         if (FrozenAnimationState.renderingEntity() instanceof LivingEntity living)
             for (var controller : manager.getAnimationControllers().values())
                 bindController(living, controller);
@@ -190,7 +192,8 @@ public final class FrozenAnimationDrivers {
             bone.setPosX(pose.getOffsetX()); bone.setPosY(pose.getOffsetY()); bone.setPosZ(pose.getOffsetZ());
             bone.setScaleX(pose.getScaleX()); bone.setScaleY(pose.getScaleY()); bone.setScaleZ(pose.getScaleZ());
         }
-        state.animationTick = PLAYHEADS.getOrDefault(manager,manager.getLastUpdateTime());
+        MutableDouble playhead = PLAYHEADS.get(manager);
+        state.animationTick = playhead == null ? manager.getLastUpdateTime() : playhead.doubleValue();
         model.setCustomAnimations(animatable,id,state);
         return true;
     }

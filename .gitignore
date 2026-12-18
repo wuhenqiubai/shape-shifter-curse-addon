@@ -36,6 +36,7 @@ bin/
 /备忘录
 /unused_backup
 /计划
+/Bug&Ideas.md
 /版本号及形态命名规则.txt
 # AI agent tooling
 /.opencode/
@@ -54,11 +55,14 @@ hs_err_pid*.log
 replay_pid*.log
 # 本地运行日志（dev 运行产物）
 /logs/
+/_build_diag.log
+/minecraft-exported-logs-*.log
 
 # Build/run output
 /run/
 
 # IDE
+/.vscode/settings.json
 /qodana.yaml
 
 # Prerequisite source
@@ -82,8 +86,8 @@ replay_pid*.log
 /docs/
 # bbmodel 模型源文件（不入版本库）
 *.bbmodel
-# 设计图过程素材（贴图副本/预览图，不入版本库；README.txt 与技能树 json 仍保留跟踪）
-/设计图/pocket_portal/
+# 本地设计图和编辑器工程
+/设计图/
 # 已停用的旧教程与本地归档备份（文件保留在磁盘，不入版本库）
 /TUTORIAL.disable
 # 美术模型本地工具链（生成脚本/预览图/过程素材，不入版本库；游戏用 JSON 与贴图在 src 内另行跟踪）

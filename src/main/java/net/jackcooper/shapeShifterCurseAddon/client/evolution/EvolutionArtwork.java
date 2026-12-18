@@ -5,20 +5,19 @@ import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.render.*;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.resource.ResourceType;
 import net.minecraft.util.Identifier;
-import java.io.IOException;
-import java.util.*;
-
 import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 
 /** Painted PNGs: one shared parchment, transparent route ornaments, and 64x64 icons. */
 public final class EvolutionArtwork {
@@ -30,7 +29,9 @@ public final class EvolutionArtwork {
             "rocket", "buff_immunity", "alchemy", "spirit_vision", "fire_ring", "branch_spirit_lord",
             "branch_mancianima", "back_arrow", "snow_fox", "snow_fox_base", "running_jumps", "air_control",
             "snowball_throw", "ground_rebound", "falling_strike", "snowball_freeze", "super_dive", "rolling_charge",
-            "snow_fox_branch_moon_ring", "snow_fox_branch_stone");
+        "snow_fox_branch_moon_ring", "snow_fox_branch_stone",
+        "bough", "bough_root", "bough_pounce", "bough_bind", "bough_rise", "bough_parry",
+        "bough_gift", "bough_venom", "bough_soul", "bough_unknown");
     static final Set<String> SKIN = Set.of("node_frame", "selected_frame", "label_frame", "confirm_frame",
             "scroll_track", "scroll_thumb", "scroll_grip", "line_horizontal", "line_vertical", "point_boundary",
             "experience_bar", "divider_ornament", "leaf_ornament");
@@ -52,6 +53,10 @@ public final class EvolutionArtwork {
     }
     static boolean hasSprite(String id) { return ICONS.contains(id); }
     static String nodeSprite(String routeId, String nodeId) {
+        if (routeId.equals("bough")) {
+            if (nodeId.equals("bough_base")) return "bough";
+            if (nodeId.equals("bough_ring") || nodeId.equals("bough_stone")) return "bough_unknown";
+        }
         String formSprite = routeId + "_" + nodeId;
         return hasSprite(formSprite) ? formSprite : nodeId;
     }

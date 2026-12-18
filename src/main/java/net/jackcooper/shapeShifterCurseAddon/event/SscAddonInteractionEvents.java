@@ -1,11 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.event;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
-import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
-import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.fabricmc.fabric.api.event.player.*;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.AxolotlTailFlint;
+import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaPassive;
+import net.jackcooper.shapeShifterCurseAddon.power.WaterSpearCraftPower;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.block.BellBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.mob.EvokerEntity;
@@ -17,19 +19,8 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.TypedActionResult;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
-import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaPassive;
-import net.jackcooper.shapeShifterCurseAddon.ability.AxolotlTailFlint;
-import net.jackcooper.shapeShifterCurseAddon.power.WaterSpearCraftPower;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import io.github.apace100.apoli.component.PowerHolderComponent;
-import io.github.apace100.apoli.power.ActionOnEntityUsePower;
-import io.github.apace100.apoli.power.PowerType;
-import io.github.apace100.apoli.power.PowerTypeRegistry;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Identifier;
 
 /**
  * SSCA 各形态交互事件注册（从 SscAddon.registerMancianimaEvents 拆分而来）：
@@ -39,6 +30,7 @@ import net.minecraft.util.Identifier;
  * - SP阿努比斯：手持凋零玫瑰右键改为进食
  */
 public final class SscAddonInteractionEvents {
+    private static final Identifier MANCIANIMA_DRAIN = Identifier.of("ssc_addon", "form_familiar_fox_mancianima_villager_drain");
 
 	private SscAddonInteractionEvents() {}
 
@@ -65,18 +57,8 @@ public final class SscAddonInteractionEvents {
 				return ActionResult.PASS;
 			}
 			// 契灵不能与村民/商人交易
-			if (entity instanceof MerchantEntity) {
-				// Fabric's interaction callback runs before Apoli's PlayerEntity.interact hook.
-				// Resolve this existing drain power before refusing ordinary merchant trading.
-                PowerType<?> drainType =
-                    PowerTypeRegistry.get(
-								Identifier.of("ssc_addon", "form_familiar_fox_mancianima_villager_drain"));
-                var drain = PowerHolderComponent.KEY.get(sp).getPower(drainType);
-                if (drain instanceof ActionOnEntityUsePower use
-						&& use.isActive() && use.shouldExecute(entity, hand, sp.getStackInHand(hand))) {
-					return use.executeAction(entity, hand);
-				}
-				return ActionResult.FAIL;
+            if (entity instanceof MerchantEntity merchant) {
+                return VillagerTradeGuardHandler.drainInsteadOfTrading(sp, merchant, hand, MANCIANIMA_DRAIN);
 			}
 			if (!(entity instanceof EvokerEntity)) return ActionResult.PASS;
 			ItemStack stack = sp.getStackInHand(hand);

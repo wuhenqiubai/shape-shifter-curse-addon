@@ -2,11 +2,8 @@ package net.jackcooper.shapeShifterCurseAddon.client.model;
 
 import com.eliotlash.mclib.math.Constant;
 import com.eliotlash.mclib.utils.Interpolations;
-import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitEntity;
-import software.bernie.geckolib.animation.Animation;
-import software.bernie.geckolib.animation.AnimationController;
-import software.bernie.geckolib.animation.AnimationState;
-import software.bernie.geckolib.animation.EasingType;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.animation.*;
 import software.bernie.geckolib.animation.keyframe.AnimationPoint;
 import software.bernie.geckolib.animation.keyframe.Keyframe;
 import software.bernie.geckolib.animation.keyframe.KeyframeStack;
@@ -17,27 +14,34 @@ import software.bernie.geckolib.model.GeoModel;
 
 import java.util.Arrays;
 import java.util.Map;
+import java.util.function.Supplier;
 
-/** The fruit has a single controller, so its running clip can write each bone directly. */
-public final class BrainFruitPetals extends AnimationController<BrainFruitEntity> {
-    private enum Channel { ROTATION, POSITION, SCALE }
+/**
+ * Both fruit types have a single controller. Geo Render Optimizer hooks this class's process method.
+ */
+public class BrainFruitPetals<T extends GeoEntity> extends AnimationController<T> {
+    private enum Channel { ROTATION, POSITION, SCALE}
 
+    private final Supplier<RawAnimation> selected;
     private Animation sampledClip;
     private double sampledTick;
     private int[] indices = new int[0];
     private double[] ends = new double[0];
+    private KeyframeStack<Keyframe<MathValue>> sharedRotation;
+    private float rotationX, rotationY, rotationZ;
 
-    public BrainFruitPetals(BrainFruitEntity fruit) {
-        super(fruit, "petals", state -> state.setAndContinue(fruit.petalAnimation()));
+    public BrainFruitPetals(T fruit, String name, Supplier<RawAnimation> selected) {
+        super(fruit, name, state -> state.setAndContinue(selected.get()));
+        this.selected = selected;
     }
 
     @Override
-    public void process(GeoModel<BrainFruitEntity> model, AnimationState<BrainFruitEntity> state,
+    public void process(GeoModel<T> model, AnimationState<T> state,
                         Map<String, GeoBone> bones, Map<String, BoneSnapshot> snapshots,
                         double time, boolean strict) {
         // Keep GeckoLib in charge of transitions, loops, reloads and resource-pack events.
         if (animationState == State.RUNNING && !shouldResetTick && !needsAnimationReload && lastModel == model
-                && triggeredAnimation == null && currentRawAnimation == animatable.petalAnimation()) {
+            && triggeredAnimation == null && currentRawAnimation == selected.get()) {
             double tick = adjustTick(time);
             var clip = currentAnimation.animation();
             var events = clip.keyFrames();
@@ -47,7 +51,7 @@ public final class BrainFruitPetals extends AnimationController<BrainFruitEntity
                 boneAnimationQueues.clear();
                 state.animationTick = tick;
                 EasingType easing = overrideEasingTypeFunction.apply(animatable);
-                // Closed idle has over 11,000 keys. Advance through each track once per loop.
+                // Advance through each petal track once per loop.
                 int channels = clip.boneAnimations().length * 3;
                 if (indices.length < channels) {
                     indices = new int[channels];
@@ -57,19 +61,29 @@ public final class BrainFruitPetals extends AnimationController<BrainFruitEntity
                 }
                 sampledClip = clip;
                 sampledTick = tick;
+                sharedRotation = null;
                 int slot = 0;
                 for (var track : clip.boneAnimations()) {
                     int base = slot;
                     slot += 3;
                     GeoBone bone = bones.get(track.boneName());
                     if (bone == null) {
-                        if (strict) throw new IllegalStateException("Missing brain fruit bone " + track.boneName());
+                        if (strict)
+                            throw new IllegalStateException("Missing bone " + track.boneName() + " in " + clip.name());
                         continue;
                     }
                     BoneSnapshot pose = snapshots.get(track.boneName());
-                    apply(track.rotationKeyFrames(), Channel.ROTATION, base, tick, easing, bone, pose);
-                    apply(track.positionKeyFrames(), Channel.POSITION, base + 1, tick, easing, bone, pose);
-                    apply(track.scaleKeyFrames(), Channel.SCALE, base + 2, tick, easing, bone, pose);
+                    if (track.rotationKeyFrames() == sharedRotation) {
+                        rotate(bone, pose, rotationX, rotationY, rotationZ);
+                    } else if (!track.rotationKeyFrames().xKeyframes().isEmpty()) {
+                        apply(track.rotationKeyFrames(), Channel.ROTATION, base, tick, easing, bone, pose);
+                    }
+                    if (!track.positionKeyFrames().xKeyframes().isEmpty()) {
+                        apply(track.positionKeyFrames(), Channel.POSITION, base + 1, tick, easing, bone, pose);
+                    }
+                    if (!track.scaleKeyFrames().xKeyframes().isEmpty()) {
+                        apply(track.scaleKeyFrames(), Channel.SCALE, base + 2, tick, easing, bone, pose);
+                    }
                 }
                 return;
             }
@@ -80,7 +94,6 @@ public final class BrainFruitPetals extends AnimationController<BrainFruitEntity
     private void apply(KeyframeStack<Keyframe<MathValue>> frames, Channel channel, int slot, double tick,
                        EasingType easing, GeoBone bone, BoneSnapshot pose) {
         var times = frames.xKeyframes();
-        if (times.isEmpty()) return;
         // GeckoLib bakes the three axes from the same timestamped vector. Locate it once.
         int index = indices[slot];
         double end = index == 0 ? times.get(0).length() : ends[slot];
@@ -89,15 +102,23 @@ public final class BrainFruitPetals extends AnimationController<BrainFruitEntity
         ends[slot] = end;
         double local = end > tick ? tick - (end - times.get(index).length()) : tick;
         boolean rotation = channel == Channel.ROTATION;
-        float x = sample(times.get(index), local, easing, rotation, true);
-        float y = sample(frames.yKeyframes().get(index), local, easing, rotation, true);
-        float z = sample(frames.zKeyframes().get(index), local, easing, rotation, false);
+        var xFrame = times.get(index);
+        var yFrame = frames.yKeyframes().get(index);
+        var zFrame = frames.zKeyframes().get(index);
+        float x = sample(xFrame, local, easing, rotation, true);
+        float y = sample(yFrame, local, easing, rotation, true);
+        float z = sample(zFrame, local, easing, rotation, false);
         switch (channel) {
             case ROTATION -> {
-                var bind = bone.getInitialSnapshot();
-                bone.updateRotation(bind.getRotX() + x, bind.getRotY() + y, bind.getRotZ() + z);
-                pose.updateRotation(bone.getRotX(), bone.getRotY(), bone.getRotZ());
-                pose.startRotAnim();
+                // Grouped petals share only the interpolated offset within this pass.
+                // Evaluate MoLang and custom easing separately for every bone.
+                if (constantLinear(xFrame, easing) && constantLinear(yFrame, easing) && constantLinear(zFrame, easing)) {
+                    sharedRotation = frames;
+                    rotationX = x;
+                    rotationY = y;
+                    rotationZ = z;
+                }
+                rotate(bone, pose, x, y, z);
             }
             case POSITION -> {
                 bone.updatePosition(x, y, z);
@@ -112,7 +133,19 @@ public final class BrainFruitPetals extends AnimationController<BrainFruitEntity
         }
     }
 
-    private static float sample(Keyframe<MathValue> frame, double tick, EasingType easing, boolean rotation, boolean negate) {
+    private static boolean constantLinear(Keyframe<?> frame, EasingType easing) {
+        return (easing == null ? frame.easingType() : easing) == EasingType.LINEAR
+            && frame.startValue() instanceof Constant && frame.endValue() instanceof Constant;
+    }
+
+    private static void rotate(GeoBone bone, BoneSnapshot pose, float x, float y, float z) {
+        var bind = bone.getInitialSnapshot();
+        bone.updateRotation(bind.getRotX() + x, bind.getRotY() + y, bind.getRotZ() + z);
+        pose.updateRotation(bone.getRotX(), bone.getRotY(), bone.getRotZ());
+        pose.startRotAnim();
+    }
+
+    private static float sample(Keyframe<?> frame, double tick, EasingType easing, boolean rotation, boolean negate) {
         double from = frame.startValue().get();
         double to = frame.endValue().get();
         // Constant rotations already use model-space radians. MoLang expressions return degrees.

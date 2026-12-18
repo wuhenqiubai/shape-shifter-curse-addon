@@ -1,6 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.effect;
 
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.minecraft.entity.attribute.EntityAttributeModifier;
+import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectCategory;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -21,6 +23,26 @@ public final class RegAddonEffects {
     public static final StatusEffect CURSE_CIRCLE = Registry.register(Registries.STATUS_EFFECT,
         Identifier.of("ssc_addon", "curse_circle"), new StatusEffect(StatusEffectCategory.HARMFUL, 0xAA46E0) {
         });
+
+    public static final StatusEffect MOON_CURTAIN = Registry.register(Registries.STATUS_EFFECT,
+        Identifier.of("ssc_addon", "moon_curtain"), new StatusEffect(StatusEffectCategory.HARMFUL, 0xbfc4ce) {
+        }
+            .addAttributeModifier(EntityAttributes.GENERIC_MOVEMENT_SPEED,
+                Identifier.of("ssc_addon", "moon_curtain_slow"), -.60, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+
+    public static final StatusEffect GRUDGE = Registry.register(Registries.STATUS_EFFECT,
+        Identifier.of("ssc_addon", "grudge_vine"), new StatusEffect(StatusEffectCategory.HARMFUL, 0x65ae46) {
+        });
+
+    public static final StatusEffect BLOOD_SPLASH = Registry.register(Registries.STATUS_EFFECT,
+        Identifier.of("ssc_addon", "blood_splash"), new StatusEffect(StatusEffectCategory.HARMFUL, 0x8C0925) {
+        });
+
+    public static final StatusEffect SAND_BOUND = Registry.register(Registries.STATUS_EFFECT,
+        Identifier.of("ssc_addon", "sand_bound"), new StatusEffect(StatusEffectCategory.HARMFUL, 0xD89D39) {
+        }
+            .addAttributeModifier(EntityAttributes.GENERIC_MOVEMENT_SPEED,
+                Identifier.of("ssc_addon", "sand_bound_slow"), -1, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 
 	public static final StatusEffect BOUGH_BINDING_ROOTS = Registry.register(Registries.STATUS_EFFECT,
         Identifier.of("ssc_addon", "bough_binding_roots"), new BoughBindingRootsEffect());

@@ -4,7 +4,9 @@ import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownPacket;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSync;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.network.SkillBarSync;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.util.Identifier;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -13,6 +15,30 @@ public final class SkillCooldownClient {
     public record State(int phase, int remaining, int total, long anchor) {
         public int remainingNow(long now) { return (int)Math.max(0, remaining - Math.max(0, now - anchor)); }
     }
+    public record BarTime(long start, int duration, int warmup) {
+        public boolean charging(long now) {
+            return now - start < warmup;
+        }
+
+        public double fraction(long now) {
+            long age = Math.max(0, now - start);
+            if (age < warmup) return (double) age / warmup;
+            if (age >= duration) return -1;
+            return (double) (duration - age) / (duration - warmup);
+        }
+    }
+
+    private static final Map<Identifier, BarTime> BARS = new HashMap<>();
+
+    public static BarTime barTime(Identifier skill, long now) {
+        BarTime time = BARS.get(skill);
+        if (time != null && now - time.start >= time.duration) {
+            BARS.remove(skill);
+            return null;
+        }
+        return time;
+    }
+
     private static final State READY = new State(0, 0, 0, 0);
     private static Map<String, State> states;
     public static State get(String skill) {
@@ -25,9 +51,21 @@ public final class SkillCooldownClient {
         return states == null ? null : states.getOrDefault(
             SkillCastManager.domain(skill), managedCooldown ? READY : null);
     }
-    static void clear() { states = null; }
+    static void clear() { states = null; BARS.clear(); }
     public static long now() { return MinecraftClient.getInstance().world == null ? 0 : MinecraftClient.getInstance().world.getTime(); }
     public static void init() {
+        ChannelPackets.registerClientReceiver(SkillBarSync.ID, (client, handler, buf, response) -> {
+            var dimension = buf.readIdentifier();
+            int owner = buf.readVarInt();
+            Identifier skill = buf.readIdentifier();
+            int duration = buf.readVarInt();
+            int warmup = buf.readVarInt();
+            if (duration < 0 || warmup < 0 || warmup > duration || buf.isReadable()) return;
+            AbilityVisualLifecycle.receiveOwner(client, handler, dimension, owner, () -> {
+                if (duration == 0) BARS.remove(skill);
+                else BARS.put(skill, new BarTime(now(), duration, warmup));
+            });
+        });
         ChannelPackets.registerClientReceiver(SkillCooldownSync.ID, (client, handler, buf, response) -> {
             Map<String, State> received = new HashMap<>();
             for (var view : SkillCooldownPacket.read(buf)) {

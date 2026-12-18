@@ -6,6 +6,20 @@ import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.Identifier;
 
 public final class RegAddonSounds {
+    public static final SoundEvent SILK_PIN = SoundEvent.of(Identifier.of("ssc_addon", "silk.pin"));
+    public static final SoundEvent SILK_TIGHTEN = SoundEvent.of(Identifier.of("ssc_addon", "silk.tighten"));
+    public static final SoundEvent SILK_OPEN = SoundEvent.of(Identifier.of("ssc_addon", "silk.open"));
+    public static final SoundEvent SILK_SNAP = SoundEvent.of(Identifier.of("ssc_addon", "silk.snap"));
+    public static final SoundEvent EBB_TIDE = SoundEvent.of(Identifier.of("ssc_addon", "abyssal.ebb_tide"));
+    public static final SoundEvent WIND_RISE = SoundEvent.of(Identifier.of("ssc_addon", "wind.rise"));
+    public static final SoundEvent SAND_FLOW = SoundEvent.of(Identifier.of("ssc_addon", "sand.flow"));
+    public static final SoundEvent WIND_LOOP = SoundEvent.of(Identifier.of("ssc_addon", "wind.loop"));
+    public static final SoundEvent WIND_REBOUND = SoundEvent.of(Identifier.of("ssc_addon", "wind.rebound"));
+    public static final SoundEvent WIND_FADE = SoundEvent.of(Identifier.of("ssc_addon", "wind.fade"));
+
+    private RegAddonSounds() {
+    }
+
     // 幻形之梦 音乐唱片（Shape Shifter's Dream）：流式音效 + vanilla 唱片物品，145 秒
     public static final Identifier SHAPE_SHIFTERS_DREAM_ID = Identifier.of("ssc_addon", "shape_shifters_dream");
     public static final SoundEvent SHAPE_SHIFTERS_DREAM_EVENT = SoundEvent.of(SHAPE_SHIFTERS_DREAM_ID);
@@ -18,8 +32,6 @@ public final class RegAddonSounds {
 	public static final Identifier EXPLOSION_THEME_ID = Identifier.of("ssc_addon", "explosion_theme");
     public static final SoundEvent EXPLOSION_THEME_EVENT = SoundEvent.of(EXPLOSION_THEME_ID);
     public static final SoundEvent FALSE_WITCHCRAFT_REFRESH_EVENT = SoundEvent.of(Identifier.of("ssc_addon", "false_witchcraft_refresh"));
-    private RegAddonSounds() {
-    }
 
     public static final SoundEvent FAMILIAR_SOUL_SIGNAL = SoundEvent.of(Identifier.of("ssc_addon", "familiar_soul_signal"), 12.0F);
 
@@ -48,6 +60,8 @@ public final class RegAddonSounds {
     public static final SoundEvent SOUL_LANTERN_FADE = SoundEvent.of(Identifier.of("ssc_addon", "soul_lantern.fade"));
 
 	public static void register() {
+        for (GardenSound sound : GardenSound.values()) register(sound.event);
+        for (SalticidaeSound sound : SalticidaeSound.values()) register(sound.event);
         register(BRAIN_FRUIT_DIG_IN);
         register(BRAIN_FRUIT_OUTER_OPEN);
         register(BRAIN_FRUIT_INNER_OPEN);
@@ -77,6 +91,16 @@ public final class RegAddonSounds {
         register(BOUGH_SPROUT);
         register(BOUGH_UNFURL);
         register(BOUGH_BLOOM);
+        register(SILK_PIN);
+        register(SILK_TIGHTEN);
+        register(SILK_OPEN);
+        register(SILK_SNAP);
+        register(EBB_TIDE);
+        register(WIND_RISE);
+        register(WIND_LOOP);
+        register(SAND_FLOW);
+        register(WIND_REBOUND);
+        register(WIND_FADE);
 	}
 
     private static void register(SoundEvent sound) {

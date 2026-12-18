@@ -3,12 +3,15 @@ package net.jackcooper.shapeShifterCurseAddon.spell;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.jackcooper.shapeShifterCurseAddon.ability.TideInterception;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits;
 import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.network.SnapshotAudience;
 import net.jackcooper.shapeShifterCurseAddon.spell.spells.TaotieSovereignSpell;
+import net.jackcooper.shapeShifterCurseAddon.util.ImpactDamageSource;
 import net.jackcooper.shapeShifterCurseAddon.util.SscIgnitedEntityAccessor;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.decoration.ArmorStandEntity;
@@ -19,11 +22,11 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import net.jackcooper.shapeShifterCurseAddon.util.ImpactDamageSource;
 
 /** Target-bound charge visuals. Casting/payment stays in SpellChannelManager.
  * Each cast has its own ID; interruption removes all pending visual state.
@@ -57,7 +60,8 @@ public final class ExplosionManager {
 		sequence.exploded = true;
 		// 伤害分批（2026-09-24 修卡顿）：引爆时只快照目标列表 + 标记已爆（视觉/音频立即生效），
 		// 实际伤害由 tick() 每 tick 结一批，密集场景伤害/死亡掉落尖峰被摊平（总伤害不变）。
-		double diameter = sequence.outerRadius * 2;
+        GrudgeVines.area(owner, center, sequence.outerRadius);
+        double diameter = sequence.outerRadius * 2;
 		sequence.pendingTargets = sequence.world.getEntitiesByClass(LivingEntity.class,
 				Box.of(center, diameter, diameter, diameter),
 				entity -> entity.isAlive() && !entity.isSpectator());
@@ -107,22 +111,25 @@ public final class ExplosionManager {
         for (Sequence sequence : List.copyOf(SEQUENCES.values())) {
 			if (!SEQUENCES.containsKey(sequence.id)) continue;
 			if (sequence.suppressedAt >= 0) {
-				if (sequence.realElapsed() - sequence.suppressedAt > ExplosionRules.AFTER_GLOW_TICKS) {
-					SEQUENCES.remove(sequence.id);
-					removed = true;
-				}
-				continue;
-			}
+                if (sequence.realElapsed() - sequence.suppressedAt > ExplosionRules.AFTER_GLOW_TICKS) {
+                    SEQUENCES.remove(sequence.id);
+                    removed = true;
+                }
+                continue;
+            }
 			int elapsed = sequence.elapsed();
 			// 分批伤害推进：每 tick ≤ DAMAGE_BATCH 个目标（每目标结算时验 isAlive，跳过批间死亡/卸载）。
-			if (!sequence.pendingTargets.isEmpty()) damageBatch(sequence);
+            if (!sequence.pendingTargets.isEmpty()) {
+                damageBatch(sequence);
+                if (sequence.pendingTargets.isEmpty()) TideInterception.finishExplosion(sequence.id);
+            }
 			// Only the paid channel's successful completion may trigger damage.
 			if ((!sequence.exploded && !isChargingOwner(server, sequence))
-					|| (sequence.exploded && sequence.pendingTargets.isEmpty()
-					&& elapsed > ExplosionRules.EXPLODE_TICKS + ExplosionRules.AFTER_GLOW_TICKS)) {
-				SEQUENCES.remove(sequence.id);
-				removed = true;
-			}
+                || (sequence.exploded && sequence.pendingTargets.isEmpty()
+                && elapsed > ExplosionRules.EXPLODE_TICKS + ExplosionRules.AFTER_GLOW_TICKS)) {
+                SEQUENCES.remove(sequence.id);
+                removed = true;
+            }
 		}
 		// Also send an empty snapshot when the final sequence expires.
 		if (removed || server.getTicks() % 10 == 0) syncNow(server);
@@ -153,8 +160,8 @@ public final class ExplosionManager {
 		Vec3d center = sequence.center;
 		ServerPlayerEntity owner = world.getServer().getPlayerManager().getPlayer(sequence.owner);
 		if (owner != null && owner.getWorld() != world) owner = null;
-		var source = owner == null ? SpellDamageSource.of(world.getDamageSources())
-				: ImpactDamageSource.fromCenter(SpellDamageSource.of(world.getDamageSources(), owner), center);
+        var source = ImpactDamageSource.fromCenter(owner == null ? SpellDamageSource.of(world.getDamageSources())
+            : SpellDamageSource.of(world.getDamageSources(), owner), center, sequence.id);
 		LivingEntity lastHit = null, killed = null;
 		boolean hitBurning = false;
 		int settle = Math.min(DAMAGE_BATCH, sequence.pendingTargets.size());

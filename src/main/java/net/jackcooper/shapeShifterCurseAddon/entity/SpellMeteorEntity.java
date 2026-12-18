@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.network.visual.ParametricVisuals;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
@@ -246,6 +247,7 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
     }
 
     private void explode(ServerWorld serverWorld, LivingEntity direct, BlockHitResult ground) {
+        if (getOwner() instanceof LivingEntity sender && damage>0) GrudgeVines.area(sender,getPos(),radius);
         var weave = ((SpiderSpellLink.WebProjectile) this).ssca$weave();
         if(direct!=null)weave.direct();
 		double ix = this.getX();
@@ -256,53 +258,53 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 		LivingEntity killedTarget = null;    // 本次爆炸击杀的目标（优先传给命中钩子，击杀返 50% 判定用）
 		boolean hitBurningTarget = false;
 		List<LivingEntity> targets = serverWorld.getEntitiesByClass(LivingEntity.class,
-				this.getBoundingBox().expand(radius), e -> e != this.getOwner() && e.isAlive());
+    		this.getBoundingBox().expand(radius), e -> e != this.getOwner() && e.isAlive());
 		for (LivingEntity target : targets) {
-			if (target.distanceTo(this) > radius) {
-				continue;
-			}
-			// 距离衰减：中心满伤 → 边缘 40%
-			double dist = target.distanceTo(this);
-			float dmg = damage * (float) (1.0 - 0.6 * (dist / radius));
-			if (dmg <= 0) {
-				continue;
-			}
-			// 公共命中结算（白名单豁免 → 法术伤害 → 经验补发；流派钩子为聚合语义，循环外调）：见 SpellHitHelper
+    	if (target.distanceTo(this) > radius) {
+    		continue;
+    	}
+    	// 距离衰减：中心满伤 → 边缘 40%
+    	double dist = target.distanceTo(this);
+    	float dmg = damage * (float) (1.0 - 0.6 * (dist / radius));
+    	if (dmg <= 0) {
+    		continue;
+    	}
+    	// 公共命中结算（白名单豁免 → 法术伤害 → 经验补发；流派钩子为聚合语义，循环外调）：见 SpellHitHelper
             var hit = SpellHitHelper.hitFire(
-					this, target, dmg, hitAnyTarget ? 0 : expBountyTen);
+    			this, target, dmg, hitAnyTarget ? 0 : expBountyTen);
             if (hit != SpellHitHelper.HitResult.HIT) {
-				continue;
-			}
-			hitBurningTarget |= target.getFireTicks() > 0;
+    		continue;
+    	}
+    	hitBurningTarget |= target.getFireTicks() > 0;
             if (target == direct) SpiderSpellLink.directHit(this, target);
-			hitAnyTarget = true;
-			lastHitTarget = target;
-			// 击杀判定快照（damage 后立即查——修复：原先传给钩子的目标先 filter(isAlive) 导致击杀分支永不可达）
-			if (!target.isAlive() || target.getHealth() <= 0f) {
-				killedTarget = target;
-			}
-			// 点燃 3s + 轻微击退（离开爆心方向）
-			SscIgnitedEntityAccessor.setSpellFire(target, runeFireTicks, getOwner());
-			Vec3d knock = new Vec3d(target.getX() - ix, 0.1, target.getZ() - iz).normalize().multiply(0.6);
-			target.addVelocity(knock.x, knock.y, knock.z);
-			target.velocityModified = true;
-		}
+    	hitAnyTarget = true;
+    	lastHitTarget = target;
+    	// 击杀判定快照（damage 后立即查——修复：原先传给钩子的目标先 filter(isAlive) 导致击杀分支永不可达）
+    	if (!target.isAlive() || target.getHealth() <= 0f) {
+    		killedTarget = target;
+    	}
+    	// 点燃 3s + 轻微击退（离开爆心方向）
+    	SscIgnitedEntityAccessor.setSpellFire(target, runeFireTicks, getOwner());
+    	Vec3d knock = new Vec3d(target.getX() - ix, 0.1, target.getZ() - iz).normalize().multiply(0.6);
+    	target.addVelocity(knock.x, knock.y, knock.z);
+    	target.velocityModified = true;
+    }
 		// 流派命中钩子（2026-09-17）：燎原按本次耗蓝返还（含击杀判定）；固定值类不依赖耗蓝。
 		// 钩子目标优先取被击杀者（击杀返 50% 分支），无击杀取最后受伤目标（燃烧 20% 分支）
 		if (hitAnyTarget && this.getOwner() instanceof ServerPlayerEntity styleOwner) {
-			LivingEntity hookTarget = killedTarget != null ? killedTarget : lastHitTarget;
+    	LivingEntity hookTarget = killedTarget != null ? killedTarget : lastHitTarget;
             FormCastingStyle.onSpellHit(
-					styleOwner, hookTarget,
+    			styleOwner, hookTarget,
                 FormationElement.FIRE, refundCastId, hitBurningTarget);
-		}
+    }
 		// 演出：爆炸粒子 + 火光 + 双层音效
 		serverWorld.spawnParticles(ParticleTypes.EXPLOSION_EMITTER, ix, iy + 0.5, iz, 1, 0, 0, 0, 0);
 		serverWorld.spawnParticles(ParticleTypes.FLAME, ix, iy + 0.5, iz, 40, (double) (radius * 0.6), 0.4, (double) (radius * 0.6), 0.15);
 		serverWorld.spawnParticles(ParticleTypes.LARGE_SMOKE, ix, iy + 0.5, iz, 20, (double) (radius * 0.5), 0.3, (double) (radius * 0.5), 0.1);
 		AddonSoundRange.play(this.getWorld(), null, ix, iy, iz,
-				SoundEvents.ENTITY_GENERIC_EXPLODE, SoundCategory.PLAYERS, 1.2f, 1.1f);
+    		SoundEvents.ENTITY_GENERIC_EXPLODE, SoundCategory.PLAYERS, 1.2f, 1.1f);
 		AddonSoundRange.play(this.getWorld(), null, ix, iy, iz,
-				SoundEvents.ENTITY_BLAZE_SHOOT, SoundCategory.PLAYERS, 1.0f, 0.5f);
+    		SoundEvents.ENTITY_BLAZE_SHOOT, SoundCategory.PLAYERS, 1.0f, 0.5f);
         if(ground!=null&&this.getOwner() instanceof ServerPlayerEntity caster&&caster.getWorld()==serverWorld)weave.ground(caster,ground);
 		this.discard();
 	}

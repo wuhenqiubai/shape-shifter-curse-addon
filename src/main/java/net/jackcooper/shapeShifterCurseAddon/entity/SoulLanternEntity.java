@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.entity;
 
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.FamiliarMemorySkills;
 import net.jackcooper.shapeShifterCurseAddon.ability.SoulLanternTaunt;
 import net.jackcooper.shapeShifterCurseAddon.block.RegAddonBlocks;
 import net.jackcooper.shapeShifterCurseAddon.block.SoulLanternLightBlock;
@@ -39,7 +40,8 @@ import java.util.Set;
 import java.util.UUID;
 
 public final class SoulLanternEntity extends PathAwareEntity implements GeoEntity {
-    private static final int RANGE = 12, LIFETIME = 300;
+    private static final int RANGE = 12;
+    public static final int LIFETIME = 300;
     private static final RawAnimation HOVER = RawAnimation.begin().thenLoop("animation.soul_lantern.hover");
     private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
     private final Set<MobEntity> followers = new HashSet<>();
@@ -49,6 +51,7 @@ public final class SoulLanternEntity extends PathAwareEntity implements GeoEntit
     private int ticksUntilAmbientFlame = random.nextBetween(40, 80);
     private BlockPos lightPos;
 
+    public long expiresAt() { return expiresAt; }
     public boolean lights(BlockPos pos) { return isAlive() && pos.equals(lightPos); }
 
     private void releaseLight(ServerWorld world) {
@@ -162,6 +165,9 @@ public final class SoulLanternEntity extends PathAwareEntity implements GeoEntit
 
     @Override public void remove(RemovalReason reason) {
         if (getWorld() instanceof ServerWorld world) {
+            if (!isRemoved() && reason.shouldDestroy() && caster != null) {
+                FamiliarMemorySkills.lampRemoved(world, caster, getUuid());
+            }
             if (!isRemoved() && !announceKindle && reason.shouldDestroy()) playCue(RegAddonSounds.SOUL_LANTERN_FADE, 0.72F);
             if (reason != RemovalReason.UNLOADED_TO_CHUNK) releaseLight(world);
             for (MobEntity mob : followers) SoulLanternTaunt.release(mob, this);

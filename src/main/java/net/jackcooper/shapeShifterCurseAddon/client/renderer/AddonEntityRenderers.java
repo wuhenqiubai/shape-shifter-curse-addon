@@ -14,7 +14,11 @@ public final class AddonEntityRenderers {
 
     public static void register() {
         EntityRendererRegistry.register(SscAddon.FAMILIAR_SOUL_ENTITY, FamiliarSpiritRenderer::new);
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> FamiliarSpiritRenderer.prepareAnimation(client));
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            FamiliarSpiritRenderer.prepareAnimation(client);
+            FruitTurretRenderer.prepareAnimations(client);
+            BrainFruitRenderer.prepareAnimations(client);
+        });
         EntityRendererRegistry.register(SscAddon.WATER_SPEAR_ENTITY, WaterSpearEntityRenderer::new);
 
         EntityRendererRegistry.register(SscAddon.FROST_BALL_ENTITY, FlyingItemEntityRenderer::new);
@@ -32,6 +36,11 @@ public final class AddonEntityRenderers {
 		EntityRendererRegistry.register(SscAddon.FOX_FIREBALL_ENTITY, ctx -> new FlyingItemEntityRenderer<>(ctx, 1F, true));
         EntityRendererRegistry.register(SscAddon.FRIEND_MARKER_ENTITY_TYPE, FlyingItemEntityRenderer::new);
         EntityRendererRegistry.register(SscAddon.CLEAR_MARKER_ENTITY_TYPE, FlyingItemEntityRenderer::new);
+		EntityRendererRegistry.register(SscAddon.FRUIT_TURRET, FruitTurretRenderer::new);
+        EntityRendererRegistry.register(SscAddon.FRUIT_SHOT, FruitShotRenderer::new);
+        ThrownFangRenderer.registerModel();
+        EntityRendererRegistry.register(SscAddon.THROWN_FANG, ThrownFangRenderer::new);
+        EntityRendererRegistry.register(SscAddon.BLOOD_ORB, BloodOrbRenderer::new);
         EntityRendererRegistry.register(SscAddon.INFECTION_SPORE_BOMB_ENTITY, FlyingItemEntityRenderer::new);
         EntityRendererRegistry.register(SscAddon.PARASITIC_SEED_ENTITY, FlyingItemEntityRenderer::new);
         EntityRendererRegistry.register(SscAddon.WITCH_FAMILIAR_ENTITY, WitchFamiliarRenderer::new);

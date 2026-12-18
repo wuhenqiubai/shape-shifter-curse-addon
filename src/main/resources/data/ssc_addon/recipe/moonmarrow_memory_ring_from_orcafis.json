@@ -6,5 +6,7 @@
     { "item": "ssc_addon:orcafis_heart" },
     { "item": "ssc_addon:orcafis_spine" }
   ],
-  "result": { "item": "ssc_addon:moonmarrow_memory_ring" }
+  "result": {
+    "id": "ssc_addon:moonmarrow_memory_ring"
+  }
 }

@@ -2,6 +2,8 @@ package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import io.github.apace100.apoli.component.PowerHolderComponent;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
+import net.jackcooper.shapeShifterCurseAddon.evolution.BoughTree;
+import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
 import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
 import net.jackcooper.shapeShifterCurseAddon.item.BoughTailWeaponItem;
 import net.minecraft.component.DataComponentTypes;
@@ -65,7 +67,8 @@ public final class BoughWeapons {
 
     public static Handling handling(LivingEntity user, ItemStack stack) {
         if (!(user instanceof PlayerEntity player) || stack.isEmpty()) return Handling.ORDINARY;
-        if (BoughForm.isStanding(player) && (isWeapon(stack) || stack.getItem() instanceof ToolItem
+        if (BoughForm.isStanding(player) && EvolutionTalents.isActive(player, BoughTree.GIFT)
+                && (isWeapon(stack) || stack.getItem() instanceof ToolItem
                 || stack.isIn(WEAPONS_AND_TOOLS)
             || stack.getOrDefault(DataComponentTypes.ATTRIBUTE_MODIFIERS, AttributeModifiersComponent.DEFAULT)
             .modifiers().stream().anyMatch(entry -> entry.attribute() == EntityAttributes.GENERIC_ATTACK_DAMAGE))) {

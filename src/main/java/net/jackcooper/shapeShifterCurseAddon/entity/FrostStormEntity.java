@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.entity;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.NpcCombatEnhancements;
 import net.jackcooper.shapeShifterCurseAddon.ability.SnowFoxSpFrostStorm;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowFoxSounds;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager;
@@ -155,6 +156,7 @@ public class FrostStormEntity extends Entity {
 		);
 
 		PlayerEntity owner = ownerUuid != null ? world.getPlayerByUuid(ownerUuid) : null;
+        if (owner!=null) GrudgeVines.area(owner,getPos(),damageRadius);
 
 		for (LivingEntity target : targets) {
 			double dist = this.squaredDistanceTo(target.getX(), this.getY(), target.getZ());

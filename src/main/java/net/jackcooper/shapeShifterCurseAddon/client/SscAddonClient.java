@@ -18,6 +18,7 @@ import net.jackcooper.shapeShifterCurseAddon.client.evolution.EvolutionArtwork;
 import net.jackcooper.shapeShifterCurseAddon.client.evolution.EvolutionBookHook;
 import net.jackcooper.shapeShifterCurseAddon.client.evolution.SscaStartBookHook;
 import net.jackcooper.shapeShifterCurseAddon.client.hud.SkillCooldownBarRenderer;
+import net.jackcooper.shapeShifterCurseAddon.client.hud.SnowMantleBar;
 import net.jackcooper.shapeShifterCurseAddon.client.mana.*;
 import net.jackcooper.shapeShifterCurseAddon.client.particle.FirstPersonParticles;
 import net.jackcooper.shapeShifterCurseAddon.client.renderer.*;
@@ -125,7 +126,9 @@ public class SscAddonClient implements ClientModInitializer {
         NineLivesHudRenderer.register();
         AddonItemRendering.registerModelsAndColors();
 
+		HudRenderCallback.EVENT.register(BloodSplash::draw);
 		HudRenderCallback.EVENT.register(new SnowFoxSPManaBar());
+		HudRenderCallback.EVENT.register(SnowMantleBar::render);
 		HudRenderCallback.EVENT.register(new AllaySPManaBar());
 		HudRenderCallback.EVENT.register(new AnubisWolfSPSoulBar());
 		HudRenderCallback.EVENT.register(new SkillCooldownBarRenderer());
@@ -178,6 +181,18 @@ public class SscAddonClient implements ClientModInitializer {
 		SnowFoxEvolutionClient.register();
         WindSpiritClawClient.register();
         WindDashClient.register();
+        SlotMemoryInput.register();
+        TideClient.register();
+        PrismClient.register();
+        JudgeClient.register();
+        SandClient.register();
+        BatVisuals.register();
+        StompImpactParticle.register();
+        StompVisuals.register();
+        FruitGardenClient.register();
+        MoonSilkClient.register();
+        WindFieldClient.register();
+        NovaRescueClient.register();
 		FluorescentKeyClient.register();
 		ClientLaserBeams.register();
 

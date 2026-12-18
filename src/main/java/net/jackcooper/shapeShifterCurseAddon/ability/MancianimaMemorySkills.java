@@ -11,21 +11,15 @@ import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.CampfireBlock;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.Vec3d;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
 
@@ -82,7 +76,7 @@ public final class MancianimaMemorySkills {
             MancianimaSunset.apply(caster, target);
             caster.getServerWorld().spawnParticles(ParticleTypes.SMALL_FLAME, target.getX(), target.getEyeY(),
                     target.getZ(), 6, 0.16, 0.04, 0.16, 0.005);
-            AddonSoundRange.play(target, SoundEvents.BLOCK_AMETHYST_BLOCK_RESONATE, 0.6F, 0.55F);
+            AddonSoundRange.playIncludingSource(target, SoundEvents.BLOCK_AMETHYST_BLOCK_RESONATE, 0.6F, 0.55F);
         }
         mana.consumeMana(cost);
         SkillCooldowns.instant(caster, id);
@@ -108,7 +102,7 @@ public final class MancianimaMemorySkills {
         Vec3d from = caster.getPos();
         Vec3d to = target.getPos();
         if (target.getType().isIn(RegAddonEntities.PULL_IMMUNE) || AnomalyEffects.teleportBlocked(target)
-                || !canStand(world, caster, to) || !canStand(world, target, from)) return false;
+                || !TeleportLanding.safe(world, caster, to, true) || !TeleportLanding.safe(world, target, from, true)) return false;
 
         // Both endpoints have been checked. Keep each participant's own look direction.
         target.requestTeleport(from.x, from.y, from.z);
@@ -128,29 +122,10 @@ public final class MancianimaMemorySkills {
         return entity.getPos().squaredDistanceTo(feet) < 1.0E-6;
     }
 
-    private static boolean canStand(ServerWorld world, LivingEntity traveler, Vec3d feet) {
-        if (traveler.hasVehicle() || traveler.hasPassengers() || traveler.isSleeping()
-                || DomainManager.blocksTeleport(traveler, world, feet)
-                || !world.getChunkManager().isChunkLoaded(ChunkSectionPos.getSectionCoord(feet.x),
-                        ChunkSectionPos.getSectionCoord(feet.z))) return false;
-        Box box = traveler.getBoundingBox().offset(feet.subtract(traveler.getPos()));
-        if (box.minY < world.getBottomY() || box.maxY > world.getTopY() || !world.getWorldBorder().contains(box)
-                || !world.isSpaceEmpty(traveler, box) || world.containsFluid(box)) return false;
-        Box support = new Box(box.minX, box.minY - 0.0625, box.minZ, box.maxX, box.minY, box.maxZ);
-        return world.getBlockCollisions(traveler, support).iterator().hasNext()
-                && world.getStatesInBox(box.union(support).contract(1.0E-6)).noneMatch(MancianimaMemorySkills::hazard);
-    }
-
-    private static boolean hazard(BlockState block) {
-        return block.isIn(BlockTags.FIRE) || block.isOf(Blocks.MAGMA_BLOCK) || block.isOf(Blocks.CACTUS)
-                || block.isOf(Blocks.POWDER_SNOW) || block.isOf(Blocks.SWEET_BERRY_BUSH)
-                || block.isOf(Blocks.WITHER_ROSE) || CampfireBlock.isLitCampfire(block);
-    }
-
     private static void arrival(ServerWorld world, LivingEntity entity) {
         entity.fallDistance = 0;
         world.spawnParticles(ParticleTypes.REVERSE_PORTAL, entity.getX(), entity.getBodyY(0.5),
                 entity.getZ(), 12, 0.2, 0.35, 0.2, 0.08);
-        AddonSoundRange.play(entity, SoundEvents.ENTITY_ENDERMAN_TELEPORT, 0.65F, 1.45F);
+        AddonSoundRange.playIncludingSource(entity, SoundEvents.ENTITY_ENDERMAN_TELEPORT, 0.65F, 1.45F);
     }
 }

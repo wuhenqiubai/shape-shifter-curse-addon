@@ -6,6 +6,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.BeepSheepFormManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.SoulFall;
+import net.jackcooper.shapeShifterCurseAddon.ability.TideSkills;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext;
 import net.jackcooper.shapeShifterCurseAddon.network.NeoNetwork;
 import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
@@ -57,7 +59,10 @@ public final class NeoRuntime {
     static void start(ServerPlayerEntity p,Hand hand,Blueprint b) {
         refreshForm(p);var d=data(p);
         if(b==null){message(p,"need_blueprint");return;}
-        if(blocked(p)||NeoLegacyCasting.isCasting(p)||NeoEffects.hasStored(p.getUuid())) {message(p,"blocked");return;}
+        if (SoulFall.silenced(p) || blocked(p) || NeoLegacyCasting.isCasting(p) || NeoEffects.hasStored(p.getUuid())) {
+            message(p, "blocked");
+            return;
+        }
         if(!errors(b).isEmpty()||!d.knows(b)) {message(p,"invalid");return;}
         if(d.cooldowns.getOrDefault(b.identity(),0)>0) {message(p,"cooldown");return;}
         NeoEffects.Anchor anchor=NeoEffects.capture(p,b);
@@ -88,6 +93,7 @@ public final class NeoRuntime {
                 active.targetLock = CastRangeGuard.entity(living, b.range() * active.rangeMultiplier);
         }
         active.guidanceLock = CastRangeGuard.entity(style.target, style.range);
+        TideSkills.lower(p);
         active.beganTick=p.getServer().getTicks();ACTIVE.put(p.getUuid(),active);
         if (OcelotSpellLink.wind(p))
             SpellChannelManager.applyMovement(p, OcelotSpellLink.walkingMultiplier());

@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.spell;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits;
 import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
@@ -48,6 +49,7 @@ public final class DeathFinaleManager {
         if (s == null || s.releasedAt >= 0 || s.elapsed < s.duration || caster.getWorld() != s.world
                 || !s.position.follow(caster.getPos(),OcelotSpellLink.wind(caster))) return;
         s.releasedAt = s.world.getTime();
+        if (power > 0) GrudgeVines.area(caster, s.center(), s.radius);
         s.anomaly = SpellAnomalyHits.current();
         // No falloff and no block explosion. Re-evaluate targets at completion, not at the start.
         for (LivingEntity target : s.world.getEntitiesByClass(LivingEntity.class,

@@ -1,15 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.item;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import net.minecraft.util.Identifier;
-import com.google.common.collect.ImmutableMultimap;
-import com.google.common.collect.Multimap;
+import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.ImpactDamageSource;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.EntityAttribute;
-import net.minecraft.entity.attribute.EntityAttributeModifier;
-import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
@@ -25,8 +21,6 @@ import net.minecraft.util.UseAction;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
-import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.ImpactDamageSource;
 
 import java.util.List;
 
@@ -101,9 +95,10 @@ public class WaterSpearItem extends TridentItem {
 			double z = target.getZ();
 
 			List<Entity> nearbyEntities = world.getOtherEntities(attacker, new Box(x - 1.5, y - 1.5, z - 1.5, x + 1.5, y + 1.5, z + 1.5));
+			var splash = ImpactDamageSource.fromCenter(world.getDamageSources().mobAttack(attacker), target.getPos());
 			for (Entity entity : nearbyEntities) {
 				if (entity instanceof LivingEntity living && entity != attacker && entity != target) {
-					living.damage(ImpactDamageSource.fromCenter(world.getDamageSources().mobAttack(attacker), target.getPos()), 4.0f);
+					living.damage(splash, 4.0f);
 				}
 			}
 

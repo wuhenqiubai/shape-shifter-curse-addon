@@ -10,6 +10,8 @@ import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.SoulFall;
+import net.jackcooper.shapeShifterCurseAddon.ability.TideSkills;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyTeleportGuard;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.FrozenControl;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration;
@@ -209,7 +211,7 @@ public final class SpellChannelManager {
     private static boolean startInternal(ServerPlayerEntity player,Spell spell,ItemStack scroll,int level,
             boolean solo,int token,int mana,int cooldown,BooleanSupplier sourceValid,Consumer<Vec3d> effect,
             IntConsumer settleCooldown,Runnable consumeUse,RuneModifiers modifiers,SpiderSpellLink.Trigger trigger,float normalPower) {
-        if (NeoRuntime.blocked(player) || NeoLegacyCasting.isCasting(player)) return false;
+        if (SoulFall.silenced(player) || NeoRuntime.blocked(player) || NeoLegacyCasting.isCasting(player)) return false;
         if (AnomalyTeleportGuard.isTeleportSpell(spell)
             && AnomalyTeleportGuard.reject(player)) return false;
         if (!RuneScheme.validScroll(player,scroll,spell))return false;
@@ -223,23 +225,23 @@ public final class SpellChannelManager {
 		}
 		if (isCasting(player) || !player.isAlive() || player.isSpectator()) return false;
 		if (player.hasStatusEffect(SscAddon.entry(SscAddon.PURIFIED))) {
-			player.sendMessage(Text.translatable("message.ssc_addon.spell.purified_blocked"), true);
-			return false;
-		}
+            player.sendMessage(Text.translatable("message.ssc_addon.spell.purified_blocked"), true);
+            return false;
+        }
 		// 领域内禁放指定红色法术（2026-10-21 用户定稿：逐法术开关；判定与「防领域叠加」
 		// 同口径 enclosedTrapping——完全体外沿内+扩张壳内，含自己的领域。付费前拦截：零消耗）。
 		if (spell.isForbiddenInsideDomain()
-				&& DomainManager.enclosedTrapping(player.getServerWorld(), player.getPos())) {
-			playFailureSound(player);
-			player.sendMessage(spell.getDomainForbiddenMessage(), true);
-			return false;
-		}
+            && DomainManager.enclosedTrapping(player.getServerWorld(), player.getPos())) {
+            playFailureSound(player);
+            player.sendMessage(spell.getDomainForbiddenMessage(), true);
+            return false;
+        }
 		// 所有法术在捕获目标、创建演出、禁动或渐进扣费之前重验整次消耗。
 		// solo 卷轴按次数结算；书内施法必须有有效 JSON 消耗与足够的实际能量。
 		if (!spell.getConfig().manaCostConfigured) {
-			player.sendMessage(Text.translatable("message.ssc_addon.spellbook.cost_unavailable"), true);
-			return false;
-		}
+            player.sendMessage(Text.translatable("message.ssc_addon.spellbook.cost_unavailable"), true);
+            return false;
+        }
         NeoRuntime.refreshForm(player);
 		// GCD：释放生效后 0.8s 内不能开始下一次施法（被打断的可立刻重试）
 		long gate = NEXT_CAST_OK.getOrDefault(player.getUuid(), 0L);
@@ -253,15 +255,15 @@ public final class SpellChannelManager {
 		double formationRange=equipped==null||equipped.isEmpty()?1:FormationData.sumSpaceRangeMultiplier(equipped,spell.getElement());
 		Vec3d initialTarget=null;
 		if (spell.requiresTargetBeforeChannel()) {
-			initialTarget = RuneCastContext.with(modifiers, formationRange, () ->
-					trigger != null && spell instanceof LockedTargetSpell locked
-							? locked.lockTarget(player, trigger.victim())
-							: spell.captureCastTarget(player, level));
-			if(initialTarget==null||spell.getCastingMode()!=SpellCastingRules.Mode.RELEASE) {
-				player.sendMessage(spell.getCastFailureMessage(player), true);
-				return false;
-			}
-		}
+            initialTarget = RuneCastContext.with(modifiers, formationRange, () ->
+                trigger != null && spell instanceof LockedTargetSpell locked
+                    ? locked.lockTarget(player, trigger.victim())
+                    : spell.captureCastTarget(player, level));
+            if (initialTarget == null || spell.getCastingMode() != SpellCastingRules.Mode.RELEASE) {
+                player.sendMessage(spell.getCastFailureMessage(player), true);
+                return false;
+            }
+        }
 		var baseProfile=spell.getCastingProfile(player,level,solo);
         var style=RuneCastContext.with(modifiers,formationRange,()->trigger==null?FormSpellStyle.plan(player,spell,level,
                 baseProfile.ticks(),modifiers.time(baseProfile.ticks())):FormSpellStyle.planTriggered(player,spell,level,
@@ -271,12 +273,13 @@ public final class SpellChannelManager {
 		Channel channel = new Channel(player, spell, scroll, level, solo, token, mana, cooldown,
                 sourceValid, effect, settleCooldown, consumeUse,modifiers,style,lockRange,trigger==null?1:trigger.growth(),normalPower);
 		if(spell.requiresTargetBeforeChannel())channel.progress.release(token,initialTarget);
+        if (trigger == null) TideSkills.lower(player);
 		ACTIVE.put(player.getUuid(), channel);
 		RuneCastContext.run(channel.modifiers,channel.formationRange,()->spell.onChannelStarted(player, channel.progress.target()));
 		channel.bindLock(initialTarget);
 		// Jump the effect manager's logical clock too: e.g. instant DeathFinale still needs its completion state.
 		if(style.novaQuickCast)RuneCastContext.run(channel.modifiers,channel.formationRange,
-				()->spell.tickChannel(player,level,scroll,style.timing.logical(0)));
+            () -> spell.tickChannel(player, level, scroll, style.timing.logical(0)));
 		applyMovement(player,channel.profile.speedMultiplier());
         if(trigger==null||style.timing.duration()>0) {
 		    syncFull(channel);

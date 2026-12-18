@@ -5,7 +5,10 @@ import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
-import net.jackcooper.shapeShifterCurseAddon.util.*;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -17,7 +20,6 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.*;
@@ -26,18 +28,8 @@ import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.mana.ManaComponent;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
-import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
-import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
+
 import java.util.Optional;
-import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyTeleportGuard;
-import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
-import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.predicate.entity.EntityPredicates;
 import java.util.Set;
 
 /**
@@ -104,10 +96,8 @@ public final class MancianimaTeleport {
 			}
 			if (MancianimaMarkManager.CHANNELING.containsKey(player.getUuid())) return false;
             if (!SkillCooldowns.begin(player, SKILL_ID)) return false;
-			long now = ((ServerWorld) player.getWorld()).getTime();
-			MancianimaMarkManager.CHANNELING.put(player.getUuid(),
-					new MancianimaMarkManager.ChannelState(redTarget.getUuid(), now + BAL.i("red_mark_channel_ticks", RED_MARK_CHANNEL_TICKS), 2));
-            MancianimaMarkManager.CHANNELING.get(player.getUuid()).castId = SkillCooldowns.currentCastId(player, SKILL_ID);
+            MancianimaMarkManager.startChannel(player, redTarget.getUuid(),
+                BAL.i("red_mark_channel_ticks", RED_MARK_CHANNEL_TICKS), 2, SkillCooldowns.currentCastId(player, SKILL_ID));
 			player.sendMessage(Text.translatable("message.ssc_addon.mancianima.teleport.channeling"), true);
 			return true;
 		}

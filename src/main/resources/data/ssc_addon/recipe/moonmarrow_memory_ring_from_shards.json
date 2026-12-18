@@ -6,5 +6,7 @@
     "S": { "item": "ssc_addon:form_memory_shard" },
     "C": { "item": "ssc_addon:sp_upgrade_thing" }
   },
-  "result": { "item": "ssc_addon:moonmarrow_memory_ring" }
+  "result": {
+    "id": "ssc_addon:moonmarrow_memory_ring"
+  }
 }

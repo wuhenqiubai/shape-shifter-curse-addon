@@ -1,8 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.effect;
 
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
+import net.jackcooper.shapeShifterCurseAddon.effect.RegAddonEffects;
+import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -17,7 +20,8 @@ public class StunnedJumpMixin {
 	@Inject(method = "jump", at = @At("HEAD"), cancellable = true)
 	private void onJump(CallbackInfo ci) {
 		LivingEntity self = (LivingEntity) (Object) this;
-		if (self instanceof PlayerEntity player && player.hasStatusEffect(SscAddon.entry(SscAddon.STUN))) {
+        if (GrudgeVines.bound(self) || self.hasStatusEffect(SscAddon.entry(RegAddonEffects.SAND_BOUND))
+            || self instanceof PlayerEntity player && (player.hasStatusEffect(SscAddon.entry(SscAddon.STUN)) || AbilityUseGuard.handsBusy(player))) {
 			ci.cancel();
 		}
 

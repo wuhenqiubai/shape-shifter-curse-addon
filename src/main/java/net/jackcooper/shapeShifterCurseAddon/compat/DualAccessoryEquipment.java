@@ -215,8 +215,26 @@ public final class DualAccessoryEquipment {
         return parts.length==2?new Address(parts[0],parts[1].isEmpty()?null:parts[1]):null;
     }
     public static @Nullable Slot find(LivingEntity entity,@Nullable String group,String name,int index) {
-        Address address=address(group);Slot empty=null;
-        for(var slot:slots(entity)) {
+        return find(slots(entity), address(group), group, name, index);
+    }
+
+    /** Resolve all indices of one SSC query against the same fresh physical inventory. */
+    public static List<ItemStack> stacks(LivingEntity entity, @Nullable String group, String name) {
+        List<Slot> physical = slots(entity);
+        Address address = address(group);
+        var result = new ArrayList<ItemStack>();
+        for (int index = 0; ; index++) {
+            Slot slot = find(physical, address, group, name, index);
+            if (slot == null) return result;
+            result.add(slot.stack());
+        }
+    }
+
+    private static @Nullable Slot find(List<Slot> physical, @Nullable Address address,
+                                       @Nullable String group, String name, int index) {
+        Slot empty = null;
+        for (int i = 0; i < physical.size(); i++) {
+            Slot slot = physical.get(i);
             if(!slot.name.equals(name)||slot.index!=index)continue;
             if(address!=null) {if(slot.backend.equals(address.backend)&&Objects.equals(slot.group,address.group))return slot;}
             // Accessories and Curios use global slot names; SSC passes legacy

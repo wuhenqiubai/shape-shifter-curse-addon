@@ -3,6 +3,8 @@ package net.jackcooper.shapeShifterCurseAddon.ability;
 import io.github.apace100.apoli.power.EffectImmunityPower;
 import io.github.apace100.apoli.power.PowerType;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
+import net.jackcooper.shapeShifterCurseAddon.evolution.BoughTree;
+import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
 import net.jackcooper.shapeShifterCurseAddon.mixin.entity.BoughEffectInstanceAccessor;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffect;
@@ -60,7 +62,7 @@ public final class BoughPotions {
     }
 
     static void transfer(ServerPlayerEntity player, List<LivingEntity> hits) {
-        if (hits.isEmpty()) return;
+        if (hits.isEmpty() || !EvolutionTalents.isActive(player, BoughTree.VENOM)) return;
         Set<StatusEffect> allowed = familiarList(player);
         for (StatusEffectInstance head : List.copyOf(player.getStatusEffects())) {
             if (!allowed.contains(head.getEffectType())) continue;

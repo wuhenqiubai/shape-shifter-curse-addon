@@ -66,7 +66,11 @@ public final class SkillHudLayout {
     }
 
     public static int extraCount(List<? extends Entry<?>> entries) {
-        return (int) entries.stream().filter(entry -> entry.slot().extra()).count();
+        int extras = 0;
+        for (int i = 0; i < entries.size(); i++) {
+            if (entries.get(i).slot().extra()) extras++;
+        }
+        return extras;
     }
 
     public static int extraX(Slot slot, boolean right) {

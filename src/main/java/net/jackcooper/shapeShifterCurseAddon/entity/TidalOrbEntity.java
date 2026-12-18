@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.FluorescentTidalManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.compat.FluorescentAxolotlPerks;
@@ -447,7 +448,7 @@ public class TidalOrbEntity extends Entity implements FlyingItemEntity {
                 double nx = cx + dx * k;
                 double ny = cy + dy * k - t.getHeight() * 0.5;
                 double nz = cz + dz * k;
-                t.requestTeleport(nx, ny, nz);
+                if (!GrudgeVines.bound(t)) t.requestTeleport(nx, ny, nz);
                 t.setVelocity(t.getVelocity().multiply(0.15, 0.6, 0.15));
                 t.velocityModified = true;
             }

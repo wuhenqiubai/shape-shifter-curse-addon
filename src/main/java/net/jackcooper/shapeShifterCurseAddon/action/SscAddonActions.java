@@ -428,6 +428,10 @@ public class SscAddonActions {
 					}
 				}));
 
+        registerEntity(new ActionFactory<>(Identifier.of("ssc_addon", "lower_tide_guard"), new SerializableData(),
+            (data, entity) -> {
+                if (entity instanceof ServerPlayerEntity player) TideSkills.lower(player);
+            }));
 		registerEntity(new ActionFactory<>(Identifier.of("ssc_addon", "trigger_play_dead"),
 				new SerializableData(),
 				(data, entity) -> {

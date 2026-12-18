@@ -89,10 +89,155 @@ import net.minecraft.resource.featuretoggle.FeatureSet;
 import net.minecraft.screen.ScreenHandlerType;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.Identifier;
-
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.jackcooper.shapeShifterCurseAddon.ability.silk.MoonSilkManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.FruitGarden;
+import net.jackcooper.shapeShifterCurseAddon.entity.FruitTurret;
+import net.jackcooper.shapeShifterCurseAddon.entity.FruitShot;
+import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
+import net.jackcooper.shapeShifterCurseAddon.entity.BloodOrbEntity;
+import net.jackcooper.shapeShifterCurseAddon.ability.BatSkills;
+import net.jackcooper.shapeShifterCurseAddon.ability.FangVolley;
+import net.jackcooper.shapeShifterCurseAddon.ability.StompLeap;
+import net.jackcooper.shapeShifterCurseAddon.entity.ThrownFangEntity;
+import net.jackcooper.shapeShifterCurseAddon.ability.SandSkills;
+import net.jackcooper.shapeShifterCurseAddon.ability.SoulFall;
+import net.jackcooper.shapeShifterCurseAddon.ability.PrismSkills;
+import net.jackcooper.shapeShifterCurseAddon.ability.TideSkills;
+import net.jackcooper.shapeShifterCurseAddon.ability.WindFields;
+import net.jackcooper.shapeShifterCurseAddon.ability.AllaySPPortableBeacon;
+import net.jackcooper.shapeShifterCurseAddon.ability.AllaySPTotem;
+import net.jackcooper.shapeShifterCurseAddon.ability.AnubisWolfSpSoulEnergy;
+import net.jackcooper.shapeShifterCurseAddon.ability.BeepSheepFormManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.BoughStance;
+import net.jackcooper.shapeShifterCurseAddon.ability.CompanionResonanceManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.CorruptMistManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.GoldenSandstormRegen;
+import net.jackcooper.shapeShifterCurseAddon.ability.InfectionSporeManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.KillEmpowerManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.LunarSpiritTargetLink;
+import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaSunset;
+import net.jackcooper.shapeShifterCurseAddon.ability.NineLivesManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.NovaSkillManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.ParasiticAbsorptionManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.ParasiticCombatTracker;
+import net.jackcooper.shapeShifterCurseAddon.ability.ParasiticSeedEnergyRegen;
+import net.jackcooper.shapeShifterCurseAddon.ability.ParasiticSeedFieldManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.SeedEnergyEatingHandler;
+import net.jackcooper.shapeShifterCurseAddon.ability.WindSpiritLandingSurgeManager;
+import net.jackcooper.shapeShifterCurseAddon.effect.BatAbsorptionEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.BatPoisonEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.BatRegenEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.BlueFireRingEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.CurseMarkEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.DeafenEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.ErosionBrandMarkerEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.FoxFireBurnEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.FrostArmorEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.FrostFallEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.FrostFreezeEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.FrostShatterEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.FrozenEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.FrozenRecoveryEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.GuaranteedCritEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.MistChargingEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.MistFormEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.PlayingDeadEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.PreInvisibilityEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.PurifiedEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.RegAddonEffects;
+import net.jackcooper.shapeShifterCurseAddon.effect.RootedEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.SandBlindEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.SheepFormEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.SheepFormRestoreHandler;
+import net.jackcooper.shapeShifterCurseAddon.effect.StunEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.TidalSlowEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.TrueInvisibilityEffect;
+import net.jackcooper.shapeShifterCurseAddon.entity.AllayClearMarkerEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.AllayFriendMarkerEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.AxolotlShifterEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.BeepSheepEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.FoxFireballEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.GuardianFoxfireEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.SoulLanternEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.FrostArrayEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.FrostBallEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.FrostStormEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.FrostThornEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.GhostCatEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.InfectionSporeBombEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.LaserBeamEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.LunarSpiritBoltEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.LunarSpiritEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.ParasiticSeedProjectile;
+import net.jackcooper.shapeShifterCurseAddon.entity.RegAddonEntities;
+import net.jackcooper.shapeShifterCurseAddon.entity.SpellBolts;
+import net.jackcooper.shapeShifterCurseAddon.entity.SpellCurseMarkEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.SpellFireBoltEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.SpellFrostSpikeEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.SpellMeteorEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.SpellMoonlightArrowEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.ThrownWaterSpearEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.TidalOrbEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.WitchFamiliarEntity;
+import net.jackcooper.shapeShifterCurseAddon.entity.TamedFamiliarEntity;
+import net.jackcooper.shapeShifterCurseAddon.event.AddonFormAdvancementHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.AxolotlShifterSpawnHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.CursedMoonSpMessageHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.FluorescentDodgeHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.LoginHealthRestoreHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.LoginResourceRestoreHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.SheepFormGuard;
+import net.jackcooper.shapeShifterCurseAddon.event.SscAddonInteractionEvents;
+import net.jackcooper.shapeShifterCurseAddon.event.SscAddonPlayerEvents;
+import net.jackcooper.shapeShifterCurseAddon.event.SscAddonServerEvents;
+import net.jackcooper.shapeShifterCurseAddon.event.SscaDamageVetoHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.StorySleepTimeGuardHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.VillagerTradeGuardHandler;
+import net.jackcooper.shapeShifterCurseAddon.event.WitchFamiliarSpawnHandler;
+import net.jackcooper.shapeShifterCurseAddon.entity.FamiliarSoulEntity;
+import net.jackcooper.shapeShifterCurseAddon.item.AddonItemGroups;
+import net.jackcooper.shapeShifterCurseAddon.item.RegAddonItems;
+import net.jackcooper.shapeShifterCurseAddon.item.AnkhStoneItem;
+import net.jackcooper.shapeShifterCurseAddon.item.AnubisCrystalItem;
+import net.jackcooper.shapeShifterCurseAddon.item.BloodGarnetItem;
+import net.jackcooper.shapeShifterCurseAddon.item.BloodlustRingItem;
+import net.jackcooper.shapeShifterCurseAddon.item.ErosionSandPrismItem;
+import net.jackcooper.shapeShifterCurseAddon.item.FrostSpineCollarItem;
+import net.jackcooper.shapeShifterCurseAddon.item.HumusRingItem;
+import net.jackcooper.shapeShifterCurseAddon.item.LifesavingCatTailItem;
+import net.jackcooper.shapeShifterCurseAddon.item.NightmareRingItem;
+import net.jackcooper.shapeShifterCurseAddon.item.SeaCrystalPendantItem;
+import net.jackcooper.shapeShifterCurseAddon.item.VenomGlandItem;
+import net.jackcooper.shapeShifterCurseAddon.item.WaterSpearEntity;
+import net.jackcooper.shapeShifterCurseAddon.item.WitheredSandRingItem;
+import net.jackcooper.shapeShifterCurseAddon.network.CountdownSync;
+import net.jackcooper.shapeShifterCurseAddon.network.NetworkCompatibility;
+import net.jackcooper.shapeShifterCurseAddon.network.SpellbookStatusSync;
+import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
+import net.jackcooper.shapeShifterCurseAddon.network.SustainedVisuals;
+import net.jackcooper.shapeShifterCurseAddon.recipe.BlizzardTankRechargeRecipe;
+import net.jackcooper.shapeShifterCurseAddon.recipe.InfiniteEnergyPotionRecipe;
+import net.jackcooper.shapeShifterCurseAddon.recipe.RefillMoisturizerRecipe;
+import net.jackcooper.shapeShifterCurseAddon.recipe.RegAddonRecipeSerializers;
+import net.jackcooper.shapeShifterCurseAddon.recipe.ReloadSnowballLauncherRecipe;
+import net.jackcooper.shapeShifterCurseAddon.recipe.SpUpgradeRecipe;
+import net.jackcooper.shapeShifterCurseAddon.recipe.UpgradeMoisturizerRecipe;
+import net.jackcooper.shapeShifterCurseAddon.recipe.VenomGlandRecipe;
+import net.jackcooper.shapeShifterCurseAddon.spell.CalamityPact;
+import net.jackcooper.shapeShifterCurseAddon.spell.DeathFinaleManager;
+import net.jackcooper.shapeShifterCurseAddon.spell.Finality;
+import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
+import net.jackcooper.shapeShifterCurseAddon.spell.ExplosionManager;
+import net.jackcooper.shapeShifterCurseAddon.spell.FormCastingStyle;
+import net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
+import net.jackcooper.shapeShifterCurseAddon.spell.SpellRegistry;
+import net.jackcooper.shapeShifterCurseAddon.spell.UniversalFormationManager;
 
 public class SscAddon implements ModInitializer {
 
@@ -244,6 +389,20 @@ public class SscAddon implements ModInitializer {
     public static final SimpleParticleType INWARD_ICE_PARTICLE =
 			Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "inward_ice"),
                 FabricParticleTypes.simple(true));
+    public static final SimpleParticleType JUDGE_WOLF =
+            Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "judge_wolf"), FabricParticleTypes.simple());
+    public static final SimpleParticleType NOVA_PAW =
+            Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "nova_paw"), FabricParticleTypes.simple());
+    public static final SimpleParticleType STOMP_BOUNCE =
+            Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "stomp_bounce"), FabricParticleTypes.simple());
+    public static final SimpleParticleType STOMP_STRIKE =
+            Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "stomp_strike"), FabricParticleTypes.simple());
+    public static final SimpleParticleType STOMP_SLAM =
+            Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "stomp_slam"), FabricParticleTypes.simple());
+    public static final SimpleParticleType DEW_PULSE =
+            Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "dew_pulse"), FabricParticleTypes.simple());
+    public static final SimpleParticleType WIND_RIBBON =
+            Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "wind_ribbon"), FabricParticleTypes.simple());
     public static final SimpleParticleType FAMILIAR_SPIRIT_MOTE =
         Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "familiar_spirit_mote"), FabricParticleTypes.simple());
 	// red 狐火火球投射物
@@ -255,8 +414,18 @@ public class SscAddon implements ModInitializer {
             registerEntity("brain_fruit", SpawnGroup.MISC, BrainFruitEntity::new, 1.4F, 1.6F, 64, 3);
 	public static final EntityType<FoxFireballEntity> FOX_FIREBALL_ENTITY =
 			registerEntity("fox_fireball", SpawnGroup.MISC, FoxFireballEntity::new, 0.25f, 0.25f, 64, 2);
-	// 寄生果蝠「感染孢子炸弹」投掷物
-	public static final EntityType<InfectionSporeBombEntity> INFECTION_SPORE_BOMB_ENTITY =
+	public static final EntityType<FruitTurret> FRUIT_TURRET =
+            registerEntity("fruit_turret", SpawnGroup.MISC, FruitTurret::new, .47f, .48f, 72, 2);
+    public static final EntityType<FruitShot> FRUIT_SHOT =
+            registerEntity("fruit_shot", SpawnGroup.MISC, FruitShot::new, .24f, .24f, 64, 1);
+
+    public static final EntityType<ThrownFangEntity> THROWN_FANG =
+            registerEntity("thrown_fang", SpawnGroup.MISC, ThrownFangEntity::new, .2f, .2f, 64, 1);
+    public static final EntityType<BloodOrbEntity> BLOOD_ORB =
+            registerEntity("blood_orb", SpawnGroup.MISC, BloodOrbEntity::new, 1.5f, 1.5f, 80, 2);
+
+    // 寄生果蝠「感染孢子炸弹」投掷物
+    public static final EntityType<InfectionSporeBombEntity> INFECTION_SPORE_BOMB_ENTITY =
 			registerEntity("infection_spore_bomb", SpawnGroup.MISC, InfectionSporeBombEntity::new, 0.25f, 0.25f, 64, 10);
 	// 寄生果蝠主技能「灵果寄生」投掷物
 	public static final EntityType<ParasiticSeedProjectile> PARASITIC_SEED_ENTITY =
@@ -346,61 +515,72 @@ public class SscAddon implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
-        ServerLifecycleEvents.SERVER_STARTING.register(server -> RegistryAccess.set(server.getRegistryManager()));
-        BoughStance.register();
+	        ServerLifecycleEvents.SERVER_STARTING.register(server -> RegistryAccess.set(server.getRegistryManager()));
+	        BoughStance.register();
 		BrainFruitLife.register();
 		SnowFoxMotion.register();
-        SnowMemorySkills.register();
-        DualAccessoryEquipment.init();
-        NetworkCompatibility.init();
-        Registry.register(Registries.CRITERION,
+	        SnowMemorySkills.register();
+	        DualAccessoryEquipment.init();
+	        NetworkCompatibility.init();
+	        Registry.register(Registries.CRITERION,
 	    Identifier.of("ssc_addon", "on_transform_addon_form"), ON_TRANSFORM_ADDON_FORM);
 		registerConfig();
-        RegAddonEffects.registerStatusEffects();
-        RegAddonItems.register();
-        InstinctAnchors.init();
+	        RegAddonEffects.registerStatusEffects();
+	        RegAddonItems.register();
+	        InstinctAnchors.init();
 		// 月尘魔法系统：注册所有内置魔法
-        SpellRegistry.init();
+	        SpellRegistry.init();
 		// 通用增强法阵：形态能量 → 书法术值转化 tick（jackcooper）
-        UniversalFormationManager.init();
+	        UniversalFormationManager.init();
 		// 形态施法流派：分担支付 / 命中返还 / 持续回复（jackcooper，2026-09-17）
-        FormCastingStyle.init();
+	        FormCastingStyle.init();
 		// 附属方块注册（蛛网膜等，jackcooper）
-        RegAddonBlocks.init();
-        // 附属实体注册（月织蛛蓄力蛛丝弹，jackcooper）
-        RegAddonEntities.init();
-        FrostWallSpell.register();
-        SpellBolts.register();
-        SummonStoneGolemSpell.register();
+	        RegAddonBlocks.init();
+	        // 附属实体注册（月织蛛蓄力蛛丝弹，jackcooper）
+	        RegAddonEntities.init();
+	        FrostWallSpell.register();
+	        SpellBolts.register();
+	        SummonStoneGolemSpell.register();
 		// 附属状态效果注册（蜘网缠身，jackcooper）
-        RegAddonEffects.init();
+	        RegAddonEffects.init();
 		// 附属附魔注册（法术抗性，jackcooper）
-        RegAddonEnchantments.init();
-        RegAddonRecipeSerializers.register();
-        RegAddonSounds.register();
+	        RegAddonEnchantments.init();
+	        RegAddonRecipeSerializers.register();
+	        RegAddonSounds.register();
 		registerEntityAttributes();
 		registerApoliSystems();
-        registerGameplayHandlers();
-        registerLoot();
+	        registerGameplayHandlers();
+	        registerLoot();
 		SscAddonForms.register();
-        OriginPowerCompatibility.register();
+	        OriginPowerCompatibility.register();
 		registerCommands();
 		SscAddonServerEvents.registerTickHandlers();
 		WitchFamiliarSpawnHandler.register();
-        TamedFamiliarEntity.registerInteractions();
-        FamiliarNetworking.register();
-        FamiliarSouls.register();
+	        TamedFamiliarEntity.registerInteractions();
+	        FamiliarNetworking.register();
+	        FamiliarSouls.register();
 		AxolotlShifterSpawnHandler.register();
 		SscAddonPlayerEvents.register();
 		// 统一资源条框架（SSCA-ResourceKit）：regen/衰减/分段效果统一 tick 调度（jackcooper）
-        ResourceBarsTicker.register();
+	        ResourceBarsTicker.register();
 		// 登录血量恢复：修复 max_health 形态（SP 美西螈等）重进存档血量被裸 20 上限钳掉
-        LoginHealthRestoreHandler.register();
+	        LoginHealthRestoreHandler.register();
 		// 登录资源条恢复：修复形态能量重进游戏被 init power 重置回初始值
-        LoginResourceRestoreHandler.register();
+	        LoginResourceRestoreHandler.register();
 		SscAddonServerEvents.registerStunOrphanCleanup();
 		// 风灵被动：落地风涌（事件监听）；风压领域由 mixin（WindSpiritProjectilePressureMixin）驱动
 		WindSpiritLandingSurgeManager.register();
+	        WindFields.register();
+	        TideSkills.register();
+	        PrismSkills.register();
+	        SoulFall.register();
+	        AbilityUseGuard.register();
+	        SandSkills.register();
+	        BatSkills.register();
+	        StompLeap.register();
+	        FangVolley.register();
+	        FruitGarden.register();
+	        MoonSilkManager.register();
 		SscAddonServerEvents.registerServerLifecycleHandlers();
 		SscAddonInteractionEvents.register();
 		AnubisWolfSpSoulEnergy.registerEvents();
@@ -408,24 +588,24 @@ public class SscAddon implements ModInitializer {
 		MancianimaMarkManager.register();
 		MancianimaSunset.register();
 		// SP便魔/红堕落「击杀赋能」被动（状态机+ 递减计时）
-        KillEmpowerManager.register();
+	        KillEmpowerManager.register();
 		MoonScarStoryManager.register();
 		TideSpiritStoryManager.register();
 		// 原版官方事件监听（由 mixin 迁移而来）：诅咒之月 SP 形态提示 + 附属形态变身成就
 		CursedMoonSpMessageHandler.register();
 		AddonFormAdvancementHandler.register();
-        BloodThirstResourcePower.registerReloadPreservation();
+	        BloodThirstResourcePower.registerReloadPreservation();
 		// balance 数据包数值同步（阶段 3）：服务端权威容器 + 网络接收器（重载/登录广播在 ServerEvents 挂）
-        BalanceIntegration.initServer(
+	        BalanceIntegration.initServer(
 	    SscBalanceSchema.create());
-        BalanceIntegration.registerServerReceivers();
+	        BalanceIntegration.registerServerReceivers();
 		VillagerTradeGuardHandler.register();
 		FluorescentDodgeHandler.register();
 		// SSCA 纯否决型伤害分支（跳蛛跳杀腾空免疫 / 朔望复活无敌与闪避；由 SscAddonLivingEntityMixin 迁出）
-        SscaDamageVetoHandler.register();
-        CalamityPact.register();
-        CurseCircleSpell.register();
-        LockedTargetSpell.registerAimCheck();
+	        SscaDamageVetoHandler.register();
+	        CalamityPact.register();
+	        CurseCircleSpell.register();
+	        LockedTargetSpell.registerAimCheck();
 		StorySleepTimeGuardHandler.register();
 		// SSCA 进化路线数据驱动加载器（datapack reload，扫描 data/<ns>/ssca_evolution/routes/*.json）
 		ResourceManagerHelper.get(ResourceType.SERVER_DATA)
@@ -433,8 +613,8 @@ public class SscAddon implements ModInitializer {
 		// SSCA 法术数值配置加载器（datapack reload，扫描 data/ssc_addon/spells/*.json，
 		// 仿铁魔法「行为类 + JSON 数值」分离；缺文件回退 Java fallback 数值）
 		ResourceManagerHelper.get(ResourceType.SERVER_DATA)
-            .registerReloadListener(SpellRegistry.INSTANCE);
-        SkillCooldownSync.init();
+	            .registerReloadListener(SpellRegistry.INSTANCE);
+	        SkillCooldownSync.init();
 	}
 
 	private void registerConfig() {
@@ -448,6 +628,7 @@ public class SscAddon implements ModInitializer {
 		FabricDefaultAttributeRegistry.register(AXOLOTL_SHIFTER_ENTITY, AxolotlShifterEntity.createAxolotlShifterAttributes());
         FabricDefaultAttributeRegistry.register(GHOST_CAT_ENTITY, GhostCatEntity.createGhostCatAttributes());
         FabricDefaultAttributeRegistry.register(SOUL_LANTERN_ENTITY, SoulLanternEntity.attributes());
+        FabricDefaultAttributeRegistry.register(FRUIT_TURRET, FruitTurret.attributes());
         FabricDefaultAttributeRegistry.register(BRAIN_FRUIT_ENTITY, BrainFruitEntity.attributes());
 		FabricDefaultAttributeRegistry.register(LUNAR_SPIRIT_ENTITY, LunarSpiritEntity.createLunarSpiritAttributes());
 	}

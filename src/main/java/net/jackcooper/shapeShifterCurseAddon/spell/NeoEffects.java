@@ -1,26 +1,20 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
-import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
-import net.jackcooper.shapeShifterCurseAddon.util.ImpactDamageSource;
-
-import net.jackcooper.shapeShifterCurseAddon.spell.spells.TaotieSovereignSpell;
-
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
-import net.minecraft.entity.*;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.effect.*;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyEffects;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyTeleportGuard;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyContext;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.SpellAnomalyHits;
 import net.jackcooper.shapeShifterCurseAddon.entity.RegAddonEntities;
 import net.jackcooper.shapeShifterCurseAddon.spell.spells.TaotieSovereignSpell;
+import net.jackcooper.shapeShifterCurseAddon.util.ImpactDamageSource;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.passive.WolfEntity;
@@ -243,6 +237,7 @@ public final class NeoEffects {
     }
     private static List<LivingEntity> effectTargets(ServerPlayerEntity p,NeoRuntime.Active a,Vec3d center,double radius) {
         boolean lunar=a.session.blueprint.output()==Core.LUNAR;
+        if (!lunar || a.session.reversed) GrudgeVines.area(p,center,radius);
         var list=targets(p,center,radius,lunar&&!a.session.reversed);
         if(lunar&&a.session.reversed&&p.squaredDistanceTo(center)<=radius*radius&&!list.contains(p))list.add(p);
         return list;

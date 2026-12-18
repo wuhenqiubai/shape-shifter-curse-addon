@@ -2,13 +2,16 @@ package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
 import net.jackcooper.shapeShifterCurseAddon.entity.GuardianFoxfireEntity;
 import net.jackcooper.shapeShifterCurseAddon.entity.SoulLanternEntity;
 import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.network.ServerPacketExecutor;
 import net.jackcooper.shapeShifterCurseAddon.skill.FormSkillLoadout;
 import net.jackcooper.shapeShifterCurseAddon.skill.FormSkills;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle;
 import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
@@ -16,8 +19,11 @@ import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
@@ -28,15 +34,23 @@ import net.minecraft.util.math.Direction;
 import net.onixary.shapeShifterCurseFabric.mana.RegManaComponent;
 import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
 /** The player owns unspent charges; the orbiting entities only represent them in the current world. */
 public final class FamiliarMemorySkills implements AutoSyncedComponent {
     public static final Identifier INPUT = Identifier.of("ssc_addon", "familiar_memory_input");
     public static final int LANTERN_COST = 12, FOXFIRE_COST = 18;
     private static final Identifier SP_REGEN_PAUSE = Identifier.of("ssc_addon", "form_familiar_fox_sp_mana_regen_regen_pause_timer");
     private static final Identifier RED_REGEN_PAUSE = Identifier.of("ssc_addon", "form_familiar_fox_red_mana_regen_regen_pause_timer");
-    private static final String FIRE = "ssc_addon:guardian_foxfire", LAMP = "ssc_addon:soul_lantern";
+    private static final String FIRE = "ssc_addon:guardian_foxfire";
+    public static final String LAMP = "ssc_addon:soul_lantern";
     private final PlayerEntity owner;
     private final GuardianFoxfireEntity[] orbit = new GuardianFoxfireEntity[3];
+    // 赋能可额外放灯，单独记录各灯的寿命，避免一盏被净化时清掉另一盏的显示。
+    private final Map<UUID, Long> lamps = new HashMap<>();
+    private long latestLampEnd;
     private int remaining;
     private boolean empowered, fireDown, repeat, lampDown;
     private long nextShotMs;
@@ -51,7 +65,7 @@ public final class FamiliarMemorySkills implements AutoSyncedComponent {
             int index = buf.readUnsignedByte();
             boolean down = buf.readBoolean();
             if (index != 2 && index != 3) return;
-            server.execute(() -> FormSkills.FLAMES.get(player).input(player, index, down));
+            ServerPacketExecutor.execute(server, player, handler, () -> FormSkills.FLAMES.get(player).input(player, index, down));
         });
         ServerTickEvents.END_WORLD_TICK.register(world -> {
             for (ServerPlayerEntity player : world.getPlayers()) FormSkills.FLAMES.get(player).tick(player);
@@ -86,7 +100,7 @@ public final class FamiliarMemorySkills implements AutoSyncedComponent {
             nextShotMs = 0;
             restoreOrbit(player);
             FormSkills.FLAMES.sync(player);
-            player.getWorld().playSound(null, player.getBlockPos(), SoundEvents.ITEM_FIRECHARGE_USE, SoundCategory.PLAYERS, 0.7F, 1.55F);
+            AddonSoundRange.play(player.getWorld(), null, player.getBlockPos(), SoundEvents.ITEM_FIRECHARGE_USE, SoundCategory.PLAYERS, 0.7F, 1.55F);
         }
     }
 
@@ -109,7 +123,7 @@ public final class FamiliarMemorySkills implements AutoSyncedComponent {
         return true;
     }
 
-    private static void placeLamp(ServerPlayerEntity player) {
+    private void placeLamp(ServerPlayerEntity player) {
         KillEmpowerState state = KillEmpowerManager.readState(player);
         if (!canStart(player, LAMP, state)) return;
         HitResult hit = player.raycast(16, 1F, false);
@@ -117,11 +131,49 @@ public final class FamiliarMemorySkills implements AutoSyncedComponent {
             player.sendMessage(Text.translatable("gui.ssc_addon.form_skills.aim_ground"), true);
             return;
         }
-        if (!pay(player, state, LANTERN_COST)) return;
+        boolean free = state.hasReady();
+        if (!free && RegManaComponent.MANA.get(player).getMana() < LANTERN_COST) {
+            player.sendMessage(Text.translatable("gui.ssc_addon.form_skills.need_mana", LANTERN_COST), true);
+            return;
+        }
+        if (!free && !SkillCooldowns.begin(player, LAMP)) return;
+        long castId = free ? -1 : SkillCooldowns.currentCastId(player, LAMP);
         SoulLanternEntity lamp = new SoulLanternEntity(SscAddon.SOUL_LANTERN_ENTITY, player.getWorld());
         lamp.place(player, hit.getPos());
-        player.getWorld().spawnEntity(lamp);
-        if (!state.hasReady()) SkillCooldowns.force(player, LAMP, SkillCooldowns.cooldown(player, LAMP));
+        if (!player.getWorld().spawnEntity(lamp) || !pay(player, state, LANTERN_COST)) {
+            lamp.discard();
+            if (!free) SkillCooldowns.aborted(player, LAMP, castId);
+            return;
+        }
+        if (!free) {
+            SkillCastManager.get(player.getServerWorld()).bindEntity(castId, lamp.getUuid());
+            SkillCooldowns.released(player, LAMP, castId);
+        }
+        latestLampEnd = lamp.expiresAt();
+        lamps.put(lamp.getUuid(), latestLampEnd);
+        FormSkills.FLAMES.sync(player);
+    }
+
+    public static void lampRemoved(ServerWorld world, UUID caster, UUID lamp) {
+        var manager = SkillCastManager.get(world);
+        var cast = manager.control(caster, LAMP);
+        if (cast != null && lamp.equals(cast.persistentEntity)) {
+            manager.finish(cast.castId, world.getServer().getOverworld().getTime());
+        }
+        var player = world.getServer().getPlayerManager().getPlayer(caster);
+        if (player == null) return;
+        var skills = FormSkills.FLAMES.get(player);
+        if (skills.lamps.remove(lamp) != null) skills.syncLamps(player);
+    }
+
+    private void syncLamps(ServerPlayerEntity player) {
+        latestLampEnd = 0;
+        for (long end : lamps.values()) latestLampEnd = Math.max(latestLampEnd, end);
+        FormSkills.FLAMES.sync(player);
+    }
+
+    public double lampFraction(long now) {
+        return KillEmpowerState.countdownFraction((int) Math.max(0, latestLampEnd - now), SoulLanternEntity.LIFETIME);
     }
 
     private void fire(ServerPlayerEntity player) {
@@ -143,10 +195,22 @@ public final class FamiliarMemorySkills implements AutoSyncedComponent {
             if (!empowered) SkillCooldowns.force(player, FIRE, SkillCooldowns.cooldown(player, FIRE));
         }
         FormSkills.FLAMES.sync(player);
-        player.getWorld().playSound(null, player.getBlockPos(), SoundEvents.ENTITY_BLAZE_SHOOT, SoundCategory.PLAYERS, 0.35F, 1.8F);
+        AddonSoundRange.play(player.getWorld(), null, player.getBlockPos(), SoundEvents.ENTITY_BLAZE_SHOOT, SoundCategory.PLAYERS, 0.35F, 1.8F);
     }
 
     private void tick(ServerPlayerEntity player) {
+        if (!lamps.isEmpty()) {
+            long now = SkillCastManager.now(player);
+            if (lamps.values().removeIf(end -> end <= now)) {
+                // 区块不再加载时，灯不会 tick。按实际到期时刻收尾。
+                var manager = SkillCastManager.get(player.getServerWorld());
+                var cast = manager.control(player.getUuid(), LAMP);
+                if (cast != null && cast.persistentEntity != null && !lamps.containsKey(cast.persistentEntity)) {
+                    manager.finish(cast.castId, cast.beginTick + SoulLanternEntity.LIFETIME);
+                }
+                syncLamps(player);
+            }
+        }
         if (remaining == 0) return;
         if (!available(player, 3)) { clearOrbit(); return; }
         restoreOrbit(player);
@@ -181,6 +245,16 @@ public final class FamiliarMemorySkills implements AutoSyncedComponent {
 
     @Override
     public void writeToNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
+        if (!lamps.isEmpty()) {
+            var list = new NbtList();
+            lamps.forEach((id, end) -> {
+                var element = new NbtCompound();
+                element.putUuid("id", id);
+                element.putLong("end", end);
+                list.add(element);
+            });
+            nbt.put("lamps", list);
+        }
         nbt.putInt("charges", remaining);
         if (remaining > 0) {
             nbt.putBoolean("empowered", empowered);
@@ -190,6 +264,16 @@ public final class FamiliarMemorySkills implements AutoSyncedComponent {
 
     @Override
     public void readFromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
+        lamps.clear();
+        latestLampEnd = 0;
+        var list = nbt.getList("lamps", NbtElement.COMPOUND_TYPE);
+        for (int i = 0; i < list.size(); i++) {
+            var lamp = list.getCompound(i);
+            if (!lamp.containsUuid("id")) continue;
+            long end = lamp.getLong("end");
+            lamps.put(lamp.getUuid("id"), end);
+            latestLampEnd = Math.max(latestLampEnd, end);
+        }
         remaining = Math.max(0, Math.min(3, nbt.getInt("charges")));
         empowered = nbt.getBoolean("empowered");
         nextShotMs = nbt.getLong("nextShotMs");

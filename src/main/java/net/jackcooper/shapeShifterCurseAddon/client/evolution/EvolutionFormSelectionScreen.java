@@ -17,7 +17,7 @@ public abstract class EvolutionFormSelectionScreen extends Screen {
     protected static final int PANEL_W = 280, PANEL_H = 210;
     private static final int ICON_SIZE = 48;
 
-    private static final List<String> DISPLAY_ORDER = List.of("familiar_fox", "axolotl");
+    private static final List<String> DISPLAY_ORDER = List.of("familiar_fox", "axolotl", "snow_fox", "bough");
     private final List<FormPage> forms = new ArrayList<>();
     private int page;
 

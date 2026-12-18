@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.player;
 
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
@@ -34,6 +35,11 @@ import java.util.UUID;
 
 @Mixin(PlayerEntity.class)
 public abstract class SscPlayerMixin implements MoistureTickSnapshot {
+    @Inject(method = "attack", at = @At("HEAD"), cancellable = true)
+    private void ssca$vineAttack(Entity victim, CallbackInfo ci) {
+        if (GrudgeVines.bound((PlayerEntity) (Object) this)) ci.cancel();
+    }
+
 
     @Unique private long ssca$moistureEpoch = Long.MIN_VALUE;
     @Unique private int ssca$moistureBefore = Integer.MIN_VALUE;

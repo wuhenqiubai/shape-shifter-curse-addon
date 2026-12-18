@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.compat.NovaPerks;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
@@ -17,6 +18,7 @@ import net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.jackcooper.shapeShifterCurseAddon.network.SustainedVisuals;
 import net.jackcooper.shapeShifterCurseAddon.network.VisualRecipe;
+import net.jackcooper.shapeShifterCurseAddon.skill.FormSkillLoadout;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
@@ -177,7 +179,8 @@ public final class NovaSkillManager {
     // ==== 灵跃闪身（次技能 sp_secondary）====
 
     public static void tryLeap(ServerPlayerEntity player) {
-        if (!FormUtils.isForm(player, FormIdentifiers.OCELOT_NOVA)) return;
+        if (!FormUtils.isForm(player, FormIdentifiers.OCELOT_NOVA)
+            || FormSkillLoadout.slotOf(player, FormIdentifiers.OCELOT_NOVA, 1) < 0) return;
         long now = player.getWorld().getTime();
         // 输入去抖：power active_self(cooldown=1) 是电平触发，一次物理按键会持续多 tick 重复触发本方法。
         // 记录最近一次「收到触发」的 tick（无论如何都更新）；若距上次触发 < GAP，视为同一次按住的重复 → 忽略。
@@ -247,10 +250,11 @@ public final class NovaSkillManager {
     // ==== 舍身爆炸（主技能 sp_primary）====
 
     public static void startCharge(ServerPlayerEntity player) {
-        if (!FormUtils.isForm(player, FormIdentifiers.OCELOT_NOVA)) return;
+        if (!FormUtils.isForm(player, FormIdentifiers.OCELOT_NOVA)
+            || FormSkillLoadout.slotOf(player, FormIdentifiers.OCELOT_NOVA, 0) < 0) return;
         long now = player.getWorld().getTime();
         if (CHARGE_START.containsKey(player.getUuid())) return; // 已在蓄力
-        if (PowerUtils.getResourceValue(player, FormIdentifiers.OCELOT_NOVA_NINE_LIVES) <= 0) return; // 无命不能自爆
+        if (NineLivesManager.lives(player) <= 0) return; // 无命不能自爆
         if (!SkillCooldowns.begin(player, EXPLODE_SKILL_ID)) return;
         // 起手快照：本次释放全程（进度判定/视觉/爆炸结算）读会话字段，不随 reload 换参
         ChargeSession session = new ChargeSession(SkillCooldowns.currentCastId(player, EXPLODE_SKILL_ID), now,
@@ -313,6 +317,7 @@ public final class NovaSkillManager {
         int lethalRadius = session.lethalRadius();
         int maxRadius = session.maxRadius();
         float maxDamage = session.maxDamage();
+        GrudgeVines.area(player, player.getPos(), maxRadius);
         // 舍身代价（消耗 1 命）不在此处直接扣，改由结尾对自己引爆触发九命复活来扣，避免重复扣命。
         List<LivingEntity> targets = sw.getEntitiesByClass(LivingEntity.class,
                 player.getBoundingBox().expand(maxRadius), e -> e != player && e.isAlive());
@@ -420,6 +425,10 @@ public final class NovaSkillManager {
         // 舍身爆炸蓄力：黑烟粒子 + 蓄满自爆（进度与半径全部读会话快照，reload 不换参）
         ChargeSession session = CHARGE_START.get(player.getUuid());
         if (session != null) {
+            if (NineLivesManager.lives(player) <= 0) {
+                endCharge(player);
+                return;
+            }
             long cs = session.startTick();
             int chargeTime = session.chargeTime();
             int lethalRadius = session.lethalRadius();

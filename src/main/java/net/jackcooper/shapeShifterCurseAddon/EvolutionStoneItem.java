@@ -21,10 +21,30 @@ import net.onixary.shapeShifterCurseFabric.data.StaticParams;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.TransformManager;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Map;
 
 public class EvolutionStoneItem extends Item {
+    private static final Map<Identifier, Identifier> TARGETS = Map.ofEntries(
+        Map.entry(Identifier.of("shape-shifter-curse", "feral_cat_sp"), FormIdentifiers.WILD_CAT_SP),
+        Map.entry(Identifier.of("shape-shifter-curse", "snow_fox_3"), FormIdentifiers.SNOW_FOX_SP),
+        Map.entry(FormIdentifiers.UPGRADE_SNOW_FOX, FormIdentifiers.SNOW_FOX_SP),
+        Map.entry(Identifier.of("shape-shifter-curse", "allay_sp"), FormIdentifiers.ALLAY_SP),
+        Map.entry(Identifier.of("shape-shifter-curse", "anubis_wolf_3"), FormIdentifiers.GOLDEN_SANDSTORM_SP),
+        Map.entry(Identifier.of("shape-shifter-curse", "familiar_fox_3"), FormIdentifiers.FAMILIAR_FOX_MANCIANIMA),
+        Map.entry(FormIdentifiers.UPGRADE_FAMILIAR_FOX, FormIdentifiers.FAMILIAR_FOX_MANCIANIMA),
+        Map.entry(Identifier.of("shape-shifter-curse", "bat_3"), FormIdentifiers.BAT_PARASITIC_FRUIT),
+        Map.entry(Identifier.of("shape-shifter-curse", "axolotl_3"), FormIdentifiers.AXOLOTL_FLUORESCENT),
+        Map.entry(FormIdentifiers.UPGRADE_AXOLOTL, FormIdentifiers.AXOLOTL_FLUORESCENT),
+        Map.entry(Identifier.of("shape-shifter-curse", "ocelot_3"), FormIdentifiers.OCELOT_NOVA),
+        Map.entry(Identifier.of("shape-shifter-curse", "spider_3"), FormIdentifiers.SPIDER_SALTICIDAE));
+
+    public static boolean isTarget(@Nullable Identifier form) {
+        return form != null && TARGETS.containsValue(form);
+    }
+
 
 	public EvolutionStoneItem(Settings settings) {
 		super(settings);
@@ -51,68 +71,8 @@ public class EvolutionStoneItem extends Item {
 		if (!world.isClient && user instanceof PlayerEntity player) {
             Identifier playerFormID = FormUtils.getCurrentFormId(player);
 
-			Identifier targetFormId = null;
-			boolean canEvolve = false;
-
-			if (playerFormID != null) {
-				// Allow Wild Cat (Feral Cat SP) to evolve to Wild Cat SP
-				if (playerFormID.equals(Identifier.of("shape-shifter-curse", "feral_cat_sp"))) {
-					targetFormId = FormIdentifiers.WILD_CAT_SP;
-					canEvolve = true;
-				}
-				// Snow foxes enter their progression before choosing a final form.
-				else if (playerFormID.equals(Identifier.of("shape-shifter-curse", "snow_fox_3"))) {
-					targetFormId = FormIdentifiers.UPGRADE_SNOW_FOX;
-					canEvolve = true;
-				}
-				else if (playerFormID.equals(FormIdentifiers.UPGRADE_SNOW_FOX)) {
-					targetFormId = FormIdentifiers.SNOW_FOX_SP;
-					canEvolve = true;
-				}
-				// Allow Allay to evolve to SP Allay
-				else if (playerFormID.equals(Identifier.of("shape-shifter-curse", "allay_sp"))) {
-					targetFormId = FormIdentifiers.ALLAY_SP;
-					canEvolve = true;
-				}
-				// 允许原版三阶段胡狼使用进化石进化为金沙岚
-				else if (playerFormID.equals(Identifier.of("shape-shifter-curse", "anubis_wolf_3"))) {
-					targetFormId = FormIdentifiers.GOLDEN_SANDSTORM_SP;
-					canEvolve = true;
-				}
-				// 允许原版三阶段使魔使用进化石进化为契灵（与月髓环→灵界之主的路径并行存在）
-				else if (playerFormID.equals(Identifier.of("shape-shifter-curse", "familiar_fox_3"))) {
-					targetFormId = Identifier.of("ssc_addon", "familiar_fox_mancianima");
-					canEvolve = true;
-				}
-				// 进化使魔选择契灵后可用进化石。
-				else if (playerFormID.equals(FormIdentifiers.UPGRADE_FAMILIAR_FOX)) {
-					targetFormId = Identifier.of("ssc_addon", "familiar_fox_mancianima");
-					canEvolve = true;
-				}
-				// 允许原版三阶段蝙蝠使用进化石进化为寄生果蝠
-				else if (playerFormID.equals(Identifier.of("shape-shifter-curse", "bat_3"))) {
-					targetFormId = Identifier.of("ssc_addon", "bat_parasitic_fruit");
-					canEvolve = true;
-				}
-				// 允许原版三阶段美西螈使用进化石进化为荧光幼灵
-				else if (playerFormID.equals(Identifier.of("shape-shifter-curse", "axolotl_3"))) {
-					targetFormId = Identifier.of("ssc_addon", "axolotl_fluorescent");
-					canEvolve = true;				}
-				// 进化美西螈选择荧光幼灵后可用进化石。
-				else if (playerFormID.equals(FormIdentifiers.UPGRADE_AXOLOTL)) {
-					targetFormId = Identifier.of("ssc_addon", "axolotl_fluorescent");
-					canEvolve = true;				}				// 允许原版豹猫永久形态 ocelot_3 使用进化石进化为朔望（与月髓环→风灵并行存在，不同道具不冲突）
-				else if (playerFormID.equals(Identifier.of("shape-shifter-curse", "ocelot_3"))) {
-					targetFormId = Identifier.of("ssc_addon", "ocelot_nova");
-					canEvolve = true;
-				}
-				// 允许原版三阶段蜘蛛使用进化石进化为跳蛛（与月髓环→月织蛛并行存在，不同道具不冲突）
-				else if (playerFormID.equals(Identifier.of("shape-shifter-curse", "spider_3"))) {
-					targetFormId = Identifier.of("ssc_addon", "spider_salticidae");
-					canEvolve = true;
-				}			}
-
-			if (canEvolve) {
+            Identifier targetFormId = playerFormID == null ? null : TARGETS.get(playerFormID);
+            if (targetFormId != null) {
 				// 在开始变身和扣除进化石前检查对应目标。
 				if (player instanceof ServerPlayerEntity spStone
 						&& !EvolutionManager.canEvolveTo(spStone, targetFormId)) {

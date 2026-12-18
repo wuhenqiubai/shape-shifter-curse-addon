@@ -21,6 +21,7 @@ import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownHolder;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldownSpec;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
 import net.jackcooper.shapeShifterCurseAddon.entity.InfectionSporeBombEntity;
+import net.jackcooper.shapeShifterCurseAddon.skill.FormSkillLoadout;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.PowerUtils;
@@ -85,7 +86,8 @@ public class ParasiticSporeBombPower extends ActiveCooldownPower implements Skil
     @Override
     public boolean canUse() {
         if (entity instanceof ServerPlayerEntity sp) {
-            return SkillCooldowns.ready(sp, powerIdentifier());
+            return FormSkillLoadout.slotOf(sp, FormIdentifiers.BAT_PARASITIC_FRUIT, 1) >= 0
+                && SkillCooldowns.ready(sp, powerIdentifier());
         }
         return entity.getWorld().getTime() >= internalCooldownEndTime;
     }

@@ -6,5 +6,7 @@
     { "item": "ssc_addon:orcafis_heart" },
     { "item": "ssc_addon:orcafis_spine" }
   ],
-  "result": { "item": "ssc_addon:evolution_memory_stone" }
+  "result": {
+    "id": "ssc_addon:evolution_memory_stone"
+  }
 }

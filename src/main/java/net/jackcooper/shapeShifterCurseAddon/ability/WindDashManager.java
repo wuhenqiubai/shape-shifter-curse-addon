@@ -1,11 +1,14 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.compat.WindSpiritPerks;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
 import net.jackcooper.shapeShifterCurseAddon.network.DecorationParticles;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
+import net.jackcooper.shapeShifterCurseAddon.skill.FormSkillLoadout;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.LineOfSightUtils;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
@@ -118,6 +121,7 @@ public final class WindDashManager {
             clear(player);
             return;
         }
+        if (FormSkillLoadout.slotOf(player, FormIdentifiers.OCELOT_SP, 0) < 0) return;
         DashState s = STATES.get(player.getUuid());
         if (s == null || s.phase == PHASE_NONE) {
             if (!SkillCooldowns.begin(player, SKILL_ID)) return;
@@ -352,6 +356,7 @@ public final class WindDashManager {
         if (withDamage) {
             // AOE 伤害（默认白名单）
             double landingRadius = s.landingRadius;
+            GrudgeVines.area(player,land,landingRadius);
             Box box = new Box(land.subtract(landingRadius, landingRadius, landingRadius),
                     land.add(landingRadius, landingRadius, landingRadius));
             for (Entity e : sw.getOtherEntities(player, box)) {
@@ -388,7 +393,7 @@ public final class WindDashManager {
         player.setVelocity(0, 0, 0);
         player.velocityModified = true;
         // setPosition updates observers but leaves the owning client's position and movement baseline stale.
-        player.requestTeleport(x, y, z);
+        if (!GrudgeVines.bound(player)) player.requestTeleport(x, y, z);
     }
 
     /** 进入 CD（12 秒，on_end 结算点 = 落地）。超时落下也进 CD。 */
