@@ -185,7 +185,28 @@
     "player.WrathCriticalHitMixin",
     "power.SavedOriginNamespaceMixin",
     "power.SavedPowerNamespaceMixin",
-    "render.FormCubeMixin"
+    "render.FormCubeMixin",
+    "BoughTransformTimingMixin",
+    "entity.BoughBurnTimeMixin",
+    "entity.BoughEffectInstanceAccessor",
+    "entity.BoughEffectTickMixin",
+    "entity.BoughEndermanGazeMixin",
+    "entity.BoughFireBlockAccessor",
+    "entity.BoughFireContactMixin",
+    "entity.BoughFoodPlayerMixin",
+    "entity.BoughHammerArmorMixin",
+    "entity.BoughLaunchMixin",
+    "entity.BoughMeleeMixin",
+    "entity.BoughProjectileAccessor",
+    "entity.BoughShotMixin",
+    "entity.BoughStoredEffectsMixin",
+    "entity.BoughUseMixin",
+    "entity.PotionSwirlAccessor",
+    "item.BoughCakeMixin",
+    "item.BoughItemStackMixin",
+    "item.BoughWoodRecipeMixin",
+    "item.TailBladeAnvilMixin",
+    "item.TailBladeEnchantingMixin"
   ],
   "client": [
     "client.AbilityEffectSyncMixin",
@@ -295,7 +316,12 @@
     "render.SheepFormRenderMixin",
     "render.TrueInvisibilityArmorMixin",
     "render.UpgradeAxolotlThirdPersonSpearMixin",
-    "render.WaterSpearInventoryMixin"
+    "render.WaterSpearInventoryMixin",
+    "client.BoughAttackInputMixin",
+    "client.BoughElytraOffsetMixin",
+    "client.BoughPouncePositionMixin",
+    "client.BoughTravelPoseMixin",
+    "client.BoughWearableOffsetMixin"
   ],
   "injectors": {
     "defaultRequire": 1

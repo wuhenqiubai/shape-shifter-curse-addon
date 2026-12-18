@@ -60,9 +60,9 @@ public final class FrostWallPillarEntity extends Entity implements GeoEntity {
 
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
-        dataTracker.set(CASTER, -1);
-        dataTracker.set(CRACKED, false);
-        dataTracker.set(COLUMN_OFFSET, (byte) 0);
+        builder.add(CASTER, -1);
+        builder.add(CRACKED, false);
+        builder.add(COLUMN_OFFSET, (byte) 0);
     }
 
     public void raise(ServerPlayerEntity caster, Vec3d feet, Direction across, int offset, float durability, int duration) {

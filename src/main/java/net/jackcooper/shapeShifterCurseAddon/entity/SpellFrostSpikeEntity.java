@@ -110,8 +110,7 @@ public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingIte
 
 	@Override
 	protected void initDataTracker(DataTracker.Builder builder) {
-		// 不调 super（Entity 的抽象方法无法跨两级访问；dataTracker 由 Entity 构造器初始化，同 FrostThornEntity 写法）
-		this.dataTracker.set(LEVEL, 1);
+		builder.add(LEVEL, 1);
 	}
 
 	/** 设置冰锥命中伤害。 */

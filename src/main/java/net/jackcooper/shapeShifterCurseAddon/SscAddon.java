@@ -1,6 +1,5 @@
 package net.jackcooper.shapeShifterCurseAddon;
 
-import io.netty.buffer.Unpooled;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.serializer.GsonConfigSerializer;
 import net.fabricmc.api.ModInitializer;
@@ -435,11 +434,7 @@ public class SscAddon implements ModInitializer {
 	/** 1.20.5+ ExtendedScreenHandlerType 需要 payload 的 PacketCodec；这里直接透传原始缓冲区。 */
     public static final PacketCodec<RegistryByteBuf, PacketByteBuf> RAW_BUF_CODEC =
         PacketCodec.of((value, buf) -> buf.writeBytes(value, value.readerIndex(), value.readableBytes()),
-					buf -> {
-                        PacketByteBuf copy = new PacketByteBuf(Unpooled.buffer());
-						copy.writeBytes(buf, buf.readerIndex(), buf.readableBytes());
-						return copy;
-					});
+					buf -> new PacketByteBuf(buf.readBytes(buf.readableBytes())));
 	public static final ScreenHandlerType<net.jackcooper.shapeShifterCurseAddon.screen.SpellbookScreenHandler> SPELLBOOK_SCREEN_HANDLER =
         new ExtendedScreenHandlerType<>(SpellbookScreenHandler::new, RAW_BUF_CODEC);
 	public static final EntityType<FrostStormEntity> FROST_STORM_ENTITY =

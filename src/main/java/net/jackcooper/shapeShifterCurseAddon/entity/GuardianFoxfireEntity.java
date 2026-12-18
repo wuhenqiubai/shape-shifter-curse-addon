@@ -32,9 +32,9 @@ public final class GuardianFoxfireEntity extends ProjectileEntity {
 
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
-        dataTracker.set(OWNER, 0);
-        dataTracker.set(SLOT, 0);
-        dataTracker.set(TARGET, 0);
+        builder.add(OWNER, 0);
+        builder.add(SLOT, 0);
+        builder.add(TARGET, 0);
     }
 
     public void orbit(ServerPlayerEntity player, int slot) {

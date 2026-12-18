@@ -73,6 +73,17 @@ public final class SandBody {
             && form.realAnimatable.e == active.player ? bone.getName() : null;
     }
 
+    /** 树妖空贴图占位层：跳过该层骨骼方块的绘制（子骨骼与渲染层照常）。 */
+    private static boolean cubesHidden;
+
+    public static void hideCubes(boolean hidden) {
+        cubesHidden = hidden;
+    }
+
+    public static boolean cubesHidden() {
+        return cubesHidden;
+    }
+
     /**
      * The same cube can be submitted by the base, emissive and outline passes. Replace it only once.
      */

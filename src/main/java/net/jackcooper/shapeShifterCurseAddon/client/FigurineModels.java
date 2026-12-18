@@ -42,12 +42,22 @@ public final class FigurineModels {
 
     private FigurineModels() {}
 
+    private static Identifier itemModelId(Figurine form) {
+        return Identifier.of("ssc_addon", "form_figurine_item/" + form.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
     public static void register(FormFigurineBlock block) {
         BlockRenderLayerMap.INSTANCE.putBlock(block, RenderLayer.getCutout());
         var inventory = new ModelIdentifier(Registries.BLOCK.getId(block), "inventory");
         PreparableModelLoadingPlugin.register(
                 (resources, executor) -> CompletableFuture.supplyAsync(() -> load(resources), executor),
                 (families, context) -> {
+                    var itemModels = new java.util.HashMap<Identifier, Model>();
+                    for (Figurine form : Figurine.values()) {
+                        Identifier base = form.formId().getNamespace().equals("ssc_addon") ? ADDON_BASE : SSC_BASE;
+                        itemModels.put(itemModelId(form), new Model(base, families.get(form.family()), form, Direction.SOUTH));
+                    }
+                    context.resolveModel().register(resolve -> itemModels.get(resolve.id()));
                     context.registerBlockStateResolver(block, resolver -> {
                         for (BlockState state : block.getStateManager().getStates()) {
                             Figurine form = state.get(FormFigurineBlock.FORM);
@@ -100,10 +110,8 @@ public final class FigurineModels {
 
         ItemModels(Baker baker, JsonUnbakedModel parent, FormFigurineBlock block) {
             super(baker, parent, List.of());
-            BlockState south = block.getDefaultState().with(FormFigurineBlock.FACING, Direction.SOUTH);
             for (Figurine form : Figurine.values()) {
-                var id = BlockModels.getModelId(south.with(FormFigurineBlock.FORM, form));
-                BakedModel item = baker.bake(id.id(), ModelRotation.X0_Y0);
+                BakedModel item = baker.bake(itemModelId(form), ModelRotation.X0_Y0);
                 items.put(form, item);
                 icons.put(form, FigurineIcon.bake(item));
             }

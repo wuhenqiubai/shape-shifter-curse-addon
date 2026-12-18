@@ -131,19 +131,19 @@ final class AddonItemRendering {
 		ColorProviderRegistry.ITEM.register(
 				(stack, tintIndex) -> {
 					if (tintIndex != 1) {
-						return 0xFFFFFF; // layer0 纸体不染色
+						return -1; // layer0 纸体不染色
 					}
-					return formationTint(FormationData.getElement(stack));
+					return ColorHelper.Argb.fullAlpha(formationTint(FormationData.getElement(stack)));
 				},
 				RegAddonItems.FORMATION
 		);
 		ColorProviderRegistry.ITEM.register(
 				(stack, tintIndex) -> {
 					if (tintIndex != 1) {
-						return 0xFFFFFF; // layer0 纸体不染色
+						return -1; // layer0 纸体不染色
 					}
 					Spell spell = ScrollData.getSpell(stack);
-					return formationTint(spell == null ? null : spell.getElement());
+					return ColorHelper.Argb.fullAlpha(formationTint(spell == null ? null : spell.getElement()));
 				},
 				RegAddonItems.MAGIC_SCROLL, RegAddonItems.SPELL_FORMATION
 		);

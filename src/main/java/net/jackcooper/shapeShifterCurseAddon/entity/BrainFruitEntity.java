@@ -97,15 +97,15 @@ public final class BrainFruitEntity extends MobEntity implements GeoEntity {
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
         super.initDataTracker(builder);
-        dataTracker.set(PHASE, ROOTED);
-        dataTracker.set(OWNER, Optional.empty());
-        dataTracker.set(SHRINK_TIME, 0L);
-        dataTracker.set(OCCUPANT, (byte) 0);
-        dataTracker.set(OCCUPANT_START, 0L);
-        dataTracker.set(PHASE_START, 0L);
-        dataTracker.set(BURROW_YAW, 0f);
-        dataTracker.set(WAIT_FOR_DEPARTURE, false);
-        dataTracker.set(BURROW_FACE, Direction.UP);
+        builder.add(PHASE, ROOTED);
+        builder.add(OWNER, Optional.empty());
+        builder.add(SHRINK_TIME, 0L);
+        builder.add(OCCUPANT, (byte) 0);
+        builder.add(OCCUPANT_START, 0L);
+        builder.add(PHASE_START, 0L);
+        builder.add(BURROW_YAW, 0f);
+        builder.add(WAIT_FOR_DEPARTURE, false);
+        builder.add(BURROW_FACE, Direction.UP);
     }
 
     public BrainFruitOccupant occupant() { return BrainFruitOccupant.fromId(dataTracker.get(OCCUPANT)); }

@@ -40,6 +40,7 @@ abstract class FormCubeMixin extends GeoObjectRenderer<FormAnimatable> {
 
     @Override
     public void renderCube(MatrixStack matrices, GeoCube cube, VertexConsumer buffer, int light, int overlay, int colour) {
+        if (SandBody.cubesHidden()) return;
         // A vertex consumer may re-enter the same renderer while the outer normal is still live.
         if (!RenderSystem.isOnRenderThread() || ssca$drawingCube || !FormRenderer.class.equals(getClass())) {
             super.renderCube(matrices, cube, buffer, light, overlay, colour);

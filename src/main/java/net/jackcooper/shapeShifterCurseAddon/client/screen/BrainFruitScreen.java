@@ -72,11 +72,10 @@ public final class BrainFruitScreen extends Screen {
     }
     @Override public boolean shouldPause() { return false; }
 
-    @Override public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
+    @Override public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+        super.renderBackground(context, mouseX, mouseY, delta);
         int x = (width - PANEL_WIDTH) / 2, y = (height - PANEL_HEIGHT) / 2;
-        context.drawGuiTexture(WINDOW, x, y, PANEL_WIDTH, PANEL_HEIGHT);
+        GuiPanel.draw(context, WINDOW, x, y, PANEL_WIDTH, PANEL_HEIGHT);
         context.drawText(textRenderer, title, x + 8, y + 8, 0x404040, false);
-        super.render(context, mouseX, mouseY, delta);
     }
 }

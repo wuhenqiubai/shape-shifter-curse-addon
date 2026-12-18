@@ -83,11 +83,11 @@ public final class FruitTurret extends MobEntity implements GeoEntity {
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
         super.initDataTracker(builder);
-        dataTracker.set(KIND, 0);
-        dataTracker.set(OWNER, Optional.empty());
-        dataTracker.set(PLANTED, 0L);
-        dataTracker.set(FIRING, -1L);
-        dataTracker.set(AIM, 0f);
+        builder.add(KIND, 0);
+        builder.add(OWNER, Optional.empty());
+        builder.add(PLANTED, 0L);
+        builder.add(FIRING, -1L);
+        builder.add(AIM, 0f);
     }
 
     public PlantKind kind() {

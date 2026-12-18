@@ -278,7 +278,8 @@ final class FigurineMesh {
         }
 
         private static float uv(float value, float center) {
-            return 16 * MathHelper.clamp(MathHelper.lerp(.001f, value, center), .0001f, .9999f);
+            // GeckoLib 顶点 UV 已归一化到 0..1，Sprite.getFrameU/V 同样接收 0..1 的帧内比例。
+            return MathHelper.clamp(MathHelper.lerp(.001f, value, center), .0001f, .9999f);
         }
     }
 }

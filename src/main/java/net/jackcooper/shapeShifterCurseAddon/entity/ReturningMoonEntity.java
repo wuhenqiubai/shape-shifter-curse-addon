@@ -62,8 +62,8 @@ public final class ReturningMoonEntity extends SpellBoltEntity {
 
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
-        dataTracker.set(RETURNING, false);
-        dataTracker.set(CHARGED, false);
+        builder.add(RETURNING, false);
+        builder.add(CHARGED, false);
     }
 
     public boolean isReturning() {

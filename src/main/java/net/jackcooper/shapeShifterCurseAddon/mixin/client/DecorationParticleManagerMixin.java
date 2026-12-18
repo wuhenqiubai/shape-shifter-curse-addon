@@ -165,13 +165,10 @@ public abstract class DecorationParticleManagerMixin {
             return;
         }
         float visibility = decoration.ssca$cameraVisibility(camera, tickDelta);
-        if (visibility >= 1) {
-            original.call(particle, vertices, camera, tickDelta);
-            return;
-        }
         if (visibility <= 0) return;
         VertexConsumer target = vertices;
-        if (ssca$drawingSheet == ParticleTextureSheet.PARTICLE_SHEET_TRANSLUCENT) {
+        // 完全可见时沿用原缓冲；仅半透明渐隐需要独立缓冲避免混色。
+        if (visibility < 1 && ssca$drawingSheet == ParticleTextureSheet.PARTICLE_SHEET_TRANSLUCENT) {
             if (ssca$fadedParticles == null) ssca$fadedParticles = new FadedParticleBuffer();
             target = ssca$fadedParticles.vertices();
         }

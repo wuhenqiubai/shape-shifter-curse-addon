@@ -35,7 +35,8 @@ import java.util.List;
 
 public final class FormSkillsScreen extends HandledScreen<FormSkillsHandler> {
     private static final Identifier PANEL = Identifier.of("minecraft", "textures/gui/demo_background.png");
-    private static final Identifier BUTTONS = Identifier.of("minecraft", "textures/gui/widgets.png");
+    private static final Identifier BUTTON = Identifier.ofVanilla("widget/button");
+    private static final Identifier BUTTON_HIGHLIGHTED = Identifier.ofVanilla("widget/button_highlighted");
     private static final Identifier SWITCH = Identifier.of("ssc_addon", "textures/gui/form_skills_switch.png");
     private static final int INK = 0x404040;
     private final Screen parent;
@@ -240,7 +241,7 @@ public final class FormSkillsScreen extends HandledScreen<FormSkillsHandler> {
     }
 
     @Override protected void drawBackground(DrawContext ctx, float delta, int mouseX, int mouseY) {
-        ctx.drawGuiTexture(PANEL, x, y, backgroundWidth, backgroundHeight);
+        GuiPanel.draw(ctx, PANEL, x, y, backgroundWidth, backgroundHeight);
         insetRule(ctx, x + 8, y + 21, backgroundWidth - 16);
         insetRule(ctx, x + 8, y + backgroundHeight - 30, backgroundWidth - 16);
         if (slots[0] == null) {
@@ -346,11 +347,6 @@ public final class FormSkillsScreen extends HandledScreen<FormSkillsHandler> {
         return snow ? tr("snow_choose", stanceName(selectedSlot / 2), slotName(selectedSlot)) : tr("choose", slotName(selectedSlot));
     }
 
-    @Override public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        renderBackground(ctx, mouseX, mouseY, delta);
-        super.render(ctx, mouseX, mouseY, delta);
-    }
-
     @Override public void close() {
         super.close();
         if (parent != null && client.player != null && client.player.isAlive()) client.setScreen(parent);
@@ -376,7 +372,7 @@ public final class FormSkillsScreen extends HandledScreen<FormSkillsHandler> {
     }
 
     private static void buttonFace(DrawContext ctx, int left, int top, int width, int height, boolean hover) {
-        ctx.drawGuiTexture(BUTTONS, 0, hover ? 86 : 66, 200, 20, left, top, width, height);
+        ctx.drawGuiTexture(hover ? BUTTON_HIGHLIGHTED : BUTTON, left, top, width, height);
     }
 
     private final class SkillButton extends ButtonWidget {

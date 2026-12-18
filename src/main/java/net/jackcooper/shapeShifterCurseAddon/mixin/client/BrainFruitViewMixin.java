@@ -56,11 +56,11 @@ abstract class BrainFruitViewMixin {
     }
 
     @ModifyExpressionValue(method = "update", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/render/Camera;clipToSpace(D)D"))
-    private double ssca$easeSandCamera(double distance, @Local(argsOnly = true) float delta) {
+            target = "Lnet/minecraft/client/render/Camera;clipToSpace(F)F"))
+    private float ssca$easeSandCamera(float distance, @Local(argsOnly = true) float delta) {
         var client=MinecraftClient.getInstance();
         return client.player != null && focusedEntity == client.player
-                ? SandClient.cameraDistance(focusedEntity,delta,distance) : distance;
+                ? (float) SandClient.cameraDistance(focusedEntity,delta,distance) : distance;
     }
 
     @WrapMethod(method = "update")

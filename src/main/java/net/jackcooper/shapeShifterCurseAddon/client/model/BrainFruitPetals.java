@@ -1,6 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.client.model;
 
-import com.eliotlash.mclib.math.Constant;
+import software.bernie.geckolib.loading.math.value.Constant;
 import com.eliotlash.mclib.utils.Interpolations;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animation.*;
