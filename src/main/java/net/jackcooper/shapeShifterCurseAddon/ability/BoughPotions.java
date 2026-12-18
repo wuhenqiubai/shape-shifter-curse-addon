@@ -5,7 +5,7 @@ import io.github.apace100.apoli.power.PowerType;
 import io.github.apace100.apoli.power.PowerTypeRegistry;
 import net.jackcooper.shapeShifterCurseAddon.evolution.BoughTree;
 import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
-import net.jackcooper.shapeShifterCurseAddon.mixin.entity.BoughEffectInstanceAccessor;
+import net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectCategory;
@@ -76,14 +76,13 @@ public final class BoughPotions {
                 spent += addDose(player, hits.get(i), effect, share);
             }
             if (spent == 0 || effect.isInfinite()) continue;
-            var access = (BoughEffectInstanceAccessor)(Object)effect;
             if (effect.getDuration() > spent) {
-                access.ssca$setDuration(effect.getDuration() - spent);
+                Accessors.effectSetDuration(effect, effect.getDuration() - spent);
                 if (effect == head) player.setStatusEffect(effect, player);
             } else if (effect != head) {
-                BoughEffectLayers.replaceStored(head, access.ssca$hiddenEffect());
-            } else if (access.ssca$hiddenEffect() != null) {
-                player.setStatusEffect(access.ssca$hiddenEffect(), player);
+                BoughEffectLayers.replaceStored(head, Accessors.effectHidden(effect));
+            } else if (Accessors.effectHidden(effect) != null) {
+                player.setStatusEffect(Accessors.effectHidden(effect), player);
             } else {
                 player.removeStatusEffect(effect.getEffectType());
             }
@@ -97,7 +96,7 @@ public final class BoughPotions {
         boolean storing = canStore(target, type.value());
         while (layer != null && layer.getAmplifier() != effect.getAmplifier()
             && (!storing || BoughEffectLayers.isAbility(layer)))
-            layer = ((BoughEffectInstanceAccessor)(Object)layer).ssca$hiddenEffect();
+            layer = Accessors.effectHidden(layer);
         if (storing && layer != null && !BoughEffectLayers.isAbility(layer)) layer = null;
         int duration = share;
         if (layer != null) {
@@ -111,13 +110,13 @@ public final class BoughPotions {
         if (!target.canHaveStatusEffect(dose)) return 0;
         if (layer != null && layer != active) {
             BoughEffectLayers.fromAbility(layer);
-            ((BoughEffectInstanceAccessor)(Object)layer).ssca$setDuration(duration);
+            Accessors.effectSetDuration(layer, duration);
             return share;
         }
         if (target.addStatusEffect(dose, source)) return share;
         if (layer != null) return 0;
         // Vanilla can queue a weaker dose underneath a stronger effect while returning false.
-        for (var pending = active; pending != null; pending = ((BoughEffectInstanceAccessor)(Object)pending).ssca$hiddenEffect())
+        for (var pending = active; pending != null; pending = Accessors.effectHidden(pending))
             if (BoughEffectLayers.isAbility(pending) && pending.getAmplifier() == dose.getAmplifier()) return share;
         return 0;
     }

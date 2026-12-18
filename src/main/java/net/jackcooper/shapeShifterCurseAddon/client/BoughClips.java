@@ -1,8 +1,5 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
-import com.eliotlash.mclib.math.IValue;
-import com.eliotlash.mclib.math.MathBuilder;
-import com.eliotlash.mclib.math.Variable;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -10,6 +7,9 @@ import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
+import software.bernie.geckolib.loading.math.MathParser;
+import software.bernie.geckolib.loading.math.MathValue;
+import software.bernie.geckolib.loading.math.value.Variable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -40,7 +40,7 @@ final class BoughClips implements SimpleSynchronousResourceReloadListener {
         bones = names.toArray(String[]::new);
         jumpPose = new BoughJumpPose(bones);
         var loaded = new HashMap<String, Clip>();
-        animations.entrySet().forEach(e -> loaded.put(e.getKey(), new Clip(e.getValue().getAsJsonObject(), bones)));
+        animations.entrySet().forEach(e -> loaded.put(e.getKey(), new Clip(e.getKey(), e.getValue().getAsJsonObject(), bones)));
         clips = loaded;
     }
 
@@ -51,25 +51,26 @@ final class BoughClips implements SimpleSynchronousResourceReloadListener {
         final boolean loop;
         final Track[] tracks;
         // Each clip is sampled on its own clock, including when rendering a trail or a figurine.
-        // Never set GeckoLib's global query.anim_time during these passes.
-        private final Variable time = new Variable("query.anim_time", 0);
-        private final Variable pressure = new Variable("variable.press", 0);
+        // Never set GeckoLib's global query.anim_time during these passes; bind clip-local variables instead.
+        private final Variable time;
+        private final Variable pressure;
 
-        Clip(JsonObject clip, String[] names) {
+        Clip(String name, JsonObject clip, String[] names) {
             length = clip.get("animation_length").getAsFloat();
             loop = clip.get("loop").getAsBoolean();
+            String key = name.replaceAll("[^A-Za-z0-9_]", "_");
+            time = new Variable("variable.ssca_bough_" + key + "_time", 0);
+            pressure = new Variable("variable.ssca_bough_" + key + "_press", 0);
+            MathParser.registerVariable(time);
+            MathParser.registerVariable(pressure);
             JsonObject channels = clip.getAsJsonObject("bones");
             tracks = new Track[names.length * 3];
-            MathBuilder expressions = new MathBuilder();
-            expressions.register(time);
-            expressions.register(pressure);
-            expressions.functions.put("math.cos", CosDegrees.class);
             for (int i = 0; i < names.length; i++) {
                 JsonObject bone = channels.getAsJsonObject(names[i]);
                 if (bone == null) continue;
                 for (int c = 0; c < CHANNELS.length; c++) {
                     if (!bone.has(CHANNELS[c])) continue;
-                    tracks[i * 3 + c] = new Track(bone.get(CHANNELS[c]), expressions, names[i], CHANNELS[c]);
+                    tracks[i * 3 + c] = new Track(bone.get(CHANNELS[c]), time, pressure, names[i], CHANNELS[c]);
                 }
             }
         }
@@ -127,26 +128,26 @@ final class BoughClips implements SimpleSynchronousResourceReloadListener {
 
     private static final class Track {
         final float[] times, values;
-        private final IValue[] motion;
+        private final MathValue[] motion;
         private final boolean[] catmull;
         private final float[] ease;
 
-        Track(JsonElement data, MathBuilder expressions, String bone, String channel) {
+        Track(JsonElement data, Variable time, Variable pressure, String bone, String channel) {
             if (data.isJsonArray()) {
                 times = new float[1];
                 values = new float[3];
                 catmull = null;
                 ease = null;
-                IValue[] axes = null;
+                MathValue[] axes = null;
                 for (int a = 0; a < 3; a++) {
                     var axis = data.getAsJsonArray().get(a).getAsJsonPrimitive();
                     if (axis.isNumber()) {
                         values[a] = axis.getAsFloat();
                         continue;
                     }
-                    if (axes == null) axes = new IValue[3];
+                    if (axes == null) axes = new MathValue[3];
                     try {
-                        axes[a] = expressions.parse(axis.getAsString());
+                        axes[a] = MathParser.compileMolang(bind(axis.getAsString(), time, pressure));
                     } catch (Exception e) {
                         throw new IllegalArgumentException("Invalid Bough expression for " + bone + "." + channel + ": " + axis, e);
                     }
@@ -184,6 +185,14 @@ final class BoughClips implements SimpleSynchronousResourceReloadListener {
             }
             catmull = curved;
             ease = handles;
+        }
+
+        private static String bind(String expression, Variable time, Variable pressure) {
+            return expression
+                    .replace("query.anim_time", time.name())
+                    .replace("q.anim_time", time.name())
+                    .replace("variable.press", pressure.name())
+                    .replace("v.press", pressure.name());
         }
 
         // Blockbench's flat Bezier handles share a time coordinate on all three axes.
@@ -228,22 +237,6 @@ final class BoughClips implements SimpleSynchronousResourceReloadListener {
                 else if (!scale) out[offset + a] += value - values[a];
                 else if (values[a] != 0f) out[offset + a] *= value / values[a];
             }
-        }
-    }
-
-    public static final class CosDegrees extends com.eliotlash.mclib.math.functions.Function {
-        public CosDegrees(IValue[] values, String name) throws Exception {
-            super(values, name);
-        }
-
-        @Override
-        public int getRequiredArguments() {
-            return 1;
-        }
-
-        @Override
-        public double get() {
-            return Math.cos(getArg(0) / 180.0 * Math.PI);
         }
     }
 }

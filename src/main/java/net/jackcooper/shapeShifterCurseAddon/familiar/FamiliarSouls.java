@@ -73,8 +73,9 @@ public final class FamiliarSouls extends PersistentState {
     }
 
     private static void point(ItemStack compass, FamiliarSoul soul) {
-        if (ItemNbt.get(compass).getCompound("SoulTarget").isEmpty() && soul.target != null) {
-            ItemNbt.edit(compass, nbt -> nbt.put("SoulTarget", FamiliarSoul.position(GlobalPos.create(soul.origin.dimension(), soul.target))));
+        NbtCompound nbt = ItemNbt.get(compass);
+        if ((nbt == null || nbt.getCompound("SoulTarget").isEmpty()) && soul.target != null) {
+            ItemNbt.edit(compass, tag -> tag.put("SoulTarget", FamiliarSoul.position(GlobalPos.create(soul.origin.dimension(), soul.target))));
         }
     }
 

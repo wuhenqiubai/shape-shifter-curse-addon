@@ -9,20 +9,26 @@ import net.jackcooper.shapeShifterCurseAddon.mixin.connector.*;
 import net.jackcooper.shapeShifterCurseAddon.mixin.entity.*;
 import net.jackcooper.shapeShifterCurseAddon.mixin.plugin.SscAddonMixinConfigPlugin;
 import net.jackcooper.shapeShifterCurseAddon.mixin.render.PlayerEntityModelAccessor;
+import net.minecraft.block.FireBlock;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.sound.SoundManager;
 import net.minecraft.client.sound.SoundSystem;
 import net.minecraft.entity.AnimationState;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.goal.GoalSelector;
 import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
+import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.entity.projectile.thrown.ThrownEntity;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.server.network.ServerCommonNetworkHandler;
 import net.minecraft.server.world.ServerChunkLoadingManager;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.WorldView;
 import net.minecraft.world.storage.RegionBasedStorage;
 import net.minecraft.world.storage.StorageIoWorker;
 
@@ -109,6 +115,41 @@ public final class Accessors {
     public static boolean thinArms(PlayerEntityModel model) {
         return CONNECTOR ? ((PlayerEntityModelAccessorConnectorMixin) model).ssca$hasThinArms()
             : ((PlayerEntityModelAccessor) model).ssca$hasThinArms();
+    }
+
+    public static void effectSetDuration(StatusEffectInstance effect, int duration) {
+        if (CONNECTOR) ((BoughEffectInstanceAccessorConnectorMixin) (Object) effect).ssca$setDuration(duration);
+        else ((BoughEffectInstanceAccessor) (Object) effect).ssca$setDuration(duration);
+    }
+
+    public static StatusEffectInstance effectHidden(StatusEffectInstance effect) {
+        return CONNECTOR ? ((BoughEffectInstanceAccessorConnectorMixin) (Object) effect).ssca$hiddenEffect()
+            : ((BoughEffectInstanceAccessor) (Object) effect).ssca$hiddenEffect();
+    }
+
+    public static void effectSetHidden(StatusEffectInstance effect, StatusEffectInstance hidden) {
+        if (CONNECTOR) ((BoughEffectInstanceAccessorConnectorMixin) (Object) effect).ssca$setHiddenEffect(hidden);
+        else ((BoughEffectInstanceAccessor) (Object) effect).ssca$setHiddenEffect(hidden);
+    }
+
+    public static void effectCopyFrom(StatusEffectInstance effect, StatusEffectInstance other) {
+        if (CONNECTOR) ((BoughEffectInstanceAccessorConnectorMixin) (Object) effect).ssca$copyFrom(other);
+        else ((BoughEffectInstanceAccessor) (Object) effect).ssca$copyFrom(other);
+    }
+
+    public static int burnChance(FireBlock block, WorldView world, BlockPos pos) {
+        return CONNECTOR ? ((BoughFireBlockAccessorConnectorMixin) (Object) block).ssca$burnChance(world, pos)
+            : ((BoughFireBlockAccessor) (Object) block).ssca$burnChance(world, pos);
+    }
+
+    public static UUID projectileOwnerUuid(ProjectileEntity projectile) {
+        return CONNECTOR ? ((BoughProjectileAccessorConnectorMixin) (Object) projectile).ssca$getShooterUuid()
+            : ((BoughProjectileAccessor) (Object) projectile).ssca$getShooterUuid();
+    }
+
+    public static boolean projectileCanHit(ProjectileEntity projectile, Entity target) {
+        return CONNECTOR ? ((BoughProjectileAccessorConnectorMixin) (Object) projectile).ssca$canHit(target)
+            : ((BoughProjectileAccessor) (Object) projectile).ssca$canHit(target);
     }
 
     private Accessors() {

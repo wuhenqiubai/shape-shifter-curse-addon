@@ -71,7 +71,7 @@ abstract class BoughStoredEffectsMixin implements BoughStoredEffects {
     @ModifyVariable(method = {"addStatusEffect(Lnet/minecraft/entity/effect/StatusEffectInstance;Lnet/minecraft/entity/Entity;)Z",
         "setStatusEffect"}, at = @At("HEAD"), argsOnly = true)
     private StatusEffectInstance ssca$orderIncomingChain(StatusEffectInstance effect) {
-        if (((BoughEffectInstanceAccessor) (Object) effect).ssca$hiddenEffect() != null
+        if (net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors.effectHidden(effect) != null
             && BoughPotions.canStore((LivingEntity) (Object) this, effect.getEffectType().value())) {
             BoughEffectLayers.reconcile(effect, true);
         }

@@ -26,7 +26,7 @@ import java.util.List;
 /** Fixes SSC and addon forms through their shared renderer, without changing SSC itself. */
 @Mixin(value = FormRenderFeature.class, remap = false)
 public abstract class FormOverlayEmissiveMixin {
-    @ModifyExpressionValue(method = "rM_PartB", at = @At(value = "INVOKE",
+    @ModifyExpressionValue(method = "rM_PartB", at = @At(value = "INVOKE", remap = true,
         target = "Lnet/onixary/shapeShifterCurseFabric/render/form_render/FormRenderUtils;getPlayerAllFormRenderer(Lnet/minecraft/entity/player/PlayerEntity;)Ljava/util/List;"), require = 1)
     private static List<FormRenderer> ssca$bindOverlayPlayer(List<FormRenderer> forms, PlayerEntityRenderer renderer,
                                                              AbstractClientPlayerEntity player) {

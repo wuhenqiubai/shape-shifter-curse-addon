@@ -97,26 +97,6 @@ repositories {
     maven {url "https://repo.spongepowered.org/maven/"}
 }
 
-// CI supplies its verified upstream snapshot; local development keeps the sibling checkout default.
-
-def sscJar = file(providers.gradleProperty('ssc_jar_path').getOrElse(
-        "../Shape-Shifter-Curse_Unofficial-Port/build/libs/shape-shifter-curse-unofficial-${project.ssc_version}.jar"))
-if (!sscJar.isFile()) {
-    throw new java.io.FileNotFoundException("SSC JAR not found: ${sscJar}. Build SSC first or pass -Pssc_jar_path=/path/to/ssc.jar.")
-}
-
-def apoliJar = file(providers.gradleProperty('apoli_jar_path').getOrElse(
-        "../Shape-Shifter-Curse_Unofficial-Port/apoli/build/libs/Apoli-Legacy-${project.ssc_version}.jar"))
-if (!apoliJar.isFile()) {
-    throw new GradleException("Apoli-Legacy JAR not found: ${apoliJar}. Build Apoli-Legacy first or pass -Pssc_jar_path=/path/to/Apoli-Legacy.jar.")
-}
-
-def calioJar = file(providers.gradleProperty('calio_jar_path').getOrElse(
-        "../Shape-Shifter-Curse_Unofficial-Port/calio/build/libs/Calio-Legacy-${project.ssc_version}.jar"))
-if (!calioJar.isFile()) {
-    throw new GradleException("Calio-Legacy JAR not found: ${calioJar}. Build Calio-Legacy first or pass -Pssc_jar_path=/path/to/Calio-Legacy.jar.")
-}
-
 dependencies {
     // To change the versions see the gradle.properties file
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
@@ -132,12 +112,10 @@ dependencies {
     // Fabric API
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
-    // Shape Shifter Curse Unofficial Port
-    modImplementation files(sscJar)
-    // Apoli-Legacy
-    modImplementation files(apoliJar)
-    // Calio-Legacy
-    modImplementation files(calioJar)
+    // Shape Shifter Curse Unofficial Port（固定使用 libs 中的 1.10.1.0 构建产物，不再引用本地源码工程）
+    modImplementation files("libs/shape-shifter-curse-unofficial-${project.ssc_version}.jar")
+    modImplementation files("libs/Apoli-Legacy-${project.ssc_version}.jar")
+    modImplementation files("libs/Calio-Legacy-${project.ssc_version}.jar")
     
     // Team Reborn Energy API（TechReborn 等工业模组通用能量 API；3.0.0 适用 MC 1.19.4~1.20.4）
     // JiJ 打包进附属 jar：未安装任何工业模组时也能安全加载，能量转变器仅在检测到相邻能量方块时工作
@@ -148,8 +126,6 @@ dependencies {
 
     modImplementation "software.bernie.geckolib:geckolib-fabric-${project.minecraft_version}:${project.geckolib_version}"
     modImplementation "maven.modrinth:additionalentityattributes:2.0.2+1.21.1"
-    // GeckoLib embeds mclib in its distributed jar. Expose the animation keyframe types to Loom's dev classpath.
-    implementation "com.eliotlash.mclib:mclib:20"
     modImplementation "dev.emi:trinkets:${project.trinkets_version}"
 
     // Pehkui（碰撞箱缩放，原版 SSC 已依赖；附属用于幽雾化形碰撞箱缩放，替代 mixin）

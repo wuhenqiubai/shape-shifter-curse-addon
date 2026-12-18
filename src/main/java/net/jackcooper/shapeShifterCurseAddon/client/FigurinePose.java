@@ -19,7 +19,7 @@ final class FigurinePose {
                     .getAsJsonObject("animations").getAsJsonObject("idle");
             String[] names = idle.getAsJsonObject("bones").keySet().toArray(String[]::new);
             float[] pose = new float[names.length * BoughClips.STRIDE];
-            new BoughClips.Clip(idle, names).sample(0, pose);
+            new BoughClips.Clip("figurine_idle", idle, names).sample(0, pose);
             for (int i = 0; i < names.length; i++) {
                 GeoBone bone = model.getBone(names[i]).orElseThrow();
                 bone.saveInitialSnapshot();

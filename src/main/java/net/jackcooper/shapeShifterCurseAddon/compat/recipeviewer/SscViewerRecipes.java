@@ -63,12 +63,20 @@ public final class SscViewerRecipes {
         List<Crafting> result = new ArrayList<>();
         if (recipe instanceof TestTubeFillingRecipe) {
             for (ItemStack bottle : PotionTestTubes.fillingBottles()) {
+                boolean moonDust = bottle.isOf(MoonDustReliefItem.BOTTLE);
+                String variant;
+                if (moonDust) {
+                    variant = "moon_dust";
+                } else {
+                    var potion = PotionStacks.potionOrNull(bottle);
+                    if (potion == null) continue;
+                    var potionId = Registries.POTION.getId(potion.value());
+                    variant = potionId.getNamespace() + "/" + potionId.getPath();
+                }
                 var grid = emptyGrid(9);
                 grid.set(0, List.of(bottle));
                 for (int i = 1; i <= 3; i++) grid.set(i, List.of(new ItemStack(PotionTestTubes.EMPTY)));
-                var potionId = Registries.POTION.getId(PotionStacks.potionOrNull(bottle).value());
-                result.add(example(entry, bottle.isOf(MoonDustReliefItem.BOTTLE) ? "moon_dust" : potionId.getNamespace() + "/" + potionId.getPath(),
-                        grid, PotionTestTubes.divide(bottle), true, true, "test_tube_filling"));
+                result.add(example(entry, variant, grid, PotionTestTubes.divide(bottle), true, true, "test_tube_filling"));
             }
         } else if (recipe instanceof FamiliarSoulRecipe soul) {
             if (soul.makesMeatball()) {

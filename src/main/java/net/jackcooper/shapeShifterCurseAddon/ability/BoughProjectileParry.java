@@ -297,6 +297,6 @@ final class BoughProjectileParry {
         if (world.raycast(new RaycastContext(start, center, RaycastContext.ShapeType.COLLIDER,
             RaycastContext.FluidHandling.NONE, shot)).getType() != HitResult.Type.MISS) return false;
         return ProjectileUtil.getEntityCollision(world, shot, start, center,
-            shot.getBoundingBox().stretch(center.subtract(start)).expand(1), ((BoughProjectileAccessor) shot)::ssca$canHit) == null;
+            shot.getBoundingBox().stretch(center.subtract(start)).expand(1), target -> Accessors.projectileCanHit(shot, target)) == null;
     }
 }

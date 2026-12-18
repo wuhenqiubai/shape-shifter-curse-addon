@@ -22,7 +22,9 @@ public final class SoulCompassItem extends Item {
 
     @Nullable
     public static GlobalPos target(ItemStack stack, Entity holder) {
-        NbtCompound target = ItemNbt.get(stack).getCompound("SoulTarget");
+        if (holder == null) return null;
+        NbtCompound root = ItemNbt.get(stack);
+        NbtCompound target = root == null ? null : root.getCompound("SoulTarget");
         return target != null && holder.getUuid().equals(FamiliarSoul.owner(stack)) ? FamiliarSoul.position(target) : null;
     }
 

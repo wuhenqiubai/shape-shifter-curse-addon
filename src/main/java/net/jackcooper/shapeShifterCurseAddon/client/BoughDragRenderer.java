@@ -54,7 +54,8 @@ public final class BoughDragRenderer implements SimpleSynchronousResourceReloadL
     public void reload(ResourceManager manager) {
         try (var reader = manager.getResourceOrThrow(FILE).getReader()) {
             var animations = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonObject("animations");
-            drag = new BoughClips.Clip(animations.getAsJsonObject("tree_root_drag_v3_smooth_yank"), BONES);
+            drag = new BoughClips.Clip("tree_root_drag_v3_smooth_yank",
+                    animations.getAsJsonObject("tree_root_drag_v3_smooth_yank"), BONES);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

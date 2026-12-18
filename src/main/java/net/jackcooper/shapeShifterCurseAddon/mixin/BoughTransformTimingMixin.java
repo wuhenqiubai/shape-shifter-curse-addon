@@ -33,14 +33,14 @@ public abstract class BoughTransformTimingMixin {
 
     // The camera handles the fade. Keep SSC's movement restrictions without blindness or nausea.
     @WrapOperation(method = {"startPlayerTransform", "middlePlayerTransform"}, at = {
-        @At(value = "INVOKE", target = "Lnet/onixary/shapeShifterCurseFabric/player_form/effect/PlayerTransformEffectManager;applyStartTransformEffect(Lnet/minecraft/server/network/ServerPlayerEntity;I)V"),
-        @At(value = "INVOKE", target = "Lnet/onixary/shapeShifterCurseFabric/player_form/effect/PlayerTransformEffectManager;applyEndTransformEffect(Lnet/minecraft/server/network/ServerPlayerEntity;I)V")
+        @At(value = "INVOKE", remap = true, target = "Lnet/onixary/shapeShifterCurseFabric/player_form/effect/PlayerTransformEffectManager;applyStartTransformEffect(Lnet/minecraft/server/network/ServerPlayerEntity;I)V"),
+        @At(value = "INVOKE", remap = true, target = "Lnet/onixary/shapeShifterCurseFabric/player_form/effect/PlayerTransformEffectManager;applyEndTransformEffect(Lnet/minecraft/server/network/ServerPlayerEntity;I)V")
     }, require = 2)
     private static void ssca$boughEffects(ServerPlayerEntity player, int duration, Operation<Void> original) {
         if (!BoughTransformation.applyControls(player, duration)) original.call(player, duration);
     }
 
-    @Inject(method = "immediatelyTransform", at = @At(value = "INVOKE",
+    @Inject(method = "immediatelyTransform", at = @At(value = "INVOKE", remap = true,
         target = "Lnet/onixary/shapeShifterCurseFabric/player_form/utils/TransformManager;getPlayerData(Lnet/minecraft/entity/player/PlayerEntity;)Lnet/onixary/shapeShifterCurseFabric/player_form/utils/TransformManager$PlayerTransformData;"))
     private static void ssca$interruptBough(PlayerEntity player, IForm form, CallbackInfoReturnable<Boolean> cir) {
         if (player instanceof ServerPlayerEntity owner) BoughTransformation.interrupt(owner);

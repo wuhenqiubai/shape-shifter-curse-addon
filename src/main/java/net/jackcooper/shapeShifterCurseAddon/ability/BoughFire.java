@@ -1,10 +1,11 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
-import net.jackcooper.shapeShifterCurseAddon.mixin.entity.BoughFireBlockAccessor;
+import net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors;
 import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
 import net.minecraft.block.AbstractFireBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.FireBlock;
 import net.minecraft.block.CampfireBlock;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.registry.tag.BlockTags;
@@ -54,7 +55,7 @@ public final class BoughFire {
             if (!burning) {
                 if (!(state.isIn(BlockTags.FIRE) || state.getFluidState().isIn(FluidTags.LAVA) || CampfireBlock.isLitCampfire(state))) continue;
             } else if (!state.isAir() || !world.canPlayerModifyAt(player, pos) || world.hasRain(pos)
-                    || ((BoughFireBlockAccessor)Blocks.FIRE).ssca$burnChance(world, pos) == 0) continue;
+                    || Accessors.burnChance((FireBlock) Blocks.FIRE, world, pos) == 0) continue;
             var hit = world.raycast(new RaycastContext(center, Vec3d.ofCenter(pos), RaycastContext.ShapeType.COLLIDER,
                     RaycastContext.FluidHandling.NONE, player));
             if (hit.getType() != HitResult.Type.MISS && !hit.getBlockPos().equals(pos)) continue;

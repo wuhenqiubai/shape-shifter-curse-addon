@@ -1,6 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
-import net.jackcooper.shapeShifterCurseAddon.mixin.entity.BoughEffectInstanceAccessor;
+import net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors;
 import net.minecraft.entity.effect.StatusEffectCategory;
 import net.minecraft.entity.effect.StatusEffectInstance;
 
@@ -55,7 +55,7 @@ public final class BoughEffectLayers {
         if (!isAbility(head)) {
             if (!isAbility(incoming)) return head.upgrade(incoming);
             StatusEffectInstance stored = copyWithHidden(head);
-            access(head).ssca$copyFrom(incoming);
+            Accessors.effectCopyFrom(head, incoming);
             link(head, stored);
             headOrigin.ssca$setBoughPriority(true);
             return true;
@@ -144,7 +144,7 @@ public final class BoughEffectLayers {
         if (abilities == null) {
             origin.ssca$setBoughPriority(false);
             if (stored != null) {
-                access(head).ssca$copyFrom(stored);
+                Accessors.effectCopyFrom(head, stored);
                 link(head, next(stored));
             }
             return false;
@@ -152,7 +152,7 @@ public final class BoughEffectLayers {
         link(lastAbility, stored);
         boolean changed = !isAbility(head) || head.getAmplifier() != abilities.getAmplifier()
             || head.getDuration() != abilities.getDuration();
-        access(head).ssca$copyFrom(abilities);
+        Accessors.effectCopyFrom(head, abilities);
         link(head, next(abilities));
         return changed;
     }
@@ -164,15 +164,11 @@ public final class BoughEffectLayers {
     }
 
     private static StatusEffectInstance next(StatusEffectInstance effect) {
-        return access(effect).ssca$hiddenEffect();
+        return Accessors.effectHidden(effect);
     }
 
     private static void link(StatusEffectInstance effect, StatusEffectInstance next) {
-        access(effect).ssca$setHiddenEffect(next);
-    }
-
-    private static BoughEffectInstanceAccessor access(StatusEffectInstance effect) {
-        return (BoughEffectInstanceAccessor) (Object) effect;
+        Accessors.effectSetHidden(effect, next);
     }
 
     public interface Origin {

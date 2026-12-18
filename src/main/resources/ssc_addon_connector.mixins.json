@@ -4,6 +4,12 @@
   "compatibilityLevel": "JAVA_21",
   "plugin": "net.jackcooper.shapeShifterCurseAddon.mixin.plugin.SscAddonConnectorMixinConfigPlugin",
   "mixins": [
+    "BoughBurnTimeConnectorMixin",
+    "BoughEffectInstanceAccessorConnectorMixin",
+    "BoughEffectTickConnectorMixin",
+    "BoughFireBlockAccessorConnectorMixin",
+    "BoughProjectileAccessorConnectorMixin",
+    "BoughUseConnectorMixin",
     "ChunkLoadingManagerAccessorConnectorMixin",
     "FrozenNativeStateAccessorConnectorMixin",
     "ItemPickupOwnerAccessorConnectorMixin",

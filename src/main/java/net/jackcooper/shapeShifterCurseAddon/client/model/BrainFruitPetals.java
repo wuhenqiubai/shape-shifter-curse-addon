@@ -1,7 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.client.model;
 
+import net.minecraft.util.math.MathHelper;
 import software.bernie.geckolib.loading.math.value.Constant;
-import com.eliotlash.mclib.utils.Interpolations;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animation.*;
 import software.bernie.geckolib.animation.keyframe.AnimationPoint;
@@ -154,7 +154,7 @@ public class BrainFruitPetals<T extends GeoEntity> extends AnimationController<T
             if (!(frame.endValue() instanceof Constant)) to = Math.toRadians(negate ? -to : to);
         }
         if ((easing == null ? frame.easingType() : easing) == EasingType.LINEAR) {
-            return (float)(tick >= frame.length() ? to : Interpolations.lerp(from, to, tick / frame.length()));
+            return (float)(tick >= frame.length() ? to : MathHelper.lerp(tick / frame.length(), from, to));
         }
         return (float)EasingType.lerpWithOverride(new AnimationPoint(frame, tick, frame.length(), from, to), easing);
     }

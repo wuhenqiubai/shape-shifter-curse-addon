@@ -61,7 +61,13 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
         ".FrozenFormRootBoneMixin",
         ".FrozenNativeStateAccessor",
         ".FigurineAudioManagerAccessor",
-        ".SpellPoisonDamageMixin"
+        ".SpellPoisonDamageMixin",
+        ".BoughEffectInstanceAccessor",
+        ".BoughFireBlockAccessor",
+        ".BoughProjectileAccessor",
+        ".BoughEffectTickMixin",
+        ".BoughUseMixin",
+        ".BoughBurnTimeMixin"
     );
 
 
@@ -130,7 +136,14 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
 
     @Override
     public List<String> getMixins() {
-        return null; // Connector 变体已移到 ssc_addon_connector.mixins.json，由 shouldApplyMixin 控制是否生效
+        // 这 3 个 Fabric 版 mixin 在 Connector 的静态 patch audit 中会被判失败（safeguard 不经过 shouldApplyMixin），
+        // 因此不放进 mixins.json，仅在非 Connector 运行期动态追加；Connector 用 ssc_addon_connector.mixins.json 的 Mojmap 版本。
+        if (isConnector()) return null;
+        return List.of(
+            "entity.BoughEffectTickMixin",
+            "entity.BoughUseMixin",
+            "entity.BoughBurnTimeMixin"
+        );
     }
 
     @Override

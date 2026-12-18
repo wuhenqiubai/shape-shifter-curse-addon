@@ -13,7 +13,6 @@ import net.jackcooper.shapeShifterCurseAddon.evolution.BoughTree;
 import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
 import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
 import net.jackcooper.shapeShifterCurseAddon.item.BoughTailWeaponItem;
-import net.jackcooper.shapeShifterCurseAddon.mixin.entity.BoughProjectileAccessor;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
@@ -665,7 +664,7 @@ public final class BoughStance {
     }
 
     private static boolean friendly(ServerPlayerEntity player, ProjectileEntity projectile) {
-        var ownerId = ((BoughProjectileAccessor) projectile).ssca$getShooterUuid();
+        var ownerId = net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors.projectileOwnerUuid(projectile);
         if (ownerId == null && projectile.getOwner() != null) ownerId = projectile.getOwner().getUuid();
         return ownerId != null && (player.getUuid().equals(ownerId)
                 || AllaySPGroupHeal.isInWhitelist(player.getCommandTags(), ownerId)

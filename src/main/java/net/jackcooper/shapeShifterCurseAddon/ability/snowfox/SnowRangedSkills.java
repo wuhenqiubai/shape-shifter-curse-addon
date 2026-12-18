@@ -5,7 +5,7 @@ import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
-import net.jackcooper.shapeShifterCurseAddon.mixin.entity.BoughEffectInstanceAccessor;
+import net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.network.SkillBarSync;
 import net.jackcooper.shapeShifterCurseAddon.resource.BarKeys;
@@ -205,10 +205,10 @@ public final class SnowRangedSkills {
     static boolean takeLayer(LivingEntity target, RegistryEntry<StatusEffect> type) {
         StatusEffectInstance active = target.getStatusEffect(type);
         if (active == null) return false;
-        StatusEffectInstance hidden = ((BoughEffectInstanceAccessor) active).ssca$hiddenEffect();
+        StatusEffectInstance hidden = Accessors.effectHidden(active);
         if (!target.removeStatusEffect(type)) return false;
         while (hidden != null && hidden.isDurationBelow(0))
-            hidden = ((BoughEffectInstanceAccessor) hidden).ssca$hiddenEffect();
+            hidden = Accessors.effectHidden(hidden);
         if (hidden != null && !target.hasStatusEffect(type)) target.setStatusEffect(hidden, null);
         return true;
     }

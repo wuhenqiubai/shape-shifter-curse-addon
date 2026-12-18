@@ -123,7 +123,8 @@ public final class PotionTestTubes {
     /** 查看器按实际药水区分试管；改名、药液染色和分装计时不应拆分同一种药水。 */
     public static NbtCompound subtypeData(ItemStack stack) {
         NbtCompound result = new NbtCompound();
-        result.putString("Potion", Registries.POTION.getId(PotionStacks.potionOrNull(stack).value()).toString());
+        var potion = PotionStacks.potionOrNull(stack);
+        if (potion != null) result.putString("Potion", Registries.POTION.getId(potion.value()).toString());
         NbtCompound custom = ItemNbt.get(stack);
         if (custom != null) {
             var effects = custom.getList("CustomPotionEffects", 10);

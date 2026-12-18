@@ -56,8 +56,8 @@ public final class FamiliarSoul {
     }
 
     public static ItemStack changeItem(ItemStack from, Item to) {
-        NbtCompound token = ItemNbt.get(from).getCompound(TOKEN);
-        if (id(from) == null || owner(from) == null) return ItemStack.EMPTY;
+        NbtCompound token = token(from);
+        if (token == null || id(from) == null || owner(from) == null) return ItemStack.EMPTY;
         ItemStack result = new ItemStack(to);
         ItemNbt.edit(result, nbt -> nbt.put(TOKEN, token.copy()));
         return result;
@@ -74,13 +74,19 @@ public final class FamiliarSoul {
     }
 
     @Nullable
+    private static NbtCompound token(ItemStack stack) {
+        NbtCompound root = ItemNbt.get(stack);
+        return root == null ? null : root.getCompound(TOKEN);
+    }
+
+    @Nullable
     private static UUID uuid(ItemStack stack, String key) {
-        NbtCompound tag = ItemNbt.get(stack).getCompound(TOKEN);
+        NbtCompound tag = token(stack);
         return tag != null && tag.containsUuid(key) ? tag.getUuid(key) : null;
     }
 
     public static String name(ItemStack stack) {
-        NbtCompound token = ItemNbt.get(stack).getCompound(TOKEN);
+        NbtCompound token = token(stack);
         return token == null ? "" : token.getString("Name");
     }
 

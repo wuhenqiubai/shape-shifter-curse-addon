@@ -2,7 +2,7 @@ package net.jackcooper.shapeShifterCurseAddon.entity;
 
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.mixin.entity.BoughEffectInstanceAccessor;
+import net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.spell.FormationElement;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellHitHelper;
@@ -83,16 +83,15 @@ public final class LightEaterEntity extends SpellBoltEntity implements SpellHitH
         int duration = effect.getDuration();
         int spent = Math.min(duration, devourTicks);
         if (spent <= 0) return 0;
-        var access = (BoughEffectInstanceAccessor) (Object) effect;
         if (spent < duration) {
             // 仅扣当前层时长，不重放吸收、生命提升等属性，也不覆盖粒子、图标及隐藏层。
-            access.ssca$setDuration(duration - spent);
+            Accessors.effectSetDuration(effect, duration - spent);
             var packet = new EntityStatusEffectS2CPacket(target.getId(), effect, false);
             if (target instanceof ServerPlayerEntity player) player.networkHandler.sendPacket(packet);
             if (target.getControllingPassenger() instanceof ServerPlayerEntity rider)
                 rider.networkHandler.sendPacket(packet);
         } else {
-            StatusEffectInstance hidden = access.ssca$hiddenEffect();
+            StatusEffectInstance hidden = Accessors.effectHidden(effect);
             if (hidden == null) {
                 if (!target.removeStatusEffect(effect.getEffectType())) return 0;
             } else {
