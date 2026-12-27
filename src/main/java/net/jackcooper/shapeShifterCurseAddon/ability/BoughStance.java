@@ -8,10 +8,10 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.jackcooper.shapeShifterCurseAddon.evolution.BoughTree;
 import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
 import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
+import net.jackcooper.shapeShifterCurseAddon.forms.OrcafisBabyForm;
 import net.jackcooper.shapeShifterCurseAddon.item.BoughTailWeaponItem;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
@@ -19,7 +19,6 @@ import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.boss.dragon.EnderDragonPart;
-import net.jackcooper.shapeShifterCurseAddon.forms.OrcafisBabyForm;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.item.Item;
@@ -300,6 +299,13 @@ public final class BoughStance {
         if (state != null && state.impactTarget == target) state.impactLanded = true;
     }
 
+	static boolean recordFirstEnemyHit(ServerPlayerEntity player) {
+		CombatState state = state(player);
+		if (state.hitEnemy) return false;
+		state.hitEnemy = true;
+		return true;
+	}
+
     /**
      * Only during the vanilla attack invoked at a belt blade's contact frame.
      */
@@ -377,6 +383,7 @@ public final class BoughStance {
         state.sword = weapon.isEmpty() ? null : weapon;
         state.swordCharge = player.getAttackCooldownProgress(0.5f);
         state.swordSwept = false;
+		state.hitEnemy = false;
         int attack = hammer ? HAMMER_SLAM : 3;
         if (player.getAttackCooldownProgress(0) < 1f) {
             attack = hammer ? (state.secondSlash ? HAMMER_RIGHT : HAMMER_LEFT) : (state.secondSlash ? 2 : 1);
@@ -631,7 +638,7 @@ public final class BoughStance {
         RegistryKey<World> attackWorld;
         Entity impactTarget;
         float impactDamage;
-        boolean impactLanded;
+		boolean impactLanded, hitEnemy;
         boolean refreshedThrust;
         ItemStack sword;
         boolean accessoryBlade;
@@ -655,6 +662,7 @@ public final class BoughStance {
     private static void cutProjectile(ServerPlayerEntity player, ProjectileEntity projectile, Vec3d center, Vec3d contact,
                                       Vec3d velocity, double contactTime, int direction) {
         projectile.setPosition(center);
+		BoughAttunement.parried(player, projectile, (long) contactTime);
         projectile.discard();
         PacketByteBuf out = PacketByteBufs.create();
         out.writeVarInt(player.getId());

@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "minecraft:flowering_azalea"
+      "id": "minecraft:flowering_azalea"
     },
     "title": {
       "translate": "advancements.ssc_addon.on_transform_sika_deer_crownwood.title"
@@ -23,5 +23,9 @@
       }
     }
   },
-  "requirements": []
+  "requirements": [
+    [
+      "on_transform_sika_deer_crownwood"
+    ]
+  ]
 }

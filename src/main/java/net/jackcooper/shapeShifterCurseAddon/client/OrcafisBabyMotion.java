@@ -1,7 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
 
 import com.google.gson.JsonObject;
-import java.util.Arrays;
 import net.jackcooper.shapeShifterCurseAddon.ability.OrcafisBabySkills;
 import net.jackcooper.shapeShifterCurseAddon.entity.OrcafisBabyHitboxes;
 import net.minecraft.client.MinecraftClient;
@@ -15,6 +14,8 @@ import net.minecraft.util.math.MathHelper;
 import net.onixary.shapeShifterCurseFabric.render.form_render.FormModel;
 import net.onixary.shapeShifterCurseFabric.render.form_render.LongNeckRenderUtils;
 import net.onixary.shapeShifterCurseFabric.render.form_render.sub_controller.FormEyeBlinkController;
+
+import java.util.Arrays;
 
 /** 单个玩家的动作时钟；不在共享的 GeckoLib 模型上保存玩家状态。 */
 final class OrcafisBabyMotion {
@@ -261,6 +262,7 @@ final class OrcafisBabyMotion {
         // jump_start 末帧与 jump_land 首帧相同，空中保持到触地。独立的完整跳跃
         // 自带第二次蓄力和回弹，只在直接走下悬崖时借用其中的下落姿势。
         double ticks = striking ? elapsed + delta : now - clipStart;
+		if (striking && OrcafisBabySkills.holdingPrey(player)) ticks = 7;
         if (!striking) {
             ticks = switch (gait) {
                 case "swim_ice_surface" -> OrcafisBabySkills.landTicks(player, delta);

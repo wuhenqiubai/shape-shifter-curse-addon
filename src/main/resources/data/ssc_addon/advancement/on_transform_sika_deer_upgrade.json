@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "shape-shifter-curse:custom_deer_spawn_egg"
+      "id": "shape-shifter-curse:custom_deer_spawn_egg"
     },
     "title": {
       "translate": "advancements.ssc_addon.on_transform_sika_deer_upgrade.title"
@@ -23,5 +23,9 @@
       }
     }
   },
-  "requirements": []
+  "requirements": [
+    [
+      "on_transform_sika_deer_upgrade"
+    ]
+  ]
 }

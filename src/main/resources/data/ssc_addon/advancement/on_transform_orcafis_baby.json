@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "ssc_addon:orcafis_egg"
+      "id": "ssc_addon:orcafis_egg"
     },
     "title": {
       "translate": "advancements.ssc_addon.on_transform_orcafis_baby.title"
@@ -23,5 +23,9 @@
       }
     }
   },
-  "requirements": []
+  "requirements": [
+    [
+      "on_transform_orcafis_baby"
+    ]
+  ]
 }

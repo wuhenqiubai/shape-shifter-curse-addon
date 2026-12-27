@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "minecraft:spider_spawn_egg"
+      "id": "minecraft:spider_spawn_egg"
     },
     "title": {
       "translate": "advancements.ssc_addon.on_transform_spider_upgrade.title"
@@ -23,5 +23,9 @@
       }
     }
   },
-  "requirements": []
+  "requirements": [
+    [
+      "on_transform_spider_upgrade"
+    ]
+  ]
 }

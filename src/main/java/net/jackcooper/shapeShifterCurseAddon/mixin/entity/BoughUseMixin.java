@@ -1,20 +1,27 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.entity;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import net.jackcooper.shapeShifterCurseAddon.ability.*;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.registry.tag.DamageTypeTags;
+import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.util.Hand;
 import net.minecraft.util.UseAction;
 import org.objectweb.asm.Opcodes;
-import org.spongepowered.asm.mixin.*;
-import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import net.minecraft.component.DataComponentTypes;
 
 @Mixin(LivingEntity.class)
 abstract class BoughUseMixin {
@@ -76,9 +83,21 @@ abstract class BoughUseMixin {
     }
 
     @ModifyVariable(method = "damage", at = @At("HEAD"), argsOnly = true)
-    private float ssca$shotDamage(float damage, DamageSource source) {
+	private float ssca$shotDamage(float damage, DamageSource source, @Share("boughShot") LocalRef<BoughAttunement.Impact> impact) {
         if (source.isIn(DamageTypeTags.IS_FIRE) && (Object)this instanceof PlayerEntity player && BoughStance.isBough(player))
             damage *= 1.5f;
-        return source.getSource() instanceof BoughWeapons.Shot shot ? damage * shot.ssca$weaponHandling().damageFactor : damage;
+		if (!(source.getSource() instanceof BoughWeapons.Shot shot)) return damage;
+		damage *= shot.ssca$weaponHandling().damageFactor;
+		if (damage <= 0) return damage;
+		var counter = BoughAttunement.projectile(source, (LivingEntity) (Object) this);
+		if (counter == null) return damage;
+		impact.set(counter);
+		return damage + counter.bonus();
+	}
+
+	@ModifyReturnValue(method = "damage", at = @At("RETURN"))
+	private boolean ssca$confirmShot(boolean landed, @Share("boughShot") LocalRef<BoughAttunement.Impact> impact) {
+		if (landed && impact.get() != null) impact.get().confirm((LivingEntity) (Object) this);
+		return landed;
     }
 }

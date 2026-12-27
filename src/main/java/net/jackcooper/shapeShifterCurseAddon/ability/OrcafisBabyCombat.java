@@ -1,15 +1,12 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import java.util.HashSet;
-import java.util.Set;
-import java.util.UUID;
 import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.util.AbilityUseGuard;
 import net.jackcooper.shapeShifterCurseAddon.util.LineOfSightUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.particle.BlockStateParticleEffect;
@@ -23,7 +20,12 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+
 public final class OrcafisBabyCombat {
+	private static final double BITE_REACH = 3.25;
     private OrcafisBabyCombat() {}
 
     public static float waveGuard(PlayerEntity player, DamageSource source, float amount) {
@@ -55,23 +57,32 @@ public final class OrcafisBabyCombat {
                 && !p.isConnectedThroughVehicle(e) && AbilityUseGuard.enemy(p,e) && !NightmareDreamManager.isBlocked(p,e);
     }
 
-    static void bite(ServerPlayerEntity p, LivingEntity target) {
+	static boolean inBiteRange(PlayerEntity p, LivingEntity target) {
+		Vec3d eye = p.getEyePos();
+		Box box = target.getBoundingBox();
+		Vec3d delta = box.getCenter().subtract(eye);
+		return box.squaredMagnitude(eye) <= BITE_REACH * BITE_REACH
+			&& delta.dotProduct(p.getRotationVector()) >= .45 * delta.length();
+	}
+
+	static boolean bite(ServerPlayerEntity p, LivingEntity target) {
         AddonSoundRange.playIncludingSource(p, SoundEvents.ENTITY_FOX_BITE, .86f, .65f);
         if (target == null || !p.getMainHandStack().isEmpty() || !enemy(p,target)
-                || !LineOfSightUtils.hasLineOfSight(p.getWorld(),p,target)) return;
-        Vec3d eye = p.getEyePos();
-        Vec3d point = target.getBoundingBox().getCenter();
-        Vec3d delta = point.subtract(eye);
-        if (target.getBoundingBox().squaredMagnitude(eye) > 3.25 * 3.25
-                || delta.dotProduct(p.getRotationVector()) < .45 * delta.length()) {
-            if (!(target instanceof PlayerEntity other) || !OrcafisBabyTargets.active(other)) return;
-            point = OrcafisBabyTargets.intersect(other, eye, eye.add(p.getRotationVector().multiply(3.25)), 0, 3.25 * 3.25);
-            if (point == null) return;
+			|| !LineOfSightUtils.hasLineOfSight(p.getWorld(), p, target)) return false;
+		Vec3d point = target.getBoundingBox().getCenter();
+		if (!inBiteRange(p, target)) {
+			if (!(target instanceof PlayerEntity other) || !OrcafisBabyTargets.active(other)) return false;
+			Vec3d eye = p.getEyePos();
+			point = OrcafisBabyTargets.intersect(other, eye, eye.add(p.getRotationVector().multiply(BITE_REACH)),
+				0, BITE_REACH * BITE_REACH);
+			if (point == null) return false;
         }
         boolean strong = EvolutionTalents.isActive(p, "orca_bite");
-        if (!target.damage(p.getDamageSources().playerAttack(p), strong ? 7 : 4)) return;
+		float before = target.getHealth() + target.getAbsorptionAmount();
+		if (!target.damage(p.getDamageSources().playerAttack(p), strong ? 7 : 4)) return false;
         p.getServerWorld().spawnParticles(ParticleTypes.CRIT, point.x, point.y, point.z, 8, .2, .17, .2, .05);
         p.addExhaustion(.1f);
+		return target.getHealth() + target.getAbsorptionAmount() < before;
     }
 
     public record JetHit(Vec3d point, LivingEntity target) {}

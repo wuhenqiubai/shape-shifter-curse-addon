@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.forms;
 
+import net.jackcooper.shapeShifterCurseAddon.compat.FormPerks;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.perk.RegPerks;
@@ -7,13 +8,14 @@ import net.onixary.shapeShifterCurseFabric.player_form.NormalForm;
 import net.onixary.shapeShifterCurseFabric.player_form.NormalGroup;
 import net.onixary.shapeShifterCurseFabric.player_form.PlayerFormBodyType;
 import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
-import net.onixary.shapeShifterCurseFabric.player_form.forms.Form_Ocelot3;
-import virtuoel.pehkui.api.ScaleData;
-import virtuoel.pehkui.api.ScaleTypes;
-import static net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils.*;
 import net.onixary.shapeShifterCurseFabric.player_form.forms.Form_AnubisWolf3;
 import net.onixary.shapeShifterCurseFabric.player_form.forms.Form_Bat3;
+import net.onixary.shapeShifterCurseFabric.player_form.forms.Form_Ocelot3;
 import net.onixary.shapeShifterCurseFabric.player_form.forms.Form_Spider3;
+import virtuoel.pehkui.api.ScaleData;
+import virtuoel.pehkui.api.ScaleTypes;
+
+import static net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils.*;
 
 /**
  * SSCA 全部玩家形态注册（从 SscAddon.registerForms 拆分而来）。
@@ -24,7 +26,8 @@ public final class SscAddonForms {
 	private SscAddonForms() {}
 
 	public static void register() {
-	        var sikaDeer = RegPlayerForms.getPlayerForm(FormIdentifiers.SIKA_DEER);
+		FormPerks.register();
+		var sikaDeer = RegPlayerForms.getPlayerForm(FormIdentifiers.SIKA_DEER);
 	        if (sikaDeer != null) DeerForms.register(sikaDeer);
 	        BoughForm.register();
 	        OrcafisBabyForm orcafis = new OrcafisBabyForm(FormIdentifiers.ORCAFIS_BABY);

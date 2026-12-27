@@ -5,5 +5,7 @@
   "key": {
     "B": { "tag": "minecraft:beds" }
   },
-  "result": { "item": "ssc_addon:orcafis_bed" }
+  "result": {
+    "id": "ssc_addon:orcafis_bed"
+  }
 }

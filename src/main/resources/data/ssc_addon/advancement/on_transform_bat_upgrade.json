@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "minecraft:bat_spawn_egg"
+      "id": "minecraft:bat_spawn_egg"
     },
     "title": {
       "translate": "advancements.ssc_addon.on_transform_bat_upgrade.title"
@@ -23,5 +23,9 @@
       }
     }
   },
-  "requirements": []
+  "requirements": [
+    [
+      "on_transform_bat_upgrade"
+    ]
+  ]
 }

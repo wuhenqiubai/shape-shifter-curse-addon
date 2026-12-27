@@ -25,7 +25,8 @@ public final class BoughWeapons {
         Handling(float damageFactor) { this.damageFactor = damageFactor; }
     }
 
-    public record Launch(PlayerEntity shooter, Handling handling) {}
+	public record Launch(PlayerEntity shooter, Handling handling, BoughAttunement.Volley volley) {
+	}
     private static final Identifier FERAL_WEAPONS = Identifier.of("ssc_addon", "bough_feral_weapons");
     private static final TagKey<Item> WEAPONS = TagKey.of(RegistryKeys.ITEM, Identifier.of("ssc_addon", "bough_weapons"));
     private static final TagKey<Item> WEAPONS_AND_TOOLS = TagKey.of(RegistryKeys.ITEM,
@@ -82,7 +83,9 @@ public final class BoughWeapons {
     public static Launch beginLaunch(LivingEntity user, ItemStack stack) {
         Launch previous = LAUNCH.get();
         Handling handling = handling(user, stack);
-        if (handling != Handling.ORDINARY) LAUNCH.set(new Launch((PlayerEntity)user, handling));
+		var volley = BoughAttunement.beginVolley(user, stack);
+		if (handling != Handling.ORDINARY || volley != null)
+		    LAUNCH.set(new Launch((PlayerEntity) user, handling, volley));
         else if (previous != null) LAUNCH.remove();
         return previous;
     }
