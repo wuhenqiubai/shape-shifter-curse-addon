@@ -77,7 +77,7 @@
     "minecraft": "1.21.1",
     "java": ">=21",
     "fabric": ">=0.116.0",
-    "shape-shifter-curse": ">=1.10.0",
+    "shape-shifter-curse": ">1.10.4.0",
     "geckolib": ">=4.7.0"
   },
   "suggests": {
