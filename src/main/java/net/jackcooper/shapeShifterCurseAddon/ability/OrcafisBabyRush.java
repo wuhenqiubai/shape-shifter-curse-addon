@@ -2,9 +2,9 @@ package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.jackcooper.shapeShifterCurseAddon.compat.FormPerks;
+import net.jackcooper.shapeShifterCurseAddon.compat.access.Accessors;
 import net.jackcooper.shapeShifterCurseAddon.entity.OrcafisBabyHitboxes;
 import net.jackcooper.shapeShifterCurseAddon.evolution.EvolutionTalents;
-import net.jackcooper.shapeShifterCurseAddon.mixin.player.PlayerMovementAccessor;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.sound.RegAddonSounds;
 import net.jackcooper.shapeShifterCurseAddon.spell.pocket.PocketSpaceManager;
@@ -57,9 +57,8 @@ final class OrcafisBabyRush {
 		foldFin = FormPerks.has(p, FormPerks.FOLD_FIN);
 		current = FormPerks.has(p, FormPerks.CURRENT);
         if (p instanceof ServerPlayerEntity player) {
-            PlayerMovementAccessor movement = (PlayerMovementAccessor)player.networkHandler;
-            lastMovePackets = movement.ssca$getMovePacketsCount();
-            lastTeleportId = movement.ssca$getRequestedTeleportId();
+            lastMovePackets = Accessors.movePacketsCount(player.networkHandler);
+            lastTeleportId = Accessors.requestedTeleportId(player.networkHandler);
         }
     }
 
@@ -293,7 +292,7 @@ final class OrcafisBabyRush {
 	}
 
 	boolean teleported(ServerPlayerEntity p) {
-		return ((PlayerMovementAccessor) p.networkHandler).ssca$getRequestedTeleportId() != lastTeleportId;
+        return Accessors.requestedTeleportId(p.networkHandler) != lastTeleportId;
 	}
 
 	boolean advance(ServerPlayerEntity p, LivingEntity reserved) {
@@ -305,9 +304,8 @@ final class OrcafisBabyRush {
         last = p.getPos();
         Vec3d change = last.subtract(before);
         step = change;
-        PlayerMovementAccessor movement = (PlayerMovementAccessor)p.networkHandler;
-        int movePackets = movement.ssca$getMovePacketsCount();
-        int teleportId = movement.ssca$getRequestedTeleportId();
+        int movePackets = Accessors.movePacketsCount(p.networkHandler);
+        int teleportId = Accessors.requestedTeleportId(p.networkHandler);
         int packets = movePackets - lastMovePackets;
         boolean teleported = teleportId != lastTeleportId;
         lastMovePackets = movePackets;

@@ -1,7 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.compat.access;
 
 import net.jackcooper.shapeShifterCurseAddon.compat.ConnectorCompat;
-
 import net.jackcooper.shapeShifterCurseAddon.mixin.ChunkLoadingManagerAccessor;
 import net.jackcooper.shapeShifterCurseAddon.mixin.PocketTerrainWorkerAccessor;
 import net.jackcooper.shapeShifterCurseAddon.mixin.ServerPlayNetworkHandlerAccessor;
@@ -9,6 +8,7 @@ import net.jackcooper.shapeShifterCurseAddon.mixin.client.FigurineAudioManagerAc
 import net.jackcooper.shapeShifterCurseAddon.mixin.client.FrozenNativeStateAccessor;
 import net.jackcooper.shapeShifterCurseAddon.mixin.connector.*;
 import net.jackcooper.shapeShifterCurseAddon.mixin.entity.*;
+import net.jackcooper.shapeShifterCurseAddon.mixin.player.PlayerMovementAccessor;
 import net.jackcooper.shapeShifterCurseAddon.mixin.render.PlayerEntityModelAccessor;
 import net.minecraft.block.FireBlock;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
@@ -27,6 +27,7 @@ import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.entity.projectile.thrown.ThrownEntity;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.server.network.ServerCommonNetworkHandler;
+import net.minecraft.server.network.ServerPlayNetworkHandler;
 import net.minecraft.server.world.ServerChunkLoadingManager;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.WorldView;
@@ -57,6 +58,16 @@ public final class Accessors {
         return CONNECTOR ? ((ServerPlayNetworkHandlerAccessorConnectorMixin) handler).getConnection()
             : ((ServerPlayNetworkHandlerAccessor) handler).getConnection();
     }
+
+	public static int movePacketsCount(ServerPlayNetworkHandler handler) {
+		return CONNECTOR ? ((PlayerMovementAccessorConnectorMixin) handler).ssca$getMovePacketsCount()
+			: ((PlayerMovementAccessor) handler).ssca$getMovePacketsCount();
+	}
+
+	public static int requestedTeleportId(ServerPlayNetworkHandler handler) {
+		return CONNECTOR ? ((PlayerMovementAccessorConnectorMixin) handler).ssca$getRequestedTeleportId()
+			: ((PlayerMovementAccessor) handler).ssca$getRequestedTeleportId();
+	}
 
     public static UUID pickupOwner(ItemEntity drop) {
         return CONNECTOR ? ((ItemPickupOwnerAccessorConnectorMixin) drop).ssca$getPickupOwner()

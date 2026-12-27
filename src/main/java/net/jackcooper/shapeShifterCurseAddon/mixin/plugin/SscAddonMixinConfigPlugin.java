@@ -67,7 +67,11 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
         ".BoughEffectInstanceAccessor",
         ".BoughFireBlockAccessor",
         ".BoughProjectileAccessor",
-        ".BoughUseMixin"
+		".PlayerMovementAccessor",
+		".DecorationParticleManagerMixin",
+		".BoughUseMixin",
+		".BoughBurnTimeMixin",
+		".StatusEffectOriginUpgradeMixin"
     );
 
     @Override
@@ -105,6 +109,18 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
     public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {
         // 无需处理
     }
+
+	@Override
+	public List<String> getMixins() {
+		// 这些 Fabric 版 mixin 含 @At(FIELD) 目标，Connector 的静态 patch audit 无法自动转换，
+		// 因此不放进 mixins.json，仅在非 Connector 运行期动态追加；Connector 使用 connector 配置的 Mojmap 版本。
+		if (ConnectorCompat.isConnector()) return null;
+		return List.of(
+			"entity.BoughBurnTimeMixin",
+			"entity.BoughUseMixin",
+			"entity.StatusEffectOriginUpgradeMixin"
+		);
+	}
 
     @Override
     public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {

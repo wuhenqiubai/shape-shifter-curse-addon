@@ -10,7 +10,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
-import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -122,13 +121,6 @@ abstract class StatusEffectSourceMixin implements BoughEffectLayers.Origin, Spel
         ssca$abilityEffect = BoughEffectLayers.isAbility(source);
         ssca$poisonCaster = ((SpellPoison) source).ssca$getPoisonCaster();
         ssca$frostOwner = ((SnowRangedSkills.FrostOwner) source).ssca$frostOwner();
-    }
-
-    // Upgrade can return true for a particle or icon change alone. Only a winning dose owns the layer.
-    @Inject(method = "upgrade", at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD,
-        target = "Lnet/minecraft/entity/effect/StatusEffectInstance;duration:I"))
-    private void ssca$adoptWinningOrigin(StatusEffectInstance incoming, CallbackInfoReturnable<Boolean> cir) {
-        ssca$copyLayerSource(incoming);
     }
 
     @Inject(method = "update", at = @At(value = "INVOKE",

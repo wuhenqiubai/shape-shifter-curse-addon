@@ -16,12 +16,14 @@
     "LivingEntityTotemInvokerConnectorMixin",
     "MobEntityGoalAccessorConnectorMixin",
     "PersistentProjectileGroundAccessorConnectorMixin",
+    "PlayerMovementAccessorConnectorMixin",
     "PocketTerrainWorkerAccessorConnectorMixin",
     "ServerPlayNetworkHandlerAccessorConnectorMixin",
     "SpellPoisonDamageConnectorMixin",
     "ThrownEntityGravityAccessorConnectorMixin"
   ],
   "client": [
+    "DecorationParticleManagerConnectorMixin",
     "FigurineAudioManagerAccessorConnectorMixin",
     "FrozenFormRootBoneConnectorMixin",
     "PlayerEntityModelAccessorConnectorMixin"
