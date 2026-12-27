@@ -1,5 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.plugin;
 
+import net.jackcooper.shapeShifterCurseAddon.compat.ConnectorCompat;
+
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -22,7 +24,7 @@ public class SscAddonConnectorMixinConfigPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        return SscAddonMixinConfigPlugin.isConnector();
+        return ConnectorCompat.isConnector();
     }
 
     @Override

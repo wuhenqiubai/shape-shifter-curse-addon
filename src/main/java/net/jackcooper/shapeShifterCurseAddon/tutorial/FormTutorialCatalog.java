@@ -22,11 +22,19 @@ public final class FormTutorialCatalog {
             FormIdentifiers.WILD_CAT_SP,
             FormIdentifiers.WILD_CAT_NIGHTMARE,
             FormIdentifiers.OCELOT_SP,
+            FormIdentifiers.UPGRADE_OCELOT,
+            FormIdentifiers.UPGRADE_ANUBIS_WOLF,
+            FormIdentifiers.MISTVEIL,
+            FormIdentifiers.CROWNWOOD,
+            FormIdentifiers.UPGRADE_SIKA_DEER,
+            FormIdentifiers.UPGRADE_SPIDER,
+            FormIdentifiers.ORCAFIS_BABY,
             FormIdentifiers.OCELOT_NOVA,
             FormIdentifiers.FALLEN_ALLAY_SP,
             FormIdentifiers.ANUBIS_WOLF_SP,
             FormIdentifiers.GOLDEN_SANDSTORM_SP,
             FormIdentifiers.BAT_DESMODUS,
+            FormIdentifiers.UPGRADE_BAT,
             FormIdentifiers.SPIDER_MOON_WEAVER,
             FormIdentifiers.SPIDER_SALTICIDAE,
             FormIdentifiers.BAT_PARASITIC_FRUIT);
@@ -43,6 +51,7 @@ public final class FormTutorialCatalog {
 
     /** These powers use SSC's native skill binding instead of SSCA's per-form virtual binding. */
     public static boolean usesSscKeys(Identifier form) {
-        return FormIdentifiers.UPGRADE_FAMILIAR_FOX.equals(form);
+        return FormIdentifiers.UPGRADE_FAMILIAR_FOX.equals(form) || FormIdentifiers.UPGRADE_SPIDER.equals(form)
+                || FormIdentifiers.UPGRADE_SIKA_DEER.equals(form);
     }
 }

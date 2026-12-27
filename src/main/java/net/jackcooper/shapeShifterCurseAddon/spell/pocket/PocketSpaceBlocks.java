@@ -6,8 +6,6 @@ import net.minecraft.block.*;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.block.piston.PistonBehavior;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.DirectionProperty;
 import net.minecraft.state.property.Properties;
@@ -24,6 +22,7 @@ import net.minecraft.world.BlockView;
  * 口袋空间功能方块（jackcooper）。三类方块均不注册 BlockItem（无物品形态：
  * 创造物品栏不可见、/give 不可得、中键取不到），并实现原版 OperatorBlock
  * （屏障同款）：非OP玩家创造模式下客户端直接拒绝破坏预测，服务端同拦。
+ * 注册由 {@code RegAddonBlocks} / {@code RegAddonBlockEntities} 统一完成。
  */
 public final class PocketSpaceBlocks {
 	public static final DirectionProperty PORTAL_FACING = Properties.HORIZONTAL_FACING;
@@ -35,21 +34,6 @@ public final class PocketSpaceBlocks {
 	public static final Block PORTAL = new PortalBlock();
 
 	private PocketSpaceBlocks() {}
-
-	public static void init() {
-		// 只注册 BLOCK，不注册 ITEM：无物品形态 → 创造物品栏没有、指令调不出、中键取不到
-		Registry.register(Registries.BLOCK, Identifier.of("ssc_addon", "pocket_space_floor"), FLOOR);
-		Registry.register(Registries.BLOCK, Identifier.of("ssc_addon", "pocket_space_bedrock_wall"), BEDROCK_WALL);
-		Registry.register(Registries.BLOCK, Identifier.of("ssc_addon", "pocket_space_portal"), PORTAL);
-		VoidWallBlockEntity.TYPE = Registry.register(Registries.BLOCK_ENTITY_TYPE,
-				Identifier.of("ssc_addon", "pocket_space_bedrock_wall"),
-            FabricBlockEntityTypeBuilder
-						.create(VoidWallBlockEntity::new, BEDROCK_WALL).build());
-		PortalBlockEntity.TYPE = Registry.register(Registries.BLOCK_ENTITY_TYPE,
-				Identifier.of("ssc_addon", "pocket_space_portal"),
-            FabricBlockEntityTypeBuilder
-						.create(PortalBlockEntity::new, PORTAL).build());
-	}
 
 	public static BlockState portalState(PocketSpaceLayout layout, int blockX, int blockZ) {
 		Direction facing = switch (layout.portalRotation(blockX, blockZ)) {

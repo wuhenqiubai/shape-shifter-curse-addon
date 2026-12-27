@@ -52,13 +52,16 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.slf4j.LoggerFactory;
-
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-
 import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fromAbility;
+import net.jackcooper.shapeShifterCurseAddon.ability.DeerSkills;
+import net.jackcooper.shapeShifterCurseAddon.ability.OrcafisBabySkills;
+import net.jackcooper.shapeShifterCurseAddon.ability.OcelotTrailPower;
+import net.jackcooper.shapeShifterCurseAddon.ability.EvolutionSkill;
+import net.jackcooper.shapeShifterCurseAddon.power.BatHuntPower;
 
 public class SscAddonActions {
 
@@ -87,12 +90,35 @@ public class SscAddonActions {
 
 	public static void register() {
         registerEntity(new ActionFactory<>(Identifier.of("ssc_addon", "purify_across_phases"),
-            new SerializableData().add("entity_action", ApoliDataTypes.ENTITY_ACTION),
-            (data, entity) -> BanishmentInteractions.purifyAcrossPhases(
-                () -> data.<Consumer<Entity>>get("entity_action").accept(entity))));
+	    new SerializableData().add("entity_action", ApoliDataTypes.ENTITY_ACTION),
+	    (data, entity) -> BanishmentInteractions.purifyAcrossPhases(
+	        () -> data.<Consumer<Entity>>get("entity_action").accept(entity))));
         registerBiEntity(BatEchoFeedback.factory());
         BatEchoFeedback.registerLifecycle();
-        registerSkillLifecycle("skill_begin", SkillCooldowns::begin);
+		registerEntity(new ActionFactory<>(Identifier.of("ssc_addon", "orca_ground_sound"),
+				new SerializableData().add("landing", SerializableDataTypes.BOOLEAN),
+				(data, entity) -> OrcafisBabySkills.groundSound(entity, data.getBoolean("landing"))));
+        for (String skill : DeerSkills.ACTIONS) {
+	    registerEntity(new ActionFactory<>(Identifier.of("ssc_addon", skill), new SerializableData(),
+	            (data, entity) -> DeerSkills.use(entity, skill)));
+	}
+		for (String skill : List.of("orca_rush", "orca_jet", "orca_spin")) {
+			registerEntity(new ActionFactory<>(Identifier.of("ssc_addon", skill), new SerializableData(),
+					(data, entity) -> OrcafisBabySkills.use(entity, skill)));
+		}
+		for (EvolutionSkill skill : EvolutionSkill.values()) {
+			registerEntity(new ActionFactory<>(Identifier.of("ssc_addon", skill.node), new SerializableData(),
+					(data, entity) -> skill.use(entity)));
+		}
+		for (String skill : new String[]{OcelotTrailPower.CROSSWIND, OcelotTrailPower.RETURN}) {
+			registerEntity(new ActionFactory<>(Identifier.of("ssc_addon", skill), new SerializableData(),
+					(data, entity) -> OcelotTrailPower.use(entity, skill)));
+		}
+		for (String skill : new String[]{BatHuntPower.ECHO, BatHuntPower.SWOOP}) {
+			registerEntity(new ActionFactory<>(Identifier.of("ssc_addon", skill), new SerializableData(),
+					(data, entity) -> BatHuntPower.use(entity, skill)));
+		}
+		registerSkillLifecycle("skill_begin", SkillCooldowns::begin);
         registerSkillLifecycle("skill_released", SkillCooldowns::released);
         registerSkillLifecycle("skill_completed", SkillCooldowns::completed);
         registerSkillLifecycle("skill_ended", SkillCooldowns::ended);
@@ -186,7 +212,7 @@ public class SscAddonActions {
 				}));
 		registerEntity(PhantomBellTeleportAction.getFactory());
                 // 物品冷却动作（幻铃/救命猫尾等饰品 power 用；此前漏注册导致相关 power 整体被跳过）
-        registerEntity(ItemCooldownAction.getFactory());
+                registerEntity(ItemCooldownAction.getFactory());
 
 		// 食梦魔主要技能「恐惧」：对所有已入梦目标施加恐惧（粉雾/减速/心跳/伤害翻倍/1s隐匿）
 		registerEntity(new ActionFactory<>(Identifier.of("ssc_addon", "nightmare_fear"),
@@ -429,9 +455,9 @@ public class SscAddonActions {
 				}));
 
         registerEntity(new ActionFactory<>(Identifier.of("ssc_addon", "lower_tide_guard"), new SerializableData(),
-            (data, entity) -> {
-                if (entity instanceof ServerPlayerEntity player) TideSkills.lower(player);
-            }));
+	    (data, entity) -> {
+	        if (entity instanceof ServerPlayerEntity player) TideSkills.lower(player);
+	    }));
 		registerEntity(new ActionFactory<>(Identifier.of("ssc_addon", "trigger_play_dead"),
 				new SerializableData(),
 				(data, entity) -> {

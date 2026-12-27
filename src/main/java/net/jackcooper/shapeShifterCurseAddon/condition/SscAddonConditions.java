@@ -30,10 +30,21 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.Pair;
 import net.onixary.shapeShifterCurseFabric.ShapeShifterCurseFabric;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
-
 import java.util.List;
-
 import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import io.github.apace100.apoli.integration.PrePowerLoadCallback;
+import net.fabricmc.loader.api.FabricLoader;
+import net.jackcooper.shapeShifterCurseAddon.compat.ConnectorCompat;
+import net.minecraft.fluid.Fluid;
+import net.minecraft.registry.tag.TagKey;
+import net.jackcooper.shapeShifterCurseAddon.ability.OrcafisBabySkills;
 
 public class SscAddonConditions {
 
@@ -42,7 +53,16 @@ public class SscAddonConditions {
 	}
 
 	public static void register() {
-        register(new ConditionFactory<>(Identifier.of("ssc_addon", "in_bough_root_reach"),
+		if (ConnectorCompat.isConnector()) registerConnectorFluidConditions();
+		register(new ConditionFactory<>(Identifier.of("ssc_addon", "orca_rushing"),
+				new SerializableData(), (data, entity) -> entity instanceof PlayerEntity player
+						&& OrcafisBabySkills.rushing(player)));
+
+		register(new ConditionFactory<>(Identifier.of("ssc_addon", "orca_land_rushing"),
+				new SerializableData(), (data, entity) -> entity instanceof PlayerEntity player
+						&& OrcafisBabySkills.landRushing(player)));
+
+		register(new ConditionFactory<>(Identifier.of("ssc_addon", "in_bough_root_reach"),
 				new SerializableData(), (data, entity) -> entity instanceof LivingEntity target
 						&& Double.isFinite(BoughBindingRootsEffect.groundYInReach(target))));
 
@@ -122,15 +142,15 @@ public class SscAddonConditions {
 					return !WhitelistUtils.isProtected(player, living);
 				}));
 
-        // 主动汲取只保护明确列出的玩家。先检查目标，避免其他数据包的生物标签绕过保护。
-        registerBiEntity(new ConditionFactory<>(Identifier.of("ssc_addon", "player_drain_allowed"),
-            new SerializableData(), (data, pair) -> {
-            if (!(pair.getRight() instanceof PlayerEntity target)) return true;
-            return pair.getLeft() instanceof ServerPlayerEntity actor
-                && target.isAlive() && !target.isSpectator() && !target.isCreative() && !target.isInvulnerable()
-                && actor.getServer().isPvpEnabled() && actor.shouldDamagePlayer(target)
-                && !WhitelistUtils.explicitFriend(actor, target) && !DomainManager.blocksTargeting(actor, target);
-        }));
+		// 主动汲取只保护明确列出的玩家。先检查目标，避免其他数据包的生物标签绕过保护。
+		registerBiEntity(new ConditionFactory<>(Identifier.of("ssc_addon", "player_drain_allowed"),
+		    new SerializableData(), (data, pair) -> {
+		    if (!(pair.getRight() instanceof PlayerEntity target)) return true;
+		    return pair.getLeft() instanceof ServerPlayerEntity actor
+		        && target.isAlive() && !target.isSpectator() && !target.isCreative() && !target.isInvulnerable()
+		        && actor.getServer().isPvpEnabled() && actor.shouldDamagePlayer(target)
+		        && !WhitelistUtils.explicitFriend(actor, target) && !DomainManager.blocksTargeting(actor, target);
+		}));
 
 		// 食梦魔「入梦」门控（Apoli JSON 侧用）：actor（施加者）被 target（食梦魔）入梦 → false（效果不施加）。
 		// 用于 apply_effect 等无法带 source 的 JSON 动作，与服务端 addStatusEffect 拦截器同语义。
@@ -217,11 +237,11 @@ public class SscAddonConditions {
 
         // 保留旧数据包的雪狐条件名称，新形态共用同一套配装检查。
         for (String name : List.of("equipped_snow_skill", "equipped_form_skill")) {
-            register(new ConditionFactory<>(Identifier.of("ssc_addon", name),
-                new SerializableData().add("index", SerializableDataTypes.INT),
-                (data, entity) -> entity instanceof PlayerEntity player
-                    && FormSkillLoadout.slotOf(player, FormUtils.getCurrentFormId(player), data.getInt("index")) >= 0));
-        }
+	    register(new ConditionFactory<>(Identifier.of("ssc_addon", name),
+	        new SerializableData().add("index", SerializableDataTypes.INT),
+	        (data, entity) -> entity instanceof PlayerEntity player
+	            && FormSkillLoadout.slotOf(player, FormUtils.getCurrentFormId(player), data.getInt("index")) >= 0));
+	}
 
         register(new ConditionFactory<>(Identifier.of("ssc_addon", "equipped_familiar_ring"),
 	        new SerializableData(), (data, entity) -> entity instanceof PlayerEntity player
@@ -265,6 +285,55 @@ public class SscAddonConditions {
 						.add("power", SerializableDataTypes.IDENTIFIER),
 				(data, entity) -> !(entity instanceof ServerPlayerEntity player)
                     || SkillCooldowns.ready(player, data.<Identifier>get("power").toString())));
+	}
+
+	// Forge maintains its own fluid heights and eye tags. Apoli's Fabric-only mirrors
+	// stay empty on Connector. Adapt only unmodified SSCA powers, once at load time.
+	private static void registerConnectorFluidConditions() {
+		Identifier height = Identifier.of("shape-shifter-curse", "fluid_height");
+		Identifier submerged = Identifier.of("ssc_addon", "submerged_in");
+		register(new ConditionFactory<>(submerged,
+				new SerializableData().add("fluid", SerializableDataTypes.FLUID_TAG), (data, entity) -> {
+					TagKey<Fluid> fluid = data.get("fluid");
+					return entity.isSubmergedIn(fluid);
+				}));
+
+		var addon = FabricLoader.getInstance().getModContainer("ssc_addon").orElseThrow();
+		PrePowerLoadCallback.EVENT.register((id, power) -> {
+			if (!id.getNamespace().equals("ssc_addon")) return;
+			List<JsonObject> conditions = new ArrayList<>();
+			findFluidConditions(power, conditions);
+			if (conditions.isEmpty()) return;
+
+			var source = addon.findPath("data/ssc_addon/powers/" + id.getPath() + ".json");
+			if (source.isEmpty()) return;
+			try (var reader = Files.newBufferedReader(source.get())) {
+				if (!power.equals(JsonParser.parseReader(reader))) return;
+			} catch (IOException e) {
+				throw new UncheckedIOException("Cannot read SSCA power " + id, e);
+			}
+			for (JsonObject condition : conditions) {
+				if ("apoli:submerged_in".equals(condition.get("type").getAsString())) {
+					condition.addProperty("type", submerged.toString());
+				} else if (ApoliRegistries.ENTITY_CONDITION.containsId(height)) {
+					condition.addProperty("type", height.toString());
+				}
+			}
+		});
+	}
+
+	private static void findFluidConditions(JsonElement value, List<JsonObject> conditions) {
+		if (value.isJsonArray()) {
+			for (JsonElement child : value.getAsJsonArray()) findFluidConditions(child, conditions);
+		} else if (value.isJsonObject()) {
+			JsonObject object = value.getAsJsonObject();
+			JsonElement type = object.get("type");
+			if (type != null && type.isJsonPrimitive()
+					&& ("apoli:fluid_height".equals(type.getAsString()) || "apoli:submerged_in".equals(type.getAsString()))) {
+				conditions.add(object);
+			}
+			for (var entry : object.entrySet()) findFluidConditions(entry.getValue(), conditions);
+		}
 	}
 
 	private static void register(ConditionFactory<Entity> factory) {

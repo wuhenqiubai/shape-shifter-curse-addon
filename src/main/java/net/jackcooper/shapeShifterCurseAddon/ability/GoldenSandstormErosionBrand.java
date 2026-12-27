@@ -1,5 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.ability;
 
+import net.minecraft.server.MinecraftServer;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
@@ -29,7 +31,13 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -599,12 +607,10 @@ public class GoldenSandstormErosionBrand {
 			ACTIVE_BRANDS.remove(player.getUuid());
 			DIRTY_PLAYERS.remove(player.getUuid());
 			// 发送空同步包到客户端，清除发光缓存（防止切回形态时残留旧数据）
-			try {
+			if (ChannelPackets.canSend(player, PACKET_BRAND_SYNC)) {
 				PacketByteBuf buf = PacketByteBufs.create();
 				buf.writeInt(0);
-				ChannelPackets.send(player, PACKET_BRAND_SYNC, buf);
-			} catch (Exception ignored) {
-				// 发送失败时忽略
+                ChannelPackets.send(player, PACKET_BRAND_SYNC, buf);
 			}
 			return;
 		}
@@ -653,12 +659,10 @@ public class GoldenSandstormErosionBrand {
 		}
 		DIRTY_PLAYERS.remove(player.getUuid());
 		// 发送空同步包到客户端
-		try {
+		if (ChannelPackets.canSend(player, PACKET_BRAND_SYNC)) {
 			PacketByteBuf buf = PacketByteBufs.create();
 			buf.writeInt(0);
-			ChannelPackets.send(player, PACKET_BRAND_SYNC, buf);
-		} catch (Exception ignored) {
-			// 玩家可能已断线，忽略发送失败
+            ChannelPackets.send(player, PACKET_BRAND_SYNC, buf);
 		}
 	}
 
@@ -670,8 +674,22 @@ public class GoldenSandstormErosionBrand {
 		DIRTY_PLAYERS.clear();
 	}
 
+	public static void resetAfterReload(MinecraftServer server) {
+		Set<UUID> targets = new HashSet<>();
+		for (var brands : ACTIVE_BRANDS.values()) targets.addAll(brands.keySet());
+		clearAll();
+		for (ServerWorld world : server.getWorlds()) {
+			for (UUID id : targets) {
+				LivingEntity target = findEntity(world, id);
+				if (target != null) removeAllBrandMarkers(target);
+			}
+		}
+		for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) resyncToPlayer(player);
+	}
+
 	/** 重连/换维度后强制把当前烙印状态同步给该玩家（无视 dirty 标记） */
 	public static void resyncToPlayer(ServerPlayerEntity player) {
+		if (!ChannelPackets.canSend(player, PACKET_BRAND_SYNC)) return;
 		Map<UUID, BrandState> playerBrands = ACTIVE_BRANDS.get(player.getUuid());
 		PacketByteBuf buf = PacketByteBufs.create();
 		if (playerBrands == null || playerBrands.isEmpty()) {
@@ -688,9 +706,7 @@ public class GoldenSandstormErosionBrand {
 				buf.writeString(entry.getValue());
 			}
 		}
-		try {
-			ChannelPackets.send(player, PACKET_BRAND_SYNC, buf);
-		} catch (Exception ignored) {}
+        ChannelPackets.send(player, PACKET_BRAND_SYNC, buf);
 		DIRTY_PLAYERS.remove(player.getUuid());
 	}
 
@@ -709,6 +725,7 @@ public class GoldenSandstormErosionBrand {
 	 */
 	private static void syncIfDirty(ServerPlayerEntity player) {
 		if (!DIRTY_PLAYERS.remove(player.getUuid())) return;
+		if (!ChannelPackets.canSend(player, PACKET_BRAND_SYNC)) return;
 
 		Map<UUID, BrandState> playerBrands = ACTIVE_BRANDS.get(player.getUuid());
 		PacketByteBuf buf = PacketByteBufs.create();

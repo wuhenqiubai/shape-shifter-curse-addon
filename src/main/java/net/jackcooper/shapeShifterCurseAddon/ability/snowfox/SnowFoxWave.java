@@ -169,6 +169,7 @@ final class SnowFoxWave {
             buffer.writeFloat(random.nextFloat() * (float)(2 * Math.PI));
         }
         for (var peer : PlayerLookup.around(p.getServerWorld(),origin,64))
-            ChannelPackets.send(peer,SnowFoxMotion.SPIKES,PacketByteBufs.copy(buffer));
+            if (ChannelPackets.canSend(peer, SnowFoxMotion.SPIKES))
+                ChannelPackets.send(peer,SnowFoxMotion.SPIKES,PacketByteBufs.copy(buffer));
     }
 }

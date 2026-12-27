@@ -186,7 +186,7 @@ public final class Finality {
      */
     private void sync() {
         for (var viewer : world.getPlayers()) {
-            if (viewer.squaredDistanceTo(center) > 96 * 96 || !ServerPlayNetworking.canSend(viewer, SNAPSHOT)) continue;
+            if (viewer.squaredDistanceTo(center) > 96 * 96 || !ChannelPackets.canSend(viewer, SNAPSHOT)) continue;
             var packet = PacketByteBufs.create();
             packet.writeIdentifier(world.getRegistryKey().getValue());
             packet.writeUuid(id);

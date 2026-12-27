@@ -141,14 +141,14 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 
 	@Inject(method = "onStatusEffectRemoved", at = @At("TAIL"))
 	private void ssca$clearNpcCombatEffect(StatusEffectInstance effect, CallbackInfo ci) {
-		if (effect.getEffectType() == SscAddon.BAT_POISON) ssca$batPoisonOwner = null;
+		if (effect.getEffectType() == SscAddon.entry(SscAddon.BAT_POISON)) ssca$batPoisonOwner = null;
 		// 实际到期/清除才结算霜甲；效果刷新走 onStatusEffectUpgraded，不能在效果 onRemoved 中结算。
-		if (effect.getEffectType() == SscAddon.FROST_ARMOR) {
+		if (effect.getEffectType() == SscAddon.entry(SscAddon.FROST_ARMOR)) {
             FrostArmorState.removeFrom((LivingEntity) (Object) this);
 		}
 		if (ssca$npcCombatState == null) return;
 		if (effect.getEffectType() == StatusEffects.GLOWING) ssca$npcCombatState.clearFallen();
-		if (effect.getEffectType() == SscAddon.STUN) ssca$npcCombatState.clearWildCat();
+		if (effect.getEffectType() == SscAddon.entry(SscAddon.STUN)) ssca$npcCombatState.clearWildCat();
 	}
 
 	@ModifyVariable(method = "addStatusEffect(Lnet/minecraft/entity/effect/StatusEffectInstance;Lnet/minecraft/entity/Entity;)Z", at = @At("HEAD"), argsOnly = true, ordinal = 0)
@@ -205,12 +205,6 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 		// 变羊（羊了个羊）：mob 不再走 isImmobile 冻结（2026-09-29 用户定稿改为「羊 AI」——
 		// 变羊期间 AI 暂时变成羊：清仇恨 + 受惊远离施法者，见 SheepFormAiController；
         // 变羊玩家仍可移动；交互和攻击分别由 SheepFormGuard 与 StunnedInputMixin 拦截。
-	}
-
-	@Inject(method = "jump", at = @At("HEAD"), cancellable = true)
-	private void ssca$spellCastingBlockJump(CallbackInfo ci) {
-        if (SpellChannelManager.isImmobile((LivingEntity) (Object) this)
-            || FrozenControl.blocked((LivingEntity) (Object) this)) ci.cancel();
 	}
 
 	// 跳蛛「跳杀」腾空期免疫（纯否决）已迁至 SscaDamageVetoHandler（ServerLivingEntityEvents.ALLOW_DAMAGE）。
@@ -310,6 +304,7 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 		}
 	}
 
+	@Unique
 	private static boolean ssc_addon$isVortexChargingPlayer(Entity e) {
 		if (!(e instanceof PlayerEntity)) return false;
 		if (e instanceof ServerPlayerEntity sp) {
@@ -357,7 +352,7 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 
 	@Inject(method = "addStatusEffect(Lnet/minecraft/entity/effect/StatusEffectInstance;Lnet/minecraft/entity/Entity;)Z", at = @At("HEAD"), cancellable = true)
 	private void ssca$domainRejectEffect(StatusEffectInstance effect, Entity source, CallbackInfoReturnable<Boolean> cir) {
-        if (DomainManager.blocksEffect((LivingEntity) (Object) this, source, effect.getEffectType() == SscAddon.PURIFIED))
+        if (DomainManager.blocksEffect((LivingEntity) (Object) this, source, effect.getEffectType() == SscAddon.entry(SscAddon.PURIFIED)))
             cir.setReturnValue(false);
 	}
 
@@ -483,7 +478,9 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 		Entity attacker = source.getAttacker();
 
 		// A. self 是被某玩家拴住的目标
-		ServerPlayerEntity owner = SpiderMoonWeaverSwingManager.getTetheringPlayer(self);
+		ServerPlayerEntity owner = attacker instanceof ServerPlayerEntity player
+				&& SpiderMoonWeaverSwingManager.isTethering(player, self)
+				? player : SpiderMoonWeaverSwingManager.getTetheringPlayer(self);
 		if (owner != null && owner != self) {
 			if (WhitelistUtils.isProtected(owner, self)) {
 				// The summon is already paying its share. Sending it back would trigger the same pact again.
@@ -575,7 +572,7 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 	 * 裁决者: 攻击任何亡灵触发挑衅
 	 * 金沙岚: 攻击尸壳或咒文胡狼触发挑衅
 	 */
-	@Inject(method = "damage", at = @At("HEAD"), cancellable = true)
+	@Inject(method = "damage", at = @At("HEAD"))
 	private void ssc_addon$onUndeadDamaged(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {		LivingEntity self = (LivingEntity) (Object) this;
 		// 朔望九命：复活无敌与概率闪避（纯否决）已迁至 SscaDamageVetoHandler（ALLOW_DAMAGE）；
 		// 此处仅保留：战斗标记、致死触发复活（须在血量结算前发生，事件时机不等价）+ 复活补击退。
@@ -989,20 +986,16 @@ public abstract class SscAddonLivingEntityMixin implements NpcCombatStateAccess,
 		if (source == ssca$sunsetBonus) return;
 		float amount = args.get(1);
 		Entity attacker = source.getAttacker();
+		if (attacker == null || attacker.getWorld() != self.getWorld()) return;
 		// 攻击方为契灵：不再重置抗伤回复计时（15s 未受击即回复，主动攻击不打断）
 		if (attacker instanceof ServerPlayerEntity ap
 				&& MancianimaMarkManager.isRedMarkedBy(ap.getUuid(), self.getUuid())) {
 			args.set(1, amount * (float) BAL_MANCIANIMA_EXTRA.d("redmark_attacker_mul", 1.25));
 			return;
 		}
-		if (self instanceof ServerPlayerEntity sp && attacker != null) {
-            UUID markerOf = MancianimaMarkManager.getMarkerOf(attacker.getUuid());
-			if (markerOf != null && markerOf.equals(sp.getUuid())) {
-				MancianimaMarkManager.Mark m = MancianimaMarkManager.getMark(sp.getUuid());
-				if (m != null && m.color == MancianimaMarkManager.MarkColor.RED) {
-					args.set(1, amount * (float) BAL_MANCIANIMA_EXTRA.d("redmark_victim_mul", 0.75));
-				}
-			}
+		if (self instanceof ServerPlayerEntity sp
+				&& MancianimaMarkManager.isRedMarkedBy(sp.getUuid(), attacker.getUuid())) {
+			args.set(1, amount * (float) BAL_MANCIANIMA_EXTRA.d("redmark_victim_mul", 0.75));
 		}
 	}
 

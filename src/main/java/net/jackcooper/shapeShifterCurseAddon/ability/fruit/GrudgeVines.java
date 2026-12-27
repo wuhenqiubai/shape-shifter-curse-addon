@@ -58,7 +58,7 @@ public final class GrudgeVines {
 
         private void sync(FruitGarden garden, int remaining) {
             for(var player:garden.world.getPlayers()) {
-                if (player.squaredDistanceTo(pos)>64*64 || !ServerPlayNetworking.canSend(player,MARKER)) continue;
+                if (player.squaredDistanceTo(pos)>64*64 || !ChannelPackets.canSend(player,MARKER)) continue;
                 boolean own=player==garden.owner;
                 if (!own && !garden.owner.getCommandTags().contains(AllaySPGroupHeal.WHITELIST_TAG_PREFIX+player.getUuidAsString())) continue;
                 var b=PacketByteBufs.create();

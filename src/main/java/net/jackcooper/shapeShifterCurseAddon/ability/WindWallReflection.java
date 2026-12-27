@@ -60,7 +60,7 @@ final class WindWallReflection {
         shot.velocityModified = true;
         shot.velocityDirty = true;
         for (var player : PlayerLookup.around(world, hit, 48)) {
-            if (!ServerPlayNetworking.canSend(player, WindFields.REBOUND)) continue;
+            if (!ChannelPackets.canSend(player, WindFields.REBOUND)) continue;
             var buf = PacketByteBufs.create();
             buf.writeIdentifier(world.getRegistryKey().getValue());
             buf.writeDouble(hit.x).writeDouble(hit.y).writeDouble(hit.z);

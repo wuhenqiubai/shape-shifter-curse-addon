@@ -17,6 +17,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.TypedActionResult;
+import net.jackcooper.shapeShifterCurseAddon.ability.OrcafisIncubation;
 import net.onixary.shapeShifterCurseFabric.status_effects.RegOtherStatusEffects;
 
 /** Full control prevents active abilities; movement-only roots and casting slows do not. */
@@ -28,6 +29,15 @@ public final class AbilityUseGuard {
     }
 
     private static boolean castingWithHandsLocked(PlayerEntity player) {
+        return OrcafisIncubation.active(player) || movementSkillActive(player);
+    }
+
+    public static boolean jumpLocked(PlayerEntity player) {
+        return movementSkillActive(player)
+                || OrcafisIncubation.active(player) && OrcafisIncubation.KEY.get(player).locked();
+    }
+
+    private static boolean movementSkillActive(PlayerEntity player) {
         return SandSkills.travelling(player) || BatSkills.active(player) || StompLeap.locked(player);
     }
 

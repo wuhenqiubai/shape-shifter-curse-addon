@@ -6,6 +6,7 @@ import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.jackcooper.shapeShifterCurseAddon.spell.*;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneCastContext;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.RuneModifiers;
+import net.jackcooper.shapeShifterCurseAddon.util.Knockback;
 import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -29,7 +30,7 @@ import static net.jackcooper.shapeShifterCurseAddon.ability.BoughEffectLayers.fr
  * 恐惧低语（诅咒系，绿色基底，jackcooper）：向准星方向发出锥形恐惧波，
  * 范围内敌人被虚弱 + 缓速 + 击退，零伤害纯控场。
  *
- * <p>数值外置 {@code data/ssc_addon/spells/dread_whisper.json}：
+ * <p>数值外置 {@code data/ssc_addon/ssca_spells/dread_whisper.json}：
  * 基准锥长 6 格 / 锥角 60° / 虚弱 I + 缓速 II 6s / cd 20s（L5 10s，每级 -2.5s）/ 耗蓝 18；
  * 锥长按 speed_multiplier 缩放。</p>
  */
@@ -89,11 +90,11 @@ public class DreadWhisperSpell extends Spell {
         var link = FormSpellStyle.currentAllay();
         Set<UUID> originals = new HashSet<>();
         if(link!=null&&link.kind==2)for(var candidate:targets){
-            Vec3d to=candidate.getBoundingBox().getCenter().subtract(origin);
-            if(to.length()<=range&&look.dotProduct(to.normalize())>=Math.cos(Math.toRadians(halfAngleDeg))
-                && !WhitelistUtils.isProtected(caster, candidate) && !DomainManager.blocksTargeting(caster, candidate))
-                originals.add(candidate.getUuid());
-        }
+	    Vec3d to=candidate.getBoundingBox().getCenter().subtract(origin);
+	    if(to.length()<=range&&look.dotProduct(to.normalize())>=Math.cos(Math.toRadians(halfAngleDeg))
+	        && !WhitelistUtils.isProtected(caster, candidate) && !DomainManager.blocksTargeting(caster, candidate))
+	        originals.add(candidate.getUuid());
+	}
         final int chainDuration=duration;
 		for (LivingEntity target : targets) {
 			// 锥形判定：距离 + 与视线夹角 ≤ 半角
@@ -117,33 +118,32 @@ public class DreadWhisperSpell extends Spell {
             boolean applied = target.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.WEAKNESS, duration, weaknessAmp)));
             applied |= target.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.SLOWNESS, duration, slownessAmp)));
             if (applied || SpellAnomalyHits.acceptedStatus(target, StatusEffects.WEAKNESS, duration, weaknessAmp, false)
-                || SpellAnomalyHits.acceptedStatus(target, StatusEffects.SLOWNESS, duration, slownessAmp, false))
-                SpellAnomalyHits.hit(caster, target);
+		    || SpellAnomalyHits.acceptedStatus(target, StatusEffects.SLOWNESS, duration, slownessAmp, false))
+		    SpellAnomalyHits.hit(caster, target);
 			if (applied) {
                 FormCastingStyle.onSpellHit(caster, target,
                     FormationElement.CURSE,
 						solo ? null : ssc_addon$getRefundCastId(), hadHarmfulEffect);
 			}
             if(link!=null)link.chain(caster,target,originals,other->{
-                boolean before = FormCastingStyle.hasHarmfulEffect(other);
-                boolean changed = other.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.WEAKNESS, chainDuration, weaknessAmp)), caster);
-                changed |= other.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.SLOWNESS, chainDuration, slownessAmp)), caster);
-                if (changed || SpellAnomalyHits.acceptedStatus(other, StatusEffects.WEAKNESS, chainDuration, weaknessAmp, false)
-                    || SpellAnomalyHits.acceptedStatus(other, StatusEffects.SLOWNESS, chainDuration, slownessAmp, false))
-                    SpellAnomalyHits.hit(caster, other);
-                if(changed){
-                    Vec3d push=new Vec3d(other.getX()-caster.getX(),.1,other.getZ()-caster.getZ()).normalize().multiply(.6);
-                    other.addVelocity(push.x,push.y,push.z);other.velocityModified=true;
-                    FormCastingStyle.onSpellHit(caster, other,
-                        FormationElement.CURSE, solo ? null : ssc_addon$getRefundCastId(), before);
-                }
-                return changed;
-            });
+		    boolean before = FormCastingStyle.hasHarmfulEffect(other);
+		    boolean changed = other.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.WEAKNESS, chainDuration, weaknessAmp)), caster);
+		    changed |= other.addStatusEffect(fromAbility(new StatusEffectInstance(StatusEffects.SLOWNESS, chainDuration, slownessAmp)), caster);
+		    if (changed || SpellAnomalyHits.acceptedStatus(other, StatusEffects.WEAKNESS, chainDuration, weaknessAmp, false)
+		        || SpellAnomalyHits.acceptedStatus(other, StatusEffects.SLOWNESS, chainDuration, slownessAmp, false))
+		        SpellAnomalyHits.hit(caster, other);
+		    if(changed){
+		        Vec3d push=new Vec3d(other.getX()-caster.getX(),.1,other.getZ()-caster.getZ()).normalize().multiply(.6);
+		        Knockback.add(other, push.x, push.y, push.z);
+		        FormCastingStyle.onSpellHit(caster, other,
+		            FormationElement.CURSE, solo ? null : ssc_addon$getRefundCastId(), before);
+		    }
+		    return changed;
+		});
 			// 击退：远离施法者
 			Vec3d knock = new Vec3d(target.getX() - caster.getX(), 0.1, target.getZ() - caster.getZ())
 					.normalize().multiply(0.6);
-			target.addVelocity(knock.x, knock.y, knock.z);
-			target.velocityModified = true;
+			Knockback.add(target, knock.x, knock.y, knock.z);
 			// 命中演出：暗紫烟雾
 			serverWorld.spawnParticles(ParticleTypes.SMOKE,
 					target.getX(), target.getBodyY(0.6), target.getZ(), 6, 0.2, 0.3, 0.2, 0.01);

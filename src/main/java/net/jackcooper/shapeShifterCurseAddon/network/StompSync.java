@@ -50,7 +50,7 @@ public final class StompSync {
 
     private static void send(ServerPlayerEntity player, ServerPlayerEntity viewer, int action, int value) {
         if (viewer.networkHandler == null || !viewer.networkHandler.isConnectionOpen()
-                || !ServerPlayNetworking.canSend(viewer, ID)) return;
+                || !ChannelPackets.canSend(viewer, ID)) return;
         var buf = PacketByteBufs.create();
         buf.writeIdentifier(player.getWorld().getRegistryKey().getValue());
         buf.writeVarInt(player.getId());

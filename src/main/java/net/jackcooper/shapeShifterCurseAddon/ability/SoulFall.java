@@ -201,7 +201,7 @@ public final class SoulFall {
     static void visual(ServerPlayerEntity player, int kind, Vec3d point, @Nullable LivingEntity target, boolean enhanced) {
         var world = player.getServerWorld();
         for (var viewer : PlayerLookup.around(world, point, 96)) {
-            if (!ServerPlayNetworking.canSend(viewer, VISUAL)) continue;
+            if (!ChannelPackets.canSend(viewer, VISUAL)) continue;
             var buf = PacketByteBufs.create();
             buf.writeIdentifier(world.getRegistryKey().getValue());
             buf.writeByte(kind);

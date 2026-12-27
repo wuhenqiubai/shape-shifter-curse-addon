@@ -12,11 +12,12 @@ import org.spongepowered.asm.mixin.injection.At;
  * 已禁用：NeoForge 21.1 无 ForgeGui/renderAir（改由 GuiLayerManager 接管），MixinSelection.select 直接返回 false。
  */
 @Pseudo
+@SuppressWarnings({"MixinAnnotationTarget", "UnresolvedMixinReference", "InvalidInjectorMethodSignature"})
 @Mixin(targets = "net.minecraftforge.client.gui.overlay.ForgeGui", remap = false)
 public abstract class ConnectorMoistureHudVisibilityMixin {
     // These are Forge runtime names. No Forge classes are linked on native Fabric.
     @ModifyExpressionValue(method = "renderAir", remap = false, at = @At(value = "INVOKE", remap = false,
-            target = "Lnet/minecraft/world/entity/player/Player;isEyeInFluidType(Lnet/minecraftforge/fluids/FluidType;)Z"))
+            target = "Lnet/minecraft/world/entity/player/Player;isEyeInFluidType(Lnet/minecraftforge/fluids/FluidType;)Z"), require = 0)
     private boolean ssca$showFullMoistureForge(boolean submerged) {
         return submerged || MinecraftClient.getInstance().getCameraEntity() instanceof PlayerEntity player
                 && MoistureHudRules.requiresBar(player);

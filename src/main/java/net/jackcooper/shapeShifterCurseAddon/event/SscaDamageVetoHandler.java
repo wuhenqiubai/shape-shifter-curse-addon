@@ -8,6 +8,9 @@ import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
 import net.minecraft.entity.damage.DamageTypes;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.jackcooper.shapeShifterCurseAddon.ability.DeerSkills;
+import net.jackcooper.shapeShifterCurseAddon.power.BatHuntPower;
+import net.minecraft.registry.tag.DamageTypeTags;
 
 /**
  * SSCA 纯否决型伤害分支（jackcooper，2026-09-09 由 SscAddonLivingEntityMixin 迁移到
@@ -32,10 +35,13 @@ public final class SscaDamageVetoHandler {
 	public static void register() {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             if (source.getAttacker() instanceof MobEntity mob && GrudgeVines.bound(mob) && FrostArmorManager.isMeleeHit(source))
-                return false;
+		    return false;
+            if (entity instanceof ServerPlayerEntity player && !source.isIn(DamageTypeTags.BYPASSES_INVULNERABILITY)
+		        && BatHuntPower.isSwooping(player)) return false;
+            if (amount > 0 && DeerSkills.intercepts(entity, source)) return false;
             GrudgeVines.damage(entity, source, amount);
             if (entity instanceof ServerPlayerEntity player && (SandSkills.evades(player, source) || BatSkills.evades(player, source)))
-                return false;
+		    return false;
 			if (entity instanceof ServerPlayerEntity caster && VortexChargeManager.suppressesNpcAttack(caster, source.getAttacker())) {
 				return false;
 			}
@@ -46,9 +52,9 @@ public final class SscaDamageVetoHandler {
 			}
 			// 朔望九命：复活无敌窗口 + 概率闪避
             if (entity instanceof ServerPlayerEntity nova && !source.isOf(DamageTypes.GENERIC_KILL)
-                && !source.isOf(DamageTypes.OUT_OF_WORLD)) {
-                if (NineLivesManager.isInvulnerable(nova)) return false;
-                if (FormUtils.isForm(nova, FormIdentifiers.OCELOT_NOVA) && !NetherSever.executing(source) && NovaSkillManager.rollDodge(nova)) {
+		    && !source.isOf(DamageTypes.OUT_OF_WORLD)) {
+		    if (NineLivesManager.isInvulnerable(nova)) return false;
+		    if (FormUtils.isForm(nova, FormIdentifiers.OCELOT_NOVA) && !NetherSever.executing(source) && NovaSkillManager.rollDodge(nova)) {
 					return false; // 闪避：概率免疫本次伤害（不受伤、不击退）
 				}
 			}

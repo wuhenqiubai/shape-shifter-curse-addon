@@ -154,7 +154,7 @@ public final class Banishment {
     }
 
     private static void send(ServerPlayerEntity player) {
-        if (!ServerPlayNetworking.canSend(player, STATE)) return;
+        if (!ChannelPackets.canSend(player, STATE)) return;
         var visible = DUELS.stream().filter(duel -> duel.world == player.getWorld()).toList();
         var buffer = PacketByteBufs.create();
         buffer.writeIdentifier(player.getWorld().getRegistryKey().getValue());

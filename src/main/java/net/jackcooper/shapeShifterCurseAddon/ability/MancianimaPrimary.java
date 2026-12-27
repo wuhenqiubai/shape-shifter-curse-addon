@@ -27,8 +27,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import net.onixary.shapeShifterCurseFabric.mana.ManaComponent;
 import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
-
-import java.util.UUID;
 import java.util.function.Predicate;
 
 /**
@@ -81,8 +79,8 @@ public final class MancianimaPrimary {
 
 		// 段 3：已有红标 → 引导 2s 真伤
 		if (mark != null && mark.color == MancianimaMarkManager.MarkColor.RED) {
-			LivingEntity tgt = findLivingByUuid(world, mark.targetUuid);
-			if (tgt == null || !tgt.isAlive() || DomainManager.blocksTargeting(player, tgt)) return;
+			if (!(world.getEntity(mark.targetUuid) instanceof LivingEntity tgt) || tgt.getWorld() != world
+					|| !tgt.isAlive() || DomainManager.blocksTargeting(player, tgt)) return;
 			// 阶段冷却：红标刚升级后需等 3s 才能引爆（读 MarkManager 侧同 scope 参数以保持同一值）
 			int stageGate = MancianimaMarkManager.stageGateTicks();
 			if (now - mark.colorSetTick < stageGate) {
@@ -200,7 +198,8 @@ public final class MancianimaPrimary {
 
 	/** 由 MancianimaMarkManager 引导 tick 末尾调用：执行真伤与爆炸特效。 */
 	public static void executeChannelComplete(ServerPlayerEntity marker, LivingEntity target) {
-		if (target == null || !target.isAlive() || WhitelistUtils.isProtected(marker, target) || DomainManager.blocksTargeting(marker, target)) return;
+		if (target == null || !target.isAlive() || target.getWorld() != marker.getWorld()
+				|| WhitelistUtils.isProtected(marker, target) || DomainManager.blocksTargeting(marker, target)) return;
 		ServerWorld world = (ServerWorld) marker.getWorld();
 		// 真伤计算
 		float remainingHealth = target.getHealth();
@@ -249,8 +248,8 @@ public final class MancianimaPrimary {
 				SoundEvents.ENTITY_ENDER_DRAGON_FLAP, SoundCategory.PLAYERS, 1.2f, 0.8f);
 		// 成功 CD +15s
         SkillCooldowns.force(marker, SKILL_ID,
-            SkillCooldowns.remaining(marker, SKILL_ID)
-                + SkillCooldowns.extra(marker, SKILL_ID, "channel_success"));
+	    SkillCooldowns.remaining(marker, SKILL_ID)
+	        + SkillCooldowns.extra(marker, SKILL_ID, "channel_success"));
 		// 斩杀完成：补满 mana 能量
 		ManaUtils.setPlayerMana(marker, ManaUtils.getPlayerMaxMana(marker));
 		// 红标使命达成 → 清除（已造成伤害，进入下一轮）
@@ -321,18 +320,5 @@ public final class MancianimaPrimary {
 			best = le;
 		}
 		return best;
-	}
-
-    private static LivingEntity findLivingByUuid(ServerWorld world, UUID uuid) {
-		Entity e = world.getEntity(uuid);
-		if (e instanceof LivingEntity le) return le;
-		// 遍历所有维度
-		if (world.getServer() != null) {
-			for (ServerWorld w : world.getServer().getWorlds()) {
-				Entity en = w.getEntity(uuid);
-				if (en instanceof LivingEntity le2) return le2;
-			}
-		}
-		return null;
 	}
 }

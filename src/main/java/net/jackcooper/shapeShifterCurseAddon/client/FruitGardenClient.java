@@ -2,7 +2,6 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
@@ -79,7 +78,7 @@ public final class FruitGardenClient {
                 else MARKERS.put(pos, new Marker(now + left, now + 13, mine));
             });
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> world(null));
+        AbilityVisualLifecycle.onDisconnect((h, mc) -> world(null));
         ClientTickEvents.END_CLIENT_TICK.register(FruitGardenClient::tick);
         HudRenderCallback.EVENT.register(FruitGardenClient::draw);
         WorldRenderEvents.AFTER_ENTITIES.register(FruitGardenClient::markers);

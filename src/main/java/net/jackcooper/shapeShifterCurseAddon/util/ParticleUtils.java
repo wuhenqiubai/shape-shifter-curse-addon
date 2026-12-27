@@ -13,8 +13,11 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import org.joml.Vector3f;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class ParticleUtils {
+	private static final Logger LOGGER = LoggerFactory.getLogger("ssc_addon/particles");
 	private ParticleUtils() {
 	}
 
@@ -22,6 +25,22 @@ public class ParticleUtils {
 	// 充能/引导态「每 tick 持续」的高频粒子用 64 格（见 spawnParticlesNearby），减少远处玩家的高频网络包。
 	private static final double BROADCAST_RANGE_SQ = 262144.0; // 512^2（32 区块）
 	private static final double NEARBY_RANGE_SQ = 4096.0;      // 64^2
+
+	public static Vec3d randomInSphere(double radius, Random random) {
+		return spherePoint(radius, random.nextDouble(), random.nextDouble(), random.nextDouble());
+	}
+
+	public static Vec3d randomInSphere(double radius, java.util.Random random) {
+		return spherePoint(radius, random.nextDouble(), random.nextDouble(), random.nextDouble());
+	}
+
+	private static Vec3d spherePoint(double radius, double length, double azimuth, double elevation) {
+		double r = radius * Math.cbrt(length);
+		double theta = azimuth * 2 * Math.PI;
+		double phi = Math.acos(2 * elevation - 1);
+		double sinPhi = Math.sin(phi);
+		return new Vec3d(r * sinPhi * Math.cos(theta), r * Math.cos(phi), r * sinPhi * Math.sin(theta));
+	}
 
 	// ===== 水花爆开（仿 RC-4 药水破碎）：水矛落地 / 涡流释放共用 =====
     private static final DustParticleEffect WATER_CYAN_DUST =
@@ -80,6 +99,7 @@ public class ParticleUtils {
 				}
 			}
 		} catch (Exception e) {
+			LOGGER.debug("Failed to send particle packet", e);
 		}
 	}
 

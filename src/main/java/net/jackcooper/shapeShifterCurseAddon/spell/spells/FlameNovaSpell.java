@@ -16,13 +16,13 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
-
 import java.util.List;
+import net.jackcooper.shapeShifterCurseAddon.util.Knockback;
 
 /**
  * 烈焰新星（火系，绿色基底，jackcooper）：以自身为圆心爆发火环，范围内造成伤害 + 击退 + 点燃 2s。
  *
- * <p>数值外置 {@code data/ssc_addon/spells/flame_nova.json}：
+ * <p>数值外置 {@code data/ssc_addon/ssca_spells/flame_nova.json}：
  * 基准 4 伤 / 半径 4 格 / cd 12s / 耗蓝 20 逐级 ×1.25（复利，20/25/31/39/49）；
  * 半径按 speed_multiplier 缩放（每级 +0.5 格），
  * 稀有度为蓝/橙时额外 +25%。
@@ -105,8 +105,7 @@ public class FlameNovaSpell extends Spell {
 			// 击退：远离施法者（强度 balance 可调）
 			Vec3d knock = new Vec3d(target.getX() - caster.getX(), 0.1, target.getZ() - caster.getZ())
 					.normalize().multiply(knockback());
-			target.addVelocity(knock.x, knock.y, knock.z);
-			target.velocityModified = true;
+			Knockback.add(target, knock.x, knock.y, knock.z);
 		}
 		if (lastHitTarget != null) {
             FormCastingStyle.onSpellHit(

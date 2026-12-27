@@ -10,7 +10,6 @@ import net.jackcooper.shapeShifterCurseAddon.ability.PrismPath.Bend;
 import net.jackcooper.shapeShifterCurseAddon.ability.PrismSkills;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
-import net.jackcooper.shapeShifterCurseAddon.client.ClientLaserBeams;
 import net.jackcooper.shapeShifterCurseAddon.compat.FluorescentAxolotlPerks;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCastManager;
 import net.jackcooper.shapeShifterCurseAddon.cooldown.SkillCooldowns;
@@ -43,8 +42,8 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
-
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.client.ClientAxolotlEntities;
 
 /**
  * 荧光幼灵主要技能「法阵激光」实体（自驱状态机）。
@@ -129,6 +128,8 @@ public class LaserBeamEntity extends Entity {
 	/** 客户端渲染器粒子门控：记录本阶段 tick 已发过粒子（render 每帧调用，同 tick 多帧只放行一次，
 	 *  保证粒子频率与服务端每 tick 一致；非同步字段，仅客户端使用）。 */
 	public int clientParticleGate = -1;
+	/** Last client-side charge particle sample, independent of the release spiral's phase clock. */
+	public int clientChargeSample = -1;
 
 	public LaserBeamEntity(EntityType<?> type, World world) {
 		super(type, world);
@@ -297,12 +298,6 @@ public class LaserBeamEntity extends Entity {
 
 	public float enhArrayScale() {
 		return ENH_ARRAY_SCALE;
-	}
-
-	/** Find the owner's normal laser; enhanced arrays have independent aiming. */
-    @Environment(EnvType.CLIENT)
-    public static LaserBeamEntity getActiveForClient(ClientPlayerEntity player) {
-        return ClientLaserBeams.find(player);
 	}
 
 	public static double arrayDist() {
@@ -571,6 +566,12 @@ public class LaserBeamEntity extends Entity {
             SkillCooldowns.failed(owner,
                 FluorescentLaserManager.SKILL_ID, cooldownCastId);
 		}
+	}
+
+	/** Find the owner's normal laser; enhanced arrays have independent aiming. */
+	@Environment(EnvType.CLIENT)
+	public static LaserBeamEntity getActiveForClient(ClientPlayerEntity player) {
+		return ClientAxolotlEntities.findLaser(player);
 	}
 
 	@Override

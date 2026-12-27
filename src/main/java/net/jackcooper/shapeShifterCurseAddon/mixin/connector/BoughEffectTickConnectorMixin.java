@@ -20,6 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 // Connector/Mojmap 版：注解用 Mojmap 名称，方法体仍按 Yarn 写（Connector 会重映射类常量）。
 @Pseudo
+@SuppressWarnings({"MixinAnnotationTarget", "UnresolvedMixinReference", "InvalidInjectorMethodSignature"})
 @Mixin(targets = "net.minecraft.world.effect.MobEffectInstance", remap = false)
 abstract class BoughEffectTickConnectorMixin implements BoughEffectLayers.Origin {
     @Unique

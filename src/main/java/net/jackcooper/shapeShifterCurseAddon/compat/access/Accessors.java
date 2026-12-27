@@ -1,5 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.compat.access;
 
+import net.jackcooper.shapeShifterCurseAddon.compat.ConnectorCompat;
+
 import net.jackcooper.shapeShifterCurseAddon.mixin.ChunkLoadingManagerAccessor;
 import net.jackcooper.shapeShifterCurseAddon.mixin.PocketTerrainWorkerAccessor;
 import net.jackcooper.shapeShifterCurseAddon.mixin.ServerPlayNetworkHandlerAccessor;
@@ -7,7 +9,6 @@ import net.jackcooper.shapeShifterCurseAddon.mixin.client.FigurineAudioManagerAc
 import net.jackcooper.shapeShifterCurseAddon.mixin.client.FrozenNativeStateAccessor;
 import net.jackcooper.shapeShifterCurseAddon.mixin.connector.*;
 import net.jackcooper.shapeShifterCurseAddon.mixin.entity.*;
-import net.jackcooper.shapeShifterCurseAddon.mixin.plugin.SscAddonMixinConfigPlugin;
 import net.jackcooper.shapeShifterCurseAddon.mixin.render.PlayerEntityModelAccessor;
 import net.minecraft.block.FireBlock;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
@@ -40,7 +41,7 @@ import java.util.UUID;
  */
 public final class Accessors {
     // 与 mixin 插件共用同一个判定，避免两边结论不一致（Fabric 判定成 Connector 会去强转未应用的 mixin）。
-    private static final boolean CONNECTOR = SscAddonMixinConfigPlugin.isConnector();
+    private static final boolean CONNECTOR = ConnectorCompat.isConnector();
 
     public static void setViewDistance(ServerChunkLoadingManager manager, int distance) {
         if (CONNECTOR) ((ChunkLoadingManagerAccessorConnectorMixin) manager).sscAddon$setViewDistance(distance);

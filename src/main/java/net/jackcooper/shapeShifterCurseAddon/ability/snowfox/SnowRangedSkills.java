@@ -219,7 +219,7 @@ public final class SnowRangedSkills {
         packet.writeDouble(center.x).writeDouble(center.y).writeDouble(center.z);
         packet.writeFloat((float) vector.x).writeFloat((float) vector.y).writeFloat((float) vector.z);
         for (var viewer : PlayerLookup.around(player.getServerWorld(), center, 48)) {
-            if (ServerPlayNetworking.canSend(viewer, PARTICLES))
+            if (ChannelPackets.canSend(viewer, PARTICLES))
                 ChannelPackets.send(viewer, PARTICLES, PacketByteBufs.copy(packet));
         }
     }

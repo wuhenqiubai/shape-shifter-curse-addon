@@ -1,11 +1,18 @@
 package net.jackcooper.shapeShifterCurseAddon.sound;
 
+import net.jackcooper.shapeShifterCurseAddon.ability.snowfox.SnowFoxSounds;
+import net.jackcooper.shapeShifterCurseAddon.entity.OrcafisSounds;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.Identifier;
 
 public final class RegAddonSounds {
+    public static final SoundEvent BAT_SWOOP = SoundEvent.of(Identifier.of("ssc_addon", "bat.swoop"));
+    public static final SoundEvent ORCAFIS_SLIDE = OrcafisSurface.GRASS.slide;
+    public static final SoundEvent ORCAFIS_PUSH = SoundEvent.of(Identifier.of("ssc_addon", "orcafis_baby.push"));
+    public static final SoundEvent ORCAFIS_GLIDE = OrcafisSurface.GRASS.glide;
+    public static final SoundEvent ORCAFIS_RUSTLE = SoundEvent.of(Identifier.of("ssc_addon", "orcafis_baby.rustle"), 12f);
     public static final SoundEvent SILK_PIN = SoundEvent.of(Identifier.of("ssc_addon", "silk.pin"));
     public static final SoundEvent SILK_TIGHTEN = SoundEvent.of(Identifier.of("ssc_addon", "silk.tighten"));
     public static final SoundEvent SILK_OPEN = SoundEvent.of(Identifier.of("ssc_addon", "silk.open"));
@@ -60,8 +67,21 @@ public final class RegAddonSounds {
     public static final SoundEvent SOUL_LANTERN_FADE = SoundEvent.of(Identifier.of("ssc_addon", "soul_lantern.fade"));
 
 	public static void register() {
+        for (SoundEvent sound : SnowFoxSounds.events()) register(sound);
+        for (SoundEvent sound : OrcafisSounds.events()) register(sound);
+        for (String voice : new String[] {
+	        "orcafis_baby.call", "orcafis_baby.dive_call", "orcafis_baby.ambient", "orcafis_baby.hurt",
+	        "bough.call", "bough.root_call", "bough.ambient", "bough.hurt"
+	}) register(SoundEvent.of(Identifier.of("ssc_addon", voice)));
         for (GardenSound sound : GardenSound.values()) register(sound.event);
         for (SalticidaeSound sound : SalticidaeSound.values()) register(sound.event);
+        register(BAT_SWOOP);
+        for (OrcafisSurface surface : OrcafisSurface.values()) {
+	    register(surface.slide);
+	    register(surface.glide);
+	}
+        register(ORCAFIS_PUSH);
+        register(ORCAFIS_RUSTLE);
         register(BRAIN_FRUIT_DIG_IN);
         register(BRAIN_FRUIT_OUTER_OPEN);
         register(BRAIN_FRUIT_INNER_OPEN);

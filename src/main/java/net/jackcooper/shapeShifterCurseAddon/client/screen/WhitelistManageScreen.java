@@ -25,6 +25,8 @@ import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 白名单管理 GUI。三个 tab：
@@ -36,6 +38,7 @@ import java.util.*;
  * 顶部还有“默认/自定义”白名单模式切换按钮（影响是否按列表精确判定）。
  */
 public class WhitelistManageScreen extends Screen {
+    private static final Logger LOGGER = LoggerFactory.getLogger("ssc_addon/whitelist");
 
 	/** S2C 传过来的生物白名单条目。typeId 可能为 null（友军标记物品未写入物种信息时）。 */
 	public record MobEntry(UUID uuid, String typeId) {}
@@ -98,6 +101,19 @@ public class WhitelistManageScreen extends Screen {
 		this.mobs = mobs != null ? new ArrayList<>(mobs) : new ArrayList<>();
 		if (this.modeButton != null) this.modeButton.setMessage(getWhitelistModeButtonText());
 		recomputeMobIndices();
+		refreshEntries();
+	}
+
+	public void removeEntry(UUID id) {
+		boolean removed = whitelist.remove(id);
+		if (mobs.removeIf(entry -> entry.uuid().equals(id))) {
+			recomputeMobIndices();
+			removed = true;
+		}
+		if (removed) refreshEntries();
+	}
+
+	private void refreshEntries() {
 		invalidateFilterCache();
 		int max = Math.max(0, getCurrentListSize() - LIST_VISIBLE_ROWS);
 		if (this.scrollOffset > max) this.scrollOffset = max;
@@ -558,7 +574,9 @@ public class WhitelistManageScreen extends Screen {
 				Identifier id = Identifier.of(entry.typeId());
 				EntityType<?> t = Registries.ENTITY_TYPE.get(id);
 				if (t != null) return t.getName();
-			} catch (Exception ignored) {}
+			} catch (Exception ignored) {
+				LOGGER.debug("Invalid whitelist species id", ignored);
+			}
 		}
 		return Text.translatable("screen.ssc_addon.whitelist.entry.unknown_species");
 	}

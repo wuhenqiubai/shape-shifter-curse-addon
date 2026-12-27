@@ -98,7 +98,12 @@ en=json.loads((language_dir/'en_us.json').read_text(encoding='utf-8-sig'))
 language_files=set((resources/'assets').glob('*/lang/*.json'))
 assert language_files=={language_dir/'zh_cn.json',language_dir/'en_us.json'},language_files
 assert zh.keys()==en.keys()
-for file in (project/'src/main/resources/data/ssc_addon/spells').glob('*.json'):
+spell_dir = resources/'data/ssc_addon/ssca_spells'
+assert not any((spell_dir.parent/'spells').rglob('*.json')), 'Bundled spells must use ssca_spells/'
+spell_files = list(spell_dir.rglob('*.json'))
+assert spell_files, f'No spell definitions found in {spell_dir}'
+assert len({file.stem for file in spell_files}) == len(spell_files), 'Duplicate spell name in ssca_spells/'
+for file in spell_files:
     spell=json.loads(file.read_text(encoding='utf-8-sig'))
     assert type(spell.get('debuff')) is bool,(file,'explicit debuff metadata required')
     if any(level.get('rarity')=='red' for level in spell.get('levels',[])):assert not spell['debuff'],file
@@ -128,8 +133,15 @@ for source in java.rglob('*.java'):
     for namespace,path in re.findall(r'RegistryKeys\.DAMAGE_TYPE[\s\S]{0,180}?(?:new\s+(?:net\.minecraft\.util\.)?Identifier|Identifier\.of)\("([\w.-]+)",\s*"([\w/.-]+)"\)',text):
         if namespace!='minecraft':assert (resources/'data'/namespace/'damage_type'/(path+'.json')).is_file(),(source,namespace,path)
 identifiers=dict(re.findall(r'Identifier\s+(\w+)\s*=\s*(?:new Identifier|Identifier\.of)\("ssc_addon",\s*"([^"]+)"\)',(java/'util/FormIdentifiers.java').read_text(encoding='utf-8')))
-registered=set(re.findall(r'new\s+\w+\(FormIdentifiers\.(\w+)\)',(java/'forms/SscAddonForms.java').read_text(encoding='utf-8')))
-assert registered
+form_source=(java/'forms/SscAddonForms.java').read_text(encoding='utf-8')
+registered=set(re.findall(r'new\s+(?:\w+\.)*\w+\(\s*FormIdentifiers\.(\w+)\s*\)', form_source))
+assert registered, 'No form constructors found in SscAddonForms.java'
+# DeerForms registers its SSC-dependent forms through a shared constructor.
+if re.search(r'\bDeerForms\.register\s*\(', form_source):
+    deer_source=(java/'forms/DeerForms.java').read_text(encoding='utf-8')
+    deer_forms=set(re.findall(r'^\s*register\(\s*FormIdentifiers\.(\w+)\s*,', deer_source, re.MULTILINE))
+    assert deer_forms, 'No delegated deer registrations found in DeerForms.java'
+    registered.update(deer_forms)
 for language in ('zh_cn','en_us'):
     native=json.loads((project/f'src/main/resources/assets/ssc_addon/lang/{language}.json').read_text(encoding='utf-8-sig'))
     for constant in registered:
@@ -138,7 +150,11 @@ for language in ('zh_cn','en_us'):
             assert key in native and native[key].strip(),(language,key)
             assert '\ufffd' not in native[key],(language,key)
 print(f'Codex review passed: {len(registered)} registered forms, 7 sections, 2 languages; all translations use assets/ssc_addon/lang.')
-tutorial_forms=set(re.findall(r'FormIdentifiers\.(\w+)',(java/'tutorial/FormTutorialCatalog.java').read_text(encoding='utf-8')))
+# Only the catalog set declares tutorials. Key binding rules also mention form IDs.
+catalog=(java/'tutorial/FormTutorialCatalog.java').read_text(encoding='utf-8')
+form_set=re.search(r'\bFORMS\s*=\s*Set\.of\((.*?)\)\s*;', catalog, re.DOTALL)
+assert form_set, 'Missing FORMS set in FormTutorialCatalog.java'
+tutorial_forms=set(re.findall(r'FormIdentifiers\.(\w+)', form_set.group(1)))
 playable = registered - {'SHEEP_FORM'}
 missing_tutorials = playable - tutorial_forms
 assert tutorial_forms <= playable, ('Unexpected tutorial forms', sorted(tutorial_forms - playable))

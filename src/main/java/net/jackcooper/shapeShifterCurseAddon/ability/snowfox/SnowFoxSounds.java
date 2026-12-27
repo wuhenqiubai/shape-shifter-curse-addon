@@ -1,14 +1,13 @@
 package net.jackcooper.shapeShifterCurseAddon.ability.snowfox;
 
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.registry.entry.RegistryEntry;
+import java.util.List;
 
 public final class SnowFoxSounds {
     public static final SoundEvent GATHER = event("gather");
@@ -18,13 +17,16 @@ public final class SnowFoxSounds {
     private SnowFoxSounds() {}
     static void init() {}
 
+    public static List<SoundEvent> events() {
+        return List.of(GATHER, FROST_STORM, PLUNGE);
+    }
+
     private static SoundEvent event(String name) {
-        var id = Identifier.of("ssc_addon", "snow_fox." + name);
-        return Registry.register(Registries.SOUND_EVENT, id, SoundEvent.of(id));
+        return SoundEvent.of(Identifier.of("ssc_addon", "snow_fox." + name));
     }
 
     static void play(ServerPlayerEntity player, Vec3d pos, SoundEvent event, float volume, float pitch) {
-        play(player, pos, Registries.SOUND_EVENT.getEntry(event), volume, pitch);
+        play(player, pos, RegistryEntry.of(event), volume, pitch);
     }
 
     static void play(ServerPlayerEntity player, Vec3d pos, RegistryEntry<SoundEvent> event, float volume, float pitch) {

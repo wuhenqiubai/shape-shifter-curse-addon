@@ -189,7 +189,7 @@ public final class TideSkills {
             boolean shield = this instanceof Guard;
             Vec3d p = shield ? owner.getPos() : origin;
             for (ServerPlayerEntity viewer : PlayerLookup.around(world, p, 64)) {
-                if (!ServerPlayNetworking.canSend(viewer, VISUAL)) continue;
+                if (!ChannelPackets.canSend(viewer, VISUAL)) continue;
                 var buf = PacketByteBufs.create();
                 buf.writeIdentifier(world.getRegistryKey().getValue());
                 buf.writeLong(castId);

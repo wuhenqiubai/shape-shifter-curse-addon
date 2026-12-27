@@ -31,8 +31,13 @@ import net.minecraft.screen.ScreenHandler;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.util.CustomEdibleUtils;
-
 import java.util.Collection;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.onixary.shapeShifterCurseFabric.event.SSCEvent;
+import net.onixary.shapeShifterCurseFabric.player_form.IForm;
+import net.jackcooper.shapeShifterCurseAddon.ability.DeerSkills;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * SSCA 服务端 tick / 生命周期相关事件注册（从 SscAddon 拆分而来）：
@@ -43,10 +48,25 @@ import java.util.Collection;
  */
 public final class SscAddonServerEvents {
 
+	private static final Logger LOGGER = LoggerFactory.getLogger("ssc_addon/server_events");
+
 	private SscAddonServerEvents() {}
 
+	private static boolean hasCustomFood(IForm form) {
+		return form != null && (FormIdentifiers.BAT_PARASITIC_FRUIT.equals(form.getFormID())
+				|| FormIdentifiers.ALLAY_SP.equals(form.getFormID()));
+	}
+
 	public static void registerTickHandlers() {
+		// SSC populates the food cache every 100 ticks. Its form event runs after powers
+		// have changed, including for guests on an integrated server.
+		SSCEvent.FORM_CHANGE_END.register((player, previous, current) -> {
+			if (player instanceof ServerPlayerEntity && (hasCustomFood(previous) || hasCustomFood(current))) {
+				CustomEdibleUtils.ReloadPlayerCustomEdible(player);
+			}
+		});
         EnergyNetwork.init();
+        OrcafisScaleArmorItem.registerSetBonus();
         AllaySPJukebox.init();
         DeathDomainRecovery.init();
         RedFormTickManager.init();
@@ -76,6 +96,9 @@ public final class SscAddonServerEvents {
 			// 冻雪智被动「寒棘护体」反刺层过期清理（世界级，每 tick 轻量）
             FrostArmorManager.tick(world);
 			for (ServerPlayerEntity player : world.getPlayers()) {
+				// A form change or a restored RootVehicle can leave an existing passenger attached.
+				if (player.hasVehicle() && FormUtils.cannotRide(player)) player.stopRiding();
+				DeerSkills.tick(player);
 				OrcafisScaleArmorItem.tickSetBonus(player);
 				// 修复局域网多人游戏中远程玩家的自定义可食用物品Map未在服务端刷新的问题
 				// 原版mod在集成服务器(EnvType.CLIENT)环境下跳过了OnServerTick，导致非主机玩家无法食用自定义食物（如悦灵吃紫水晶）
@@ -144,26 +167,28 @@ public final class SscAddonServerEvents {
 
 		// 月织蛛「织网术」/「蛛丝荡漾」/ 食梦魔「惊吓」：玩家掉线清理状态，防僵尸 UUID 残留
         PlayerSessionCleanup.register((netHandler, server) -> {
-            ForcedSneakSync.forget(netHandler.player);
-            SpiderMoonWeaverWebManager.onDisconnect(netHandler.player);
-            SpiderMoonWeaverSwingManager.onDisconnect(netHandler.player);
-            NightmareSpookManager.onDisconnect(netHandler.player);
+		SscAddon.WS_LAST_SPEAR_COUNT.remove(netHandler.player.getUuid());
+		DeerSkills.clear(netHandler.player);
+		ForcedSneakSync.forget(netHandler.player);
+	    SpiderMoonWeaverWebManager.onDisconnect(netHandler.player);
+	    SpiderMoonWeaverSwingManager.onDisconnect(netHandler.player);
+	    NightmareSpookManager.onDisconnect(netHandler.player);
 			// 寒棘狐冰刺：退出时环绕冰锥随玩家消失（存档保留各槽存在时间，重进由 JOIN 恢复）
-            FrostSpikeManager.onDisconnect(netHandler.player);
+	    FrostSpikeManager.onDisconnect(netHandler.player);
 		});
 		// 寒棘狐冰刺：重进后按退出前存档重建环绕冰锥（存在时间延续）
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
-            server.execute(() -> FrostSpikeManager.onJoin(handler.player)));
+	    server.execute(() -> FrostSpikeManager.onJoin(handler.player)));
 		// 漩涡蓄力：VORTEX_STATE 资源随 NBT 持久化，但服务端 CHARGING 表断线即清——
 		// 重进时若资源残留 >0 而 CHARGING 已空，客户端会一直认为"蓄力中"且 tick 无法自动释放，
 		// 故 JOIN 时检测残留并复位为 0（刚进服不可能处于真蓄力，复位永远安全）。
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
 				server.execute(() -> {
 					var player = handler.player;
-                    if (PowerUtils.getResourceValue(
-                        player, VortexChargeManager.VORTEX_STATE) > 0) {
-                        PowerUtils.setResourceValueAndSync(
-                            player, VortexChargeManager.VORTEX_STATE, 0);
+	            if (PowerUtils.getResourceValue(
+	                player, VortexChargeManager.VORTEX_STATE) > 0) {
+	                PowerUtils.setResourceValueAndSync(
+	                    player, VortexChargeManager.VORTEX_STATE, 0);
 					}
 				}));
 		// 食梦魔「惊吓」：服务端监听目标攻击幽灵苦力怕（真实体受击判定）
@@ -172,7 +197,8 @@ public final class SscAddonServerEvents {
 		// 减速蜘网施法者表：服务器停止时清空，防跨存档/重启残留
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             WebMembraneOwners.clear();
-            MoistureWaterRecovery.clear();
+			SscAddon.WS_LAST_SPEAR_COUNT.clear();
+			MoistureWaterRecovery.clear();
             ForcedSneakSync.clear();
 		});
 	}
@@ -183,15 +209,15 @@ public final class SscAddonServerEvents {
 	 * GENERIC_ATTACK_DAMAGE 不是被同步追踪的属性、且换形态时不会被重建，一旦 STUN 经
 	 * 非正常路径（如换形态清状态效果）被移除而未触发 onStatusEffectRemoved，这个 -100%
 	 * 修正会以孤儿形式残留在玩家身上，导致「任意武器0伤、无图标、跨形态保留、过会才自愈」的bug。
-	 * 此处每服务端 tick 对在线玩家做校正：没有 STUN 效果却仍带 STUN 的固定 UUID 修正 → 立即移除。
+	 * 此处每 10 个服务端 tick 对在线玩家做校正：没有 STUN 效果却仍带 STUN 的固定 UUID 修正 → 立即移除。
 	 * （同时清理已存在于老存档的孤儿残留。）
 	 */
 	public static void registerStunOrphanCleanup() {
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			if (server.getTicks() % 10 != 0) return;
 			for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-				// [DEBUG] 水矛出现监测 + 硬上限：背包最多 1 把水矛，多余立即移除（兜底任何未知产出路径）
-				// 性能优化：背包全扫（41 格）降频到每 10 tick 一次——水矛「有→无」触发合成CD重置最多晚 10t，肉眼不可察；STUN 属性校正同样降频到每 10t（见下方）。
-				if (server.getTicks() % 10 == 0 && FormUtils.isAxolotlSP(player)) {
+				// 水矛出现监测 + 硬上限：背包最多 1 把水矛。
+				if (FormUtils.isAxolotlSP(player)) {
 					PlayerInventory inv = player.getInventory();
 					int wsCnt = 0;
 					for (int i = 0; i < inv.size(); i++) {
@@ -219,23 +245,19 @@ public final class SscAddonServerEvents {
 						PowerUtils.resetCooldown(player, WaterSpearCraftPower.ID);
 					}
 				}
-				// 性能：STUN 孤儿校正降频到每 10 tick——孤儿修正多残留 0.5s 无感知，
-				// 省掉每 tick 每玩家 hasStatusEffect + 2×getAttributeInstance + 2×getModifier
-				if (server.getTicks() % 10 == 0) {
-					// 不依赖变羊恢复快照；即使仍有 STUN，也先独立清除已结束的变羊修正。
+				// 不依赖变羊恢复快照；即使仍有 STUN，也先独立清除已结束的变羊修正。
                     SheepFormRestoreHandler
 							.clearOrphanedAttackModifier(player);
-					if (player.hasStatusEffect(SscAddon.entry(SscAddon.STUN))) continue;
-					EntityAttributeInstance atk =
-							player.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE);
-					if (atk != null && atk.getModifier(StunEffect.ATTACK_MODIFIER_UUID) != null) {
-						atk.removeModifier(StunEffect.ATTACK_MODIFIER_UUID);
-					}
-					EntityAttributeInstance spd =
-							player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
-					if (spd != null && spd.getModifier(StunEffect.SPEED_MODIFIER_UUID) != null) {
-						spd.removeModifier(StunEffect.SPEED_MODIFIER_UUID);
-					}
+				if (player.hasStatusEffect(SscAddon.entry(SscAddon.STUN))) continue;
+				EntityAttributeInstance atk =
+						player.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE);
+				if (atk != null && atk.getModifier(StunEffect.ATTACK_MODIFIER_UUID) != null) {
+					atk.removeModifier(StunEffect.ATTACK_MODIFIER_UUID);
+				}
+				EntityAttributeInstance spd =
+						player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
+				if (spd != null && spd.getModifier(StunEffect.SPEED_MODIFIER_UUID) != null) {
+					spd.removeModifier(StunEffect.SPEED_MODIFIER_UUID);
 				}
 			}
 		});
@@ -244,7 +266,7 @@ public final class SscAddonServerEvents {
 	public static void registerServerLifecycleHandlers() {
 		// 服务器启动时清除所有技能静态状态（在世界加载之前触发）
 		ServerLifecycleEvents.SERVER_STARTING.register(server -> {
-			System.out.println("[SSC_ADDON] SERVER_STARTING event fired, clearing all ability static state");
+			LOGGER.info("SERVER_STARTING event fired, clearing all ability static state");
 			SnowFoxSpMeleeAbility.clearAll();
 			SnowFoxSpTeleportAttack.clearAll();
             SnowFoxSpFrostStorm.resetForServerStart();
@@ -264,24 +286,25 @@ public final class SscAddonServerEvents {
             JumpKillManager.clearAll(); // 跳蛛跳杀：清蓄力/跳跃状态
             VenomSkillManager.clearAll(); // 跳蛛毒液：清冲刺状态
             NightmareSpookManager.clearAll(server); // 惊吓：清幽灵苦力怕/复制品状态
-			System.out.println("[SSC_ADDON] SERVER_STARTING ability state cleared");
+			LOGGER.info("SERVER_STARTING ability state cleared");
 		});
 		// 服务器关闭前还原所有死亡领域方块（在世界存档之前触发）
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-			System.out.println("[SSC_ADDON] SERVER_STOPPING event fired, calling forceRestoreAll");
+			LOGGER.info("SERVER_STOPPING event fired, calling forceRestoreAll");
 			AnubisWolfSpDeathDomain.forceRestoreAll();
-			System.out.println("[SSC_ADDON] SERVER_STOPPING forceRestoreAll completed");
+			LOGGER.info("SERVER_STOPPING forceRestoreAll completed");
 		});
 		// 数据包重新加载成功后清除所有技能静态状态
 		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resourceManager, success) -> {
 			if (!success) {
-				System.out.println("[SSC_ADDON] END_DATA_PACK_RELOAD: reload failed, skipping ability state clear");
+				LOGGER.info("END_DATA_PACK_RELOAD: reload failed, skipping ability state clear");
 				return;
 			}
-			System.out.println("[SSC_ADDON] END_DATA_PACK_RELOAD: reload successful, clearing all ability static state");
+			LOGGER.info("END_DATA_PACK_RELOAD: reload successful, clearing all ability static state");
             for (var player : server.getPlayerManager().getPlayerList()) {
-                ControlledAbilityInterruption.cancelTransient(player);
-            }
+		    ControlledAbilityInterruption.cancelTransient(player);
+		    JumpKillManager.resetPlayer(player);
+		}
 			SnowFoxSpMeleeAbility.clearAll();
 			SnowFoxSpTeleportAttack.clearAll();
 			SnowFoxSpFrostStorm.clearAll();
@@ -289,7 +312,7 @@ public final class SscAddonServerEvents {
 			AnubisWolfSpDeathDomain.forceRestoreAll(true);
 			AnubisWolfSpSummonWolves.clearAll(server);
 			AllaySPTotem.clearAll();
-			GoldenSandstormErosionBrand.clearAll();
+			GoldenSandstormErosionBrand.resetAfterReload(server);
 			GoldenSandstormWitherSand.clearAll(server);
             GoldenSandstormRegen.pruneSources(server.getOverworld().getTime());
 			BatDesmodusBloodThirst.clearAll();
@@ -300,7 +323,7 @@ public final class SscAddonServerEvents {
             FluorescentTidalManager.clearAll();
             JumpKillManager.clearAll();
             NightmareSpookManager.clearAll(server); // 惊吓：清幽灵苦力怕/复制品状态
-			System.out.println("[SSC_ADDON] END_DATA_PACK_RELOAD ability state cleared");
+			LOGGER.info("END_DATA_PACK_RELOAD ability state cleared");
 
 			// balance 数据包数值（阶段 4）：提交已在 Loader 回调完成，此处广播在线玩家
 			// BalanceIntegration commits and broadcasts in its own successful-reload callback.

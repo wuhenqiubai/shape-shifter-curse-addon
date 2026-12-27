@@ -18,12 +18,13 @@ import net.minecraft.util.Util;
 import net.onixary.shapeShifterCurseFabric.player_form.skin.PlayerSkinComponent;
 import net.onixary.shapeShifterCurseFabric.player_form.skin.RegPlayerSkinComponent;
 import net.onixary.shapeShifterCurseFabric.util.FormTextureUtils;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 配色预设管理界面（v4：左上角固定预览 + 槽位列表可滚动）。
@@ -47,6 +48,8 @@ public class PalettePresetsScreen extends Screen {
         this.applyBlur(delta);
         context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
     }
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("ssca-palette");
     private final Screen parent;
 
     /** 每行的 widget 引用，便于滚动时统一更新 y/visible。 */
@@ -409,6 +412,7 @@ public class PalettePresetsScreen extends Screen {
         try {
             Files.createDirectories(dir);
         } catch (IOException ignored) {
+            LOGGER.warn("Failed to create palette config directory " + dir, ignored);
         }
         Util.getOperatingSystem().open(dir.toFile());
         setStatus("text.ssc_addon.palette.status.folder_opened");
@@ -478,7 +482,7 @@ public class PalettePresetsScreen extends Screen {
         if (p != null) {
             int cx = PREVIEW_X + PREVIEW_W / 2;
             int cy = PREVIEW_Y + PREVIEW_H - 12;
-            PalettePreviewRenderer.render(context, cx, cy, 38,
+            PalettePreviewRenderer.render(context, cx, cy, 38, Math.min(PREVIEW_W - 4, PREVIEW_H),
                     cx - mouseX, cy - 50 - mouseY, p, getPreviewCode());
         }
 

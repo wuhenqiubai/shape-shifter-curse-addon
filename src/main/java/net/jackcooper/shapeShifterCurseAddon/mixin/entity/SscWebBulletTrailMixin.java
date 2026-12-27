@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /** Only replaces the per-tick trail calls; SSC movement, sounds, collisions and web building remain. */
 @Mixin(value = WebBullet.class, remap = false)
+@SuppressWarnings({"MixinAnnotationTarget", "UnresolvedMixinReference"})
 public abstract class SscWebBulletTrailMixin {
     @WrapOperation(method = {"tick", "method_5773"}, remap = false,
             at = @At(value = "INVOKE", remap = true,

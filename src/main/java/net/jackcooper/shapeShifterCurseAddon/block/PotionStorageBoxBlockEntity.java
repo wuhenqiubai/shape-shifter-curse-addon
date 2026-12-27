@@ -68,7 +68,14 @@ public class PotionStorageBoxBlockEntity extends BlockEntity implements SidedInv
 		int tier = displayTier(totalBottles(be.items));
 		if (tier != be.lastTier) {
 			be.lastTier = tier;
-            world.updateListeners(pos, state, state, Block.NOTIFY_LISTENERS);
+            be.sendData();
+		}
+	}
+
+	/** 服务端：把展示档位对应的槽位镜像发给客户端（BE 数据包，走 readNbt 更新镜像）。 */
+	private void sendData() {
+		if (world != null && !world.isClient) {
+			world.updateListeners(pos, getCachedState(), getCachedState(), Block.NOTIFY_LISTENERS);
 		}
 	}
 
@@ -121,6 +128,7 @@ public class PotionStorageBoxBlockEntity extends BlockEntity implements SidedInv
 
 	/** 从一个馈送漏斗里尽量抽取能量瓶并叠入本箱。 */
 	private void pullFrom(Inventory hopperInv) {
+		boolean changed = false;
 		for (int i = 0; i < hopperInv.size(); i++) {
 			ItemStack s = hopperInv.getStack(i);
 			if (s.isEmpty() || !EnergyBottlerBlockEntity.isEnergyBottle(s)) {
@@ -136,7 +144,11 @@ public class PotionStorageBoxBlockEntity extends BlockEntity implements SidedInv
 			}
 			if (moved) {
 				hopperInv.markDirty();
+				changed = true;
 			}
+		}
+		if (changed) {
+			markDirty();
 		}
 	}
 
@@ -146,7 +158,6 @@ public class PotionStorageBoxBlockEntity extends BlockEntity implements SidedInv
 			ItemStack a = items.get(i);
 			if (!a.isEmpty() && a.getCount() < MAX_PER_SLOT && ItemStack.areItemsAndComponentsEqual(a, potion)) {
 				a.increment(1);
-				markDirty();
 				return true;
 			}
 		}
@@ -155,7 +166,6 @@ public class PotionStorageBoxBlockEntity extends BlockEntity implements SidedInv
 				ItemStack one = potion.copy();
 				one.setCount(1);
 				items.set(i, one);
-				markDirty();
 				return true;
 			}
 		}

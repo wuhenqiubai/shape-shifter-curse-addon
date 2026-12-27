@@ -46,7 +46,6 @@ import net.jackcooper.shapeShifterCurseAddon.loot.MagicScrollLoot;
 import net.jackcooper.shapeShifterCurseAddon.loot.StoryBookLoot;
 import net.jackcooper.shapeShifterCurseAddon.network.*;
 import net.jackcooper.shapeShifterCurseAddon.power.BloodThirstResourcePower;
-import net.jackcooper.shapeShifterCurseAddon.power.SscAddonPowers;
 import net.jackcooper.shapeShifterCurseAddon.recipe.*;
 import net.jackcooper.shapeShifterCurseAddon.resource.ResourceBarsTicker;
 import net.jackcooper.shapeShifterCurseAddon.screen.PotionBagScreenHandler;
@@ -58,7 +57,6 @@ import net.jackcooper.shapeShifterCurseAddon.spell.banishment.Banishment;
 import net.jackcooper.shapeShifterCurseAddon.spell.pocket.PocketSpaceManager;
 import net.jackcooper.shapeShifterCurseAddon.spell.research.FormationResearchNetworking;
 import net.jackcooper.shapeShifterCurseAddon.spell.spells.CurseCircleSpell;
-import net.jackcooper.shapeShifterCurseAddon.spell.spells.FrostWallSpell;
 import net.jackcooper.shapeShifterCurseAddon.spell.spells.LockedTargetSpell;
 import net.jackcooper.shapeShifterCurseAddon.spell.spells.SummonStoneGolemSpell;
 import net.jackcooper.shapeShifterCurseAddon.story.MoonScarStoryManager;
@@ -136,7 +134,7 @@ import net.jackcooper.shapeShifterCurseAddon.effect.DeafenEffect;
 import net.jackcooper.shapeShifterCurseAddon.effect.ErosionBrandMarkerEffect;
 import net.jackcooper.shapeShifterCurseAddon.effect.FoxFireBurnEffect;
 import net.jackcooper.shapeShifterCurseAddon.effect.FrostArmorEffect;
-import net.jackcooper.shapeShifterCurseAddon.effect.FrostFallEffect;
+import net.jackcooper.shapeShifterCurseAddon.effect.MovementSlowEffect;
 import net.jackcooper.shapeShifterCurseAddon.effect.FrostFreezeEffect;
 import net.jackcooper.shapeShifterCurseAddon.effect.FrostShatterEffect;
 import net.jackcooper.shapeShifterCurseAddon.effect.FrozenEffect;
@@ -153,7 +151,6 @@ import net.jackcooper.shapeShifterCurseAddon.effect.SandBlindEffect;
 import net.jackcooper.shapeShifterCurseAddon.effect.SheepFormEffect;
 import net.jackcooper.shapeShifterCurseAddon.effect.SheepFormRestoreHandler;
 import net.jackcooper.shapeShifterCurseAddon.effect.StunEffect;
-import net.jackcooper.shapeShifterCurseAddon.effect.TidalSlowEffect;
 import net.jackcooper.shapeShifterCurseAddon.effect.TrueInvisibilityEffect;
 import net.jackcooper.shapeShifterCurseAddon.entity.AllayClearMarkerEntity;
 import net.jackcooper.shapeShifterCurseAddon.entity.AllayFriendMarkerEntity;
@@ -174,7 +171,6 @@ import net.jackcooper.shapeShifterCurseAddon.entity.LunarSpiritBoltEntity;
 import net.jackcooper.shapeShifterCurseAddon.entity.LunarSpiritEntity;
 import net.jackcooper.shapeShifterCurseAddon.entity.ParasiticSeedProjectile;
 import net.jackcooper.shapeShifterCurseAddon.entity.RegAddonEntities;
-import net.jackcooper.shapeShifterCurseAddon.entity.SpellBolts;
 import net.jackcooper.shapeShifterCurseAddon.entity.SpellCurseMarkEntity;
 import net.jackcooper.shapeShifterCurseAddon.entity.SpellFireBoltEntity;
 import net.jackcooper.shapeShifterCurseAddon.entity.SpellFrostSpikeEntity;
@@ -201,16 +197,13 @@ import net.jackcooper.shapeShifterCurseAddon.event.WitchFamiliarSpawnHandler;
 import net.jackcooper.shapeShifterCurseAddon.entity.FamiliarSoulEntity;
 import net.jackcooper.shapeShifterCurseAddon.item.AddonItemGroups;
 import net.jackcooper.shapeShifterCurseAddon.item.RegAddonItems;
+import net.jackcooper.shapeShifterCurseAddon.particle.RegAddonParticles;
+import net.jackcooper.shapeShifterCurseAddon.screen.RegAddonScreenHandlers;
 import net.jackcooper.shapeShifterCurseAddon.item.AnkhStoneItem;
-import net.jackcooper.shapeShifterCurseAddon.item.AnubisCrystalItem;
-import net.jackcooper.shapeShifterCurseAddon.item.BloodGarnetItem;
-import net.jackcooper.shapeShifterCurseAddon.item.BloodlustRingItem;
 import net.jackcooper.shapeShifterCurseAddon.item.ErosionSandPrismItem;
 import net.jackcooper.shapeShifterCurseAddon.item.FrostSpineCollarItem;
-import net.jackcooper.shapeShifterCurseAddon.item.HumusRingItem;
 import net.jackcooper.shapeShifterCurseAddon.item.LifesavingCatTailItem;
 import net.jackcooper.shapeShifterCurseAddon.item.NightmareRingItem;
-import net.jackcooper.shapeShifterCurseAddon.item.SeaCrystalPendantItem;
 import net.jackcooper.shapeShifterCurseAddon.item.VenomGlandItem;
 import net.jackcooper.shapeShifterCurseAddon.item.WaterSpearEntity;
 import net.jackcooper.shapeShifterCurseAddon.item.WitheredSandRingItem;
@@ -237,6 +230,14 @@ import net.jackcooper.shapeShifterCurseAddon.spell.SharedSpellCooldowns;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellRegistry;
 import net.jackcooper.shapeShifterCurseAddon.spell.UniversalFormationManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.OrcafisBabySkills;
+import net.jackcooper.shapeShifterCurseAddon.ability.OrcafisIncubation;
+import net.jackcooper.shapeShifterCurseAddon.worldgen.OrcafisCaveNestStructure;
+import net.jackcooper.shapeShifterCurseAddon.item.RegAddonItemGroups;
+import net.jackcooper.shapeShifterCurseAddon.loot.ChestLootPools;
+import net.jackcooper.shapeShifterCurseAddon.power.RegAddonPowers;
+import net.minecraft.advancement.criterion.Criteria;
+import net.minecraft.loot.LootTables;
 
 public class SscAddon implements ModInitializer {
 
@@ -265,7 +266,7 @@ public class SscAddon implements ModInitializer {
 	public static final StatusEffect ROOTED = new RootedEffect();
 	public static final StatusEffect GUARANTEED_CRIT = new GuaranteedCritEffect();
 	public static final StatusEffect FROST_FREEZE = new FrostFreezeEffect();
-	public static final StatusEffect FROST_FALL = new FrostFallEffect();
+	public static final StatusEffect FROST_FALL = MovementSlowEffect.frostFall();
 	public static final StatusEffect PURIFIED = new PurifiedEffect();
 	public static final StatusEffect BAT_REGEN = new BatRegenEffect();
 	public static final StatusEffect BAT_POISON = new BatPoisonEffect();
@@ -279,178 +280,142 @@ public class SscAddon implements ModInitializer {
 	// 失聪：客机 SoundManagerDeafenMixin 据此静音受影响玩家自身的所有声音
 	public static final StatusEffect DEAFEN = new DeafenEffect();
 	// 潮汐波动吸附减速（荧光幼灵）- 15% 移速降低
-	public static final StatusEffect TIDAL_SLOW = new TidalSlowEffect();
+	public static final StatusEffect TIDAL_SLOW = MovementSlowEffect.tidalSlow();
 	/** 侵蚀烙印标记效果 - 1层(黄色) */
 	public static final StatusEffect EROSION_BRAND_MARKER_1 = new ErosionBrandMarkerEffect(0xFFD700);
 	/** 侵蚀烙印标记效果 - 2层(橙色) */
 	public static final StatusEffect EROSION_BRAND_MARKER_2 = new ErosionBrandMarkerEffect(0xFF8C00);
 	/** 侵蚀烙印标记效果 - 3层(红色) */
 	public static final StatusEffect EROSION_BRAND_MARKER_3 = new ErosionBrandMarkerEffect(0xDC143C);
-    // 保留已有调用方使用的公开字段，物品定义和注册由 RegAddonItems 维护。
-    public static final Item POTION_BAG = RegAddonItems.POTION_BAG;
-    public static final Item MOON_DUST_SPELLBOOK = RegAddonItems.MOON_DUST_SPELLBOOK;
-    public static final Item MAGIC_SCROLL = RegAddonItems.MAGIC_SCROLL;
-    public static final Item MOONLIGHT_ARROW_RENDER = RegAddonItems.MOONLIGHT_ARROW_RENDER;
-    public static final Item FORMATION = RegAddonItems.FORMATION;
-    public static final Item FORMATION_MANUSCRIPT = RegAddonItems.FORMATION_MANUSCRIPT;
-    public static final Item SPELL_FORMATION = RegAddonItems.SPELL_FORMATION;
-    public static final Item ANALYZED_SPELL_DIAGRAM = RegAddonItems.ANALYZED_SPELL_DIAGRAM;
-    public static final Item BLANK_FORMATION_PAPER = RegAddonItems.BLANK_FORMATION_PAPER;
-    public static final Item FORMATION_INK_NORMAL = RegAddonItems.FORMATION_INK_NORMAL;
-    public static final Item FORMATION_INK_ICE = RegAddonItems.FORMATION_INK_ICE;
-    public static final Item FORMATION_INK_FIRE = RegAddonItems.FORMATION_INK_FIRE;
-    public static final Item FORMATION_INK_LUNAR = RegAddonItems.FORMATION_INK_LUNAR;
-    public static final Item FORMATION_INK_CURSE = RegAddonItems.FORMATION_INK_CURSE;
-    public static final Item FORMATION_INK_SUMMON = RegAddonItems.FORMATION_INK_SUMMON;
-    public static final Item FORMATION_INK_VOID = RegAddonItems.FORMATION_INK_VOID;
-    public static final Item FORMATION_INK_SPACE = RegAddonItems.FORMATION_INK_SPACE;
-    public static final Item SP_UPGRADE_THING = RegAddonItems.SP_UPGRADE_THING;
-    public static final Item INSTINCT_ANCHOR = RegAddonItems.INSTINCT_ANCHOR;
-    public static final Item INSTINCT_RELEASE = RegAddonItems.INSTINCT_RELEASE;
-    public static final Item PORTABLE_MOISTURIZER = RegAddonItems.PORTABLE_MOISTURIZER;
-    public static final Item SNOWBALL_LAUNCHER = RegAddonItems.SNOWBALL_LAUNCHER;
-    public static final Item PORTABLE_FRIDGE = RegAddonItems.PORTABLE_FRIDGE;
-    public static final Item BLUE_FIRE_AMULET = RegAddonItems.BLUE_FIRE_AMULET;
-    public static final Item INVISIBILITY_CLOAK = RegAddonItems.INVISIBILITY_CLOAK;
-    public static final Item LIFESAVING_CAT_TAIL = RegAddonItems.LIFESAVING_CAT_TAIL;
-    public static final Item PHANTOM_BELL = RegAddonItems.PHANTOM_BELL;
-    public static final Item FROST_AMULET = RegAddonItems.FROST_AMULET;
-    public static final Item BLOOD_GARNET = RegAddonItems.BLOOD_GARNET;
-    public static final Item BLOODLUST_RING = RegAddonItems.BLOODLUST_RING;
-    public static final Item HUMUS_RING = RegAddonItems.HUMUS_RING;
-    public static final Item TWIN_POD = RegAddonItems.TWIN_POD;
-    public static final Item WATER_SPEAR = RegAddonItems.WATER_SPEAR;
-    public static final Item FROST_THORN = RegAddonItems.FROST_THORN;
-    public static final Item EVOLUTION_STONE = RegAddonItems.EVOLUTION_STONE;
-    public static final Item PSIONIC_ORB = RegAddonItems.PSIONIC_ORB;
-    public static final Item CORAL_BALL = RegAddonItems.CORAL_BALL;
-    public static final Item ACTIVE_CORAL_NECKLACE = RegAddonItems.ACTIVE_CORAL_NECKLACE;
-    public static final Item SEA_CRYSTAL_PENDANT = RegAddonItems.SEA_CRYSTAL_PENDANT;
-    public static final Item WIND_SPIRIT_STAMINA_NECKLACE = RegAddonItems.WIND_SPIRIT_STAMINA_NECKLACE;
-    public static final Item NOVA_REVIVE_NECKLACE = RegAddonItems.NOVA_REVIVE_NECKLACE;
-    public static final Item NIGHTMARE_RING = RegAddonItems.NIGHTMARE_RING;
-    public static final Item FROST_SPINE_COLLAR = RegAddonItems.FROST_SPINE_COLLAR;
-    public static final Item VENOM_GLAND = RegAddonItems.VENOM_GLAND;
-    public static final Item ANUBIS_CRYSTAL = RegAddonItems.ANUBIS_CRYSTAL;
-    public static final Item ANKH_STONE = RegAddonItems.ANKH_STONE;
-    public static final Item BINDING_ANKLET = RegAddonItems.BINDING_ANKLET;
-    public static final Item EROSION_SAND_PRISM = RegAddonItems.EROSION_SAND_PRISM;
-    public static final Item WITHERED_SAND_RING = RegAddonItems.WITHERED_SAND_RING;
-    public static final Item ALLAY_HEAL_WAND = RegAddonItems.ALLAY_HEAL_WAND;
-    public static final Item ALLAY_JUKEBOX = RegAddonItems.ALLAY_JUKEBOX;
-    public static final Item FRIEND_MARKER = RegAddonItems.FRIEND_MARKER;
-    public static final Item CLEAR_FRIEND_MARKER = RegAddonItems.CLEAR_FRIEND_MARKER;
-    public static final Item INFINITE_ENERGY_POTION = RegAddonItems.INFINITE_ENERGY_POTION;
-    public static final Item INFINITE_ENERGY_POTION_SPLASH = RegAddonItems.INFINITE_ENERGY_POTION_SPLASH;
-    public static final Item INFINITE_ENERGY_POTION_LINGERING = RegAddonItems.INFINITE_ENERGY_POTION_LINGERING;
-    public static final Item UNIVERSAL_ENERGY_POTION = RegAddonItems.UNIVERSAL_ENERGY_POTION;
-    public static final Item UNIVERSAL_ENERGY_POTION_SPLASH = RegAddonItems.UNIVERSAL_ENERGY_POTION_SPLASH;
-    public static final Item UNIVERSAL_ENERGY_POTION_LINGERING = RegAddonItems.UNIVERSAL_ENERGY_POTION_LINGERING;
-    public static final Item WITHER_POTION = RegAddonItems.WITHER_POTION;
-    public static final Item WITHER_POTION_SPLASH = RegAddonItems.WITHER_POTION_SPLASH;
-    public static final Item WITHER_POTION_LINGERING = RegAddonItems.WITHER_POTION_LINGERING;
-    public static final Item MUSIC_DISC_SHAPE_SHIFTERS_DREAM = RegAddonItems.MUSIC_DISC_SHAPE_SHIFTERS_DREAM;
-	public static final EntityType<FrostBallEntity> FROST_BALL_ENTITY =
-			registerEntity("frost_ball", SpawnGroup.MISC, FrostBallEntity::new, 0.25f, 0.25f, 64, 10);
-	// 月尘魔法·冰锥投射物（独立于雪狐 SP 冰球，供魔法书「冰锥」魔法使用，jackcooper）
-    public static final EntityType<SpellFrostSpikeEntity> SPELL_FROST_SPIKE_ENTITY =
-        registerEntity("spell_frost_spike", SpawnGroup.MISC, SpellFrostSpikeEntity::new, 0.25f, 0.25f, 64, 10);
-	// 月尘魔法·火球投射物（火系单体直线，命中点燃，jackcooper）
-    public static final EntityType<SpellFireBoltEntity> SPELL_FIRE_BOLT_ENTITY =
-        registerEntity("spell_fire_bolt", SpawnGroup.MISC, SpellFireBoltEntity::new, 0.25f, 0.25f, 64, 10);
-	// 月尘魔法·陨火实体（落点预警圈 + 天降火球 AOE，jackcooper）
-    public static final EntityType<SpellMeteorEntity> SPELL_METEOR_ENTITY =
-        registerEntity("spell_meteor", SpawnGroup.MISC, SpellMeteorEntity::new, 0.5f, 0.5f, 64, 10);
-	// 月尘魔法·月光箭投射物（月辉系单体直线，对亡灵 +50%，jackcooper）
-    public static final EntityType<SpellMoonlightArrowEntity> SPELL_MOONLIGHT_ARROW_ENTITY =
-        registerEntity("spell_moonlight_arrow", SpawnGroup.MISC, SpellMoonlightArrowEntity::new, 0.25f, 0.25f, 64, 10);
-	// 月尘魔法·诅咒标记投射物（诅咒系单体，命中挂受伤加深，jackcooper）
-    public static final EntityType<SpellCurseMarkEntity> SPELL_CURSE_MARK_ENTITY =
-        registerEntity("spell_curse_mark", SpawnGroup.MISC, SpellCurseMarkEntity::new, 0.25f, 0.25f, 64, 10);
-	// 月尘魔法·咩弹投射物（召唤系「羊了个羊」：鸡蛋式抛物线，命中活体将其变羊，jackcooper）
-    public static final EntityType<BeepSheepEntity> BEEP_SHEEP_ENTITY =
-        registerEntity("beep_sheep", SpawnGroup.MISC, BeepSheepEntity::new, 0.25f, 0.25f, 64, 10);
-	// 月灵（召唤系法术的协战飞行生物，有限寿命，jackcooper）。同步频率 1t：LivingEntity 客户端不自算位移，投射物模板的 10t 会一顿一顿
-    public static final EntityType<LunarSpiritEntity> LUNAR_SPIRIT_ENTITY =
-        registerEntity("lunar_spirit", SpawnGroup.MISC, LunarSpiritEntity::new, 0.4f, 0.6f, 64, 1);
-	// 月灵光弹（远程曲线光弹：偏 ±45° 射出 + 逐 tick 转向，不穿墙，jackcooper）
-    public static final EntityType<LunarSpiritBoltEntity> LUNAR_SPIRIT_BOLT_ENTITY =
-        registerEntity("lunar_spirit_bolt", SpawnGroup.MISC, LunarSpiritBoltEntity::new, 0.2f, 0.2f, 64, 10);
-	// 进化美西螈「投掷水矛」直线水矛投射物（无重力匀速）
-	public static final EntityType<ThrownWaterSpearEntity> THROWN_WATER_SPEAR_ENTITY =
-			registerEntity("thrown_water_spear", SpawnGroup.MISC, ThrownWaterSpearEntity::new, 0.4f, 0.4f, 64, 10);	// 寒棘狐「冰刺」冰锥投射物（环绕态 HOVER + 飞行态 FLY 双态；最远飞 128 格，trackRange 同步 128 防提前消失）
-    public static final EntityType<FrostThornEntity> FROST_THORN_ENTITY =
-        registerEntity("frost_thorn", SpawnGroup.MISC, FrostThornEntity::new, 0.3f, 0.3f, 128, 1);
-	// 寒棘狐「凝棘」蓄力法阵实体（纯视觉，跟随施法者眼部，trackRange 64）
-    public static final EntityType<FrostArrayEntity> FROST_ARRAY_ENTITY =
-        registerEntity("frost_array", SpawnGroup.MISC, FrostArrayEntity::new, 0.3f, 0.3f, 64, 1);
-	// 寒棘狐蓄力「汇聚冰晶」粒子：匀速直线飞向中心、抵达即消失（自定义粒子保证精确几何）
-    public static final SimpleParticleType INWARD_ICE_PARTICLE =
-			Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "inward_ice"),
-                FabricParticleTypes.simple(true));
-    public static final SimpleParticleType JUDGE_WOLF =
-            Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "judge_wolf"), FabricParticleTypes.simple());
-    public static final SimpleParticleType NOVA_PAW =
-            Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "nova_paw"), FabricParticleTypes.simple());
-    public static final SimpleParticleType STOMP_BOUNCE =
-            Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "stomp_bounce"), FabricParticleTypes.simple());
-    public static final SimpleParticleType STOMP_STRIKE =
-            Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "stomp_strike"), FabricParticleTypes.simple());
-    public static final SimpleParticleType STOMP_SLAM =
-            Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "stomp_slam"), FabricParticleTypes.simple());
-    public static final SimpleParticleType DEW_PULSE =
-            Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "dew_pulse"), FabricParticleTypes.simple());
-    public static final SimpleParticleType WIND_RIBBON =
-            Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "wind_ribbon"), FabricParticleTypes.simple());
-    public static final SimpleParticleType FAMILIAR_SPIRIT_MOTE =
-        Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "familiar_spirit_mote"), FabricParticleTypes.simple());
-	// red 狐火火球投射物
-    public static final EntityType<GuardianFoxfireEntity> GUARDIAN_FOXFIRE_ENTITY =
-            registerEntity("guardian_foxfire", SpawnGroup.MISC, GuardianFoxfireEntity::new, 0.22F, 0.22F, 64, 3);
-    public static final EntityType<SoulLanternEntity> SOUL_LANTERN_ENTITY =
-            registerEntity("soul_lantern", SpawnGroup.MISC, SoulLanternEntity::new, 0.66F, 1.0F, 48, 10);
-    public static final EntityType<BrainFruitEntity> BRAIN_FRUIT_ENTITY =
-            registerEntity("brain_fruit", SpawnGroup.MISC, BrainFruitEntity::new, 1.4F, 1.6F, 64, 3);
-	public static final EntityType<FoxFireballEntity> FOX_FIREBALL_ENTITY =
-			registerEntity("fox_fireball", SpawnGroup.MISC, FoxFireballEntity::new, 0.25f, 0.25f, 64, 2);
-	public static final EntityType<FruitTurret> FRUIT_TURRET =
-            registerEntity("fruit_turret", SpawnGroup.MISC, FruitTurret::new, .47f, .48f, 72, 2);
-    public static final EntityType<FruitShot> FRUIT_SHOT =
-            registerEntity("fruit_shot", SpawnGroup.MISC, FruitShot::new, .24f, .24f, 64, 1);
+	// 保留已有调用方使用的公开字段，物品定义和注册由 RegAddonItems 维护。
+	public static final Item POTION_BAG = RegAddonItems.POTION_BAG;
+	public static final Item MOON_DUST_SPELLBOOK = RegAddonItems.MOON_DUST_SPELLBOOK;
+	public static final Item MAGIC_SCROLL = RegAddonItems.MAGIC_SCROLL;
+	public static final Item MOONLIGHT_ARROW_RENDER = RegAddonItems.MOONLIGHT_ARROW_RENDER;
+	public static final Item FORMATION = RegAddonItems.FORMATION;
+	public static final Item FORMATION_MANUSCRIPT = RegAddonItems.FORMATION_MANUSCRIPT;
+	public static final Item SPELL_FORMATION = RegAddonItems.SPELL_FORMATION;
+	public static final Item ANALYZED_SPELL_DIAGRAM = RegAddonItems.ANALYZED_SPELL_DIAGRAM;
+	public static final Item BLANK_FORMATION_PAPER = RegAddonItems.BLANK_FORMATION_PAPER;
+	public static final Item FORMATION_INK_NORMAL = RegAddonItems.FORMATION_INK_NORMAL;
+	public static final Item FORMATION_INK_ICE = RegAddonItems.FORMATION_INK_ICE;
+	public static final Item FORMATION_INK_FIRE = RegAddonItems.FORMATION_INK_FIRE;
+	public static final Item FORMATION_INK_LUNAR = RegAddonItems.FORMATION_INK_LUNAR;
+	public static final Item FORMATION_INK_CURSE = RegAddonItems.FORMATION_INK_CURSE;
+	public static final Item FORMATION_INK_SUMMON = RegAddonItems.FORMATION_INK_SUMMON;
+	public static final Item FORMATION_INK_VOID = RegAddonItems.FORMATION_INK_VOID;
+	public static final Item FORMATION_INK_SPACE = RegAddonItems.FORMATION_INK_SPACE;
+	public static final Item SP_UPGRADE_THING = RegAddonItems.SP_UPGRADE_THING;
+	public static final Item INSTINCT_ANCHOR = RegAddonItems.INSTINCT_ANCHOR;
+	public static final Item INSTINCT_RELEASE = RegAddonItems.INSTINCT_RELEASE;
+	public static final Item PORTABLE_MOISTURIZER = RegAddonItems.PORTABLE_MOISTURIZER;
+	public static final Item SNOWBALL_LAUNCHER = RegAddonItems.SNOWBALL_LAUNCHER;
+	public static final Item PORTABLE_FRIDGE = RegAddonItems.PORTABLE_FRIDGE;
+	public static final Item BLUE_FIRE_AMULET = RegAddonItems.BLUE_FIRE_AMULET;
+	public static final Item INVISIBILITY_CLOAK = RegAddonItems.INVISIBILITY_CLOAK;
+	public static final Item LIFESAVING_CAT_TAIL = RegAddonItems.LIFESAVING_CAT_TAIL;
+	public static final Item PHANTOM_BELL = RegAddonItems.PHANTOM_BELL;
+	public static final Item FROST_AMULET = RegAddonItems.FROST_AMULET;
+	public static final Item BLOOD_GARNET = RegAddonItems.BLOOD_GARNET;
+	public static final Item BLOODLUST_RING = RegAddonItems.BLOODLUST_RING;
+	public static final Item HUMUS_RING = RegAddonItems.HUMUS_RING;
+	public static final Item TWIN_POD = RegAddonItems.TWIN_POD;
+	public static final Item WATER_SPEAR = RegAddonItems.WATER_SPEAR;
+	public static final Item FROST_THORN = RegAddonItems.FROST_THORN;
+	public static final Item EVOLUTION_STONE = RegAddonItems.EVOLUTION_STONE;
+	public static final Item PSIONIC_ORB = RegAddonItems.PSIONIC_ORB;
+	public static final Item CORAL_BALL = RegAddonItems.CORAL_BALL;
+	public static final Item ACTIVE_CORAL_NECKLACE = RegAddonItems.ACTIVE_CORAL_NECKLACE;
+	public static final Item SEA_CRYSTAL_PENDANT = RegAddonItems.SEA_CRYSTAL_PENDANT;
+	public static final Item WIND_SPIRIT_STAMINA_NECKLACE = RegAddonItems.WIND_SPIRIT_STAMINA_NECKLACE;
+	public static final Item NOVA_REVIVE_NECKLACE = RegAddonItems.NOVA_REVIVE_NECKLACE;
+	public static final Item NIGHTMARE_RING = RegAddonItems.NIGHTMARE_RING;
+	public static final Item FROST_SPINE_COLLAR = RegAddonItems.FROST_SPINE_COLLAR;
+	public static final Item VENOM_GLAND = RegAddonItems.VENOM_GLAND;
+	public static final Item ANUBIS_CRYSTAL = RegAddonItems.ANUBIS_CRYSTAL;
+	public static final Item ANKH_STONE = RegAddonItems.ANKH_STONE;
+	public static final Item BINDING_ANKLET = RegAddonItems.BINDING_ANKLET;
+	public static final Item EROSION_SAND_PRISM = RegAddonItems.EROSION_SAND_PRISM;
+	public static final Item WITHERED_SAND_RING = RegAddonItems.WITHERED_SAND_RING;
+	public static final Item ALLAY_HEAL_WAND = RegAddonItems.ALLAY_HEAL_WAND;
+	public static final Item ALLAY_JUKEBOX = RegAddonItems.ALLAY_JUKEBOX;
+	public static final Item FRIEND_MARKER = RegAddonItems.FRIEND_MARKER;
+	public static final Item CLEAR_FRIEND_MARKER = RegAddonItems.CLEAR_FRIEND_MARKER;
+	public static final Item INFINITE_ENERGY_POTION = RegAddonItems.INFINITE_ENERGY_POTION;
+	public static final Item INFINITE_ENERGY_POTION_SPLASH = RegAddonItems.INFINITE_ENERGY_POTION_SPLASH;
+	public static final Item INFINITE_ENERGY_POTION_LINGERING = RegAddonItems.INFINITE_ENERGY_POTION_LINGERING;
+	public static final Item UNIVERSAL_ENERGY_POTION = RegAddonItems.UNIVERSAL_ENERGY_POTION;
+	public static final Item UNIVERSAL_ENERGY_POTION_SPLASH = RegAddonItems.UNIVERSAL_ENERGY_POTION_SPLASH;
+	public static final Item UNIVERSAL_ENERGY_POTION_LINGERING = RegAddonItems.UNIVERSAL_ENERGY_POTION_LINGERING;
+	public static final Item WITHER_POTION = RegAddonItems.WITHER_POTION;
+	public static final Item WITHER_POTION_SPLASH = RegAddonItems.WITHER_POTION_SPLASH;
+	public static final Item WITHER_POTION_LINGERING = RegAddonItems.WITHER_POTION_LINGERING;
+	public static final Item MUSIC_DISC_SHAPE_SHIFTERS_DREAM = RegAddonItems.MUSIC_DISC_SHAPE_SHIFTERS_DREAM;
 
-    public static final EntityType<ThrownFangEntity> THROWN_FANG =
-            registerEntity("thrown_fang", SpawnGroup.MISC, ThrownFangEntity::new, .2f, .2f, 64, 1);
-    public static final EntityType<BloodOrbEntity> BLOOD_ORB =
-            registerEntity("blood_orb", SpawnGroup.MISC, BloodOrbEntity::new, 1.5f, 1.5f, 80, 2);
+	public static final EntityType<FrostBallEntity> FROST_BALL_ENTITY = RegAddonEntities.FROST_BALL_ENTITY;
+	// 月尘魔法·冰锥投射物（独立于雪狐 SP 冰球，供魔法书「冰锥」魔法使用，jackcooper）
+	public static final EntityType<SpellFrostSpikeEntity> SPELL_FROST_SPIKE_ENTITY = RegAddonEntities.SPELL_FROST_SPIKE_ENTITY;
+	// 月尘魔法·火球投射物（火系单体直线，命中点燃，jackcooper）
+	public static final EntityType<SpellFireBoltEntity> SPELL_FIRE_BOLT_ENTITY = RegAddonEntities.SPELL_FIRE_BOLT_ENTITY;
+	// 月尘魔法·陨火实体（落点预警圈 + 天降火球 AOE，jackcooper）
+	public static final EntityType<SpellMeteorEntity> SPELL_METEOR_ENTITY = RegAddonEntities.SPELL_METEOR_ENTITY;
+	// 月尘魔法·月光箭投射物（月辉系单体直线，对亡灵 +50%，jackcooper）
+	public static final EntityType<SpellMoonlightArrowEntity> SPELL_MOONLIGHT_ARROW_ENTITY = RegAddonEntities.SPELL_MOONLIGHT_ARROW_ENTITY;
+	// 月尘魔法·诅咒标记投射物（诅咒系单体，命中挂受伤加深，jackcooper）
+	public static final EntityType<SpellCurseMarkEntity> SPELL_CURSE_MARK_ENTITY = RegAddonEntities.SPELL_CURSE_MARK_ENTITY;
+	// 月尘魔法·咩弹投射物（召唤系「羊了个羊」：鸡蛋式抛物线，命中活体将其变羊，jackcooper）
+	public static final EntityType<BeepSheepEntity> BEEP_SHEEP_ENTITY = RegAddonEntities.BEEP_SHEEP_ENTITY;
+	// 月灵（召唤系法术的协战飞行生物，有限寿命，jackcooper）。同步频率 1t：LivingEntity 客户端不自算位移，投射物模板的 10t 会一顿一顿
+	public static final EntityType<LunarSpiritEntity> LUNAR_SPIRIT_ENTITY = RegAddonEntities.LUNAR_SPIRIT_ENTITY;
+	// 月灵光弹（远程曲线光弹：偏 ±45° 射出 + 逐 tick 转向，不穿墙，jackcooper）
+	public static final EntityType<LunarSpiritBoltEntity> LUNAR_SPIRIT_BOLT_ENTITY = RegAddonEntities.LUNAR_SPIRIT_BOLT_ENTITY;
+	// 进化美西螈「投掷水矛」直线水矛投射物（无重力匀速）
+	public static final EntityType<ThrownWaterSpearEntity> THROWN_WATER_SPEAR_ENTITY = RegAddonEntities.THROWN_WATER_SPEAR_ENTITY;	// 寒棘狐「冰刺」冰锥投射物（环绕态 HOVER + 飞行态 FLY 双态；最远飞 128 格，trackRange 同步 128 防提前消失）
+	public static final EntityType<FrostThornEntity> FROST_THORN_ENTITY = RegAddonEntities.FROST_THORN_ENTITY;
+	// 寒棘狐「凝棘」蓄力法阵实体（纯视觉，跟随施法者眼部，trackRange 64）
+	public static final EntityType<FrostArrayEntity> FROST_ARRAY_ENTITY = RegAddonEntities.FROST_ARRAY_ENTITY;
+	// 寒棘狐蓄力「汇聚冰晶」粒子：匀速直线飞向中心、抵达即消失（自定义粒子保证精确几何）
+	public static final SimpleParticleType INWARD_ICE_PARTICLE = RegAddonParticles.INWARD_ICE_PARTICLE;
+	public static final SimpleParticleType JUDGE_WOLF = RegAddonParticles.JUDGE_WOLF;
+	public static final SimpleParticleType NOVA_PAW = RegAddonParticles.NOVA_PAW;
+	public static final SimpleParticleType STOMP_BOUNCE = RegAddonParticles.STOMP_BOUNCE;
+	public static final SimpleParticleType STOMP_STRIKE = RegAddonParticles.STOMP_STRIKE;
+	public static final SimpleParticleType STOMP_SLAM = RegAddonParticles.STOMP_SLAM;
+	public static final SimpleParticleType DEW_PULSE = RegAddonParticles.DEW_PULSE;
+	public static final SimpleParticleType WIND_RIBBON = RegAddonParticles.WIND_RIBBON;
+	public static final SimpleParticleType FAMILIAR_SPIRIT_MOTE = RegAddonParticles.FAMILIAR_SPIRIT_MOTE;
+	// red 狐火火球投射物
+    public static final EntityType<GuardianFoxfireEntity> GUARDIAN_FOXFIRE_ENTITY = RegAddonEntities.GUARDIAN_FOXFIRE_ENTITY;
+    public static final EntityType<SoulLanternEntity> SOUL_LANTERN_ENTITY = RegAddonEntities.SOUL_LANTERN_ENTITY;
+    public static final EntityType<BrainFruitEntity> BRAIN_FRUIT_ENTITY = RegAddonEntities.BRAIN_FRUIT_ENTITY;
+	public static final EntityType<FoxFireballEntity> FOX_FIREBALL_ENTITY = RegAddonEntities.FOX_FIREBALL_ENTITY;
+	public static final EntityType<FruitTurret> FRUIT_TURRET = RegAddonEntities.FRUIT_TURRET;
+    public static final EntityType<FruitShot> FRUIT_SHOT = RegAddonEntities.FRUIT_SHOT;
+
+    public static final EntityType<ThrownFangEntity> THROWN_FANG = RegAddonEntities.THROWN_FANG;
+    public static final EntityType<BloodOrbEntity> BLOOD_ORB = RegAddonEntities.BLOOD_ORB;
 
     // 寄生果蝠「感染孢子炸弹」投掷物
-    public static final EntityType<InfectionSporeBombEntity> INFECTION_SPORE_BOMB_ENTITY =
-			registerEntity("infection_spore_bomb", SpawnGroup.MISC, InfectionSporeBombEntity::new, 0.25f, 0.25f, 64, 10);
+    public static final EntityType<InfectionSporeBombEntity> INFECTION_SPORE_BOMB_ENTITY = RegAddonEntities.INFECTION_SPORE_BOMB_ENTITY;
 	// 寄生果蝠主技能「灵果寄生」投掷物
-	public static final EntityType<ParasiticSeedProjectile> PARASITIC_SEED_ENTITY =
-			registerEntity("parasitic_seed", SpawnGroup.MISC, ParasiticSeedProjectile::new, 0.25f, 0.25f, 64, 10);
+	public static final EntityType<ParasiticSeedProjectile> PARASITIC_SEED_ENTITY = RegAddonEntities.PARASITIC_SEED_ENTITY;
 	public static final ScreenHandlerType<PotionBagScreenHandler> POTION_BAG_SCREEN_HANDLER = new ScreenHandlerType<>(PotionBagScreenHandler::new, FeatureSet.empty());
 	// 月尘魔法书配置界面（ExtendedScreenHandler：把卷轴槽数与等级/法力快照传给客户端）
 	/** 1.20.5+ ExtendedScreenHandlerType 需要 payload 的 PacketCodec；这里直接透传原始缓冲区。 */
-    public static final PacketCodec<RegistryByteBuf, PacketByteBuf> RAW_BUF_CODEC =
-        PacketCodec.of((value, buf) -> buf.writeBytes(value, value.readerIndex(), value.readableBytes()),
-					buf -> new PacketByteBuf(buf.readBytes(buf.readableBytes())));
-	public static final ScreenHandlerType<net.jackcooper.shapeShifterCurseAddon.screen.SpellbookScreenHandler> SPELLBOOK_SCREEN_HANDLER =
-        new ExtendedScreenHandlerType<>(SpellbookScreenHandler::new, RAW_BUF_CODEC);
-	public static final EntityType<FrostStormEntity> FROST_STORM_ENTITY =
-			registerEntity("frost_storm", SpawnGroup.MISC, FrostStormEntity::new, 1.0f, 2.0f, 64, 10);
+	public static final PacketCodec<RegistryByteBuf, PacketByteBuf> RAW_BUF_CODEC =
+		PacketCodec.of((value, buf) -> buf.writeBytes(value, value.readerIndex(), value.readableBytes()),
+				buf -> new PacketByteBuf(buf.readBytes(buf.readableBytes())));
+	public static final ScreenHandlerType<SpellbookScreenHandler> SPELLBOOK_SCREEN_HANDLER =
+		new ExtendedScreenHandlerType<>(SpellbookScreenHandler::new, RAW_BUF_CODEC);
+	public static final EntityType<FrostStormEntity> FROST_STORM_ENTITY = RegAddonEntities.FROST_STORM_ENTITY;
 	// 荧光幼灵 - 潮汐波动粒子球实体
-	public static final EntityType<TidalOrbEntity> TIDAL_ORB_ENTITY =
-			registerEntity("tidal_orb", SpawnGroup.MISC, TidalOrbEntity::new, 0.5f, 0.5f, 64, 1);
+	public static final EntityType<TidalOrbEntity> TIDAL_ORB_ENTITY = RegAddonEntities.TIDAL_ORB_ENTITY;
 	// 荧光幼灵 - 法阵激光实体
-	public static final EntityType<LaserBeamEntity> LASER_BEAM_ENTITY =
-			registerEntity("laser_beam", SpawnGroup.MISC, LaserBeamEntity::new, 0.5f, 0.5f, 96, 1);
+	public static final EntityType<LaserBeamEntity> LASER_BEAM_ENTITY = RegAddonEntities.LASER_BEAM_ENTITY;
 
-	public static final EntityType<WaterSpearEntity> WATER_SPEAR_ENTITY =
-			registerEntity("water_spear", SpawnGroup.MISC, WaterSpearEntity::new, 0.5f, 0.5f, 4, 20);
+	public static final EntityType<WaterSpearEntity> WATER_SPEAR_ENTITY = RegAddonEntities.WATER_SPEAR_ENTITY;
 	// 食梦魔「惊吓」幽灵野猫（野猫形态 geo 模型；NoAI/隐身，仅目标客户端显形，jackcooper）
-    public static final EntityType<GhostCatEntity> GHOST_CAT_ENTITY =
-        registerEntity("ghost_cat", SpawnGroup.MISC, GhostCatEntity::new, 0.6f, 0.8f, 6, 2);
+	public static final EntityType<GhostCatEntity> GHOST_CAT_ENTITY = RegAddonEntities.GHOST_CAT_ENTITY;
 
     public static final RecipeSerializer<RefillMoisturizerRecipe> REFILL_MOISTURIZER_SERIALIZER = RegAddonRecipeSerializers.REFILL_MOISTURIZER_SERIALIZER;
     public static final RecipeSerializer<UpgradeMoisturizerRecipe> UPGRADE_MOISTURIZER_SERIALIZER = RegAddonRecipeSerializers.UPGRADE_MOISTURIZER_SERIALIZER;
@@ -466,26 +431,21 @@ public class SscAddon implements ModInitializer {
 	// 每玩家上次水矛数（服务端权威：检测水矛从「有」变「无」以重启合成 CD）
 	public static final Map<UUID, Integer> WS_LAST_SPEAR_COUNT = new ConcurrentHashMap<>();
 	// Entities
-	public static final EntityType<AllayFriendMarkerEntity> FRIEND_MARKER_ENTITY_TYPE =
-			registerEntity("friend_marker", SpawnGroup.MISC, AllayFriendMarkerEntity::new, 0.25f, 0.25f, 4, 10);
-	public static final EntityType<AllayClearMarkerEntity> CLEAR_MARKER_ENTITY_TYPE =
-			registerEntity("clear_friend_marker", SpawnGroup.MISC, AllayClearMarkerEntity::new, 0.25f, 0.25f, 4, 10);
+	public static final EntityType<AllayFriendMarkerEntity> FRIEND_MARKER_ENTITY_TYPE = RegAddonEntities.FRIEND_MARKER_ENTITY_TYPE;
+	public static final EntityType<AllayClearMarkerEntity> CLEAR_MARKER_ENTITY_TYPE = RegAddonEntities.CLEAR_MARKER_ENTITY_TYPE;
 	// 女巫使魔实体
-    public static final EntityType<FamiliarSoulEntity> FAMILIAR_SOUL_ENTITY =
-        registerEntity("familiar_spirit", SpawnGroup.MISC, FamiliarSoulEntity::new, 0.55f, 0.55f, 64, 1);
+    public static final EntityType<FamiliarSoulEntity> FAMILIAR_SOUL_ENTITY = RegAddonEntities.FAMILIAR_SOUL_ENTITY;
 
-	public static final EntityType<WitchFamiliarEntity> WITCH_FAMILIAR_ENTITY =
-			registerEntity("witch_familiar", SpawnGroup.MONSTER, WitchFamiliarEntity::new, 0.5f, 0.7f, 64, 3);
-    public static final EntityType<TamedFamiliarEntity> TAMED_FAMILIAR_ENTITY =
-        registerEntity("tamed_familiar", SpawnGroup.CREATURE, TamedFamiliarEntity::new, 0.5f, 0.7f, 64, 3);
+	public static final EntityType<WitchFamiliarEntity> WITCH_FAMILIAR_ENTITY = RegAddonEntities.WITCH_FAMILIAR_ENTITY;
+	public static final EntityType<TamedFamiliarEntity> TAMED_FAMILIAR_ENTITY = RegAddonEntities.TAMED_FAMILIAR_ENTITY;
 	// 女巫使魔怪物蛋（主色橙黄 #F0A81E，次色青蓝 #31C8CC）
-	public static final Item WITCH_FAMILIAR_SPAWN_EGG = new SpawnEggItem(WITCH_FAMILIAR_ENTITY, 0xF0A81E, 0x31C8CC, new Item.Settings());
+	public static final Item WITCH_FAMILIAR_SPAWN_EGG = RegAddonItems.WITCH_FAMILIAR_SPAWN_EGG;
 	// 美西螈幻形者实体（中立水陆两栖，复刻原版美西螈技能，jackcooper）
-	public static final EntityType<AxolotlShifterEntity> AXOLOTL_SHIFTER_ENTITY =
-			registerEntity("axolotl_shifter", SpawnGroup.AXOLOTLS, AxolotlShifterEntity::new, 0.6f, 1.8f, 64, 3);
+	public static final EntityType<AxolotlShifterEntity> AXOLOTL_SHIFTER_ENTITY = RegAddonEntities.AXOLOTL_SHIFTER_ENTITY;
 	// 美西螈幻形者怪物蛋（仿原版美西螈蛋：主色原版粉 #FBC1E3，次色淡蓝 #A6DCF0）
-	public static final Item AXOLOTL_SHIFTER_SPAWN_EGG = new SpawnEggItem(AXOLOTL_SHIFTER_ENTITY, 0xFBC1E3, 0xA6DCF0, new Item.Settings());
-	public static final Item ORCAFIS_SPAWN_EGG = new SpawnEggItem(RegAddonEntities.ORCAFIS, 0x383C4A, 0xA8C4C3, new Item.Settings());
+	public static final Item AXOLOTL_SHIFTER_SPAWN_EGG = RegAddonItems.AXOLOTL_SHIFTER_SPAWN_EGG;
+	public static final Item ORCAFIS_SPAWN_EGG = RegAddonItems.ORCAFIS_SPAWN_EGG;
+
 	/** 通用能量 Potion（喷溅/滞留投掷载体，见 RegAddonEffects）——供 PotionUtil.setPotion 引用。 */
     public static final Potion UNIVERSAL_ENERGY_POTION_TYPE =
         RegAddonEffects.UNIVERSAL_ENERGY_POTION;
@@ -500,18 +460,18 @@ public class SscAddon implements ModInitializer {
     public static final SoundEvent EXPLOSION_THEME_EVENT = RegAddonSounds.EXPLOSION_THEME_EVENT;
     public static final SoundEvent FALSE_WITCHCRAFT_REFRESH_EVENT = RegAddonSounds.FALSE_WITCHCRAFT_REFRESH_EVENT;
 
-	public static final ItemGroup SSC_ADDON_GROUP = Registry.register(Registries.ITEM_GROUP,
-        Identifier.of("ssc_addon", "group"), AddonItemGroups.general());
-	public static final ItemGroup SSC_SPELL_GROUP = Registry.register(Registries.ITEM_GROUP,
-        Identifier.of("ssc_addon", "spells"), AddonItemGroups.spells());
+	public static final ItemGroup SSC_ADDON_GROUP = RegAddonItemGroups.SSC_ADDON_GROUP;
+	public static final ItemGroup SSC_SPELL_GROUP = RegAddonItemGroups.SSC_SPELL_GROUP;
 
 	// 附属形态切换成就触发器（统一一个 Criterion，不同 advancement JSON 用 form_id 条件区分）
 	public static final OnTransformAddonForm ON_TRANSFORM_ADDON_FORM = new OnTransformAddonForm();
 
 	@Override
 	public void onInitialize() {
-	        ServerLifecycleEvents.SERVER_STARTING.register(server -> RegistryAccess.set(server.getRegistryManager()));
-	        BoughStance.register();
+		ServerLifecycleEvents.SERVER_STARTING.register(server -> RegistryAccess.set(server.getRegistryManager()));
+		BoughStance.register();
+		OrcafisBabySkills.register();
+		OrcafisIncubation.register();
 		BrainFruitLife.register();
 		SnowFoxMotion.register();
 	        SnowMemorySkills.register();
@@ -530,19 +490,20 @@ public class SscAddon implements ModInitializer {
 		// 形态施法流派：分担支付 / 命中返还 / 持续回复（jackcooper，2026-09-17）
 	        FormCastingStyle.init();
 		// 附属方块注册（蛛网膜等，jackcooper）
-	        RegAddonBlocks.init();
-	        // 附属实体注册（月织蛛蓄力蛛丝弹，jackcooper）
-	        RegAddonEntities.init();
-	        FrostWallSpell.register();
-	        SpellBolts.register();
-	        SummonStoneGolemSpell.register();
+		RegAddonBlocks.init();
+		RegAddonItemGroups.register();
+		RegAddonScreenHandlers.register();
+		RegAddonParticles.register();
+		// 附属实体注册（月织蛛蓄力蛛丝弹，jackcooper）
+		RegAddonEntities.init();
+		OrcafisCaveNestStructure.register();
+		SummonStoneGolemSpell.register();
 		// 附属状态效果注册（蜘网缠身，jackcooper）
 	        RegAddonEffects.init();
 		// 附属附魔注册（法术抗性，jackcooper）
-	        RegAddonEnchantments.init();
-	        RegAddonRecipeSerializers.register();
-	        RegAddonSounds.register();
-		registerEntityAttributes();
+		RegAddonEnchantments.init();
+		RegAddonRecipeSerializers.register();
+		RegAddonSounds.register();
 		registerApoliSystems();
 	        registerGameplayHandlers();
 	        registerLoot();
@@ -605,7 +566,7 @@ public class SscAddon implements ModInitializer {
 		// SSCA 进化路线数据驱动加载器（datapack reload，扫描 data/<ns>/ssca_evolution/routes/*.json）
 		ResourceManagerHelper.get(ResourceType.SERVER_DATA)
 				.registerReloadListener(EvolutionRegistry.INSTANCE);
-		// SSCA 法术数值配置加载器（datapack reload，扫描 data/ssc_addon/spells/*.json，
+		// SSCA 法术数值配置加载器（datapack reload，扫描 data/ssc_addon/ssca_spells/*.json，
 		// 仿铁魔法「行为类 + JSON 数值」分离；缺文件回退 Java fallback 数值）
 		ResourceManagerHelper.get(ResourceType.SERVER_DATA)
 	            .registerReloadListener(SpellRegistry.INSTANCE);
@@ -617,32 +578,13 @@ public class SscAddon implements ModInitializer {
 		AutoConfig.register(SSCAddonServerConfig.class, GsonConfigSerializer::new);
 	}
 
-	private void registerEntityAttributes() {
-		FabricDefaultAttributeRegistry.register(WITCH_FAMILIAR_ENTITY, WitchFamiliarEntity.createWitchFamiliarAttributes());
-        FabricDefaultAttributeRegistry.register(TAMED_FAMILIAR_ENTITY, WitchFamiliarEntity.createWitchFamiliarAttributes());
-		FabricDefaultAttributeRegistry.register(AXOLOTL_SHIFTER_ENTITY, AxolotlShifterEntity.createAxolotlShifterAttributes());
-        FabricDefaultAttributeRegistry.register(GHOST_CAT_ENTITY, GhostCatEntity.createGhostCatAttributes());
-        FabricDefaultAttributeRegistry.register(SOUL_LANTERN_ENTITY, SoulLanternEntity.attributes());
-        FabricDefaultAttributeRegistry.register(FRUIT_TURRET, FruitTurret.attributes());
-        FabricDefaultAttributeRegistry.register(BRAIN_FRUIT_ENTITY, BrainFruitEntity.attributes());
-		FabricDefaultAttributeRegistry.register(LUNAR_SPIRIT_ENTITY, LunarSpiritEntity.createLunarSpiritAttributes());
-	}
 
-	// 注册辅助方法（消除重复的 Registry.register 样板）
-	private static <T extends Entity> EntityType<T> registerEntity(String id, SpawnGroup group,
-			EntityType.EntityFactory<T> factory, float width, float height, int trackRange, int updateRate) {
-		return Registry.register(Registries.ENTITY_TYPE, Identifier.of("ssc_addon", id),
-				FabricEntityTypeBuilder.<T>create(group, factory)
-						.dimensions(EntityDimensions.fixed(width, height))
-						.trackRangeBlocks(trackRange).trackedUpdateRate(updateRate)
-						.build());
-	}
 
 	private void registerApoliSystems() {
 		SscAddonActions.register();
 		SscAddonConditions.register();
-		SscAddonPowers.register();
-    }
+		RegAddonPowers.register();
+	}
 
     private void registerGameplayHandlers() {
 		SscAddonNetworking.registerServerReceivers();
@@ -689,19 +631,19 @@ public class SscAddon implements ModInitializer {
     private void registerLoot() {
 		LifesavingCatTailItem.registerLootTable();
 		AnkhStoneItem.registerLootTable();
-		AnubisCrystalItem.registerLootTable();
+		ChestLootPools.register(ANUBIS_CRYSTAL, 0.15F, LootTables.DESERT_PYRAMID_CHEST);
 		ErosionSandPrismItem.registerLootTable();
 		WitheredSandRingItem.registerLootTable();
-        NightmareRingItem.registerLootTable();
-        FrostSpineCollarItem.registerLootTable();
-        VenomGlandItem.registerLootTable();
-		BloodGarnetItem.registerLootTable();
-		BloodlustRingItem.registerLootTable();
-		HumusRingItem.registerLootTable();
-        SeaCrystalPendantItem.registerLootTable();
-        EvolutionItemsLoot.register();
-        MagicScrollLoot.register();
-        FormationLoot.register();
+		NightmareRingItem.registerLootTable();
+		FrostSpineCollarItem.registerLootTable();
+		VenomGlandItem.registerLootTable();
+		ChestLootPools.register(BLOOD_GARNET, 0.20F, LootTables.ABANDONED_MINESHAFT_CHEST);
+		ChestLootPools.register(BLOODLUST_RING, 0.20F, LootTables.ABANDONED_MINESHAFT_CHEST);
+		ChestLootPools.register(HUMUS_RING, 0.20F, LootTables.ABANDONED_MINESHAFT_CHEST);
+		ChestLootPools.register(SEA_CRYSTAL_PENDANT, 0.15F, LootTables.SHIPWRECK_TREASURE_CHEST, LootTables.BURIED_TREASURE_CHEST);
+		EvolutionItemsLoot.register();
+		MagicScrollLoot.register();
+		FormationLoot.register();
 	}
 
 	private void registerCommands() {

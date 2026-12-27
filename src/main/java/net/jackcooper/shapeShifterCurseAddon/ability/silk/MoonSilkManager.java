@@ -344,7 +344,7 @@ public final class MoonSilkManager {
         long now = world.getTime();
         viewers.removeIf(id -> world.getPlayerByUuid(id) == null);
         for (var p : world.getPlayers()) {
-            if (!ServerPlayNetworking.canSend(p, MoonSilk.SYNC)) continue;
+            if (!ChannelPackets.canSend(p, MoonSilk.SYNC)) continue;
             boolean nearby = !lines.isEmpty() && (p == owner || lines.stream()
                     .anyMatch(line -> p.squaredDistanceTo(line.span.start()) < 96 * 96));
             boolean known = viewers.contains(p.getUuid());

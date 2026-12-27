@@ -1,5 +1,5 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.client;
-
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import me.shedaniel.autoconfig.AutoConfig;
@@ -13,6 +13,7 @@ import net.minecraft.client.render.*;
 import net.minecraft.client.texture.TextureManager;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.Vec3d;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -25,6 +26,7 @@ import java.util.Map;
 import java.util.Queue;
 
 @Mixin(ParticleManager.class)
+@SuppressWarnings({"MixinAnnotationTarget", "UnresolvedMixinReference"})
 public abstract class DecorationParticleManagerMixin {
     @Shadow @Final private Map<ParticleTextureSheet, Queue<Particle>> particles;
     @Unique private Map<ParticleTextureSheet, Queue<Particle>> ssca$frameParticles;
@@ -126,7 +128,7 @@ public abstract class DecorationParticleManagerMixin {
 
     // 字段锚点 Connector 无法 patch，改为包装唯一的 Map.get 调用。
     @WrapOperation(method = "renderParticles", at = @At(value = "INVOKE",
-        target = "Ljava/util/Map;get(Ljava/lang/Object;)Ljava/lang/Object;"))
+        target = "Ljava/util/Map;get(Ljava/lang/Object;)Ljava/lang/Object;", opcode = Opcodes.GETFIELD))
     private Object ssca$renderQueues(Map<ParticleTextureSheet, Queue<Particle>> source, Object key, Operation<Object> original) {
         return original.call(ssca$frameParticles == null ? source : ssca$frameParticles, key);
     }
@@ -153,27 +155,30 @@ public abstract class DecorationParticleManagerMixin {
         }
     }
 
-    // Remains outside BillboardParticle even when Sodium overwrites its entire renderer.
-    // Vanilla's VertexConsumer and Sodium's packed colour path both read Particle.alpha here.
-    @WrapOperation(method = "renderParticles", at = @At(value = "INVOKE",
+    // Keep the normal typed invocation for unaffected particles. Operation.call(Object...) here
+    // used to allocate an argument array and box tickDelta for every particle in every pass.
+    // The Fabric compile classpath contains only the first selector. Connector beta.49
+    // invokes the exact Forge overload below. The runtime match is still required.
+    @SuppressWarnings("target")
+    @WrapWithCondition(method = {
+            "renderParticles",
+            "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;"
+                    + "Lnet/minecraft/client/renderer/LightTexture;Lnet/minecraft/client/Camera;F"
+                    + "Lnet/minecraft/client/renderer/culling/Frustum;)V"
+    }, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/particle/Particle;buildGeometry(Lnet/minecraft/client/render/VertexConsumer;Lnet/minecraft/client/render/Camera;F)V"))
-    private void ssca$drawWithOpacity(Particle particle, VertexConsumer vertices, Camera camera,
-                                       float tickDelta, Operation<Void> original) {
+    private boolean ssca$drawWithOpacity(Particle particle, VertexConsumer vertices, Camera camera, float tickDelta) {
         if (ssca$frameParticles == null || !(particle instanceof OwnedDecoration decoration)
-                || decoration.ssca$getDecorationOwner() == null) {
-            original.call(particle, vertices, camera, tickDelta);
-            return;
-        }
+                || decoration.ssca$getDecorationOwner() == null) return true;
         float visibility = decoration.ssca$cameraVisibility(camera, tickDelta);
-        if (visibility <= 0) return;
-        VertexConsumer target = vertices;
-        // 完全可见时沿用原缓冲；仅半透明渐隐需要独立缓冲避免混色。
-        if (visibility < 1 && ssca$drawingSheet == ParticleTextureSheet.PARTICLE_SHEET_TRANSLUCENT) {
+        if (visibility >= 1) return true;
+        if (visibility <= 0) return false;
+        if (ssca$drawingSheet == ParticleTextureSheet.PARTICLE_SHEET_TRANSLUCENT) {
             if (ssca$fadedParticles == null) ssca$fadedParticles = new FadedParticleBuffer();
-            target = ssca$fadedParticles.vertices();
+            vertices = ssca$fadedParticles.vertices();
         }
-        VertexConsumer fadedVertices = target;
-        ParticleOpacity.draw(decoration, visibility, () -> original.call(particle, fadedVertices, camera, tickDelta));
+        ParticleOpacity.draw(particle, decoration, visibility, vertices, camera, tickDelta);
+        return false;
     }
 
     @Inject(method = "renderParticles", at = @At("RETURN"))

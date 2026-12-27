@@ -220,7 +220,7 @@ public final class SandSkills {
         }
 
         void send(ServerPlayerEntity viewer, int left) {
-            if (!ServerPlayNetworking.canSend(viewer, VISUAL)) return;
+            if (!ChannelPackets.canSend(viewer, VISUAL)) return;
             var buf = PacketByteBufs.create();
             buf.writeIdentifier(world.getRegistryKey().getValue());
             buf.writeVarInt(owner.getId());

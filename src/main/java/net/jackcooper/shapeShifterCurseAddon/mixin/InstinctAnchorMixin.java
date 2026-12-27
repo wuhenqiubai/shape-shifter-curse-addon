@@ -16,11 +16,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** 将独立固定叠加到 SSC 判定结果，永不向原版锁表写入 false。 */
 @Mixin(value = InstinctUtils.class, remap = false)
+@SuppressWarnings({"MixinAnnotationTarget", "UnresolvedMixinReference", "InvalidInjectorMethodSignature"})
 public abstract class InstinctAnchorMixin {
     @WrapOperation(method = "serverTick", at = @At(value = "INVOKE", ordinal = 1,
             target = "Ljava/util/HashMap;getOrDefault(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"))
     private static Object ssca$includeAnchor(HashMap<?, ?> map, Object key, Object fallback,
-                                            Operation<Object> original, @Local ServerPlayerEntity player) {
+                                            Operation<Object> original, @Local(name = "player") ServerPlayerEntity player) {
         return InstinctAnchors.locked(player) ? Boolean.TRUE : original.call(map, key, fallback);
     }
 

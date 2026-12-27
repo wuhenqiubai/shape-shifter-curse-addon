@@ -13,13 +13,13 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.PersistentState;
 import net.minecraft.world.PersistentStateManager;
-
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
-
 import net.minecraft.datafixer.DataFixTypes;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 玩家级法术共享冷却（jackcooper，阶段 B / 计划书 §15.2）。
@@ -36,7 +36,8 @@ import net.minecraft.datafixer.DataFixTypes;
  * 旧卷轴自带较长 CD 时不被清空表清零）。</p>
  */
 public final class SharedSpellCooldowns extends PersistentState {
-    public static final Identifier SYNC = Identifier.of("ssc_addon", "shared_spell_cooldowns");
+    private static final Logger LOGGER = LoggerFactory.getLogger("ssc_addon/spell_cooldowns");
+	public static final Identifier SYNC = Identifier.of("ssc_addon", "shared_spell_cooldowns");
 	// Client mirror only; never populated or cleared by server lifecycle events.
 	private static final Map<String, Long> CLIENT_ENDS = new HashMap<>();
     private static final Map<String,Integer> CLIENT_TOTALS=new HashMap<>();
@@ -152,18 +153,19 @@ public final class SharedSpellCooldowns extends PersistentState {
     private static SharedSpellCooldowns readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
 		SharedSpellCooldowns state = new SharedSpellCooldowns();
 		for (String uuidStr : nbt.getKeys()) {
-			try {
-				UUID uuid = UUID.fromString(uuidStr);
-				NbtCompound inner = nbt.getCompound(uuidStr);
-				Map<String, Long> m = new HashMap<>();
-				for (String spellPath : inner.getKeys()) {
-					m.put(spellPath, inner.getLong(spellPath));
-				}
-				state.data.put(uuid, m);
-			} catch (IllegalArgumentException ignored) {
-			}
-		}
-		var durations=nbt.getCompound(TOTALS_KEY);for(String uuid:durations.getKeys())try{UUID player=UUID.fromString(uuid);Map<String,Integer> values=new HashMap<>();var stored=durations.getCompound(uuid);for(String path:stored.getKeys())values.put(path,Math.max(0,stored.getInt(path)));state.totals.put(player,values);}catch(IllegalArgumentException ignored){}
+    	try {
+    		UUID uuid = UUID.fromString(uuidStr);
+    		NbtCompound inner = nbt.getCompound(uuidStr);
+    		Map<String, Long> m = new HashMap<>();
+    		for (String spellPath : inner.getKeys()) {
+    			m.put(spellPath, inner.getLong(spellPath));
+    		}
+    		state.data.put(uuid, m);
+    	} catch (IllegalArgumentException ignored) {
+    		LOGGER.debug("Ignoring invalid cooldown player UUID " + uuidStr, ignored);
+    	}
+    }
+		var durations=nbt.getCompound(TOTALS_KEY);for(String uuid:durations.getKeys())try{UUID player=UUID.fromString(uuid);Map<String,Integer> values=new HashMap<>();var stored=durations.getCompound(uuid);for(String path:stored.getKeys())values.put(path,Math.max(0,stored.getInt(path)));state.totals.put(player,values);}catch(IllegalArgumentException ignored){LOGGER.debug("Ignoring invalid total cooldown player UUID " + uuid, ignored);}
         return state;
 	}
 

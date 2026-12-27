@@ -9,6 +9,11 @@ import net.jackcooper.shapeShifterCurseAddon.client.renderer.SandClient;
 import net.jackcooper.shapeShifterCurseAddon.client.renderer.StompVisuals;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.jackcooper.shapeShifterCurseAddon.ability.BoughStance;
+import net.jackcooper.shapeShifterCurseAddon.client.BoughClient;
+import net.jackcooper.shapeShifterCurseAddon.client.BrainFruitCamera;
+import net.jackcooper.shapeShifterCurseAddon.client.BrainFruitView;
+import net.minecraft.util.hit.HitResult;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -18,9 +23,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(MinecraftClient.class)
-public class StunnedInputMixin {
-
-	@Shadow public ClientPlayerEntity player;
+public abstract class StunnedInputMixin {
+    @Shadow public ClientPlayerEntity player;
+    @Shadow public int attackCooldown;
 
     @Unique
     private boolean ssca$blocksHandActions() {
@@ -29,24 +34,38 @@ public class StunnedInputMixin {
             || FrozenControl.blocked(player) || player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM)));
     }
 
-	@Inject(method = "doAttack", at = @At("HEAD"), cancellable = true)
-	private void onDoAttack(CallbackInfoReturnable<Boolean> cir) {
-        if (ssca$blocksHandActions()) {
+    @Inject(method = "doItemUse", at = @At("HEAD"), cancellable = true)
+    private void ssca$checkItemUse(CallbackInfo ci) {
+        if (BrainFruitView.watching() || BrainFruitCamera.choose() || ssca$blocksHandActions()) ci.cancel();
+    }
+
+    @Inject(method = "handleBlockBreaking", at = @At("HEAD"), cancellable = true)
+    private void ssca$checkMining(boolean breaking, CallbackInfo ci) {
+        // 松键时仍要处理相机接管，普通控制锁只阻止正在挖掘的输入。
+        if (BrainFruitView.watching() || BrainFruitCamera.controlling() || (breaking && ssca$blocksHandActions())) {
+			ci.cancel();
+		}
+    }
+
+    @Inject(method = "doAttack", at = @At("HEAD"), cancellable = true)
+    private void ssca$checkAttack(CallbackInfoReturnable<Boolean> cir) {
+        if (BrainFruitView.watching() || BrainFruitCamera.controlling()) {
+            cir.setReturnValue(false);
+            return;
+        }
+        MinecraftClient client = (MinecraftClient) (Object) this;
+        BoughClient.handAttackInput(client);
+        if ((attackCooldown <= 0 && BoughClient.blocksAttack(client)) || ssca$blocksHandActions()) {
 			cir.setReturnValue(false);
 		}
-	}
+    }
 
-	@Inject(method = "doItemUse", at = @At("HEAD"), cancellable = true)
-	private void onDoItemUse(CallbackInfo ci) {
-        if (ssca$blocksHandActions()) {
-			ci.cancel();
-		}
-	}
-
-	@Inject(method = "handleBlockBreaking", at = @At("HEAD"), cancellable = true)
-	private void onHandleBlockBreaking(boolean breaking, CallbackInfo ci) {
-        if (breaking && ssca$blocksHandActions()) {
-			ci.cancel();
-		}
-	}
+    @Inject(method = "doAttack", at = @At("RETURN"))
+    private void ssca$boughMissRecovery(CallbackInfoReturnable<Boolean> cir) {
+        MinecraftClient client = (MinecraftClient) (Object) this;
+        if (client.player != null && BoughStance.hasTailAttack(client.player)
+                && client.crosshairTarget != null && client.crosshairTarget.getType() == HitResult.Type.MISS) {
+            attackCooldown = 0;
+        }
+    }
 }

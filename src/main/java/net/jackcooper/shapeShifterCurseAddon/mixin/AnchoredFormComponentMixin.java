@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** 保护直接调用组件 setter 的接入方；NBT 恢复和原版同步仍正常执行。 */
 @Mixin(value = PlayerFormComponent.class, remap = false)
+@SuppressWarnings({"MixinAnnotationTarget", "UnresolvedMixinReference", "InvalidInjectorMethodSignature"})
 public abstract class AnchoredFormComponentMixin {
     @Shadow public PlayerEntity player;
 

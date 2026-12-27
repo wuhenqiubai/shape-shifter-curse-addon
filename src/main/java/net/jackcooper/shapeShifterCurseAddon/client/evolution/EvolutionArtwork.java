@@ -7,17 +7,17 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.*;
 import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.resource.ResourceType;
 import net.minecraft.util.Identifier;
 import org.slf4j.LoggerFactory;
-
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import com.mojang.blaze3d.platform.TextureUtil;
+import net.minecraft.client.texture.AbstractTexture;
 
 /** Painted PNGs: one shared parchment, transparent route ornaments, and 64x64 icons. */
 public final class EvolutionArtwork {
@@ -29,9 +29,23 @@ public final class EvolutionArtwork {
             "rocket", "buff_immunity", "alchemy", "spirit_vision", "fire_ring", "branch_spirit_lord",
             "branch_mancianima", "back_arrow", "snow_fox", "snow_fox_base", "running_jumps", "air_control",
             "snowball_throw", "ground_rebound", "falling_strike", "snowball_freeze", "super_dive", "rolling_charge",
-        "snow_fox_branch_moon_ring", "snow_fox_branch_stone",
-        "bough", "bough_root", "bough_pounce", "bough_bind", "bough_rise", "bough_parry",
-        "bough_gift", "bough_venom", "bough_soul", "bough_unknown");
+            "snow_fox_branch_moon_ring", "snow_fox_branch_stone",
+            "bat", "bat_base", "bat_takeoff", "bat_glide", "bat_roost", "bat_forage", "bat_claws",
+            "bat_nightfall", "bat_echo", "bat_swoop", "bat_branch_moon_ring", "bat_branch_stone",
+            "ocelot", "ocelot_base", "ocelot_stride", "ocelot_leap", "ocelot_climb", "ocelot_return",
+            "ocelot_silent", "ocelot_hiss", "ocelot_sweep", "ocelot_crosswind", "ocelot_branch_moon_ring", "ocelot_branch_stone",
+            "anubis_wolf", "anubis_wolf_base", "anubis_wolf_speed", "anubis_wolf_fear", "anubis_wolf_pack",
+            "anubis_wolf_wither", "anubis_wolf_drain", "anubis_wolf_execute", "anubis_wolf_brand", "anubis_wolf_reap",
+            "anubis_wolf_branch_moon_ring", "anubis_wolf_branch_stone",
+            "spider", "spider_base", "spider_climb", "spider_climb_web", "spider_night", "spider_venom",
+            "spider_fall", "spider_hands", "spider_shot", "spider_bridge", "spider_branch_moon_ring", "spider_branch_stone",
+            "sika_deer", "sika_deer_base", "sika_deer_sprint", "sika_deer_night", "sika_deer_scan",
+            "sika_deer_hooves", "sika_deer_leap", "sika_deer_vitality", "sika_deer_guard", "sika_deer_kick",
+            "sika_deer_branch_moon_ring", "sika_deer_branch_stone",
+            "orcafis_baby", "orcafis_baby_base", "orca_fins", "orca_bite", "orca_climb", "orca_ram",
+            "orca_armor", "orca_land", "orca_spin", "orca_jet", "orca_tide",
+            "bough", "bough_root", "bough_pounce", "bough_bind", "bough_rise", "bough_parry",
+            "bough_gift", "bough_venom", "bough_soul", "bough_unknown");
     static final Set<String> SKIN = Set.of("node_frame", "selected_frame", "label_frame", "confirm_frame",
             "scroll_track", "scroll_thumb", "scroll_grip", "line_horizontal", "line_vertical", "point_boundary",
             "experience_bar", "divider_ornament", "leaf_ornament");
@@ -82,10 +96,14 @@ public final class EvolutionArtwork {
                     430, bottom, 100, g.height - bottom);
         } else region(context, g, right, y, margin, height, 430, 0, 100, g.height);
     }
-    /** New routes supply only a transparent decorations/<route>.png on the shared 768x512 canvas. */
+    /** 加点页可单独提供边饰。未提供时沿用选形态页的通用边饰。 */
     static void decorations(DrawContext context, String route, int x, int y, int width, int height) {
-        String id = decoration(route);
-        if (MinecraftClient.getInstance().getResourceManager().getResource(resource(id)).isEmpty()) return;
+        ResourceManager resources = MinecraftClient.getInstance().getResourceManager();
+        String id = "decorations/tree/" + route;
+        if (resources.getResource(resource(id)).isEmpty()) {
+            id = decoration(route);
+            if (resources.getResource(resource(id)).isEmpty()) return;
+        }
         Graphic g = texture(id);
         if (g == null) return;
         if (!route.equals("axolotl")) {
@@ -192,32 +210,69 @@ public final class EvolutionArtwork {
         RenderSystem.disableBlend();
     }
     private static Graphic texture(String id) {
-        if (TEXTURES.containsKey(id)) return TEXTURES.get(id);
-        if (FAILED.contains(id)) return null;
+        Graphic cached = TEXTURES.get(id);
+        if (cached != null || FAILED.contains(id)) return cached;
         var client = MinecraftClient.getInstance();
-        try (var stream = client.getResourceManager().getResource(resource(id)).orElseThrow().getInputStream();
-             var source = NativeImage.read(stream)) {
-            if ((ICONS.contains(id) || SKIN.contains(id)) && (source.getWidth() != TILE || source.getHeight() != TILE))
-                throw new IOException("Evolution icon must be an authored 64x64 PNG: " + id);
-            int left = source.getWidth(), top = source.getHeight(), right = -1, bottom = -1;
-            for (int py = 0; py < source.getHeight(); py++) for (int px = 0; px < source.getWidth(); px++) {
-                if ((source.getColor(px, py) >>> 24) == 0) continue;
-                left = Math.min(left, px); top = Math.min(top, py);
-                right = Math.max(right, px); bottom = Math.max(bottom, py);
-            }
-            if (right < left) throw new IOException("Empty evolution PNG: " + id);
-            NativeImage pixels = new NativeImage(source.getWidth(), source.getHeight(), false);
-            pixels.copyFrom(source);
-            var texture = new NativeImageBackedTexture(pixels);
-            texture.setFilter(false, false);
-            Identifier handle = client.getTextureManager().registerDynamicTexture("ssca_evolution_" + id, texture);
-            Graphic graphic = new Graphic(handle, source.getWidth(), source.getHeight(), left, top, right - left + 1, bottom - top + 1);
+        var textures = client.getTextureManager();
+        var texture = new ArtworkTexture(id);
+        Graphic graphic = null;
+        try {
+            graphic = texture.upload(client.getResourceManager());
+            textures.registerTexture(graphic.texture, texture);
             TEXTURES.put(id, graphic);
             return graphic;
         } catch (Exception exception) {
             FAILED.add(id);
             LoggerFactory.getLogger(EvolutionArtwork.class).warn("Unable to load evolution PNG {}", id, exception);
             return null;
+        } finally {
+            if (graphic == null || TEXTURES.get(id) != graphic) {
+                if (graphic != null && textures.getOrDefault(graphic.texture, null) == texture)
+                    textures.destroyTexture(graphic.texture);
+                else texture.clearGlId();
+            }
+        }
+    }
+
+    /** 插图只在初次加载时读像素。资源包重载由 clear() 释放纹理和裁剪信息，下一次绘制再读取。 */
+    private static final class ArtworkTexture extends AbstractTexture {
+        private final String id;
+
+        ArtworkTexture(String id) {
+            this.id = id;
+        }
+
+        @Override public void load(ResourceManager manager) throws IOException {
+            // 注册时已经上传。若纹理管理器单独释放了 GL 名称，使用当前资源重建同一张图。
+            if (glId != DEFAULT_ID) return;
+            try {
+                TEXTURES.put(id, upload(manager));
+            } catch (IOException | RuntimeException | Error failure) {
+                clearGlId();
+                throw failure;
+            }
+        }
+
+        private Graphic upload(ResourceManager manager) throws IOException {
+            // NativeImage.upload 在其它线程会排队，不能在异步上传之前关闭像素。
+            RenderSystem.assertOnRenderThreadOrInit();
+            try (var stream = manager.open(resource(id)); var source = NativeImage.read(stream)) {
+                int width = source.getWidth(), height = source.getHeight();
+                if ((ICONS.contains(id) || SKIN.contains(id)) && (width != TILE || height != TILE))
+                    throw new IOException("Evolution icon must be an authored 64x64 PNG: " + id);
+                int left = width, top = height, right = -1, bottom = -1;
+                for (int py = 0; py < height; py++) for (int px = 0; px < width; px++) {
+                    if ((source.getColor(px, py) >>> 24) == 0) continue;
+                    left = Math.min(left, px); top = Math.min(top, py);
+                    right = Math.max(right, px); bottom = Math.max(bottom, py);
+                }
+                if (right < left) throw new IOException("Empty evolution PNG: " + id);
+                TextureUtil.prepareImage(getGlId(), width, height);
+                source.upload(0, 0, 0, false);
+                setFilter(false, false);
+                Identifier handle = Identifier.of("ssc_addon", "dynamic/evolution/" + id);
+                return new Graphic(handle, width, height, left, top, right - left + 1, bottom - top + 1);
+            }
         }
     }
 }

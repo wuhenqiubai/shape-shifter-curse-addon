@@ -38,13 +38,13 @@ public final class FamiliarNetworking {
     }
 
     public static void open(ServerPlayerEntity owner, TamedFamiliarEntity fox) {
-        if (ServerPlayNetworking.canSend(owner, RESULT))
+        if (ChannelPackets.canSend(owner, RESULT))
             send(owner, 0, FamiliarSettings.execute(owner, fox.getUuid(), Simple.INSPECT));
     }
 
     static void refresh(TamedFamiliarEntity fox) {
         if (fox.getWorld().getPlayerByUuid(fox.getOwnerUuid()) instanceof ServerPlayerEntity player
-            && player.squaredDistanceTo(fox) <= 64.0 && ServerPlayNetworking.canSend(player, RESULT)) {
+            && player.squaredDistanceTo(fox) <= 64.0 && ChannelPackets.canSend(player, RESULT)) {
             send(player, -1, new Result(Status.OK, FamiliarSettings.inspect(fox)));
         }
     }

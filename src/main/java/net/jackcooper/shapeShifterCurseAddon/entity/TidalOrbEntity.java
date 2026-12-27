@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.FluorescentTidalManager;
+import net.jackcooper.shapeShifterCurseAddon.util.ParticleUtils;
 import net.jackcooper.shapeShifterCurseAddon.ability.fruit.GrudgeVines;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceIntegration;
 import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
@@ -495,6 +496,15 @@ public class TidalOrbEntity extends Entity implements FlyingItemEntity {
         }
     }
 
+    private void sendTetherSnapshot(ServerPlayerEntity player, int tick) {
+        if (!ChannelPackets.canSend(player, SscAddonNetworking.PACKET_TIDAL_TETHER)) return;
+        PacketByteBuf buf = PacketByteBufs.create();
+        buf.writeVarInt(this.getId()); buf.writeVarInt(tetherSnapshot.length);
+        for (int id : tetherSnapshot) buf.writeVarInt(id);
+        ChannelPackets.send(player, SscAddonNetworking.PACKET_TIDAL_TETHER, buf);
+        tetherAudiences.put(player.getUuid(), new TetherAudience(player, tetherSnapshotRevision, tick));
+    }
+
     @Override
     public void onStartedTrackingBy(ServerPlayerEntity player) {
         super.onStartedTrackingBy(player);
@@ -534,11 +544,11 @@ public class TidalOrbEntity extends Entity implements FlyingItemEntity {
         double x = getX(), y = getY(), z = getZ();
         // 泡泡破裂：大量水/气泡/淡蓝 dust 向外迸射
         for (int i = 0; i < 80; i++) {
-            Vec3d p = randomInSphere(1.8, random);
+            Vec3d p = ParticleUtils.randomInSphere(1.8, random);
             sw.spawnParticles(ParticleTypes.BUBBLE, x + p.x, y + p.y, z + p.z, 1, 0, 0, 0, 0.03);
         }
         for (int i = 0; i < 50; i++) {
-            Vec3d p = randomInSphere(1.4, random);
+            Vec3d p = ParticleUtils.randomInSphere(1.4, random);
             sw.spawnParticles(ParticleTypes.SPLASH, x + p.x, y + p.y, z + p.z, 1, 0, 0, 0, 0.06);
         }
         sw.spawnParticles(CYAN_DUST, x, y, z, 60, 1.2, 1.2, 1.2, 0.0);
@@ -578,16 +588,16 @@ public class TidalOrbEntity extends Entity implements FlyingItemEntity {
         }
         // 3. 球体水粒子（气泡 + 水花）
         for (int i = 0; i < 5; i++) {
-            Vec3d p = randomInSphere(0.5, random);
+            Vec3d p = ParticleUtils.randomInSphere(0.5, random);
             w.addParticle(ParticleTypes.BUBBLE, x + p.x, y + p.y, z + p.z, 0, 0.01, 0);
         }
         if (random.nextFloat() < 0.5f) {
-            Vec3d p = randomInSphere(0.45, random);
+            Vec3d p = ParticleUtils.randomInSphere(0.45, random);
             w.addParticle(ParticleTypes.SPLASH, x + p.x, y + p.y, z + p.z, 0, 0.02, 0);
         }
         // 4. 蓝色 dust 包围
         for (int i = 0; i < 3; i++) {
-            Vec3d p = randomInSphere(0.35, random);
+            Vec3d p = ParticleUtils.randomInSphere(0.35, random);
             w.addParticle(LIGHT_BLUE_DUST, x + p.x, y + p.y, z + p.z, 0, 0, 0);
         }
         // 5. 偶发鹦鹉螺
@@ -648,15 +658,6 @@ public class TidalOrbEntity extends Entity implements FlyingItemEntity {
         double w1 = Math.sin((1 - t) * angle) / sa;
         double w2 = Math.sin(t * angle) / sa;
         return new Vec3d(f.x * w1 + tt.x * w2, f.y * w1 + tt.y * w2, f.z * w1 + tt.z * w2).normalize();
-    }
-
-    private void sendTetherSnapshot(ServerPlayerEntity player, int tick) {
-        PacketByteBuf buf = PacketByteBufs.create();
-        buf.writeVarInt(this.getId()); buf.writeVarInt(tetherSnapshot.length);
-        for (int id : tetherSnapshot) buf.writeVarInt(id);
-        ChannelPackets.send(player,
-            SscAddonNetworking.PACKET_TIDAL_TETHER, buf);
-        tetherAudiences.put(player.getUuid(),new TetherAudience(player,tetherSnapshotRevision,tick));
     }
 
     private ServerPlayerEntity getOwner(ServerWorld sw) {

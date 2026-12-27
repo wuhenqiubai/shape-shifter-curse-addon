@@ -4,13 +4,13 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.jackcooper.shapeShifterCurseAddon.client.renderer.CastingCircleRenderer;
 import net.jackcooper.shapeShifterCurseAddon.client.renderer.DeathFinaleGeometry;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.client.renderer.SpellSprites;
 import net.jackcooper.shapeShifterCurseAddon.spell.DeathFinaleManager;
 import net.jackcooper.shapeShifterCurseAddon.spell.DeathFinaleRules;
 import net.minecraft.client.MinecraftClient;
@@ -64,7 +64,7 @@ public final class DeathFinaleClient {
                         v.elapsed, v.released, v.danger, world.getTime())));
             });
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { VIEWS.clear(); world = null; });
+        AbilityVisualLifecycle.onDisconnect((handler, client) -> { VIEWS.clear(); world = null; });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (world != client.world) { VIEWS.clear(); world = client.world; }
             if (world != null && !VIEWS.isEmpty()) VIEWS.values().removeIf(v -> world.getTime() - v.received > 30);
@@ -77,7 +77,6 @@ public final class DeathFinaleClient {
         if (VIEWS.isEmpty() || world == null || world != context.world() || context.consumers() == null) return;
         var camera = context.camera().getPos();
         var matrices = context.matrixStack();
-        var vertices = context.consumers().getBuffer(RenderLayer.getDebugQuads());
         for (View v : VIEWS.values()) {
             float age = v.age(context.tickCounter().getTickDelta(true));
             float progress = Math.min(1, age / v.duration);
@@ -86,8 +85,8 @@ public final class DeathFinaleClient {
             Vec3d center = v.displayCenter(context.tickCounter().getTickDelta(true));
             matrices.push();
             matrices.translate(center.x - camera.x, center.y + .035 - camera.y, center.z - camera.z);
-            CastingCircleRenderer.drawPattern(vertices, matrices, 2.8, 0, age * .008, alpha,
-                    DeathFinaleGeometry.STROKES, DeathFinaleGeometry.OCHRE);
+            SpellSprites.hourglass(context.consumers(), matrices, age, alpha);
+            var vertices = context.consumers().getBuffer(RenderLayer.getDebugQuads());
             // True-radius horizontal boundary plus two upright great circles show vertical reach too.
             CastingCircleRenderer.ring(vertices, matrices.peek().getPositionMatrix(), v.radius, .055, 0,
                     DeathFinaleGeometry.OCHRE, alpha * .85f);

@@ -1,7 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.client.tutorial;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.jackcooper.shapeShifterCurseAddon.client.AbilityVisualLifecycle;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.tutorial.SpellTutorialManager;
@@ -27,7 +27,7 @@ public final class SpellTutorialClient {
             for(int glyph:glyphs)if(glyph>=18)return;
             client.execute(()->{pending=new Offer(handler,nonce,world,automatic);delay=automatic?60:0;});
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler,client)->{pending=null;delay=0;});
+        AbilityVisualLifecycle.onDisconnect((handler,client)->{pending=null;delay=0;});
         ClientTickEvents.END_CLIENT_TICK.register(client->{
             if(pending==null)return;
             if(client.getNetworkHandler()!=pending.connection){pending=null;return;}

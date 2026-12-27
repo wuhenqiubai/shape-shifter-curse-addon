@@ -1,7 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.client.tutorial;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.jackcooper.shapeShifterCurseAddon.client.AbilityVisualLifecycle;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
@@ -81,7 +81,7 @@ public final class FormTutorialClient {
                 }
             });
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        AbilityVisualLifecycle.onDisconnect((handler, client) -> {
             queued = requested = null;
             pending = null;
         });

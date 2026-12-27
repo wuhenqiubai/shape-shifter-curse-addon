@@ -1683,6 +1683,546 @@
       "diagram": "RESOURCE",
       "icon": "ssc_addon:textures/gui/skill_icons/vortex_guide.png",
       "focus": "SELF"
+    },
+    "bat_base": {
+      "kind": "TRAIT",
+      "diagram": "FLIGHT",
+      "icon": "ssc_addon:textures/gui/evolution/icons/bat_base.png",
+      "focus": "SELF",
+      "node": "bat_base"
+    },
+    "bat_takeoff": {
+      "kind": "PASSIVE",
+      "diagram": "FLIGHT",
+      "icon": "ssc_addon:textures/gui/evolution/icons/bat_takeoff.png",
+      "focus": "SELF",
+      "node": "bat_takeoff"
+    },
+    "bat_glide": {
+      "kind": "PASSIVE",
+      "diagram": "FLIGHT",
+      "icon": "ssc_addon:textures/gui/evolution/icons/bat_glide.png",
+      "focus": "SELF",
+      "node": "bat_glide"
+    },
+    "bat_roost": {
+      "kind": "PASSIVE",
+      "diagram": "HEAL",
+      "icon": "ssc_addon:textures/gui/evolution/icons/bat_roost.png",
+      "focus": "SELF",
+      "node": "bat_roost"
+    },
+    "bat_echo": {
+      "kind": "ACTIVE",
+      "diagram": "MARK",
+      "icon": "ssc_addon:textures/gui/skill_icons/bat_echo.png",
+      "focus": "TARGET",
+      "node": "bat_echo",
+      "power": "ssc_addon:bat_echo"
+    },
+    "bat_forage": {
+      "kind": "PASSIVE",
+      "diagram": "HEAL",
+      "icon": "ssc_addon:textures/gui/evolution/icons/bat_forage.png",
+      "focus": "SELF",
+      "node": "bat_forage"
+    },
+    "bat_claws": {
+      "kind": "PASSIVE",
+      "diagram": "MELEE",
+      "icon": "ssc_addon:textures/gui/evolution/icons/bat_claws.png",
+      "focus": "SELF",
+      "node": "bat_claws"
+    },
+    "bat_nightfall": {
+      "kind": "PASSIVE",
+      "diagram": "MELEE",
+      "icon": "ssc_addon:textures/gui/evolution/icons/bat_nightfall.png",
+      "focus": "TARGET",
+      "node": "bat_nightfall"
+    },
+    "bat_swoop": {
+      "kind": "ACTIVE",
+      "diagram": "DASH",
+      "icon": "ssc_addon:textures/gui/skill_icons/bat_swoop.png",
+      "focus": "TARGET",
+      "node": "bat_swoop",
+      "power": "ssc_addon:bat_swoop"
+    },
+    "bat_final": {
+      "kind": "TRAIT",
+      "diagram": "EVOLUTION",
+      "icon": "ssc_addon:textures/gui/evolution/icons/bat.png",
+      "focus": "SELF"
+    },
+    "ocelot_base": {
+      "kind": "TRAIT",
+      "diagram": "FLIGHT",
+      "icon": "ssc_addon:textures/gui/evolution/icons/ocelot_base.png",
+      "focus": "SELF",
+      "node": "ocelot_base"
+    },
+    "ocelot_stride": {
+      "kind": "PASSIVE",
+      "diagram": "FLIGHT",
+      "icon": "ssc_addon:textures/gui/evolution/icons/ocelot_stride.png",
+      "focus": "SELF",
+      "node": "ocelot_stride"
+    },
+    "ocelot_leap": {
+      "kind": "PASSIVE",
+      "diagram": "FLIGHT",
+      "icon": "ssc_addon:textures/gui/evolution/icons/ocelot_leap.png",
+      "focus": "SELF",
+      "node": "ocelot_leap"
+    },
+    "ocelot_climb": {
+      "kind": "PASSIVE",
+      "diagram": "FLIGHT",
+      "icon": "ssc_addon:textures/gui/evolution/icons/ocelot_climb.png",
+      "focus": "SELF",
+      "node": "ocelot_climb"
+    },
+    "ocelot_return": {
+      "kind": "ACTIVE",
+      "diagram": "MARK",
+      "icon": "ssc_addon:textures/gui/skill_icons/ocelot_return.png",
+      "focus": "SELF",
+      "node": "ocelot_return",
+      "power": "ssc_addon:ocelot_return"
+    },
+    "ocelot_silent": {
+      "kind": "PASSIVE",
+      "diagram": "STEALTH",
+      "icon": "ssc_addon:textures/gui/evolution/icons/ocelot_silent.png",
+      "focus": "SELF",
+      "node": "ocelot_silent"
+    },
+    "ocelot_hiss": {
+      "kind": "PASSIVE",
+      "diagram": "AREA",
+      "icon": "ssc_addon:textures/gui/evolution/icons/ocelot_hiss.png",
+      "focus": "SELF",
+      "node": "ocelot_hiss"
+    },
+    "ocelot_sweep": {
+      "kind": "PASSIVE",
+      "diagram": "MELEE",
+      "icon": "ssc_addon:textures/gui/evolution/icons/ocelot_sweep.png",
+      "focus": "TARGET",
+      "node": "ocelot_sweep"
+    },
+    "ocelot_crosswind": {
+      "kind": "ACTIVE",
+      "diagram": "MELEE",
+      "icon": "ssc_addon:textures/gui/skill_icons/ocelot_crosswind.png",
+      "focus": "TARGET",
+      "node": "ocelot_crosswind",
+      "power": "ssc_addon:ocelot_crosswind"
+    },
+    "ocelot_line": {
+      "kind": "ACTIVE",
+      "diagram": "CHAIN",
+      "icon": "ssc_addon:textures/gui/skill_icons/ocelot_crosswind.png",
+      "focus": "TARGET",
+      "node": "ocelot_crosswind",
+      "power": "ssc_addon:ocelot_crosswind"
+    },
+    "ocelot_final": {
+      "kind": "TRAIT",
+      "diagram": "EVOLUTION",
+      "icon": "ssc_addon:textures/gui/evolution/icons/ocelot.png",
+      "focus": "SELF"
+    },
+    "anubis_wolf_base": {
+      "kind": "TRAIT",
+      "diagram": "RESOURCE",
+      "icon": "ssc_addon:textures/gui/evolution/icons/anubis_wolf_base.png",
+      "focus": "SELF",
+      "node": "anubis_wolf_base"
+    },
+    "anubis_wolf_fear": {
+      "kind": "PASSIVE",
+      "diagram": "AREA",
+      "icon": "ssc_addon:textures/gui/evolution/icons/anubis_wolf_fear.png",
+      "focus": "TARGET",
+      "node": "anubis_wolf_fear"
+    },
+    "anubis_wolf_speed": {
+      "kind": "PASSIVE",
+      "diagram": "DASH",
+      "icon": "ssc_addon:textures/gui/evolution/icons/anubis_wolf_speed.png",
+      "focus": "SELF",
+      "node": "anubis_wolf_speed"
+    },
+    "anubis_wolf_wither": {
+      "kind": "PASSIVE",
+      "diagram": "MELEE",
+      "icon": "ssc_addon:textures/gui/evolution/icons/anubis_wolf_wither.png",
+      "focus": "TARGET",
+      "node": "anubis_wolf_wither"
+    },
+    "anubis_wolf_pack": {
+      "kind": "PASSIVE",
+      "diagram": "SUMMON",
+      "icon": "ssc_addon:textures/gui/evolution/icons/anubis_wolf_pack.png",
+      "focus": "MINIONS",
+      "node": "anubis_wolf_pack"
+    },
+    "anubis_wolf_brand": {
+      "kind": "ACTIVE",
+      "diagram": "MARK",
+      "icon": "ssc_addon:textures/gui/skill_icons/anubis_wolf_brand.png",
+      "focus": "TARGET",
+      "node": "anubis_wolf_brand",
+      "power": "ssc_addon:anubis_wolf_brand"
+    },
+    "anubis_wolf_drain": {
+      "kind": "PASSIVE",
+      "diagram": "HEAL",
+      "icon": "ssc_addon:textures/gui/evolution/icons/anubis_wolf_drain.png",
+      "focus": "SELF",
+      "node": "anubis_wolf_drain"
+    },
+    "anubis_wolf_execute": {
+      "kind": "PASSIVE",
+      "diagram": "MELEE",
+      "icon": "ssc_addon:textures/gui/evolution/icons/anubis_wolf_execute.png",
+      "focus": "TARGET",
+      "node": "anubis_wolf_execute"
+    },
+    "anubis_wolf_reap": {
+      "kind": "ACTIVE",
+      "diagram": "AREA",
+      "icon": "ssc_addon:textures/gui/skill_icons/anubis_wolf_reap.png",
+      "focus": "TARGET",
+      "node": "anubis_wolf_reap",
+      "power": "ssc_addon:anubis_wolf_reap"
+    },
+    "anubis_wolf_final": {
+      "kind": "TRAIT",
+      "diagram": "EVOLUTION",
+      "icon": "ssc_addon:textures/gui/evolution/icons/anubis_wolf.png",
+      "focus": "SELF"
+    },
+    "spider_base": {
+      "kind": "TRAIT",
+      "diagram": "RESOURCE",
+      "icon": "ssc_addon:textures/gui/evolution/icons/spider_base.png",
+      "focus": "SELF",
+      "node": "spider_base"
+    },
+    "spider_night": {
+      "kind": "PASSIVE",
+      "diagram": "STEALTH",
+      "icon": "ssc_addon:textures/gui/evolution/icons/spider_night.png",
+      "focus": "SELF",
+      "node": "spider_night"
+    },
+    "spider_climb": {
+      "kind": "PASSIVE",
+      "diagram": "FLIGHT",
+      "icon": "ssc_addon:textures/gui/evolution/icons/spider_climb.png",
+      "focus": "SELF",
+      "node": "spider_climb"
+    },
+    "spider_climb_web": {
+      "kind": "PASSIVE",
+      "diagram": "WEB",
+      "icon": "ssc_addon:textures/gui/evolution/icons/spider_climb_web.png",
+      "focus": "SELF",
+      "node": "spider_climb_web"
+    },
+    "spider_venom": {
+      "kind": "PASSIVE",
+      "diagram": "SHIELD",
+      "icon": "ssc_addon:textures/gui/evolution/icons/spider_venom.png",
+      "focus": "SELF",
+      "node": "spider_venom"
+    },
+    "spider_fall": {
+      "kind": "PASSIVE",
+      "diagram": "SHIELD",
+      "icon": "ssc_addon:textures/gui/evolution/icons/spider_fall.png",
+      "focus": "SELF",
+      "node": "spider_fall"
+    },
+    "spider_shot": {
+      "kind": "ACTIVE",
+      "diagram": "PROJECTILE",
+      "icon": "ssc_addon:textures/gui/skill_icons/spider_shot.png",
+      "focus": "TARGET",
+      "node": "spider_shot",
+      "power": "shape-shifter-curse:form_spider_3_web_projectile"
+    },
+    "spider_silk": {
+      "kind": "TRAIT",
+      "diagram": "RESOURCE",
+      "icon": "ssc_addon:textures/gui/evolution/icons/spider_shot.png",
+      "focus": "SELF",
+      "node": "spider_shot"
+    },
+    "spider_cocoon": {
+      "kind": "PASSIVE",
+      "diagram": "WEB",
+      "icon": "ssc_addon:textures/gui/evolution/icons/spider_shot.png",
+      "focus": "TARGET",
+      "node": "spider_shot"
+    },
+    "spider_spindle": {
+      "kind": "TRAIT",
+      "diagram": "PROJECTILE",
+      "icon": "ssc_addon:textures/gui/evolution/icons/spider_shot.png",
+      "focus": "TARGET",
+      "node": "spider_shot"
+    },
+    "spider_hands": {
+      "kind": "PASSIVE",
+      "diagram": "SHIELD",
+      "icon": "ssc_addon:textures/gui/evolution/icons/spider_hands.png",
+      "focus": "SELF",
+      "node": "spider_hands"
+    },
+    "spider_bridge": {
+      "kind": "ACTIVE",
+      "diagram": "WEB",
+      "icon": "ssc_addon:textures/gui/skill_icons/spider_bridge.png",
+      "focus": "SELF",
+      "node": "spider_bridge",
+      "power": "shape-shifter-curse:form_spider_3_web_bridge"
+    },
+    "spider_final": {
+      "kind": "TRAIT",
+      "diagram": "EVOLUTION",
+      "icon": "ssc_addon:textures/gui/evolution/icons/spider.png",
+      "focus": "SELF"
+    },
+    "orca_egg": {
+      "kind": "TRAIT",
+      "diagram": "EVOLUTION",
+      "focus": "SELF",
+      "icon": "ssc_addon:textures/gui/evolution/icons/orcafis_baby.png"
+    },
+    "orca_rush": {
+      "kind": "ACTIVE",
+      "diagram": "DASH",
+      "focus": "SELF",
+      "icon": "ssc_addon:textures/gui/skill_icons/orca_rush.png",
+      "power": "ssc_addon:orca_rush"
+    },
+    "orca_seat": {
+      "kind": "TRAIT",
+      "diagram": "CHAIN",
+      "focus": "ALLY",
+      "icon": "ssc_addon:textures/gui/evolution/icons/orcafis_baby_base.png"
+    },
+    "orca_fins": {
+      "kind": "PASSIVE",
+      "diagram": "DASH",
+      "focus": "SELF",
+      "icon": "ssc_addon:textures/gui/evolution/icons/orca_fins.png",
+      "node": "orca_fins"
+    },
+    "orca_bite": {
+      "kind": "PASSIVE",
+      "diagram": "MELEE",
+      "focus": "TARGET",
+      "icon": "ssc_addon:textures/gui/evolution/icons/orca_bite.png",
+      "node": "orca_bite"
+    },
+    "orca_climb": {
+      "kind": "PASSIVE",
+      "diagram": "FLIGHT",
+      "focus": "SELF",
+      "icon": "ssc_addon:textures/gui/evolution/icons/orca_climb.png",
+      "node": "orca_climb"
+    },
+    "orca_ram": {
+      "kind": "PASSIVE",
+      "diagram": "DASH",
+      "focus": "TARGET",
+      "icon": "ssc_addon:textures/gui/evolution/icons/orca_ram.png",
+      "node": "orca_ram"
+    },
+    "orca_armor": {
+      "kind": "PASSIVE",
+      "diagram": "SHIELD",
+      "focus": "SELF",
+      "icon": "ssc_addon:textures/gui/evolution/icons/orca_armor.png",
+      "node": "orca_armor"
+    },
+    "orca_land": {
+      "kind": "PASSIVE",
+      "diagram": "DASH",
+      "focus": "SELF",
+      "icon": "ssc_addon:textures/gui/evolution/icons/orca_land.png",
+      "node": "orca_land"
+    },
+    "orca_spin": {
+      "kind": "ACTIVE",
+      "diagram": "AREA",
+      "focus": "SELF",
+      "icon": "ssc_addon:textures/gui/skill_icons/orca_spin.png",
+      "node": "orca_spin",
+      "power": "ssc_addon:orca_spin"
+    },
+    "orca_jet": {
+      "kind": "ACTIVE",
+      "diagram": "PROJECTILE",
+      "focus": "TARGET",
+      "icon": "ssc_addon:textures/gui/skill_icons/orca_jet.png",
+      "node": "orca_jet",
+      "power": "ssc_addon:orca_jet"
+    },
+    "orca_tide": {
+      "kind": "PASSIVE",
+      "diagram": "DASH",
+      "focus": "SELF",
+      "icon": "ssc_addon:textures/gui/evolution/icons/orca_tide.png",
+      "node": "orca_tide"
+    },
+    "orca_crush": {
+      "kind": "TRAIT",
+      "diagram": "AREA",
+      "focus": "TARGET",
+      "icon": "ssc_addon:textures/gui/evolution/icons/orca_ram.png"
+    },
+      "sika_deer_base": {
+        "kind": "TRAIT",
+        "diagram": "RESOURCE",
+        "icon": "ssc_addon:textures/gui/evolution/icons/sika_deer_base.png",
+        "focus": "SELF",
+        "node": "sika_deer_base"
+      },
+      "sika_deer_courage": {
+        "kind": "TRAIT",
+        "diagram": "RESOURCE",
+        "icon": "ssc_addon:textures/gui/evolution/icons/sika_deer.png",
+        "focus": "SELF"
+      },
+      "sika_deer_sprint": {
+        "kind": "PASSIVE",
+        "diagram": "DASH",
+        "icon": "ssc_addon:textures/gui/evolution/icons/sika_deer_sprint.png",
+        "focus": "SELF",
+        "node": "sika_deer_sprint"
+      },
+      "sika_deer_night": {
+        "kind": "PASSIVE",
+        "diagram": "STEALTH",
+        "icon": "ssc_addon:textures/gui/evolution/icons/sika_deer_night.png",
+        "focus": "SELF",
+        "node": "sika_deer_night"
+      },
+      "sika_deer_scan": {
+        "kind": "ACTIVE",
+        "diagram": "AREA",
+        "icon": "ssc_addon:textures/gui/skill_icons/sika_deer_scan.png",
+        "focus": "SELF",
+        "node": "sika_deer_scan",
+        "power": "shape-shifter-curse:form_sika_deer_3_depth_scan"
+      },
+      "sika_deer_hooves": {
+        "kind": "PASSIVE",
+        "diagram": "DASH",
+        "icon": "ssc_addon:textures/gui/evolution/icons/sika_deer_hooves.png",
+        "focus": "SELF",
+        "node": "sika_deer_hooves"
+      },
+      "sika_deer_leap": {
+        "kind": "PASSIVE",
+        "diagram": "DASH",
+        "icon": "ssc_addon:textures/gui/evolution/icons/sika_deer_leap.png",
+        "focus": "SELF",
+        "node": "sika_deer_leap"
+      },
+      "sika_deer_vitality": {
+        "kind": "PASSIVE",
+        "diagram": "HEAL",
+        "icon": "ssc_addon:textures/gui/evolution/icons/sika_deer_vitality.png",
+        "focus": "SELF",
+        "node": "sika_deer_vitality"
+      },
+      "sika_deer_guard": {
+        "kind": "ACTIVE",
+        "diagram": "SHIELD",
+        "icon": "ssc_addon:textures/gui/skill_icons/sika_deer_guard.png",
+        "focus": "SELF",
+        "node": "sika_deer_guard",
+        "power": "shape-shifter-curse:form_sika_deer_3_antler_block"
+      },
+      "sika_deer_kick": {
+        "kind": "PASSIVE",
+        "diagram": "MELEE",
+        "icon": "ssc_addon:textures/gui/evolution/icons/sika_deer_kick.png",
+        "focus": "SELF",
+        "node": "sika_deer_kick"
+      },
+      "sika_deer_final": {
+        "kind": "TRAIT",
+        "diagram": "EVOLUTION",
+        "icon": "ssc_addon:textures/gui/evolution/icons/sika_deer.png",
+        "focus": "SELF"
+      },
+    "mist_alert": {
+      "kind": "TRAIT",
+      "diagram": "RESOURCE",
+      "icon": "ssc_addon:textures/gui/evolution/icons/sika_deer_branch_moon_ring.png",
+      "focus": "SELF"
+    },
+    "mist_leap": {
+      "kind": "ACTIVE",
+      "diagram": "DASH",
+      "icon": "ssc_addon:textures/gui/skill_icons/mist_leap.png",
+      "focus": "SELF",
+      "power": "ssc_addon:mist_leap"
+    },
+    "mist_return": {
+      "kind": "ACTIVE",
+      "diagram": "DASH",
+      "icon": "ssc_addon:textures/gui/skill_icons/mist_return.png",
+      "focus": "SELF",
+      "power": "ssc_addon:mist_return"
+    },
+    "mist_herd": {
+      "kind": "ACTIVE",
+      "diagram": "SUMMON",
+      "icon": "ssc_addon:textures/gui/skill_icons/mist_herd.png",
+      "focus": "MINIONS",
+      "power": "ssc_addon:mist_herd"
+    },
+    "crown_growth": {
+      "kind": "TRAIT",
+      "diagram": "RESOURCE",
+      "icon": "ssc_addon:textures/gui/evolution/icons/sika_deer_branch_stone.png",
+      "focus": "SELF"
+    },
+    "crown_roots": {
+      "kind": "ACTIVE",
+      "diagram": "AREA",
+      "icon": "ssc_addon:textures/gui/skill_icons/crown_roots.png",
+      "focus": "TARGET",
+      "power": "ssc_addon:crown_roots"
+    },
+    "crown_guard": {
+      "kind": "ACTIVE",
+      "diagram": "SHIELD",
+      "icon": "ssc_addon:textures/gui/skill_icons/crown_guard.png",
+      "focus": "ALLY",
+      "power": "shape-shifter-curse:form_sika_deer_3_antler_block"
+    },
+    "crown_grove": {
+      "kind": "ACTIVE",
+      "diagram": "HEAL",
+      "icon": "ssc_addon:textures/gui/skill_icons/crown_grove.png",
+      "focus": "ALLY",
+      "power": "ssc_addon:crown_grove"
+    },
+    "orca_growth": {
+      "kind": "TRAIT",
+      "diagram": "EVOLUTION",
+      "icon": "ssc_addon:textures/gui/evolution/icons/orcafis_baby.png",
+      "focus": "SELF"
     }
   },
   "forms": {
@@ -2026,6 +2566,115 @@
       "spider_curse",
       "curse_fallback",
       "salt_diet"
+    ],
+    "ssc_addon:bat_upgrade": [
+      "evolution_exp",
+      "evolution",
+      "bat_base",
+      "bat_takeoff",
+      "bat_forage",
+      "bat_glide",
+      "bat_claws",
+      "bat_roost",
+      "bat_echo",
+      "bat_nightfall",
+      "bat_swoop",
+      "evolution_branches",
+      "bat_final"
+    ],
+    "ssc_addon:ocelot_upgrade": [
+      "evolution_exp",
+      "evolution",
+      "ocelot_base",
+      "ocelot_stride",
+      "ocelot_silent",
+      "ocelot_leap",
+      "ocelot_climb",
+      "ocelot_hiss",
+      "ocelot_return",
+      "ocelot_sweep",
+      "ocelot_crosswind",
+      "ocelot_line",
+      "evolution_branches",
+      "ocelot_final"
+    ],
+    "ssc_addon:anubis_wolf_upgrade": [
+      "evolution_exp",
+      "evolution",
+      "anubis_wolf_base",
+      "anubis_wolf_fear",
+      "anubis_wolf_speed",
+      "anubis_wolf_wither",
+      "anubis_wolf_pack",
+      "anubis_wolf_brand",
+      "anubis_wolf_drain",
+      "anubis_wolf_execute",
+      "anubis_wolf_reap",
+      "evolution_branches",
+      "anubis_wolf_final"
+    ],
+    "ssc_addon:spider_upgrade": [
+      "evolution_exp",
+      "evolution",
+      "spider_base",
+      "spider_night",
+      "spider_climb",
+      "spider_climb_web",
+      "spider_venom",
+      "spider_fall",
+      "spider_shot",
+      "spider_silk",
+      "spider_cocoon",
+      "spider_spindle",
+      "spider_hands",
+      "spider_bridge",
+      "evolution_branches",
+      "spider_final"
+    ],
+      "ssc_addon:sika_deer_upgrade": [
+        "evolution_exp",
+        "evolution",
+        "sika_deer_base",
+        "sika_deer_courage",
+        "sika_deer_sprint",
+        "sika_deer_hooves",
+        "sika_deer_night",
+        "sika_deer_scan",
+        "sika_deer_vitality",
+        "sika_deer_guard",
+        "sika_deer_leap",
+        "sika_deer_kick",
+        "evolution_branches",
+        "sika_deer_final"
+      ],
+    "ssc_addon:sika_deer_mistveil": [
+      "mist_alert",
+      "mist_leap",
+      "mist_return",
+      "mist_herd"
+    ],
+    "ssc_addon:sika_deer_crownwood": [
+      "crown_growth",
+      "crown_roots",
+      "crown_guard",
+      "crown_grove"
+    ],
+    "ssc_addon:orcafis_baby": [
+      "orca_growth",
+      "evolution",
+      "orca_egg",
+      "orca_rush",
+      "orca_seat",
+      "orca_fins",
+      "orca_bite",
+      "orca_climb",
+      "orca_ram",
+      "orca_armor",
+      "orca_land",
+      "orca_spin",
+      "orca_jet",
+      "orca_tide",
+      "orca_crush"
     ]
   }
 }

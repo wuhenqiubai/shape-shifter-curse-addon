@@ -11,11 +11,13 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonConfig;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
 
 import static net.jackcooper.shapeShifterCurseAddon.entity.OrcafisEntity.Motion;
 
@@ -74,7 +76,7 @@ final class OrcafisEncounter {
     }
 
     void retaliate(PlayerEntity player) {
-        if (retreat || opponent != null || !boss.canPursue(player)) return;
+        if (retreat || opponent != null || (boss.nest() != null && boss.nest().biting()) || !boss.canPursue(player)) return;
         if (onCoast(player)) {
             engage(player, false);
         } else if (withinInlandRange(player)) {
@@ -89,8 +91,11 @@ final class OrcafisEncounter {
     }
 
     private void engage(PlayerEntity player, boolean inland) {
+        if (boss.nest() != null) boss.setNestState(OrcafisNest.GUARD);
         boss.setTarget(player);
         if (boss.getTarget() != player) return;
+        if (boss.nest() != null) player.sendMessage(Text.translatable(SSCAddonConfig.server().orcafisHumanOnly
+                ? "message.ssc_addon.egg.guardian" : "message.ssc_addon.egg.guardian_all"), true);
         creativeBait = null;
         this.inland = inland;
         tideAfterUndertow = false;
@@ -148,6 +153,27 @@ final class OrcafisEncounter {
 
     /** Returns true when idle/retreat owns this tick, including its animation and footsteps. */
     boolean tick(boolean frozen) {
+        OrcafisNest nest = boss.nest();
+        if (nest != null) {
+            ServerPlayerEntity prey = nest.prey();
+            if (nest.tick(prey, this, frozen)) {
+                if (opponent != null) disengage();
+                retreat = false;
+                return true;
+            }
+            if (prey != null && !prey.getUuid().equals(opponent) && !frozen) {
+                retreat = false;
+                approachUntil = 0;
+                engage(prey, !onCoast(prey));
+            }
+        }
+        if (nest != null && nest.brooding()
+                && (!(boss.getTarget() instanceof PlayerEntity current) || !boss.canPursue(current))) {
+            if (opponent != null) disengage();
+            retreat = false;
+            nest.rest(frozen);
+            return true;
+        }
         if (retreat) return reset(frozen);
         ServerWorld world = (ServerWorld)boss.getWorld();
         PlayerEntity target = opponent == null ? null : world.getPlayerByUuid(opponent);
@@ -178,6 +204,10 @@ final class OrcafisEncounter {
             if (frozen) return true;
             if ((boss.age == 1 || boss.age % 5 == 0) && (target = boss.nearbyTarget()) != null) engage(target, !onCoast(target));
             else {
+                if (nest != null) {
+                    nest.rest(false);
+                    return true;
+                }
                 boolean moved = habitat.move(boss, false);
                 Motion idle = boss.waterAtFeet() ? Motion.SWIM : moved ? Motion.WALK : Motion.REST;
                 boss.idleMotion(idle);
@@ -206,6 +236,10 @@ final class OrcafisEncounter {
             healIn = 19;
         }
         if (frozen || (boss.motion() == Motion.BREACH && boss.motionTick(0) >= 66 && boss.motionTick(0) < 166)) return true;
+        if (boss.nest() != null) {
+            if (boss.nest().rest(false) && boss.getHealth() >= boss.getMaxHealth()) retreat = false;
+            return true;
+        }
         if (inland) {
             // An inland encounter may be beyond any reachable ocean. Recover locally and resume normal idle movement.
             boss.idleMotion(boss.waterAtFeet() ? Motion.SWIM : Motion.REST);
@@ -344,7 +378,7 @@ final class OrcafisEncounter {
         return boss.getPos().squaredDistanceTo(before) > .005;
     }
 
-    private void walk(Vec3d delta,double speed) {
+    void walk(Vec3d delta,double speed) {
         Vec3d step = delta.multiply(1,0,1).normalize().multiply(speed);
         double y = OrcafisLandAttacks.groundY(boss.getWorld(),boss.getX()+step.x,boss.getZ()+step.z,boss.getY());
         boss.move(MovementType.SELF,step.add(0,Math.max(-.4,Math.min(.4,y-boss.getY())),0));

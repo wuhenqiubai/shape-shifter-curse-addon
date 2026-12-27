@@ -53,6 +53,6 @@ public abstract class FrozenEntityMixin {
     @Inject(method = "onStatusEffectRemoved", at = @At("TAIL"))
     private void ssca$releaseRemovedFreeze(StatusEffectInstance effect, CallbackInfo ci) {
         LivingEntity target = (LivingEntity)(Object)this;
-        if (effect.getEffectType() == SscAddon.FROZEN && !target.getWorld().isClient) FrozenControl.release(target);
+        if (effect.getEffectType() == SscAddon.entry(SscAddon.FROZEN) && !target.getWorld().isClient) FrozenControl.release(target);
     }
 }

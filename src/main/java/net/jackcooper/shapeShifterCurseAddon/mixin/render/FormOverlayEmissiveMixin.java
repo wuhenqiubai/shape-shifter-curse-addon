@@ -11,6 +11,7 @@ import net.minecraft.client.render.*;
 import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.render.form_render.FormModel;
 import net.onixary.shapeShifterCurseFabric.render.form_render.FormRenderFeature;
@@ -18,6 +19,7 @@ import net.onixary.shapeShifterCurseFabric.render.form_render.FormRenderUtils;
 import net.onixary.shapeShifterCurseFabric.render.form_render.FormRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Desc;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
@@ -25,9 +27,11 @@ import java.util.List;
 
 /** Fixes SSC and addon forms through their shared renderer, without changing SSC itself. */
 @Mixin(value = FormRenderFeature.class, remap = false)
+@SuppressWarnings({"MixinAnnotationTarget", "UnresolvedMixinReference", "InvalidInjectorMethodSignature", "DisallowedTargetInsn"})
 public abstract class FormOverlayEmissiveMixin {
-    @ModifyExpressionValue(method = "rM_PartB", at = @At(value = "INVOKE", remap = true,
-        target = "Lnet/onixary/shapeShifterCurseFabric/render/form_render/FormRenderUtils;getPlayerAllFormRenderer(Lnet/minecraft/entity/player/PlayerEntity;)Ljava/util/List;"), require = 1)
+    @ModifyExpressionValue(method = "rM_PartB", at = @At(value = "INVOKE",
+        desc = @Desc(owner = FormRenderUtils.class, value = "getPlayerAllFormRenderer",
+                    args = PlayerEntity.class, ret = List.class)), require = 1)
     private static List<FormRenderer> ssca$bindOverlayPlayer(List<FormRenderer> forms, PlayerEntityRenderer renderer,
                                                              AbstractClientPlayerEntity player) {
         // Older SSC builds need the player bound before texture lookup. Reuse this pass's own list.
@@ -70,9 +74,17 @@ public abstract class FormOverlayEmissiveMixin {
         boolean slim = Accessors.thinArms(renderer.getModel());
         for (FormRenderer formRenderer : FormRenderUtils.getPlayerAllFormRenderer(player)) {
             if (formRenderer == null) continue;
-            formRenderer.setPlayer(player, slim);
             FormModel model = (FormModel) formRenderer.getGeoModel();
-            Identifier texture = model.getEmissiveTextureResource(slim);
+            PlayerEntity previous = model.entity;
+            boolean previousSlim = previous != null && Boolean.TRUE.equals(FormModel.SlimMap.get(previous));
+            Identifier texture;
+            try {
+                formRenderer.setPlayer(player, slim);
+                texture = model.getEmissiveTextureResource(slim);
+            } finally {
+                if (previous == null) formRenderer.clearPlayer();
+                else formRenderer.setPlayer(previous, previousSlim);
+            }
             if (texture == null) continue;
             // Vanilla skin arms need this pass even when there is no GeckoLib arm bone.
             // ModelPart.render retains SSC's part visibility and the player's sleeve setting.

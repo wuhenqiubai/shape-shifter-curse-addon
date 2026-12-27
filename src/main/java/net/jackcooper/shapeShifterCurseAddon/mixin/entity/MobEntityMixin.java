@@ -26,6 +26,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.jackcooper.shapeShifterCurseAddon.ability.OrcafisIncubation;
 
 @Mixin(MobEntity.class)
 public abstract class MobEntityMixin implements SoulLanternTaunt.Lured {
@@ -96,6 +97,10 @@ public abstract class MobEntityMixin implements SoulLanternTaunt.Lured {
 				}
 				golem.setAngryAt(null);
 				golem.setAngerTime(0);
+				ci.cancel();
+				return;
+			}
+			if (target instanceof PlayerEntity egg && OrcafisIncubation.active(egg)) {
 				ci.cancel();
 				return;
 			}
@@ -184,18 +189,22 @@ public abstract class MobEntityMixin implements SoulLanternTaunt.Lured {
 			return;
 		}
 
+        if (target instanceof PlayerEntity egg && OrcafisIncubation.active(egg)) {
+	    mob.setTarget(null);
+	    return;
+	}
         if (target instanceof FruitTurret plant) {
-            if (!plant.canBeHuntedBy(mob)) {
-                mob.setTarget(null);
-                return;
-            }
-            // Solid boxes stop at touching faces, while Box.intersects requires overlap.
-            if (mob instanceof SlimeEntity slime && slime.age % 10 == 0
-                && slime.getBoundingBox().expand(MathHelper.EPSILON).intersects(plant.getBoundingBox())
-                && slime.getVisibilityCache().canSee(plant)) {
-                slime.tryAttack(plant);
-            }
-        }
+	    if (!plant.canBeHuntedBy(mob)) {
+	        mob.setTarget(null);
+	        return;
+	    }
+	    // Solid boxes stop at touching faces, while Box.intersects requires overlap.
+	    if (mob instanceof SlimeEntity slime && slime.age % 10 == 0
+	        && slime.getBoundingBox().expand(MathHelper.EPSILON).intersects(plant.getBoundingBox())
+	        && slime.getVisibilityCache().canSee(plant)) {
+	        slime.tryAttack(plant);
+	    }
+	}
 
 		// 2. 真隐身脱战
 		if (target.hasStatusEffect(SscAddon.entry(SscAddon.TRUE_INVISIBILITY)) || Banishment.separated(mob, target)) {

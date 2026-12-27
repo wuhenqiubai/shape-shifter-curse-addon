@@ -28,7 +28,7 @@ public final class SkillBarSync {
 
     public static void send(ServerPlayerEntity player, String skill, int duration, int warmup) {
         if (player.networkHandler == null || !player.networkHandler.isConnectionOpen()
-            || !ServerPlayNetworking.canSend(player, ID)) return;
+            || !ChannelPackets.canSend(player, ID)) return;
         var buf = PacketByteBufs.create();
         buf.writeIdentifier(player.getWorld().getRegistryKey().getValue());
         buf.writeVarInt(player.getId());

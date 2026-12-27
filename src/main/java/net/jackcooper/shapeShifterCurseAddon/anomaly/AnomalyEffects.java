@@ -25,8 +25,6 @@ import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -137,11 +135,13 @@ public final class AnomalyEffects {
 
     private AnomalyEffects() {}
 
+    public static Map<String, StatusEffect> effects() {
+        return Collections.unmodifiableMap(EFFECTS);
+    }
+
     public static void init() {
         if (initialized) return;
         initialized = true;
-        EFFECTS.forEach((id, effect) -> Registry.register(Registries.STATUS_EFFECT,
-                Identifier.of("ssc_addon", "anomaly_" + id), effect));
         ServerTickEvents.END_SERVER_TICK.register(server -> { drain(); tickZones(); });
         ServerLivingEntityEvents.AFTER_DEATH.register((target, source) -> clear(target));
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, world) -> {

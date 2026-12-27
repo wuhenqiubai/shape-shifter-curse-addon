@@ -139,6 +139,7 @@ public final class MancianimaSunset {
 
     private static void sync(ServerPlayerEntity player, int duration) {
         if (player.networkHandler == null || !player.networkHandler.isConnectionOpen()) return;
+        if (!ChannelPackets.canSend(player, BLINDNESS)) return;
         var buf = PacketByteBufs.create();
         buf.writeIdentifier(player.getWorld().getRegistryKey().getValue());
         buf.writeUuid(player.getUuid());

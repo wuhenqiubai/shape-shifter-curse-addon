@@ -4,7 +4,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.fabricmc.loader.api.FabricLoader;
 import net.jackcooper.shapeShifterCurseAddon.forms.BoughForm;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
@@ -21,14 +20,17 @@ import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
 import net.onixary.shapeShifterCurseFabric.player_form.skin.RegPlayerSkinComponent;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.PlayerFormComponent;
 import net.onixary.shapeShifterCurseFabric.util.FormTextureUtils;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.compat.ConnectorCompat;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Repairs remote rendering; preserves existing powers when an Origin registry is replaced. */
 public final class PlayerAppearanceSync {
+    private static final Logger LOGGER = LoggerFactory.getLogger("ssc_addon/player_appearance");
     private record Appearance(UUID uuid, String form, boolean keepOriginal, boolean color,
                               int primary, int accent1, int accent2, int eyeA, int eyeB,
                               boolean primaryReverse, boolean accent1Reverse, boolean accent2Reverse, boolean sound) {}
@@ -40,12 +42,11 @@ public final class PlayerAppearanceSync {
     private PlayerAppearanceSync() {}
 
     public static void register() {
-        var loader = FabricLoader.getInstance();
-        if (loader.isModLoaded("connectormod") || loader.isModLoaded("connector")) {
+        if (ConnectorCompat.isConnector()) {
             registerLocalFormSync();
         }
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> clear());
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> clear());
+        AbilityVisualLifecycle.onDisconnect((handler, client) -> clear());
         ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_BROADCAST_FORMS, (client, handler, buf, sender) -> {
             int count = buf.readInt();
             if (count < 0 || count > 1000) return;
@@ -86,7 +87,7 @@ public final class PlayerAppearanceSync {
             joiningConnection = handler;
             originDataLoaded = false;
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        AbilityVisualLifecycle.onDisconnect((handler, client) -> {
             if (joiningConnection == handler) joiningConnection = null;
         });
         // SSC fires this on the client thread after installing the origin and layer registries.
@@ -139,8 +140,11 @@ public final class PlayerAppearanceSync {
                     }
                 } catch (Throwable ignored) {
                     // Legacy rendering repair: remote client power registries may be incomplete.
+                    LOGGER.debug("Skipping origin repair during appearance sync", ignored);
                 }
-                try { form.applyScale(player); } catch (Throwable ignored) { }
+                try { form.applyScale(player); } catch (Throwable ignored) {
+                    LOGGER.warn("Failed to apply form scale during appearance sync", ignored);
+                }
             }
         }
         var skin = RegPlayerSkinComponent.SKIN_SETTINGS.get(player);

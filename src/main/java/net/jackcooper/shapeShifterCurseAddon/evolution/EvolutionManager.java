@@ -18,10 +18,13 @@ import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.TransformManager;
-
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import net.jackcooper.shapeShifterCurseAddon.ability.OrcafisIncubation;
+import net.jackcooper.shapeShifterCurseAddon.forms.OrcafisBabyForm;
+import net.jackcooper.shapeShifterCurseAddon.item.RegAddonItems;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdMigration;
 
 /**
  * SSCA 进化加点系统的服务端校验、经验累计、存档迁移与转职结算。
@@ -35,6 +38,7 @@ public final class EvolutionManager {
     }
 
     public static void sync(ServerPlayerEntity player) {
+        EvolutionTalents.reconcilePowers(player, get(player));
         RegEvolutionComponent.EVOLUTION.sync(player);
     }
 
@@ -54,10 +58,16 @@ public final class EvolutionManager {
         EvolutionRoute route = EvolutionRegistry.INSTANCE.getRouteByStartForm(nowFormId);
         if (route == null) {
             // Missing configuration must not turn an existing evolution gate into a free upgrade.
-            return !get(player).isOnSscaRoute()
+            return  !get(player).isOnSscaRoute()
                 && !FormIdentifiers.UPGRADE_FAMILIAR_FOX.equals(nowFormId)
                 && !FormIdentifiers.UPGRADE_AXOLOTL.equals(nowFormId)
-                && !FormIdentifiers.UPGRADE_SNOW_FOX.equals(nowFormId);
+                && !FormIdentifiers.UPGRADE_SNOW_FOX.equals(nowFormId)
+                    && !FormIdentifiers.UPGRADE_BAT.equals(nowFormId)
+                    && !FormIdentifiers.UPGRADE_OCELOT.equals(nowFormId)
+                    && !FormIdentifiers.UPGRADE_ANUBIS_WOLF.equals(nowFormId)
+                    && !FormIdentifiers.UPGRADE_SIKA_DEER.equals(nowFormId)
+                    && !FormIdentifiers.UPGRADE_SPIDER.equals(nowFormId)
+                    && !FormIdentifiers.ORCAFIS_BABY.equals(nowFormId);
         }
         EvolutionComponent comp = get(player);
         if (!route.routeId.equals(comp.getRoute()) || comp.isJobChanging()) {
@@ -65,7 +75,7 @@ public final class EvolutionManager {
         }
         if (route.branchChoiceLevel > 0) {
             EvolutionRoute.Branch chosen = route.branches.get(comp.getBranch());
-            return chosen != null && !chosen.previewOnly() && comp.hasGrantedLevel(route.branchChoiceLevel)
+            return chosen != null && !chosen.previewOnly() && comp.hasBranchAccess(route.branchChoiceLevel)
                     && (targetForm == null || chosen.spForm.equals(targetForm));
         }
         List<String> branchNodes = route.getBranchNodeIds();
@@ -117,7 +127,7 @@ public final class EvolutionManager {
      * @param formIdStr 目标 SSCA 起点形态 ID 字符串
      */
     public static void startSscaRoute(ServerPlayerEntity player, String formIdStr) {
-        if (!RegPlayerForms.ORIGINAL_BEFORE_ENABLE.isPlayerForm(player)
+        if (OrcafisIncubation.active(player) || !RegPlayerForms.ORIGINAL_BEFORE_ENABLE.isPlayerForm(player)
                 || get(player).isOnSscaRoute() || get(player).isJobChanging()
                 || RegPlayerFormComponent.PLAYER_FORM.get(player).transformTargetForm != null) {
             return;
@@ -140,6 +150,35 @@ public final class EvolutionManager {
         }
         comp.markMigrated();
         sync(player);
+        if (!beginTransformation(player, targetForm)) {
+            comp.reset();
+            sync(player);
+        }
+    }
+
+    public static boolean canIncubate(ServerPlayerEntity player) {
+        IForm baby = RegPlayerForms.getPlayerForm(FormIdentifiers.ORCAFIS_BABY);
+        return isStartFormAllowed(FormIdentifiers.ORCAFIS_BABY) && baby != null && FormUtils.isFormCanUse(player, baby);
+    }
+
+    public static boolean hatchGuardedOrcafis(ServerPlayerEntity player) {
+        if (!OrcafisIncubation.hatching(player) || !OrcafisIncubation.allowedForm(player) || !canIncubate(player))
+            return false;
+        return beginTransformation(player, RegPlayerForms.getPlayerForm(FormIdentifiers.ORCAFIS_BABY));
+    }
+
+    public static void completeGuardedHatch(ServerPlayerEntity player) {
+        if (!OrcafisIncubation.hatching(player) || !OrcafisBabyForm.is(player)) return;
+        EvolutionRoute route = EvolutionRegistry.INSTANCE.getRouteByStartForm(FormIdentifiers.ORCAFIS_BABY);
+        if (route == null) return;
+        // Keep existing experience. Rebuild points and talents only after SSC installs the calf form.
+        switchRoute(get(player), route);
+        sync(player);
+    }
+
+    
+    private static boolean beginTransformation(ServerPlayerEntity player, IForm targetForm) {
+        boolean unbound = RegPlayerForms.ORIGINAL_BEFORE_ENABLE.isPlayerForm(player);
         var server = player.getServer();
         var playerId = player.getUuid();
         boolean accepted = TransformManager.startTransform(player, targetForm, data -> {
@@ -147,17 +186,14 @@ public final class EvolutionManager {
             if (online != null) online.getWorld().playSound(null, online.getX(), online.getY(), online.getZ(),
                     SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 1.0F, 1.0F);
         });
-        if (!accepted) {
-            comp.reset();
-            sync(player);
-            return;
-        }
-        ShapeShifterCurseFabric.ON_ENABLE_MOD.trigger(player);
+        if (!accepted) return false;
+        if (unbound) ShapeShifterCurseFabric.ON_ENABLE_MOD.trigger(player);
         // An immediate transformation has no animation to immobilize the player for.
         if (RegPlayerFormComponent.PLAYER_FORM.get(player).transformTargetForm != null) {
             int fxDuration = StaticParams.TRANSFORM_FX_DURATION_IN + StaticParams.TRANSFORM_FX_DURATION_OUT;
             player.addStatusEffect(new StatusEffectInstance(SscAddon.entry(SscAddon.STUN), fxDuration, 0, false, false, false));
         }
+        return true;
     }
 
     /** 分支元数据只接受当前路线已解锁的分支。 */
@@ -174,7 +210,7 @@ public final class EvolutionManager {
 
     /**
      * 请求解锁一个天赋节点：校验节点合法、未解锁、非自动节点、前置满足（AND）、点数足够，
-     * 通过则扣点并解锁。节点取自玩家当前路线（数据驱动）。
+     * 创造模式只免除点数与分支等级要求，不改经验与已发放的里程碑。
      */
     public static boolean tryUnlock(ServerPlayerEntity player, String nodeId) {
         return tryUnlock(player, nodeId, true);
@@ -190,17 +226,19 @@ public final class EvolutionManager {
         }
         EvolutionRoute route = currentRoute(player);
         EvolutionNode node = (route == null) ? null : route.getNode(nodeId);
-        if (node == null || node.cost < 0 || node.autoUnlock || route.isUnlocked(comp, node) || !route.canChoose(comp, node)) {
+        boolean creative = player.isCreative();
+        if (node == null || node.cost < 0 || node.autoUnlock || route.isUnlocked(comp, node)
+                || !route.canChoose(comp, node, creative)) {
             return false;
         }
-        if (!prereqsMet(comp, node)) {
+        if (!EvolutionSelection.prerequisitesMet(comp, route.purchasePrerequisites(node), Set.of())) {
             return false;
         }
-        if (!comp.spendPoints(node.cost)) {
+        if (!comp.spendPoints(node.pointCost(creative))) {
             return false;
         }
         comp.unlock(nodeId);
-        if (route.isBranchChoice(node)) comp.setBranch(node.branch);
+        if (route.isBranchChoice(node)) comp.setBranch(node.branch, creative);
         if (synchronize) sync(player);
         return true;
     }
@@ -216,7 +254,31 @@ public final class EvolutionManager {
      * 离开起点形态则重置进度。仅对已走 SSCA 路线的玩家生效。
      */
     public static void tickPlayer(ServerPlayerEntity player) {
+        // The egg component commits the new route after the form changes, including on reload.
+        if (OrcafisIncubation.hatching(player)) return;
         EvolutionComponent comp = get(player);
+        EvolutionTalents.reconcilePowers(player, comp);
+        // 仅处理已移除的两个旧起点。缺失的数据包路线仍然保留进度。
+        if (RegPlayerForms.ORIGINAL_BEFORE_ENABLE.isPlayerForm(player)) {
+            if (FormIdMigration.removedEvolution(comp.getRouteStartForm())) {
+                int refund = Math.min(comp.getExp(), EvolutionComponent.MAX_INVESTED_XP);
+                if (comp.isJobChanging()) cancelJobChange(player);
+                comp.reset();
+                if (refund > 0) player.addExperience(refund);
+                sync(player);
+                return;
+            }
+            if (comp.isJobChanging() && FormIdMigration.removedEvolution(comp.getJobChangeForm())) {
+                // 旧存档可能恰好在转职动画切换形态后、事务结算前保存。
+                EvolutionRoute previous = EvolutionRegistry.INSTANCE.getRoute(comp.getRoute());
+                if (previous != null && previous.startForm != null) {
+                    IForm original = RegPlayerForms.getPlayerForm(previous.startForm);
+                    if (original != null) FormUtils._setForm(player, original);
+                }
+                cancelJobChange(player);
+                return;
+            }
+        }
         // 转职（灵能宝珠）变身演出期间豁免：避免 nowForm 已切新形态但 route 未切时被下方「离开起点形态即重置」误清空。
         if (comp.isJobChanging()) {
             tickJobChange(player);
@@ -371,7 +433,7 @@ public final class EvolutionManager {
         if (comp.isJobChanging()) return 0;
         int unlocked = 0;
         try {
-            for (String id : EvolutionSelection.resolve(currentRoute(player), comp, requested)) {
+            for (String id : EvolutionSelection.resolve(currentRoute(player), comp, requested, player.isCreative())) {
                 if (tryUnlock(player, id, false)) unlocked++;
             }
             return unlocked;
@@ -387,6 +449,17 @@ public final class EvolutionManager {
      * 通过则置转职标志并带动画变身，变身完成回调里倒退里程碑、扣点、切换到新路线。
      */
     public static void startJobChange(ServerPlayerEntity player, String targetFormIdStr) {
+        startJobChange(player, targetFormIdStr, ItemStack.EMPTY);
+    }
+
+    /** Only the egg's server-side use may substitute the egg for the orb. */
+    public static void hatchOrcafis(ServerPlayerEntity player, ItemStack egg) {
+        if (egg.isOf(RegAddonItems.ORCAFIS_EGG) && player.isTouchingWater()) {
+            startJobChange(player, FormIdentifiers.ORCAFIS_BABY.toString(), egg);
+        }
+    }
+
+    private static void startJobChange(ServerPlayerEntity player, String targetFormIdStr, ItemStack egg) {
         IForm nowForm = RegPlayerFormComponent.PLAYER_FORM.get(player).nowForm;
         Identifier nowFormId = (nowForm == null) ? null : nowForm.getFormID();
         EvolutionRoute curRoute = EvolutionRegistry.INSTANCE.getRouteByStartForm(nowFormId);
@@ -419,7 +492,8 @@ public final class EvolutionManager {
         if (targetForm == null || !FormUtils.isFormCanUse(player, targetForm)) {
             return;
         }
-        ItemStack payment = player.getAbilities().creativeMode ? ItemStack.EMPTY : takeOnePsionicOrb(player);
+        ItemStack payment = ItemStack.EMPTY;
+        if (!player.getAbilities().creativeMode) payment = egg.isEmpty() ? takeOnePsionicOrb(player) : egg.split(1);
         if (!player.getAbilities().creativeMode && payment.isEmpty()) return;
         int[] milestones = curRoute.getOrdinaryMilestones();
         int crossed = 0;
@@ -524,7 +598,15 @@ public final class EvolutionManager {
         IForm current = RegPlayerFormComponent.PLAYER_FORM.get(player).nowForm;
         if (!matchesJobTarget(comp, targetRoute) || current == null || !current.getFormID().equals(targetRoute.startForm)) return;
         comp.setExp(EvolutionComponent.levelToTotalExp(comp.getJobChangeLevel()) * 2);
-        // 切换到新路线：新技能树重开
+        switchRoute(comp, targetRoute);
+        comp.clearJobChange();
+        sync(player);
+        player.sendMessage(Text.translatable("message.ssc_addon.job_change.success").formatted(Formatting.GREEN, Formatting.BOLD), false);
+        player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 1.0F, 1.0F);
+    }
+
+    private static void switchRoute(EvolutionComponent comp, EvolutionRoute targetRoute) {
         comp.setRoute(targetRoute.routeId);
         comp.setRouteStartForm(targetRoute.startForm.toString());
         comp.setBranch("");
@@ -532,17 +614,12 @@ public final class EvolutionManager {
         if (targetRoute.getBaseNodeId() != null) {
             comp.unlock(targetRoute.getBaseNodeId());
         }
-        // 按倒退后的进化等级，用新路线里程碑重发点
+        // 按当前进化等级，用新路线里程碑重发点
         comp.clearGrantedLevels();
         comp.setPoints(0);
         grantMilestonePoints(comp, targetRoute, comp.getEvoLevel());
         comp.markStarted();
         comp.markMigrated();
-        comp.clearJobChange();
-        sync(player);
-        player.sendMessage(Text.translatable("message.ssc_addon.job_change.success").formatted(Formatting.GREEN, Formatting.BOLD), false);
-        player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 1.0F, 1.0F);
     }
 
     private static void cancelJobChange(ServerPlayerEntity player) {

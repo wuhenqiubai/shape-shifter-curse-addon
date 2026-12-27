@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 MangZai-120
  * This file is part of the "shape shifter curse addon" project.
- * Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+ * SPDX-License-Identifier: LicenseRef-AGPLNC-1.0
  */
 package net.jackcooper.shapeShifterCurseAddon.client.mana;
 
@@ -38,6 +38,18 @@ import net.onixary.shapeShifterCurseFabric.util.UIPositionUtils;
 @Environment(EnvType.CLIENT)
 public abstract class SimpleResourceBarRenderer implements HudRenderCallback {
 	private static final MinecraftClient MC = MinecraftClient.getInstance();
+
+	/** Fixed SSCA bars use the standard layout and the paired textures in textures/gui. */
+	public static SimpleResourceBarRenderer fixed(String power, String texture) {
+		Identifier resource = Identifier.of("ssc_addon", power);
+		Identifier full = Identifier.of("ssc_addon", "textures/gui/" + texture + "_full.png");
+		Identifier empty = Identifier.of("ssc_addon", "textures/gui/" + texture + "_empty.png");
+		return new SimpleResourceBarRenderer() {
+			@Override protected Identifier resourceId() { return resource; }
+			@Override protected Identifier texFull() { return full; }
+			@Override protected Identifier texEmpty() { return empty; }
+		};
+	}
 
 	/** 资源 power id。 */
 	protected abstract Identifier resourceId();

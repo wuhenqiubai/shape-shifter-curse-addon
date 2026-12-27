@@ -59,6 +59,10 @@ public final class SustainedVisuals {
 
     /** Called instead of generating this tick's particles; no packet is sent here. */
     public static void touch(Entity source, Kind kind, int elapsed, int duration, double radius, double outerRadius) {
+        touchAt(source, kind, source.getPos(), elapsed, duration, radius, outerRadius);
+    }
+
+    public static void touchAt(Entity source, Kind kind, Vec3d position, int elapsed, int duration, double radius, double outerRadius) {
         if (!(source.getWorld() instanceof ServerWorld world)) return;
         Key key = new Key(source.getUuid(), kind);
         Entry entry = ACTIVE.computeIfAbsent(key, ignored -> new Entry());
@@ -67,7 +71,7 @@ public final class SustainedVisuals {
         entry.touched = world.getServer().getTicks();
         UUID owner = source instanceof FrostStormEntity storm
                 && storm.getDecorationOwner() != null ? storm.getDecorationOwner() : source.getUuid();
-        entry.view = new View(key, owner, source.getId(), source.getPos(), world.getTime() - elapsed,
+        entry.view = new View(key, owner, source.getId(), position, world.getTime() - elapsed,
                 duration, source.getWidth(), source.getEyeHeight(source.getPose()), radius, outerRadius);
     }
 

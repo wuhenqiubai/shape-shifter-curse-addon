@@ -187,7 +187,7 @@ public final class SoulLanternEntity extends PathAwareEntity implements GeoEntit
                 cue, SoundCategory.PLAYERS, volume, 1.0F);
     }
 
-    @Override public boolean canHaveStatusEffect(StatusEffectInstance effect) { return effect.getEffectType() == SscAddon.PURIFIED; }
+    @Override public boolean canHaveStatusEffect(StatusEffectInstance effect) { return effect.getEffectType() == SscAddon.entry(SscAddon.PURIFIED); }
 
     //    @Override public boolean canBreatheInWater() { return true; }
     @Override public boolean isPushable() { return false; }

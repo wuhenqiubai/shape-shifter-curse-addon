@@ -2,7 +2,6 @@ package net.jackcooper.shapeShifterCurseAddon.ability;
 
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
 import net.minecraft.entity.Entity;
@@ -12,8 +11,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.particle.SimpleParticleType;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
@@ -23,6 +20,11 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
+import net.jackcooper.shapeShifterCurseAddon.entity.BrainFruitEntity;
+import net.jackcooper.shapeShifterCurseAddon.particle.RegAddonParticles;
+import net.minecraft.entity.boss.dragon.EnderDragonEntity;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -36,26 +38,22 @@ import java.util.List;
 import java.util.function.Predicate;
 
 public final class BoughTailStrike {
-    public static final float THRUST_CONTACT = 0.30f;
-    public static final float SLASH_CONTACT = 0.375f;
+    public static final float THRUST_CONTACT = 0.15f;
+    public static final float SLASH_CONTACT = 0.1875f;
     private static final double THRUST_REACH = 4;
     public static final double SLASH_REACH = 3;
+    private static final double HAMMER_REACH = 4.5;
     public static final float HALF_SWEEP = 75;
     private static final double SWEEP_COS = Math.cos(Math.toRadians(HALF_SWEEP));
     private static final double SWEEP_SIN = Math.sin(Math.toRadians(HALF_SWEEP));
     private static final double HALF_WIDTH = 0.5;
     private static final Vector3d X = new Vector3d(1, 0, 0), Y = new Vector3d(0, 1, 0), Z = new Vector3d(0, 0, 1);
 
-    public static final SimpleParticleType THRUST_BLADE = FabricParticleTypes.simple(true);
-    public static final SimpleParticleType SWEEP_BLADE = FabricParticleTypes.simple(true);
+    public static final SimpleParticleType THRUST_BLADE = RegAddonParticles.THRUST_BLADE;
+    public static final SimpleParticleType SWEEP_BLADE = RegAddonParticles.SWEEP_BLADE;
     public static final Identifier OWN_TRAIL = Identifier.of("ssc_addon", "bough_own_trail");
 
     private BoughTailStrike() {}
-
-    static void registerParticles() {
-        Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "bough_thrust"), THRUST_BLADE);
-        Registry.register(Registries.PARTICLE_TYPE, Identifier.of("ssc_addon", "bough_sweep"), SWEEP_BLADE);
-    }
 
     /** Clamp the entire look vector to a 60-degree cone, including diagonal and vertical aim. */
     public static Vec3d direction(float bodyYaw, float lookYaw, float pitch) {
@@ -82,7 +80,8 @@ public final class BoughTailStrike {
     }
 
     private static boolean targetable(PlayerEntity player, Entity target) {
-        return target != player && target.isAlive() && target.isAttackable() && target.canHit() && !target.isSpectator()
+        return target != player && !NightmareSpookManager.isIllusion(target)
+                && target.isAlive() && target.isAttackable() && target.canHit() && !target.isSpectator()
                 && !player.isConnectedThroughVehicle(target)
                 && (!(target instanceof PlayerEntity other) || player.shouldDamagePlayer(other));
     }
@@ -113,18 +112,77 @@ public final class BoughTailStrike {
         return unobstructed(p, origin, point).squaredDistanceTo(point) < 1e-8;
     }
 
-    private static final double SLAM_RANGE = 2.0;
-    private static final double SLAM_RADIUS = 2.0;
+    static boolean canHitIndirectly(PlayerEntity player, LivingEntity target) {
+        return !player.isTeammate(target)
+                && !(target instanceof BrainFruitEntity fruit && player.getUuid().equals(fruit.owner()));
+    }
+
+    private static Entity clickedEntity(ServerWorld world, int id) {
+        Entity entity = world.getEntityById(id);
+        if (entity != null) return entity;
+
+        // 部位不在普通索引中。末地战斗已有龙的 UUID，可直接检查它的部位。
+        var fight = world.getEnderDragonFight();
+        var bossId = fight == null ? null : fight.getDragonUuid();
+        if (bossId != null && world.getEntity(bossId) instanceof EnderDragonEntity boss) {
+            EnderDragonPart part = partById(boss, id);
+            if (part != null) return part;
+        }
+        // 指令召唤的龙可能不归末地战斗管理。
+        for (EnderDragonEntity dragon : world.getAliveEnderDragons()) {
+            EnderDragonPart part = partById(dragon, id);
+            if (part != null) return part;
+        }
+        return null;
+    }
+
+    private static EnderDragonPart partById(EnderDragonEntity dragon, int id) {
+        for (EnderDragonPart part : dragon.getBodyParts()) {
+            if (part.getId() == id) return part;
+        }
+        return null;
+    }
+
+    private static List<? extends Entity> contactTargets(PlayerEntity player, int originalId, Box bounds, Predicate<Box> touches) {
+        var living = player.getWorld().getEntitiesByClass(LivingEntity.class, bounds, target ->
+                targetable(player, target) && (target.getId() == originalId || canHitIndirectly(player, target))
+                        && touches.test(target.getBoundingBox()));
+        if (originalId < 0 || !(player.getWorld() instanceof ServerWorld world) || !BoughWeapons.hasArmedTail(player)) return living;
+        // Boats and dragon parts can be clicked with a sword but do not appear in a living-entity query.
+        Entity clicked = clickedEntity(world, originalId);
+        if (clicked == null || clicked instanceof LivingEntity || !targetable(player, clicked)
+                || !bounds.intersects(clicked.getBoundingBox()) || !touches.test(clicked.getBoundingBox())) return living;
+        List<Entity> targets = new ArrayList<>(living.size() + 1);
+        targets.add(clicked);
+        if (clicked instanceof EnderDragonPart part) living.remove(part.owner);
+        targets.addAll(living);
+        return targets;
+    }
+
+    private record Thrust(Vec3d origin, Vec3d end, Blade blade) {
+        static Thrust aimed(PlayerEntity player) {
+            Vec3d origin = player.getEyePos();
+            Vec3d aim = direction(player.bodyYaw, player.getYaw(), player.getPitch());
+            Vec3d end = unobstructed(player, origin, origin.add(aim.multiply(THRUST_REACH)));
+            return new Thrust(origin, end, Blade.between(origin, aim, origin.distanceTo(end)));
+        }
+
+        List<? extends Entity> targets(PlayerEntity player, int originalTarget) {
+            Box bounds = new Box(origin, end).expand(Math.sqrt(2) * HALF_WIDTH + 1e-6);
+            return contactTargets(player, originalTarget, bounds,
+                    box -> blade.intersects(box) && visible(player, origin, nearest(box, origin)));
+        }
+    }
 
     public static boolean hasThrustTarget(PlayerEntity player) {
         return !Thrust.aimed(player).targets(player, -1).isEmpty();
     }
 
-    private record Sweep(Vec3d origin, Vec3d forward, Vec3d side, double feetY) {
+    private record Sweep(Vec3d origin, Vec3d forward, Vec3d side, double feetY, double reach) {
         Box bounds() {
-            double rise = forward.y * SLASH_REACH;
-            return new Box(origin.x - SLASH_REACH, feetY + Math.min(0, rise), origin.z - SLASH_REACH,
-                    origin.x + SLASH_REACH, origin.y + HALF_WIDTH + Math.max(0, rise), origin.z + SLASH_REACH).expand(1e-6);
+            double rise = forward.y * reach;
+            return new Box(origin.x - reach, feetY + Math.min(0, rise), origin.z - reach,
+                    origin.x + reach, origin.y + HALF_WIDTH + Math.max(0, rise), origin.z + reach).expand(1e-6);
         }
 
         // Coordinates in the blade's plane: lateral distance and distance along the pitched forward axis.
@@ -135,7 +193,7 @@ public final class BoughTailStrike {
         }
 
         Vec3d contact(Box box) {
-            double near = 0, far = SLASH_REACH;
+            double near = 0, far = reach;
             if (Math.abs(forward.y) < 1e-7) {
                 if (box.maxY < feetY || box.minY > origin.y + HALF_WIDTH) return null;
             } else {
@@ -163,7 +221,7 @@ public final class BoughTailStrike {
                 if (distance < best) { best = distance; lateral = x; depth = y; }
                 last = p;
             }
-            if (best > SLASH_REACH * SLASH_REACH) return null;
+            if (best > reach * reach) return null;
             Vec3d hit = origin.add(side.multiply(lateral)).add(forward.multiply(depth));
             return new Vec3d(hit.x, MathHelper.clamp(hit.y, box.minY, box.maxY), hit.z);
         }
@@ -185,22 +243,9 @@ public final class BoughTailStrike {
         }
     }
 
-    private static List<? extends Entity> contactTargets(PlayerEntity player, int originalId, Box bounds, Predicate<Box> touches) {
-        var living = player.getWorld().getEntitiesByClass(LivingEntity.class, bounds, target ->
-            targetable(player, target) && (target.getId() == originalId || !player.isTeammate(target))
-                && touches.test(target.getBoundingBox()));
-        if (originalId < 0 || !(player.getWorld() instanceof ServerWorld world) || !BoughWeapons.hasArmedTail(player))
-            return living;
-        // Boats and dragon parts can be clicked with a sword but do not appear in a living-entity query.
-        Entity clicked = world.getDragonPart(originalId);
-        if (clicked == null || clicked instanceof LivingEntity || !targetable(player, clicked)
-            || !bounds.intersects(clicked.getBoundingBox()) || !touches.test(clicked.getBoundingBox())) return living;
-        List<Entity> targets = new ArrayList<>(living.size() + 1);
-        targets.add(clicked);
-        if (clicked instanceof EnderDragonPart part) living.remove(part.owner);
-        targets.addAll(living);
-        return targets;
-    }
+    private static final double SLAM_RANGE = 2.0;
+    private static final double SLAM_RADIUS = 4.0;
+    private static final int SLAM_SLOW_TICKS = 40;
 
     private static BlockHitResult slamSurface(PlayerEntity player) {
         Vec3d eye = player.getEyePos();
@@ -235,6 +280,11 @@ public final class BoughTailStrike {
         });
         List<LivingEntity> hits = new ArrayList<>();
         damage(player, targets, originalTarget, 8f, hits);
+        for (LivingEntity target : hits) {
+            // Slowness VI reduces movement speed by 6 × 15%.
+            target.addStatusEffect(BoughEffectLayers.fromAbility(
+                    new StatusEffectInstance(StatusEffects.SLOWNESS, SLAM_SLOW_TICKS, 5)), player);
+        }
         BoughPotions.transfer(player, hits);
     }
 
@@ -264,7 +314,8 @@ public final class BoughTailStrike {
         float yaw = player.bodyYaw;
         Vec3d facing = Vec3d.fromPolar(sweepPitch, yaw).normalize();
         Vec3d side = new Vec3d(facing.z, 0, -facing.x).normalize();
-        Sweep sweep = new Sweep(origin, facing, side, player.getBoundingBox().minY);
+        double reach = BoughStance.hammerSlash(attack) ? HAMMER_REACH : SLASH_REACH;
+        Sweep sweep = new Sweep(origin, facing, side, player.getBoundingBox().minY, reach);
         var targets = contactTargets(player, originalTarget, sweep.bounds(), box -> {
             Vec3d contact = sweep.contact(box);
             return contact != null && visible(player, origin, contact);
@@ -310,18 +361,4 @@ public final class BoughTailStrike {
         }
     }
 
-    private record Thrust(Vec3d origin, Vec3d end, Blade blade) {
-        static Thrust aimed(PlayerEntity player) {
-            Vec3d origin = player.getEyePos();
-            Vec3d aim = direction(player.bodyYaw, player.getYaw(), player.getPitch());
-            Vec3d end = unobstructed(player, origin, origin.add(aim.multiply(THRUST_REACH)));
-            return new Thrust(origin, end, Blade.between(origin, aim, origin.distanceTo(end)));
-        }
-
-        List<? extends Entity> targets(PlayerEntity player, int originalTarget) {
-            Box bounds = new Box(origin, end).expand(Math.sqrt(2) * HALF_WIDTH + 1e-6);
-            return contactTargets(player, originalTarget, bounds,
-                box -> blade.intersects(box) && visible(player, origin, nearest(box, origin)));
-        }
-    }
 }

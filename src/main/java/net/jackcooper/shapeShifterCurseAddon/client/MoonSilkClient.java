@@ -2,7 +2,6 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
@@ -82,7 +81,7 @@ public final class MoonSilkClient {
                     !l.span.hanging() && onFloor(l.span))).toList());
             });
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> bind(null, null));
+        AbilityVisualLifecycle.onDisconnect((handler, mc) -> bind(null, null));
         ClientTickEvents.END_CLIENT_TICK.register(MoonSilkClient::tick);
         WorldRenderEvents.LAST.register(SilkRenderer::render);
     }

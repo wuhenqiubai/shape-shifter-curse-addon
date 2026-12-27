@@ -30,9 +30,10 @@ import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
-
 import java.util.List;
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.util.Knockback;
+import net.jackcooper.shapeShifterCurseAddon.util.SkillAim;
 
 /**
  * 月尘魔法·陨火实体（jackcooper）。两阶段：
@@ -194,29 +195,32 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 		Vec3d velocity = fallStep(ticksAlive, homing, guided, speedFactor);
         boolean weaving = ((SpiderSpellLink.WebProjectile) this).ssca$weave().enabled();
         if (getWorld() instanceof ServerWorld impactWorld) {
-            Vec3d end = this.getPos().add(velocity);
-            boolean checksTerrain = guided || weaving;
-            var wall = checksTerrain ? impactWorld.raycast(new RaycastContext(getPos(), end,
-                RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, this)) : null;
-            Vec3d clipped = wall != null && wall.getType() == HitResult.Type.BLOCK ? wall.getPos() : end;
-            var hit = checksTerrain ? ProjectileUtil.getEntityCollision(impactWorld, this, getPos(), end,
-                getBoundingBox().stretch(velocity).expand(1), e -> e != getOwner() && e instanceof LivingEntity && e.isAlive()) : null;
-            boolean direct = hit != null && hit.getPos().squaredDistanceTo(getPos()) <= clipped.squaredDistanceTo(getPos());
-            if (FrostWallPillarEntity.intercept(this, direct ? hit.getPos() : clipped, damage)) {
-                explode(impactWorld);
-                return;
-            }
-            if (direct) {
-                this.setPosition(hit.getPos());
-                explode(impactWorld, (LivingEntity) hit.getEntity(), null);
-                return;
-            }
-            if (wall != null && wall.getType() == HitResult.Type.BLOCK) {
-                this.setPosition(wall.getPos());
-                explode(impactWorld, null, wall);
-                return;
-            }
-        }
+	    Vec3d start = getPos();
+	    Vec3d end = start.add(velocity);
+	    boolean checksTerrain = guided || weaving;
+	    var wall = checksTerrain ? impactWorld.raycast(new RaycastContext(start, end,
+	        RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, this)) : null;
+	    Vec3d clipped = wall != null && wall.getType() == HitResult.Type.BLOCK ? wall.getPos() : end;
+	    // 先由地形截短扫掠段。目标脚点可能在段外，不能用它判断是否已经撞到实体。
+	    var hit = checksTerrain ? ProjectileUtil.getEntityCollision(impactWorld, this, start, clipped,
+	        getBoundingBox().stretch(velocity).expand(1), e -> e != getOwner() && e instanceof LivingEntity && e.isAlive()) : null;
+	    Vec3d contact = hit == null ? clipped : SkillAim.projectileContact(start, clipped, hit);
+	    if (FrostWallPillarEntity.intercept(this, contact, damage)) {
+	        explode(impactWorld);
+	        return;
+	    }
+	    if (hit != null) {
+	        // 直击仍以目标位置结算伤害衰减和击退。
+	        setPosition(hit.getPos());
+	        explode(impactWorld, (LivingEntity) hit.getEntity(), null);
+	        return;
+	    }
+	    if (wall != null && wall.getType() == HitResult.Type.BLOCK) {
+	        this.setPosition(wall.getPos());
+	        explode(impactWorld, null, wall);
+	        return;
+	    }
+	}
 		this.setPosition(this.getPos().add(velocity));
 		if (this.getWorld() instanceof ServerWorld serverWorld) {
 			ParametricVisuals.stop(this.getUuid(), ParametricVisuals.Kind.METEOR_WARNING);
@@ -260,15 +264,15 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
 		List<LivingEntity> targets = serverWorld.getEntitiesByClass(LivingEntity.class,
     		this.getBoundingBox().expand(radius), e -> e != this.getOwner() && e.isAlive());
 		for (LivingEntity target : targets) {
-    	if (target.distanceTo(this) > radius) {
+    	double dist = target.distanceTo(this);
+    	if (dist > radius) {
     		continue;
     	}
     	// 距离衰减：中心满伤 → 边缘 40%
-    	double dist = target.distanceTo(this);
     	float dmg = damage * (float) (1.0 - 0.6 * (dist / radius));
     	if (dmg <= 0) {
-    		continue;
-    	}
+    	continue;
+    }
     	// 公共命中结算（白名单豁免 → 法术伤害 → 经验补发；流派钩子为聚合语义，循环外调）：见 SpellHitHelper
             var hit = SpellHitHelper.hitFire(
     			this, target, dmg, hitAnyTarget ? 0 : expBountyTen);
@@ -281,13 +285,12 @@ public class SpellMeteorEntity extends ProjectileEntity implements FlyingItemEnt
     	lastHitTarget = target;
     	// 击杀判定快照（damage 后立即查——修复：原先传给钩子的目标先 filter(isAlive) 导致击杀分支永不可达）
     	if (!target.isAlive() || target.getHealth() <= 0f) {
-    		killedTarget = target;
-    	}
+    	killedTarget = target;
+    }
     	// 点燃 3s + 轻微击退（离开爆心方向）
     	SscIgnitedEntityAccessor.setSpellFire(target, runeFireTicks, getOwner());
     	Vec3d knock = new Vec3d(target.getX() - ix, 0.1, target.getZ() - iz).normalize().multiply(0.6);
-    	target.addVelocity(knock.x, knock.y, knock.z);
-    	target.velocityModified = true;
+    	Knockback.add(target, knock.x, knock.y, knock.z);
     }
 		// 流派命中钩子（2026-09-17）：燎原按本次耗蓝返还（含击杀判定）；固定值类不依赖耗蓝。
 		// 钩子目标优先取被击杀者（击杀返 50% 分支），无击杀取最后受伤目标（燃烧 20% 分支）

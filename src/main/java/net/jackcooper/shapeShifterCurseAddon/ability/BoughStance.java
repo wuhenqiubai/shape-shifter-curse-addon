@@ -19,6 +19,7 @@ import net.jackcooper.shapeShifterCurseAddon.util.WhitelistUtils;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.boss.dragon.EnderDragonPart;
+import net.jackcooper.shapeShifterCurseAddon.forms.OrcafisBabyForm;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.item.Item;
@@ -57,7 +58,7 @@ public final class BoughStance {
     public static final int HAND_1 = 8, HAND_2 = 9, HAND_3 = 10;
     public static final int HAMMER_LEFT = 11, HAMMER_RIGHT = 12, HAMMER_SLAM = 13;
     public static final int POUNCE = 14;
-    public static final int HAMMER_RECOVERY = 22, HAMMER_CONTACT = 12, SLAM_CONTACT = 14;
+    public static final int HAMMER_RECOVERY = 30, HAMMER_CONTACT = 12, SLAM_CONTACT = 14;
 
     public static boolean hammerSlash(int attack) {
         return attack == HAMMER_LEFT || attack == HAMMER_RIGHT;
@@ -75,8 +76,8 @@ public final class BoughStance {
     private static final TypeFilter<Entity, ProjectileEntity> PROJECTILES = TypeFilter.instanceOf(ProjectileEntity.class);
 
     public static final int CHARGE_TICKS = 30;
-    // All three tail clips are 0.83333 s, including the thrust's return from contact at tick six.
-    public static final int TAIL_RECOVERY_TICKS = 17;
+    // Earlier contact does not shorten the interval between attacks.
+    public static final int TAIL_RECOVERY_TICKS = 20;
     private static final int POST_ATTACK_BLOCK_DELAY = 10;
 
     // Respawn reuses the numeric entity ID. Pending swings belong to this player's lifetime.
@@ -93,16 +94,20 @@ public final class BoughStance {
 
     public static void sendBlockWork(ServerPlayerEntity player) {
         if (!isFeral(player)) return;
+        sendToObservers(player, true);
+    }
+
+    private static void sendToObservers(ServerPlayerEntity player, boolean includeMiner) {
         // Observers may receive the equipment change first, especially for the last block.
         PacketByteBuf out = PacketByteBufs.create();
         out.writeVarInt(player.getId());
         out.writeVarInt(Item.getRawId(player.getMainHandStack().getItem()));
         for (ServerPlayerEntity viewer : PlayerLookup.tracking(player)) {
-            if (viewer != player && ServerPlayNetworking.canSend(viewer, BLOCK_WORK)) {
+            if (viewer != player && ChannelPackets.canSend(viewer, BLOCK_WORK)) {
                 ChannelPackets.send(viewer, BLOCK_WORK, out);
             }
         }
-        if (ServerPlayNetworking.canSend(player, BLOCK_WORK)) ChannelPackets.send(player, BLOCK_WORK, out);
+        if (includeMiner && ChannelPackets.canSend(player, BLOCK_WORK)) ChannelPackets.send(player, BLOCK_WORK, out);
     }
 
     public static boolean hasTailAttack(PlayerEntity player) {
@@ -116,7 +121,6 @@ public final class BoughStance {
     }
 
     public static void register() {
-        BoughTailStrike.registerParticles();
         ServerTickEvents.START_WORLD_TICK.register(BoughStance::tickParries);
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
             if (entity instanceof ServerPlayerEntity player && isFeral(player)) updateDefender(world, player, true);
@@ -143,10 +147,11 @@ public final class BoughStance {
         ServerPlayerEvents.COPY_FROM.register(BoughWoodFood::copyOnRespawn);
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             // Instant breaks have neither a held mining state nor vanilla crack updates.
-            if (player instanceof ServerPlayerEntity miner && mouthTool(miner.getMainHandStack()) && isFeral(miner)
-                && (miner.isCreative() || state.calcBlockBreakingDelta(miner, world, pos) >= 1f)) {
-                sendBlockWork(miner);
-            }
+            if (!(player instanceof ServerPlayerEntity miner)) return;
+            boolean bough = mouthTool(miner.getMainHandStack()) && isFeral(miner);
+            if (!bough && !OrcafisBabyForm.is(miner)) return;
+            if (miner.isCreative() || state.calcBlockBreakingDelta(miner, world, pos) >= 1f)
+                sendToObservers(miner, bough);
         });
         ChannelPackets.registerGlobalReceiver(TOGGLE, (server, player, handler, buf, sender) ->
                 server.execute(() -> {
@@ -325,7 +330,8 @@ public final class BoughStance {
         // The tail resolves every direct contact itself. Apply vanilla sword collateral only once per stroke.
         if (state.swordSwept || state.impactStroke == HAMMER_SLAM) return List.of();
         state.swordSwept = true;
-        return nearby.stream().filter(target -> !state.directTargets.contains(target)).toList();
+        return nearby.stream().filter(target -> !state.directTargets.contains(target)
+                && BoughTailStrike.canHitIndirectly(player, target)).toList();
     }
 
     static boolean hitAtContact(ServerPlayerEntity player, Entity target, float damage, List<? extends Entity> directTargets) {

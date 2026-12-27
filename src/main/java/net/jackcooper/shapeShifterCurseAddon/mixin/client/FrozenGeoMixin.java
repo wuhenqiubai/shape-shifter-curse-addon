@@ -9,6 +9,7 @@ import net.minecraft.client.util.math.MatrixStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import software.bernie.geckolib.animatable.GeoAnimatable;
+import org.spongepowered.asm.mixin.injection.Desc;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.renderer.GeoRenderer;
 

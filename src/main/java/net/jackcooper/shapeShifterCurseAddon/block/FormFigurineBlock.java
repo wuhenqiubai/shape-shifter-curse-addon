@@ -8,16 +8,11 @@ import net.minecraft.block.piston.PistonBehavior;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BlockStateComponent;
 import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
 import net.minecraft.sound.BlockSoundGroup;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.EnumProperty;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
@@ -28,7 +23,6 @@ import net.minecraft.world.WorldView;
 import java.util.EnumMap;
 
 public final class FormFigurineBlock extends HorizontalFacingBlock {
-    private static final Identifier ID = Identifier.of("ssc_addon", "form_figurine");
     public static final EnumProperty<Figurine> FORM = Figurine.PROPERTY;
     private static final VoxelShape BASE = createCuboidShape(3, 0, 3, 13, 1, 13);
     private static final VoxelShape STANDING = VoxelShapes.union(BASE, createCuboidShape(5, 1, 5, 11, 13, 11));
@@ -47,26 +41,6 @@ public final class FormFigurineBlock extends HorizontalFacingBlock {
 
     @Override protected MapCodec<? extends HorizontalFacingBlock> getCodec() {
         return createCodec(FormFigurineBlock::new);
-    }
-
-    public void register() {
-        Registry.register(Registries.BLOCK, ID, this);
-        Registry.register(Registries.ITEM, ID, new BlockItem(this, new Item.Settings()) {
-            @Override public Text getName(ItemStack stack) {
-                Identifier form = Figurine.fromStack(stack).formId();
-                Text name = Text.translatable(form.toTranslationKey("codex.form", "name"));
-                String source = form.getNamespace().equals(ID.getNamespace()) ? "SSCA" : "SSC";
-                return Text.translatable("block.ssc_addon.form_figurine.named", name, source);
-            }
-        });
-        Registry.register(Registries.ITEM_GROUP, Identifier.of("ssc_addon", "figurines"), FabricItemGroup.builder()
-                .displayName(Text.translatable("itemGroup.ssc_addon.figurines"))
-                .icon(() -> stackFor(Figurine.DEFAULT))
-                .entries((context, entries) -> {
-                    entries.add(RegAddonItems.FIGURINE_BLIND_BOX);
-                    for (Figurine form : Figurine.COLLECTION) entries.add(stackFor(form));
-                })
-                .build());
     }
 
     @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {

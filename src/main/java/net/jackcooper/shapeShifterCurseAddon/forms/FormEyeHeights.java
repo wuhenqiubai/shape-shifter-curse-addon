@@ -40,17 +40,18 @@ public final class FormEyeHeights {
     private static final Profile SHEEP = new Profile(SHEEP_EYE, SHEEP_EYE - 0.125f / (1.235f / 1.62f));
     private static final Map<Identifier, Profile> PROFILES = Map.ofEntries(
             Map.entry(BoughForm.ID, BOUGH),
+            Map.entry(ORCAFIS_BABY, new Profile(2.5608f, .85f)),
             Map.entry(AXOLOTL_SP, AXOLOTL), Map.entry(UPGRADE_AXOLOTL, AXOLOTL),
             Map.entry(AXOLOTL_FLUORESCENT, AXOLOTL), Map.entry(AXOLOTL_ALING, AXOLOTL),
             Map.entry(FAMILIAR_FOX_SP, FERAL), Map.entry(UPGRADE_FAMILIAR_FOX, FERAL),
             Map.entry(FAMILIAR_FOX_MANCIANIMA, FERAL), Map.entry(FAMILIAR_FOX_RED, FERAL),
             Map.entry(UPGRADE_SNOW_FOX, FERAL), Map.entry(SNOW_FOX_SP, FERAL), Map.entry(SNOW_FOX_FROSTSPINE, FERAL),
             Map.entry(WILD_CAT_SP, FERAL), Map.entry(WILD_CAT_NIGHTMARE, FERAL),
-            Map.entry(OCELOT_SP, FERAL), Map.entry(OCELOT_NOVA, FERAL),
-            Map.entry(ANUBIS_WOLF_SP, FERAL), Map.entry(GOLDEN_SANDSTORM_SP, FERAL),
-            Map.entry(BAT_DESMODUS, BAT), Map.entry(BAT_PARASITIC_FRUIT, BAT),
+            Map.entry(UPGRADE_OCELOT, FERAL), Map.entry(OCELOT_SP, FERAL), Map.entry(OCELOT_NOVA, FERAL),
+            Map.entry(UPGRADE_ANUBIS_WOLF, FERAL), Map.entry(ANUBIS_WOLF_SP, FERAL), Map.entry(GOLDEN_SANDSTORM_SP, FERAL),
+            Map.entry(UPGRADE_BAT, BAT), Map.entry(BAT_DESMODUS, BAT), Map.entry(BAT_PARASITIC_FRUIT, BAT),
             Map.entry(ALLAY_SP, ALLAY), Map.entry(FALLEN_ALLAY_SP, ALLAY),
-            Map.entry(SPIDER_MOON_WEAVER, SPIDER), Map.entry(SPIDER_SALTICIDAE, SPIDER),
+            Map.entry(UPGRADE_SPIDER, SPIDER), Map.entry(SPIDER_MOON_WEAVER, SPIDER), Map.entry(SPIDER_SALTICIDAE, SPIDER),
             Map.entry(SHEEP_FORM, SHEEP));
 
     public static float correct(PlayerEntity player, EntityPose pose, float original) {

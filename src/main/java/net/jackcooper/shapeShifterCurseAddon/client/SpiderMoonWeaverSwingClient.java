@@ -15,11 +15,14 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.util.math.Vec3d;
 import net.onixary.shapeShifterCurseFabric.networking.BytePayload;
-
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import net.jackcooper.shapeShifterCurseAddon.entity.SpiderSwingBullet;
+import java.util.Collections;
 
 /**
  * 月织蛛「蛛丝荡漾」次技能 - 客户端输入采集 + 状态镜像。
@@ -56,6 +59,8 @@ public final class SpiderMoonWeaverSwingClient {
 	}
 
 	private static final Map<UUID, LocalSwing> DATA = new ConcurrentHashMap<>();
+	// 与摆荡镜像共用世界生命周期。按开始追踪的顺序绘制，不保留实体或世界引用。
+	private static final Int2ObjectLinkedOpenHashMap<UUID> FLIGHTS = new Int2ObjectLinkedOpenHashMap<>();
 	private static boolean wasSecondaryPressed = false;
 
 	private SpiderMoonWeaverSwingClient() {}
@@ -82,9 +87,26 @@ public final class SpiderMoonWeaverSwingClient {
 		return DATA.entrySet().iterator();
 	}
 
+	static void track(SpiderSwingBullet bullet) {
+		FLIGHTS.put(bullet.getId(), bullet.getUuid());
+	}
+
+	static void untrack(SpiderSwingBullet bullet) {
+		FLIGHTS.remove(bullet.getId(), bullet.getUuid());
+	}
+
+	static boolean hasRenderData() {
+		return !DATA.isEmpty() || !FLIGHTS.isEmpty();
+	}
+
+	static Iterator<Int2ObjectMap.Entry<UUID>> flights() {
+		return FLIGHTS.isEmpty() ? Collections.emptyIterator() : FLIGHTS.int2ObjectEntrySet().fastIterator();
+	}
+
 	/** 客户端断线清理全部镜像（防换服残留旧绳索渲染）。 */
 	public static void clear() {
 		DATA.clear();
+		FLIGHTS.clear();
 		wasSecondaryPressed = false;
 	}
 

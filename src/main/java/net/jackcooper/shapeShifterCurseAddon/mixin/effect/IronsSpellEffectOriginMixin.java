@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 // Iron's 1.20.1 applies vanilla poison at projectile impact and on subsequent cloud ticks.
 @Pseudo
+@SuppressWarnings({"MixinAnnotationTarget", "UnresolvedMixinReference"})
 @Mixin(targets = {
     "io.redspace.ironsspellbooks.entity.spells.poison_breath.PoisonBreathProjectile",
     "io.redspace.ironsspellbooks.entity.spells.poison_cloud.PoisonCloud",

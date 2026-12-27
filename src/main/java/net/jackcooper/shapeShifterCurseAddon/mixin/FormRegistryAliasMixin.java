@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /** Read old IDs without exposing duplicate forms in SSC's selection screen and suggestions. */
 @Mixin(value = RegPlayerForms.class, remap = false)
+@SuppressWarnings({"MixinAnnotationTarget", "UnresolvedMixinReference", "InvalidInjectorMethodSignature"})
 public abstract class FormRegistryAliasMixin {
     @ModifyVariable(target = @Desc(value = "getPlayerForm", args = Identifier.class, ret = IForm.class),
             at = @At("HEAD"), argsOnly = true, remap = false)

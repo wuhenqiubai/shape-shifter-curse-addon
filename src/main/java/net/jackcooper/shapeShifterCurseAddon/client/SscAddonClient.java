@@ -4,7 +4,6 @@ import io.github.apace100.apoli.ApoliClient;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -20,6 +19,9 @@ import net.jackcooper.shapeShifterCurseAddon.client.evolution.SscaStartBookHook;
 import net.jackcooper.shapeShifterCurseAddon.client.hud.SkillCooldownBarRenderer;
 import net.jackcooper.shapeShifterCurseAddon.client.hud.SnowMantleBar;
 import net.jackcooper.shapeShifterCurseAddon.client.mana.*;
+import net.jackcooper.shapeShifterCurseAddon.client.renderer.OrcafisEggRenderer;
+import net.jackcooper.shapeShifterCurseAddon.client.renderer.OcelotTrailRenderer;
+import net.jackcooper.shapeShifterCurseAddon.client.mana.SimpleResourceBarRenderer;
 import net.jackcooper.shapeShifterCurseAddon.client.particle.FirstPersonParticles;
 import net.jackcooper.shapeShifterCurseAddon.client.renderer.*;
 import net.jackcooper.shapeShifterCurseAddon.client.screen.*;
@@ -32,6 +34,11 @@ import net.jackcooper.shapeShifterCurseAddon.particle.client.FamiliarSpiritMote;
 import net.jackcooper.shapeShifterCurseAddon.particle.client.InwardIceParticle;
 import net.jackcooper.shapeShifterCurseAddon.spell.DomainManager;
 import net.minecraft.client.gui.screen.ingame.HandledScreens;
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
+import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
+import net.onixary.shapeShifterCurseFabric.render.tech.SpiderTPEHR;
+import net.onixary.shapeShifterCurseFabric.render.tech.ThirdPersonExtraHandItemRender;
+import net.onixary.shapeShifterCurseFabric.render.tech.ThirdPersonExtraHandItemRender.TPEHRData;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -53,13 +60,19 @@ public class SscAddonClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		DeerGuardWalk.register();
 		BoughClient.register();
         OrcafisWallSound.register();
+		OrcafisBabyAnimation.register();
+		OrcafisBabyEffects.register();
+		WorldRenderEvents.AFTER_ENTITIES.register(OrcafisBabyDebugRenderer::render);
 		SoulLanternAmbience.register();
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> DualAccessoryEquipment.clearCache());
+		AbilityVisualLifecycle.onDisconnect((handler, client) -> DualAccessoryEquipment.clearCache());
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
 	    OptionalAccessoryBridges.register();
 	    SscPerkClientData.register();
+		ThirdPersonExtraHandItemRender.register(RegPlayerForms.getPlayerForm(FormIdentifiers.UPGRADE_SPIDER),
+				new TPEHRData(player -> true, new SpiderTPEHR()));
 	});
 
         ColorPreviewTextures.register();
@@ -96,7 +109,8 @@ public class SscAddonClient implements ClientModInitializer {
         registerPowerKeys();
 
         AddonClientPackets.registerDisconnectCleanup();
-        ClientInteractionPrediction.register();
+		AddonClientPackets.registerJukebox();
+		ClientInteractionPrediction.register();
         AddonClientPackets.registerTidalTether();
         WorldRenderEvents.AFTER_ENTITIES.register(TidalTetherBeamRenderer::render);
         WorldRenderEvents.AFTER_ENTITIES.register(CurseMarkIconRenderer::render);
@@ -127,13 +141,17 @@ public class SscAddonClient implements ClientModInitializer {
         AddonItemRendering.registerModelsAndColors();
 
 		HudRenderCallback.EVENT.register(BloodSplash::draw);
+		HudRenderCallback.EVENT.register(OrcafisEggRenderer::hud);
 		HudRenderCallback.EVENT.register(new SnowFoxSPManaBar());
 		HudRenderCallback.EVENT.register(SnowMantleBar::render);
-		HudRenderCallback.EVENT.register(new AllaySPManaBar());
-		HudRenderCallback.EVENT.register(new AnubisWolfSPSoulBar());
+		HudRenderCallback.EVENT.register(SimpleResourceBarRenderer.fixed(
+				"form_allay_sp_mana_resource", "allay_sp_mana_bar"));
+		HudRenderCallback.EVENT.register(SimpleResourceBarRenderer.fixed(
+				"form_anubis_wolf_sp_soul_energy", "anubis_wolf_sp_soul_bar"));
 		HudRenderCallback.EVENT.register(new SkillCooldownBarRenderer());
 		HudRenderCallback.EVENT.register(new MancianimaResistanceBar());
-        HudRenderCallback.EVENT.register(new BatDesmodusBloodBar());
+		HudRenderCallback.EVENT.register(SimpleResourceBarRenderer.fixed(
+				"form_bat_desmodus_blood_resource", "bat_desmodus_blood_bar"));
 
 		MancianimaTeleportClient.register();
 		MancianimaPrimaryClient.register();
@@ -157,10 +175,7 @@ public class SscAddonClient implements ClientModInitializer {
         ExplosionRenderer.register();
 		DeathFinaleClient.register();
         FinalityClient.register();
-        FrostWallClient.register();
-        SpellBoltRenderer.register();
-        StoneGolemClient.register();
-        SpiderMoonWeaverWebClient.register();
+		SpiderMoonWeaverWebClient.register();
         ParasiticFruitClient.register();
         FrostSpikeClient.register();
         JumpKillClient.register();
@@ -176,7 +191,6 @@ public class SscAddonClient implements ClientModInitializer {
         DreamVeilRenderer.register();
         NightmareFearClient.register();
         ClientTickEvents.END_CLIENT_TICK.register(NightmareFearClient::tick);
-        NightmareSpookClient.register();
 		UpgradeAxolotlSkillClient.register();
 		SnowFoxEvolutionClient.register();
         WindSpiritClawClient.register();
@@ -187,6 +201,7 @@ public class SscAddonClient implements ClientModInitializer {
         JudgeClient.register();
         SandClient.register();
         BatVisuals.register();
+        OcelotTrailRenderer.register();
         StompImpactParticle.register();
         StompVisuals.register();
         FruitGardenClient.register();
@@ -194,7 +209,7 @@ public class SscAddonClient implements ClientModInitializer {
         WindFieldClient.register();
         NovaRescueClient.register();
 		FluorescentKeyClient.register();
-		ClientLaserBeams.register();
+		ClientAxolotlEntities.register();
 
         EvolutionBookHook.register();
 		FormSkillsScreen.register();

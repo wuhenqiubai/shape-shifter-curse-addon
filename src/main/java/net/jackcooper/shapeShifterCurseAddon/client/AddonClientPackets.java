@@ -1,6 +1,4 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
-
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.ability.ErosionBrandClientState;
 import net.jackcooper.shapeShifterCurseAddon.ability.GoldenSandstormErosionBrand;
@@ -10,8 +8,15 @@ import net.jackcooper.shapeShifterCurseAddon.client.evolution.EvolutionScreen;
 import net.jackcooper.shapeShifterCurseAddon.client.renderer.CurseMarkIconRenderer;
 import net.jackcooper.shapeShifterCurseAddon.client.renderer.TidalTetherBeamRenderer;
 import net.jackcooper.shapeShifterCurseAddon.client.screen.WhitelistManageScreen;
-import net.jackcooper.shapeShifterCurseAddon.entity.SpiderSwingBullet;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
+import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.item.AllayJukeboxItem;
+import net.jackcooper.shapeShifterCurseAddon.sound.AddonSoundRange;
+import net.jackcooper.shapeShifterCurseAddon.ability.AllaySPJukebox;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.sound.EntityTrackingSoundInstance;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.sound.SoundCategory;
 import net.jackcooper.shapeShifterCurseAddon.network.FigurineRevealPacket;
 import net.jackcooper.shapeShifterCurseAddon.network.SscAddonNetworking;
 import net.jackcooper.shapeShifterCurseAddon.spell.SpellChannelManager;
@@ -25,17 +30,55 @@ final class AddonClientPackets {
     private AddonClientPackets() {
     }
 
-    static void registerDisconnectCleanup() {
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            client.execute(() -> SpellChannelManager.setClientImmobile(null));
-            ErosionBrandClientState.clear();
-            MancianimaMarkClientState.clear();
-            TidalTetherBeamRenderer.clear();
-            CurseMarkIconRenderer.clear();
-            // 蛛丝弹存活标记重置（断线不走逐实体 remove）
-            SpiderSwingBullet.resetClientState();
-        });
-    }
+	// Stop the instance attached to this owner, never all records with the same sound ID.
+	private static final Map<UUID, EntityTrackingSoundInstance> JUKEBOXES = new HashMap<>();
+
+	static void stopJukebox(UUID owner) {
+		var sound = JUKEBOXES.remove(owner);
+		if (sound != null) MinecraftClient.getInstance().getSoundManager().stop(sound);
+	}
+
+	static void clearJukeboxes() {
+		var manager = MinecraftClient.getInstance().getSoundManager();
+		JUKEBOXES.values().forEach(manager::stop);
+		JUKEBOXES.clear();
+	}
+
+	static void registerJukebox() {
+		ChannelPackets.registerClientReceiver(AllaySPJukebox.MUSIC, (client, handler, buf, sender) -> {
+			var dimension = buf.readIdentifier();
+			int entityId = buf.readVarInt();
+			UUID owner = buf.readUuid();
+			int mode = buf.readByte();
+			if (mode != -1 && mode != AllayJukeboxItem.MODE_SPEED && mode != AllayJukeboxItem.MODE_HEAL) return;
+			long seed = mode < 0 ? 0 : buf.readLong();
+			AbilityVisualLifecycle.receive(client, handler, dimension, () -> {
+				if (mode < 0) {
+					stopJukebox(owner);
+					return;
+				}
+				if (!(client.world.getEntityById(entityId) instanceof PlayerEntity source)
+						|| !source.getUuid().equals(owner)) return;
+				stopJukebox(owner);
+				var event = mode == AllayJukeboxItem.MODE_SPEED
+						? SscAddon.ALLAY_SPEED_MUSIC_EVENT : SscAddon.ALLAY_HEAL_MUSIC_EVENT;
+				var sound = new EntityTrackingSoundInstance(AddonSoundRange.extend(event, .25f),
+						SoundCategory.RECORDS, .25f, 1f, source, seed);
+				JUKEBOXES.put(owner, sound);
+				client.getSoundManager().play(sound);
+			});
+		});
+	}
+
+	static void registerDisconnectCleanup() {
+	    AbilityVisualLifecycle.onDisconnect((handler, client) -> {
+	        SpellChannelManager.setClientImmobile(null);
+	        ErosionBrandClientState.clear();
+	        MancianimaMarkClientState.clear();
+	        TidalTetherBeamRenderer.clear();
+	        CurseMarkIconRenderer.clear();
+	    });
+	}
 
     static void registerTidalTether() {
         ChannelPackets.registerClientReceiver(
@@ -93,12 +136,10 @@ final class AddonClientPackets {
             int count = buf.readInt();
             if (count < 0 || count > 10000) return;
             Map<UUID, String> brands = readMarkColors(buf, count);
-            var receivedWorld = client.world;
-            client.execute(() -> {
-                if (client.getNetworkHandler() == handler && client.world != null && client.world == receivedWorld) {
-                    ErosionBrandClientState.update(brands);
-                }
-            });
+        	// A brand belongs to the connection and keeps its lifetime across world changes.
+        	client.execute(() -> {
+        	    if (client.getNetworkHandler() == handler && client.world != null) ErosionBrandClientState.update(brands);
+        	});
         });
 
         // 注册契灵标记 S2C 同步包接收器
@@ -108,15 +149,10 @@ final class AddonClientPackets {
             Map<UUID, String> marks = readMarkColors(buf, count);
             int stageTicks = buf.readableBytes() >= Integer.BYTES
                 ? Math.max(0, Math.min(600, buf.readInt())) : 0;
-            var receivedWorld = client.world;
-            client.execute(() -> {
-                if (client.getNetworkHandler() != handler || client.world != receivedWorld) return;
-                if (client.world == null) {
-                    MancianimaMarkClientState.clear();
-                    return;
-                }
-                MancianimaMarkClientState.update(marks);
-                MancianimaMarkClientState.setStageEndTick(client.world.getTime() + stageTicks);
+            var dimension = buf.isReadable() ? buf.readIdentifier() : null;
+            AbilityVisualLifecycle.receive(client, handler, dimension, () -> {
+            	MancianimaMarkClientState.update(marks);
+                MancianimaMarkClientState.setStageEndTick(marks.isEmpty() ? 0 : client.world.getTime() + stageTicks);
             });
         });
     }
@@ -214,30 +250,40 @@ final class AddonClientPackets {
     		});
     	});
 
-    	// 注册白名单 GUI S2C 同步包接收器：收到后打开/刷新 WhitelistManageScreen
-    	ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_WHITELIST_GUI_SYNC, (client, handler, buf, responseSender) -> {
-    	    boolean customMode = buf.readBoolean();
-    	    int playerCount = buf.readInt();
-    	    if (playerCount < 0 || playerCount > 10000) return;
-    	    Set<UUID> players = new HashSet<>();
-    	    for (int i = 0; i < playerCount; i++) players.add(buf.readUuid());
-    	    int mobCount = buf.readInt();
-    	    if (mobCount < 0 || mobCount > 10000) return;
-    	    List<WhitelistManageScreen.MobEntry> mobs = new ArrayList<>();
-    	    for (int i = 0; i < mobCount; i++) {
-    	        UUID u = buf.readUuid();
-    	        String typeId = buf.readString();
-    	        mobs.add(new WhitelistManageScreen.MobEntry(u, typeId.isEmpty() ? null : typeId));
-    	    }
-    	    client.execute(() -> {
-    	        if (client.getNetworkHandler() != handler) return;
-    	        if (client.currentScreen instanceof WhitelistManageScreen screen) {
-    	            screen.updateState(players, customMode, mobs);
-    	        } else {
-    	            client.setScreen(new WhitelistManageScreen(players, customMode, mobs));
-    	        }
-    	    });
+		// 注册白名单 GUI S2C 同步包接收器：收到后打开/刷新 WhitelistManageScreen
+		ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_WHITELIST_GUI_SYNC, (client, handler, buf, responseSender) -> {
+        boolean customMode = buf.readBoolean();
+        int playerCount = buf.readInt();
+        if (playerCount < 0 || playerCount > 10000) return;
+        Set<UUID> players = new HashSet<>();
+        for (int i = 0; i < playerCount; i++) players.add(buf.readUuid());
+        int mobCount = buf.readInt();
+        if (mobCount < 0 || mobCount > 10000) return;
+        List<WhitelistManageScreen.MobEntry> mobs = new ArrayList<>();
+        for (int i = 0; i < mobCount; i++) {
+            UUID u = buf.readUuid();
+            String typeId = buf.readString();
+            mobs.add(new WhitelistManageScreen.MobEntry(u, typeId.isEmpty() ? null : typeId));
+        }
+        client.execute(() -> {
+            if (client.getNetworkHandler() != handler) return;
+            if (client.currentScreen instanceof WhitelistManageScreen screen) {
+                screen.updateState(players, customMode, mobs);
+            } else {
+                client.setScreen(new WhitelistManageScreen(players, customMode, mobs));
+            }
+        });
+    });
+
+		ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_WHITELIST_REMOVED, (client, handler, buf, responseSender) -> {
+    	if (buf.readableBytes() != 2 * Long.BYTES) return;
+    	UUID id = buf.readUuid();
+    	client.execute(() -> {
+    		if (client.getNetworkHandler() == handler && client.currentScreen instanceof WhitelistManageScreen screen) {
+    			screen.removeEntry(id);
+    		}
     	});
+    });
 
         // 灵能宝珠转职：服务端通知打开「转职选择形态」界面（jackcooper 独立类，当前形态灰显不可选）
         ChannelPackets.registerClientReceiver(SscAddonNetworking.PACKET_OPEN_JOB_CHANGE, (client, handler, buf, responseSender) -> {

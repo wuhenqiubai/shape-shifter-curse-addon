@@ -3,7 +3,6 @@ package net.jackcooper.shapeShifterCurseAddon.client.renderer;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -93,7 +92,7 @@ public final class StompVisuals {
             });
         });
         ClientEntityEvents.ENTITY_UNLOAD.register((entity, world) -> MOTIONS.remove(entity));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> MOTIONS.clear());
+        AbilityVisualLifecycle.onDisconnect((handler, client) -> MOTIONS.clear());
         ClientTickEvents.END_WORLD_TICK.register(world -> {
             if (MOTIONS.isEmpty()) return;
             MOTIONS.entrySet().removeIf(entry -> {

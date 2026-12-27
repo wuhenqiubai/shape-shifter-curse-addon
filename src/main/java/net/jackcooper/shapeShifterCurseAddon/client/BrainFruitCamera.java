@@ -66,7 +66,7 @@ public final class BrainFruitCamera extends Entity {
                 client.setCameraEntity(active);
             });
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        AbilityVisualLifecycle.onDisconnect((handler, client) -> {
             stop(client);
             BrainFruitView.clear(client);
         });

@@ -209,7 +209,9 @@ public final class PalettePresetStore {
 
     private void ensureDir() {
         try { Files.createDirectories(directory); }
-        catch (IOException ignored) {}
+        catch (IOException failure) {
+            LOGGER.warn("Failed to create palette config directory {}", directory, failure);
+        }
     }
 
     /**
@@ -265,7 +267,11 @@ public final class PalettePresetStore {
             LOGGER.error("Failed to save palette presets {}", file, failure);
             return false;
         } finally {
-            if (temporary != null) try { Files.deleteIfExists(temporary); } catch (IOException ignored) {}
+            if (temporary != null) try {
+                Files.deleteIfExists(temporary);
+            } catch (IOException failure) {
+                LOGGER.debug("Failed to delete temporary palette file {}", temporary, failure);
+            }
         }
     }
 

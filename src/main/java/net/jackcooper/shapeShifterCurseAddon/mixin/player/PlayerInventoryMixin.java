@@ -19,8 +19,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-
 import java.util.List;
+import org.spongepowered.asm.mixin.Final;
 
 @Mixin(PlayerInventory.class)
 public abstract class PlayerInventoryMixin {
@@ -53,6 +53,7 @@ public abstract class PlayerInventoryMixin {
         this.combinedInventory = ImmutableList.of(this.main, this.armor, observed);
 	}
 
+	@Final
 	@Shadow
 	public PlayerEntity player;
 

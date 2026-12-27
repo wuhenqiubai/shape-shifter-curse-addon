@@ -255,7 +255,7 @@ public final class WindFields {
 
         void sync(ServerWorld world, int ticks) {
             for (ServerPlayerEntity observer : PlayerLookup.around(world, pos, 64)) {
-                if (!ServerPlayNetworking.canSend(observer, VISUAL)) continue;
+                if (!ChannelPackets.canSend(observer, VISUAL)) continue;
                 var buf = PacketByteBufs.create();
                 buf.writeIdentifier(world.getRegistryKey().getValue());
                 buf.writeLong(cast);

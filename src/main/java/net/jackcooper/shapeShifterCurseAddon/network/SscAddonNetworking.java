@@ -1,6 +1,4 @@
 package net.jackcooper.shapeShifterCurseAddon.network;
-
-import com.google.common.collect.Lists;
 import io.netty.buffer.Unpooled;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -9,7 +7,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
-import net.fabricmc.loader.api.FabricLoader;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.*;
 import net.jackcooper.shapeShifterCurseAddon.ability.fruit.FruitGarden;
@@ -49,9 +46,30 @@ import net.onixary.shapeShifterCurseFabric.player_form.skin.RegPlayerSkinCompone
 import net.onixary.shapeShifterCurseFabric.player_form.utils.PlayerFormComponent;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
 import org.ladysnake.cca.api.v3.component.ComponentProvider;
-
+import org.ladysnake.cca.api.v3.entity.TrackingStartCallback;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import com.google.common.collect.Lists;
+import java.util.ArrayList;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.jackcooper.shapeShifterCurseAddon.ability.AllaySPGroupHeal;
+import net.jackcooper.shapeShifterCurseAddon.ability.AllaySPJukebox;
+import net.jackcooper.shapeShifterCurseAddon.ability.BatSkills;
+import net.jackcooper.shapeShifterCurseAddon.ability.FangVolley;
+import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMemorySkills;
+import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaPrimary;
+import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaTeleport;
+import net.jackcooper.shapeShifterCurseAddon.ability.NightmareSpookManager;
+import net.jackcooper.shapeShifterCurseAddon.ability.NovaRescue;
+import net.jackcooper.shapeShifterCurseAddon.ability.PrismSkills;
+import net.jackcooper.shapeShifterCurseAddon.ability.SandSkills;
+import net.jackcooper.shapeShifterCurseAddon.ability.SoulFall;
+import net.jackcooper.shapeShifterCurseAddon.ability.StompLeap;
+import net.jackcooper.shapeShifterCurseAddon.ability.TideSkills;
+import net.jackcooper.shapeShifterCurseAddon.ability.WindFields;
+import net.jackcooper.shapeShifterCurseAddon.compat.ConnectorCompat;
+import net.minecraft.network.packet.s2c.play.EntityStatusEffectS2CPacket;
+import net.minecraft.registry.Registries;
 
 
 public class SscAddonNetworking {
@@ -74,8 +92,11 @@ public class SscAddonNetworking {
 	/** 堕落悦灵「召唤恼鬼」：S2C 同步召唤物存活窗口给施法者。payload: varint windowTicks（>0 开启倒数，0 关闭）。 */
 	public static final Identifier PACKET_FALLEN_ALLAY_VEX_WINDOW = Identifier.of("ssc_addon", "fallen_allay_vex_window");
 
-	// ===== 白名单 GUI 网络包 =====/** S2C：服务端把调用者当前白名单 UUID 集合推给客户端，用于打开/刷新 GUI。payload: int n + n*UUID */
+	// ===== 白名单 GUI 网络包 =====
+	/** S2C，完整名单用于打开或刷新管理界面。 */
 	public static final Identifier PACKET_WHITELIST_GUI_SYNC = Identifier.of("ssc_addon", "whitelist_gui_sync");
+	/** S2C，清除弹命中后只更新已打开的白名单。 */
+	public static final Identifier PACKET_WHITELIST_REMOVED = Identifier.of("ssc_addon", "whitelist_entry_removed");
 	/** C2S：玩家在 GUI 中请求把某 UUID 加入自己的白名单。payload: UUID */
 	public static final Identifier PACKET_WHITELIST_GUI_ADD = Identifier.of("ssc_addon", "whitelist_gui_add");
 	/** C2S：玩家在 GUI 中请求把某 UUID 从自己的白名单移除。payload: UUID */
@@ -134,7 +155,7 @@ public class SscAddonNetworking {
 	public static final Identifier PACKET_VENOM_SKILL_PRESS = Identifier.of("ssc_addon", "venom_skill_press");
 	/** S2C：月织蛛蛛丝荡漾 - 状态同步给附近玩家（销点/绳长/状态/canExtend）。payload: UUID + boolean active + 3×double anchor + double ropeLen + varint state + boolean canExtend。 */
 	public static final Identifier PACKET_SPIDER_MOON_WEAVER_SWING_STATE = Identifier.of("ssc_addon", "spider_moon_weaver_swing_state");
-	/** S2C：跳蛛安全丝 - 锚点状态广播（active=false 即断丝/结束，仅传 UUID）。payload: UUID + boolean + 3×double 锦点。 */
+	/** 安全丝状态，原始窗口后附加维度与绘制截止时间。 */
 	public static final Identifier PACKET_JUMP_KILL_SILK_STATE = Identifier.of("ssc_addon", "jump_kill_silk_state");
 
 	/** C2S：进化美西蟠上报「真正疾跑键」按住状态（区分双击 W/游泳自动疾跑）。payload: boolean held。 */
@@ -150,8 +171,6 @@ public class SscAddonNetworking {
 	public static final Identifier PACKET_FEAR_HIDE = Identifier.of("ssc_addon", "fear_hide");
 	/** S2C：恐惧目标「梦魇显形 1 秒」——梦魔攻击恐惧目标时，该梦魔在其眼里显形（清除隐匿窗口并 1s 内不再隐匿）。payload: UUID nightmareUuid + varint revealTicks。 */
 	public static final Identifier PACKET_FEAR_REVEAL = Identifier.of("ssc_addon", "fear_reveal");
-	/** S2C：「惊吓」幽灵实体标记（幽灵苦力怕/幽灵野猫）——仅目标本人。payload: UUID ghostUuid + varint lifeTicks（客户端对该实体局部取消隐身→只有目标看得见它）。 */
-	public static final Identifier PACKET_SPOOK_GHOST = Identifier.of("ssc_addon", "spook_ghost");
 	/** C2S：注魔台 - 点击「升级」按钮请求升级魔法书。无 payload，服务端重验条件后扣材料。 */
 	public static final Identifier PACKET_INFUSION_ALTAR_UPGRADE = Identifier.of("ssc_addon", "infusion_altar_upgrade");
 	/** C2S：法术研究台 - 抄写法阵。payload: String elementId + varint level。服务端重验：已学习+纸+对应系墨×等级。 */
@@ -390,10 +409,15 @@ public class SscAddonNetworking {
 	/** S2C：向施法者发「高亮」并指定描边颜色（RGB），仅施法者可见。
 	 * 食梦魔「入梦」过滤：接收者（施法者）被目标入梦 → 高光不发送（入梦者看不到食梦魔的描边）。 */
 	public static void sendWebHighlight(ServerPlayerEntity owner, int entityId, int durationTicks, int color) {
-        if (owner.getWorld() instanceof ServerWorld sw) {
-            Entity e = sw.getEntityById(entityId);
-            if (e instanceof LivingEntity living
-                && NightmareDreamManager.isBlocked(owner, living)) {
+		sendWebHighlight(owner, entityId, durationTicks, color, null);
+	}
+
+	public static void sendWebHighlight(ServerPlayerEntity owner, int entityId, int durationTicks, int color, UUID dreamTarget) {
+		if (durationTicks > 0 && owner.getWorld() instanceof ServerWorld sw) {
+			Entity e = sw.getEntityById(entityId);
+			if (NightmareSpookManager.isIllusion(e)) return;
+			if (e instanceof LivingEntity living
+					&& NightmareDreamManager.isBlocked(owner, living)) {
 				return;
 			}
 		}
@@ -401,6 +425,7 @@ public class SscAddonNetworking {
 		buf.writeVarInt(entityId);
 		buf.writeVarInt(durationTicks);
 		buf.writeInt(color);
+		if (dreamTarget != null) buf.writeUuid(dreamTarget);
 		ChannelPackets.send(owner, PACKET_WEB_HIGHLIGHT, buf);
 	}
 
@@ -435,14 +460,6 @@ public class SscAddonNetworking {
 		ChannelPackets.send(target, PACKET_FEAR_REVEAL, buf);
 	}
 
-	/** S2C：向目标本人发「幽灵实体」标记（客户端对该真实体局部取消隐身，仅目标可见）。 */
-	public static void sendSpookGhost(ServerPlayerEntity target, UUID ghostUuid, int lifeTicks) {
-        PacketByteBuf buf = PacketByteBufs.create();
-		buf.writeUuid(ghostUuid);
-		buf.writeVarInt(lifeTicks);
-		ChannelPackets.send(target, PACKET_SPOOK_GHOST, buf);
-	}
-
 	/** S2C：月织蛛蛛丝荡漾 - 向追踪该玩家的客户端 + 玩家自身广播摆荡状态（销点/绳长/状态/canExtend）。 */
 	public static void syncSwingState(ServerPlayerEntity player, boolean active,
 	                                  double ax, double ay, double az, double ropeLen, int state, boolean canExtend, int tetherEntityId) {
@@ -471,24 +488,25 @@ public class SscAddonNetworking {
             PacketByteBufs.create());
 	}
 
-	/** S2C：跳蛛安全丝锦点状态广播给追踪者 + 本人（active=false = 断丝/结束，锦点坐标忽略）。
-	 *  windowTicks：拉回窗口总长（HUD 辅助栏倒数分母；仅 active=true 时有意义）。 */
-	public static void syncJumpKillSilk(ServerPlayerEntity player, boolean active, double ax, double ay, double az) {
-		syncJumpKillSilk(player, active, ax, ay, az, 0);
-	}
-
-	public static void syncJumpKillSilk(ServerPlayerEntity player, boolean active, double ax, double ay, double az, int windowTicks) {
-        PacketByteBuf buf = PacketByteBufs.create();
+	/** The original window is also the HUD denominator. A recall in progress can outlast it. */
+	public static void sendJumpKillSilk(ServerPlayerEntity player, ServerPlayerEntity viewer,
+									   Vec3d anchor, int windowTicks, long deadline, long visibleUntil) {
+		PacketByteBuf buf = PacketByteBufs.create();
 		buf.writeUuid(player.getUuid());
-		buf.writeBoolean(active);
-		buf.writeDouble(ax);
-		buf.writeDouble(ay);
-		buf.writeDouble(az);
+		buf.writeBoolean(windowTicks > 0);
+		buf.writeDouble(anchor.x);
+		buf.writeDouble(anchor.y);
+		buf.writeDouble(anchor.z);
 		buf.writeVarInt(windowTicks);
-		buf.writeLong(player.getWorld().getTime()); // 服务端世界 tick（客户端锚点到期 = 此值 + window）
-        for (ServerPlayerEntity viewer : PlayerLookup.tracking(player)) {
-			ChannelPackets.send(viewer, PACKET_JUMP_KILL_SILK_STATE,
-                PacketByteBufs.copy(buf));
+		buf.writeLong(deadline - windowTicks);
+		buf.writeIdentifier(player.getWorld().getRegistryKey().getValue());
+		buf.writeLong(visibleUntil);
+		if (viewer != null) {
+			ChannelPackets.send(viewer, PACKET_JUMP_KILL_SILK_STATE, buf);
+			return;
+		}
+		for (ServerPlayerEntity tracking : PlayerLookup.tracking(player)) {
+			ChannelPackets.send(tracking, PACKET_JUMP_KILL_SILK_STATE, PacketByteBufs.copy(buf));
 		}
 		ChannelPackets.send(player, PACKET_JUMP_KILL_SILK_STATE, buf);
 	}
@@ -1059,9 +1077,8 @@ public class SscAddonNetworking {
 		// Restore the saved mode alongside the existing form repair on Connector. This
 		// post-configuration request runs after the client has a player/world, so it
 		// also provides an event-driven initial component sync after reconnecting.
-        var loader = FabricLoader.getInstance();
-		if (loader.isModLoaded("connectormod") || loader.isModLoaded("connector")) {
-            RegSpiderMoonWeaverStateComponent
+		if (ConnectorCompat.isConnector()) {
+			RegSpiderMoonWeaverStateComponent
 					.SPIDER_MOON_WEAVER_STATE.sync(player);
 		}
 		var players = player.getServer().getPlayerManager().getPlayerList();
@@ -1128,8 +1145,28 @@ public class SscAddonNetworking {
 
     public static void registerEvolutionRouteSync() {
         JsonSnapshotSync.register();
+        // CCA notifies at the end of startTracking, after the spawn packet.
+        TrackingStartCallback.EVENT.register((observer, entity) -> {
+            // Vanilla tracking omits effects on mobs. Restore only our effects.
+            if (entity instanceof LivingEntity living) {
+                for (var effect : living.getStatusEffects()) {
+                    var id = Registries.STATUS_EFFECT.getId(effect.getEffectType().value());
+                    if (id != null && id.getNamespace().equals("ssc_addon")) {
+                        observer.networkHandler.sendPacket(new EntityStatusEffectS2CPacket(living.getId(), effect, false));
+                    }
+                }
+            }
+            if (entity instanceof ServerPlayerEntity tracked) {
+                JumpKillManager.syncSilkTo(tracked, observer);
+                AllaySPJukebox.syncMusicTo(tracked, observer);
+            }
+        });
         ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register(
                 (player, origin, destination) -> {
+                    AllaySPJukebox.deactivate(player);
+                    JumpKillManager.resetPlayer(player);
+                    SpiderMoonWeaverSwingManager.onWorldChange(player);
+                    FrostSpikeManager.clear(player);
                     // These abilities may survive a teleport. Rebuild only their client mirrors;
                     // leave their server-side lifetime and cooldown semantics unchanged.
                     NovaSkillManager.syncLeapWindow(player);
@@ -1168,6 +1205,13 @@ public class SscAddonNetworking {
     /** 服务端：通知客户端打开灵能宝珠「转职选择形态」界面（无 payload）。 */
 	public static void sendOpenJobChange(ServerPlayerEntity player) {
         ChannelPackets.send(player, PACKET_OPEN_JOB_CHANGE, PacketByteBufs.empty());
+    }
+
+    public static void sendWhitelistRemoval(ServerPlayerEntity owner, UUID id) {
+        if (!ChannelPackets.canSend(owner, PACKET_WHITELIST_REMOVED)) return;
+        PacketByteBuf data = PacketByteBufs.create();
+        data.writeUuid(id);
+        ChannelPackets.send(owner, PACKET_WHITELIST_REMOVED, data);
 	}
 
 	/** 服务端：把指定玩家当前白名单推送到其客户端，用于打开/刷新白名单 GUI。 */

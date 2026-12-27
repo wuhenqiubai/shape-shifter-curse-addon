@@ -125,8 +125,8 @@ public final class NetworkCompatibility {
     }
 
     private static boolean needsPlayChannelRegistration(ServerPlayerEntity player) {
-        return !ServerPlayNetworking.canSend(player, PLAY_QUERY)
-            || !ServerPlayNetworking.canSend(player, BalanceIntegration.PACKET_BALANCE_S2C);
+        return !ChannelPackets.canSend(player, PLAY_QUERY)
+            || !ChannelPackets.canSend(player, BalanceIntegration.PACKET_BALANCE_S2C);
     }
 
     public static boolean awaitingEntityRevision(ServerPlayerEntity player, Entity entity) {

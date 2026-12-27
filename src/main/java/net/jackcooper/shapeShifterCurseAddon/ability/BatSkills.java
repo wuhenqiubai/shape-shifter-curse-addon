@@ -354,7 +354,7 @@ public final class BatSkills {
     }
 
     private void send(ServerPlayerEntity viewer, boolean end) {
-        if (!ServerPlayNetworking.canSend(viewer, VISUAL)) return;
+        if (!ChannelPackets.canSend(viewer, VISUAL)) return;
         var buf = PacketByteBufs.create();
         buf.writeIdentifier(world.getRegistryKey().getValue());
         buf.writeUuid(player.getUuid());

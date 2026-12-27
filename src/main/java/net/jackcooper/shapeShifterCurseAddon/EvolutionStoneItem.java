@@ -29,17 +29,23 @@ import java.util.Map;
 public class EvolutionStoneItem extends Item {
     private static final Map<Identifier, Identifier> TARGETS = Map.ofEntries(
         Map.entry(Identifier.of("shape-shifter-curse", "feral_cat_sp"), FormIdentifiers.WILD_CAT_SP),
-        Map.entry(Identifier.of("shape-shifter-curse", "snow_fox_3"), FormIdentifiers.SNOW_FOX_SP),
-        Map.entry(FormIdentifiers.UPGRADE_SNOW_FOX, FormIdentifiers.SNOW_FOX_SP),
-        Map.entry(Identifier.of("shape-shifter-curse", "allay_sp"), FormIdentifiers.ALLAY_SP),
-        Map.entry(Identifier.of("shape-shifter-curse", "anubis_wolf_3"), FormIdentifiers.GOLDEN_SANDSTORM_SP),
-        Map.entry(Identifier.of("shape-shifter-curse", "familiar_fox_3"), FormIdentifiers.FAMILIAR_FOX_MANCIANIMA),
-        Map.entry(FormIdentifiers.UPGRADE_FAMILIAR_FOX, FormIdentifiers.FAMILIAR_FOX_MANCIANIMA),
-        Map.entry(Identifier.of("shape-shifter-curse", "bat_3"), FormIdentifiers.BAT_PARASITIC_FRUIT),
-        Map.entry(Identifier.of("shape-shifter-curse", "axolotl_3"), FormIdentifiers.AXOLOTL_FLUORESCENT),
-        Map.entry(FormIdentifiers.UPGRADE_AXOLOTL, FormIdentifiers.AXOLOTL_FLUORESCENT),
-        Map.entry(Identifier.of("shape-shifter-curse", "ocelot_3"), FormIdentifiers.OCELOT_NOVA),
-        Map.entry(Identifier.of("shape-shifter-curse", "spider_3"), FormIdentifiers.SPIDER_SALTICIDAE));
+    		Map.entry(Identifier.of("shape-shifter-curse", "snow_fox_3"), FormIdentifiers.SNOW_FOX_SP),
+    		Map.entry(FormIdentifiers.UPGRADE_SNOW_FOX, FormIdentifiers.SNOW_FOX_SP),
+    		Map.entry(Identifier.of("shape-shifter-curse", "allay_sp"), FormIdentifiers.ALLAY_SP),
+    		Map.entry(Identifier.of("shape-shifter-curse", "anubis_wolf_3"), FormIdentifiers.GOLDEN_SANDSTORM_SP),
+    		Map.entry(FormIdentifiers.UPGRADE_ANUBIS_WOLF, FormIdentifiers.GOLDEN_SANDSTORM_SP),
+    		Map.entry(Identifier.of("shape-shifter-curse", "familiar_fox_3"), FormIdentifiers.FAMILIAR_FOX_MANCIANIMA),
+    		Map.entry(FormIdentifiers.UPGRADE_FAMILIAR_FOX, FormIdentifiers.FAMILIAR_FOX_MANCIANIMA),
+    		Map.entry(Identifier.of("shape-shifter-curse", "bat_3"), FormIdentifiers.BAT_PARASITIC_FRUIT),
+    		Map.entry(FormIdentifiers.UPGRADE_BAT, FormIdentifiers.BAT_PARASITIC_FRUIT),
+    		Map.entry(Identifier.of("shape-shifter-curse", "axolotl_3"), FormIdentifiers.AXOLOTL_FLUORESCENT),
+    		Map.entry(FormIdentifiers.UPGRADE_AXOLOTL, FormIdentifiers.AXOLOTL_FLUORESCENT),
+    		Map.entry(Identifier.of("shape-shifter-curse", "ocelot_3"), FormIdentifiers.OCELOT_NOVA),
+    		Map.entry(FormIdentifiers.UPGRADE_OCELOT, FormIdentifiers.OCELOT_NOVA),
+    		Map.entry(FormIdentifiers.UPGRADE_SIKA_DEER, FormIdentifiers.CROWNWOOD),
+    		Map.entry(FormIdentifiers.SIKA_DEER, FormIdentifiers.CROWNWOOD),
+    		Map.entry(Identifier.of("shape-shifter-curse", "spider_3"), FormIdentifiers.SPIDER_SALTICIDAE),
+    		Map.entry(FormIdentifiers.UPGRADE_SPIDER, FormIdentifiers.SPIDER_SALTICIDAE));
 
     public static boolean isTarget(@Nullable Identifier form) {
         return form != null && TARGETS.containsValue(form);

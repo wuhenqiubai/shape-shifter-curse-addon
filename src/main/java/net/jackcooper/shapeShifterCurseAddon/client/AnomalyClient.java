@@ -2,7 +2,6 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyEffects;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyNetwork;
 import net.jackcooper.shapeShifterCurseAddon.anomaly.AnomalyRules;
@@ -82,7 +81,7 @@ public final class AnomalyClient {
                 if (client.getNetworkHandler() == handler) AnomalyRules.acceptClientSnapshot(json);
             });
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        AbilityVisualLifecycle.onDisconnect((handler, client) -> {
             clear();
             AnomalyRules.clearClientSnapshot();
         });

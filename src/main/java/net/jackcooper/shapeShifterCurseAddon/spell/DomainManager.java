@@ -29,9 +29,9 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-
 import java.util.*;
 import java.util.function.BiPredicate;
+import net.jackcooper.shapeShifterCurseAddon.ability.NightmareSpookManager;
 
 public final class DomainManager {
 	public static final Identifier STATE = Identifier.of("ssc_addon", "domain_state");
@@ -147,7 +147,8 @@ public final class DomainManager {
 		sync(player.getServer());
 	}
 	public static boolean blocksTargeting(Entity source, Entity target) {
-        if (Banishment.separated(source, target)) return true;
+		if (NightmareSpookManager.isIllusion(target)) return true;
+		if (Banishment.separated(source, target)) return true;
 		if (source == null || target == null || source == target || !(source.getWorld() instanceof ServerWorld world)) return false;
 		if (target.getWorld() == world) return blocksCrossBoundary(world, source.getPos(), target.getPos());
 		return enclosedForTargeting(world, source.getPos()) || enclosedForTargeting(target.getWorld(), target.getPos());

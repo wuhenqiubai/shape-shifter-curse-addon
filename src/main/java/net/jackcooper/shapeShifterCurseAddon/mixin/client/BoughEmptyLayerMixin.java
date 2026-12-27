@@ -1,6 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.client;
 
 import net.jackcooper.shapeShifterCurseAddon.client.BoughAnimation;
+import net.jackcooper.shapeShifterCurseAddon.client.OrcafisBabyAnimation;
 import net.jackcooper.shapeShifterCurseAddon.client.model.BoughGeometry;
 import net.jackcooper.shapeShifterCurseAddon.client.renderer.SandBody;
 import net.minecraft.client.render.RenderLayer;
@@ -34,7 +35,8 @@ public abstract class BoughEmptyLayerMixin {
         // SSC 用这个亮度做全亮通道，此时树妖的空贴图占位层不需要提交方块。
         SandBody.hideCubes(packedLight == Integer.MAX_VALUE - 1
                 && renderer instanceof FormRenderer form
-                && form.realModel.AnimationSystem instanceof BoughAnimation
+                && (form.realModel.AnimationSystem instanceof BoughAnimation
+                    || form.realModel.AnimationSystem instanceof OrcafisBabyAnimation)
                 && BoughGeometry.INSTANCE.isEmptyLayer(layer));
     }
 }

@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Lootr fills a player-specific inventory directly. Reopening it skips the table fill. */
 @Pseudo
+@SuppressWarnings({"MixinAnnotationTarget", "UnresolvedMixinReference", "InvalidInjectorMethodSignature"})
 @Mixin(targets = {"net.zestyblaze.lootr.block.entities.LootrChestBlockEntity",
 		"noobanidus.mods.lootr.block.entities.LootrChestBlockEntity"}, remap = false)
 public abstract class LootrChestLootMixin {

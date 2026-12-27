@@ -1,7 +1,4 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
-
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.client.screen.FamiliarScreen;
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarNetworking;
 import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSettings.Command;
@@ -11,17 +8,16 @@ import net.jackcooper.shapeShifterCurseAddon.familiar.FamiliarSettings.Status;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.network.PacketByteBuf;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 
-/**
- * Client side of the familiar's management screen.
- */
+/** Matches familiar commands with replies by request ID. Disconnecting completes all pending requests with {@code UNAVAILABLE}. */
 public final class FamiliarClient {
     private static final Map<Integer, CompletableFuture<Result>> actions = new HashMap<>();
     private static int serial;
@@ -78,7 +74,7 @@ public final class FamiliarClient {
                 }
             });
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        AbilityVisualLifecycle.onDisconnect((handler, client) -> {
             List.copyOf(actions.values()).forEach(call -> call.complete(new Result(Status.UNAVAILABLE, null)));
             actions.clear();
         });

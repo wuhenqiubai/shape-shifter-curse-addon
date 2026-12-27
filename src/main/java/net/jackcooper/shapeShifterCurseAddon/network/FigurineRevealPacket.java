@@ -28,7 +28,7 @@ public record FigurineRevealPacket(Figurine form, Hand hand, UUID openingId) {
     }
 
     public static boolean supportedBy(ServerPlayerEntity player) {
-        return player.networkHandler != null && ServerPlayNetworking.canSend(player, ID);
+        return player.networkHandler != null && ChannelPackets.canSend(player, ID);
     }
 
     public void send(ServerPlayerEntity player) {

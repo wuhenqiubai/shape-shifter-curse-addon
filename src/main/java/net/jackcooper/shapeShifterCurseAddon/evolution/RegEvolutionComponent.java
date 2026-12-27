@@ -1,5 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.evolution;
 
+import net.jackcooper.shapeShifterCurseAddon.ability.OrcafisBabySkills;
+import net.jackcooper.shapeShifterCurseAddon.ability.OrcafisIncubation;
 import net.minecraft.util.Identifier;
 import org.ladysnake.cca.api.v3.component.ComponentKey;
 import org.ladysnake.cca.api.v3.component.ComponentRegistry;
@@ -18,6 +20,8 @@ public class RegEvolutionComponent implements EntityComponentInitializer {
     @Override
     public void registerEntityComponentFactories(EntityComponentFactoryRegistry registry) {
         // 为玩家注册组件，重生时复制数据（与原版 RegPlayerFormComponent 一致）
+        registry.registerForPlayers(OrcafisBabySkills.STATE, OrcafisBabySkills::new, RespawnCopyStrategy.NEVER_COPY);
+        registry.registerForPlayers(OrcafisIncubation.KEY, OrcafisIncubation::new, RespawnCopyStrategy.LOSSLESS_ONLY);
         registry.registerForPlayers(
                 EVOLUTION,
                 player -> new EvolutionComponent(),

@@ -12,10 +12,9 @@ import net.minecraft.entity.raid.RaiderEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.loot.entry.ItemEntry;
+import net.minecraft.loot.LootTables;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
@@ -86,13 +85,8 @@ public class BindingAnkletItem extends AccessoryItem {
 	/*  战利品注入：劫掠者哨塔 25%                                       */
 	/* ------------------------------------------------------------ */
 
-	private static final Identifier PILLAGER_OUTPOST_LOOT = Identifier.of("minecraft", "chests/pillager_outpost");
-
 	public static void registerLootTable() {
-		LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
-			if (!PILLAGER_OUTPOST_LOOT.equals(key.getValue())) return;
-            tableBuilder.pool(ChestLootPools.singleItem(ItemEntry.builder(SscAddon.BINDING_ANKLET), 0.25F));
-		});
+		ChestLootPools.register(SscAddon.BINDING_ANKLET, 0.25F, LootTables.PILLAGER_OUTPOST_CHEST);
 	}
 
 	/* ------------------------------------------------------------ */

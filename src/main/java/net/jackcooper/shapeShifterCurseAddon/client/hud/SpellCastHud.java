@@ -1,7 +1,7 @@
 package net.jackcooper.shapeShifterCurseAddon.client.hud;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.jackcooper.shapeShifterCurseAddon.client.AbilityVisualLifecycle;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.jackcooper.shapeShifterCurseAddon.client.sound.SpellChargeSoundInstance;
 import net.jackcooper.shapeShifterCurseAddon.config.SSCAddonClientConfig;
@@ -150,7 +150,7 @@ public final class SpellCastHud {
 						? client.player.getUuid() : null);
 			});
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+		AbilityVisualLifecycle.onDisconnect((handler, client) -> {
 			clear();
 			slideInAt = null;
 			endAt = null;

@@ -138,7 +138,7 @@ public final class NetherSever {
         ServerWorld previous = LIT.get(p);
         if (lit ? previous == p.getServerWorld() : previous == null) return;
         if (!lit) LIT.remove(p);
-        if (!ServerPlayNetworking.canSend(p, TARGET_HINT)) return;
+        if (!ChannelPackets.canSend(p, TARGET_HINT)) return;
         if (lit) LIT.put(p, p.getServerWorld());
         var buf = PacketByteBufs.create();
         buf.writeIdentifier(p.getWorld().getRegistryKey().getValue());

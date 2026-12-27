@@ -2,7 +2,6 @@ package net.jackcooper.shapeShifterCurseAddon.client.renderer;
 
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
@@ -80,7 +79,7 @@ public final class SandClient {
                 if (path != null) effects.get(uuid).beginCrossing(path,now);
             });
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((h,mc) -> switchWorld(null));
+        AbilityVisualLifecycle.onDisconnect((h,mc) -> switchWorld(null));
         ClientTickEvents.END_WORLD_TICK.register(world -> {
             switchWorld(world);
             if (!FIELDS.isEmpty()) FIELDS.values().removeIf(e -> e.tick(world));

@@ -36,6 +36,9 @@ public final class AccessoryFormEffects {
                 case "nightmare_ring" -> WILD_CAT_NIGHTMARE.equals(form);
                 case "nova_revive_necklace" -> OCELOT_NOVA.equals(form);
                 case "wind_spirit_stamina_necklace" -> OCELOT_SP.equals(form);
+                case "mistbound_bell", "frosttrail_ring" -> MISTVEIL.equals(form);
+                case "first_rain_amber", "rootguard_ring" -> CROWNWOOD.equals(form);
+                case "tidebreath_pendant", "wavechaser_ring" -> ORCAFIS_BABY.equals(form);
                 case "venom_gland" -> SPIDER_SALTICIDAE.equals(form);
                 default -> true;
             };
@@ -51,7 +54,7 @@ public final class AccessoryFormEffects {
             case "collar_of_whiskers_plus" -> !OCELOT_NOVA.equals(form);
             case "withered_bandage_plus" -> !GOLDEN_SANDSTORM_SP.equals(form);
             // Web projectiles check the spindle directly, including when the caster transforms in flight.
-            case "venom_spindle", "venom_spindle_plus" -> form != null && (addonForm ? SPIDER_MOON_WEAVER.equals(form)
+            case "venom_spindle", "venom_spindle_plus" -> form != null && (addonForm ? SPIDER_MOON_WEAVER.equals(form) || UPGRADE_SPIDER.equals(form)
                     : !form.getNamespace().equals("shape-shifter-curse") || switch (form.getPath()) {
                         case "spider_0", "spider_1", "spider_2", "spider_3" -> true;
                         default -> false;

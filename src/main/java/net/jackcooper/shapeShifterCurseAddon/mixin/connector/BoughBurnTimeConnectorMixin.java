@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 // Connector/Mojmap 版：注解用 Mojmap 名称，方法体仍按 Yarn 写（Connector 会重映射类常量）。
 @Pseudo
+@SuppressWarnings({"MixinAnnotationTarget", "UnresolvedMixinReference", "InvalidInjectorMethodSignature"})
 @Mixin(targets = "net.minecraft.world.entity.Entity", remap = false)
 abstract class BoughBurnTimeConnectorMixin implements BoughFire.BurnClock {
     @Unique private boolean ssca$halfBurnTick;

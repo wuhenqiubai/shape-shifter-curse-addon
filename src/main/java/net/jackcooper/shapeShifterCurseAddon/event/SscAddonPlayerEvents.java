@@ -34,6 +34,8 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * SSCA 玩家生命周期事件注册（从 SscAddon.registerPlayerEventHandlers 拆分而来）：
@@ -44,6 +46,7 @@ import java.util.concurrent.TimeUnit;
  * - 断线时清理各技能静态状态 Map
  */
 public final class SscAddonPlayerEvents {
+	private static final Logger LOGGER = LoggerFactory.getLogger("ssc_addon/player_events");
 
 	private SscAddonPlayerEvents() {}
 
@@ -52,6 +55,8 @@ public final class SscAddonPlayerEvents {
         StaleManaCleaner.register();
 
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+			// Respawn can reuse both UUID and entity ID, but the old sound follows the removed player.
+			AllaySPJukebox.deactivate(oldPlayer);
 			if (!alive) {
 				newPlayer.getItemCooldownManager().remove(SscAddon.LIFESAVING_CAT_TAIL);
 				newPlayer.getItemCooldownManager().remove(SscAddon.PHANTOM_BELL);
@@ -71,7 +76,7 @@ public final class SscAddonPlayerEvents {
 		// 玩家首次进入世界时发送欢迎消息（延迟3秒，等待客户端语言设置到达服务端后根据语言发送对应文本）
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             SkillCastManager.get(handler.player.getServerWorld())
-                    .onPlayerJoined(handler.player.getUuid(), server.getOverworld().getTime());
+		        .onPlayerJoined(handler.player.getUuid(), server.getOverworld().getTime());
 			var player = handler.player;
 			// balance 数据包数值（阶段 3）：登录即推送权威快照（未 ACK 前服务端就绪门控拒新施法）
             server.execute(() -> BalanceIntegration.onPlayerReady(player));
@@ -79,19 +84,21 @@ public final class SscAddonPlayerEvents {
 			// 避免重连后客户端 HUD/渲染缓存为空，直到下一次状态变更才被动恢复。
 			server.execute(() -> {
                 try {
-                    MancianimaMarkManager.resyncToPlayer(player);
-                } catch (Throwable ignored) {
-                }
+			    MancianimaMarkManager.resyncToPlayer(player);
+			} catch (Throwable ignored) {
+				LOGGER.warn("Failed to resync familiar mark state on join", ignored);
+			}
                 try {
-                    GoldenSandstormErosionBrand.resyncToPlayer(player);
-                } catch (Throwable ignored) {
-                }
+			    GoldenSandstormErosionBrand.resyncToPlayer(player);
+			} catch (Throwable ignored) {
+				LOGGER.warn("Failed to resync erosion brand state on join", ignored);
+			}
 			});
 			String welcomeTag = "ssc_addon_welcomed";
 			if (!player.getCommandTags().contains(welcomeTag)) {
 				player.addCommandTag(welcomeTag);
-                final UUID playerUuid = player.getUuid();
-                CompletableFuture.delayedExecutor(3, TimeUnit.SECONDS)
+			                final UUID playerUuid = player.getUuid();
+			                CompletableFuture.delayedExecutor(3, TimeUnit.SECONDS)
 						.execute(() -> {
 							// 3 秒延迟到达时服务端可能已关闭/重启 —— 防御性检查，避免 IllegalStateException
 							if (!server.isRunning()) return;
@@ -102,7 +109,7 @@ public final class SscAddonPlayerEvents {
 							String wikiUrl = "https://www.mcmod.cn/class/24327.html";
 							// 根据玩家客户端语言选择显示文本
 							String lang = SscAddon.PLAYER_LANGUAGES.getOrDefault(playerUuid, "en_us");
-                                boolean isChinese = lang.toLowerCase(Locale.ROOT).startsWith("zh");
+							boolean isChinese = lang.toLowerCase(Locale.ROOT).startsWith("zh");
 							MutableText githubLink = Text.literal(url)
 									.setStyle(Style.EMPTY
 											.withColor(Formatting.AQUA)
@@ -114,30 +121,21 @@ public final class SscAddonPlayerEvents {
 											.withUnderline(true)
 											.withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, wikiUrl)));
 							if (isChinese) {
-								// 作者/版本声明
-								p.sendMessage(Text.empty().append(Text.literal("1.21.1版本的SSCA由无痕秋白制作，可能存在bug。").formatted(Formatting.BLUE)));
-								// 第一行：欢迎+百科链接+bug说明+GitHub链接+崩溃说明
-								p.sendMessage(Text.empty()
-										.append(Text.literal("欢迎游玩幻形者诅咒扩展，游玩教程在MC百科上：").formatted(Formatting.GOLD))
-										.append(wikiLink)
-										.append(Text.literal("。由于作者水平有限，模组难免会有bug，如有bug请将日志发到GitHub上：").formatted(Formatting.GOLD))
-										.append(githubLink)
-										.append(Text.literal("；若后续更新版本导致崩溃请将崩溃日志以及必要信息文件发到模组的GitHub上，谢谢！").formatted(Formatting.GOLD)));
-								// 第二行：请不要只发送照片（蓄意空格）
-								p.sendMessage(Text.literal("请 不 要 只 发 送 照 片 过 来 谢 谢！").formatted(Formatting.RED));
-								// 第三行：ps提示
-								p.sendMessage(Text.literal("ps：此对话只显示这一次").formatted(Formatting.GRAY));
+								p.sendMessage(Text.literal("1.21.1版本的SSCA由无痕秋白制作，可能存在bug。").formatted(Formatting.BLUE));
 							} else {
-								p.sendMessage(Text.empty().append(Text.literal("1.21.1 version of SSCA is made by wuhenqiubai, may have bugs. ").formatted(Formatting.BLUE)));
-								p.sendMessage(Text.empty()
-										.append(Text.literal("Welcome to Shape Shifter's Curse Addon! Tutorial is available on MCMOD Wiki: ").formatted(Formatting.GOLD))
-										.append(wikiLink)
-										.append(Text.literal(". Due to the author's limited expertise, the mod may have bugs. If you encounter any, please submit your logs on GitHub: ").formatted(Formatting.GOLD))
-										.append(githubLink)
-										.append(Text.literal("; If a future update causes a crash, please submit the crash log and necessary info files to the mod's GitHub, thank you!").formatted(Formatting.GOLD)));
-								p.sendMessage(Text.literal("Please do NOT only send screenshots, thank you!").formatted(Formatting.RED));
-								p.sendMessage(Text.literal("PS: This message will only be shown once.").formatted(Formatting.GRAY));
+								p.sendMessage(Text.literal("1.21.1 version of SSCA is made by wuhenqiubai, may have bugs.").formatted(Formatting.BLUE));
 							}
+							// 第一行：欢迎+百科链接+bug说明+GitHub链接+崩溃说明
+							p.sendMessage(Text.empty()
+									.append(Text.translatable("message.ssc_addon.welcome.before_wiki").formatted(Formatting.GOLD))
+									.append(wikiLink)
+									.append(Text.translatable("message.ssc_addon.welcome.before_github").formatted(Formatting.GOLD))
+									.append(githubLink)
+									.append(Text.translatable("message.ssc_addon.welcome.after_github").formatted(Formatting.GOLD)));
+							// 第二行：请不要只发送照片（蓄意空格）
+							p.sendMessage(Text.translatable("message.ssc_addon.welcome.no_screenshots").formatted(Formatting.RED));
+							// 第三行：ps提示
+							p.sendMessage(Text.translatable("message.ssc_addon.welcome.one_time").formatted(Formatting.GRAY));
 							});
 						});
 			}
@@ -150,9 +148,9 @@ public final class SscAddonPlayerEvents {
 		// 方案：监听实体「开始追踪」事件——任一玩家开始追踪另一名玩家时，对被追踪玩家重发其形态组件，
 		// 让新观察者(以及跨维度/远距离重新进入视野的玩家)及时拿到正确形态。
         EntityTrackingEvents.START_TRACKING.register((trackedEntity, player) -> {
-            if (trackedEntity instanceof ServerPlayerEntity tracked) {
+	    if (trackedEntity instanceof ServerPlayerEntity tracked) {
 				try {
-                    RegPlayerFormComponent.PLAYER_FORM.sync(tracked);
+	            RegPlayerFormComponent.PLAYER_FORM.sync(tracked);
 				} catch (Throwable ignored) {
 					// 极端时序下组件容器可能尚未就绪，忽略即可，下次状态变更会自动同步
 				}
@@ -161,22 +159,22 @@ public final class SscAddonPlayerEvents {
 
 		// 进化美西螈「投掷水矛」蓄力期：服务端禁用右键放置方块 / 使用方块与物品（蓄力时不能做其它交互）
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-            if (!world.isClient && WaterSpearLeapManager.isCharging(player.getUuid())) {
-                return ActionResult.FAIL;
+	    if (!world.isClient && WaterSpearLeapManager.isCharging(player.getUuid())) {
+	        return ActionResult.FAIL;
 			}
-            return ActionResult.PASS;
+	    return ActionResult.PASS;
 		});
         UseItemCallback.EVENT.register((player, world, hand) -> {
-            if (!world.isClient && WaterSpearLeapManager.isCharging(player.getUuid())) {
-                return TypedActionResult.fail(player.getStackInHand(hand));
+	    if (!world.isClient && WaterSpearLeapManager.isCharging(player.getUuid())) {
+	        return TypedActionResult.fail(player.getStackInHand(hand));
 			}
-            return TypedActionResult.pass(player.getStackInHand(hand));
+	    return TypedActionResult.pass(player.getStackInHand(hand));
 		});
 
 
 		// 玩家断线时清理所有静态状态Map，防止内存泄漏和重连后状态错乱
         PlayerSessionCleanup.register((handler, server) ->
-                server.execute(() -> cleanupDisconnectedPlayer(handler, server)));
+	        server.execute(() -> cleanupDisconnectedPlayer(handler, server)));
     }
 
     /** Fabric can fire channelInactive on Netty; never clean world/UUID state from that thread. */
@@ -214,7 +212,7 @@ public final class SscAddonPlayerEvents {
 			// 灵魂能量：Apoli resource 本身会随玩家NBT持久化，不再在断线时清零
 			ErosionSandPrismItem.clearPlayer(uuid);
 			WitheredSandRingItem.clearPlayer(uuid);
-			AllaySPJukebox.onPlayerDisconnect(handler.player);
+			AllaySPJukebox.deactivate(handler.player);
 			UndeadNeutralState.clearPlayer(uuid);
         SscAddonActions.clearPlayer(uuid);
 			SscAddon.PLAYER_LANGUAGES.remove(uuid);
@@ -233,11 +231,11 @@ public final class SscAddonPlayerEvents {
             SkillCastManager.instanceOrNull();
 			if (castMgr != null) {
                 ServerPlayerEntity removed = handler.player;
-				castMgr.onPlayerRemoved(uuid,
-						removed != null && removed.getServer() != null && removed.getServer().getOverworld() != null
-								? removed.getServer().getOverworld().getTime() : 0L,
-						id -> removed);
-			}
+    	castMgr.onPlayerRemoved(uuid,
+    			removed != null && removed.getServer() != null && removed.getServer().getOverworld() != null
+    					? removed.getServer().getOverworld().getTime() : 0L,
+    			id -> removed);
+    }
 			// 美西螈漩涡蓄力：断线清蓄力状态
         VortexChargeManager.onPlayerDisconnect(uuid);
 			// balance 数据包数值（阶段 3）：清该连接的 ACK/就绪状态

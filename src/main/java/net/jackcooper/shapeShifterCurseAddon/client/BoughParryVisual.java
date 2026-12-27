@@ -1,6 +1,4 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
-
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.jackcooper.shapeShifterCurseAddon.ability.BoughParryRibbon;
@@ -65,7 +63,7 @@ final class BoughParryVisual {
     }
 
     static void register() {
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        AbilityVisualLifecycle.onDisconnect((handler, client) -> {
             for (var stroke : ACTIVE.values()) if (stroke.impact != null) stroke.impact.finish(null, stroke.start);
             ACTIVE.clear();
         });

@@ -12,17 +12,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 // NeoForge 21.1：包名 net.minecraftforge -> net.neoforged.neoforge
 @Mixin(targets = "net.neoforged.neoforge.items.ItemStackHandler", remap = false)
 public class CuriosStackMutationMixin {
-    @Inject(method = "onContentsChanged", at = @At("RETURN"))
+    @Inject(method = "onContentsChanged", at = @At("RETURN"), require = 0)
     private void ssca$contentsChanged(int slot, CallbackInfo ci) {
         OptionalAccessoryBridges.inventoryChanged(this);
     }
 
-    @Inject(method = "onLoad", at = @At("RETURN"))
+    @Inject(method = "onLoad", at = @At("RETURN"), require = 0)
     private void ssca$loaded(CallbackInfo ci) {
         OptionalAccessoryBridges.inventoryChanged(this);
     }
 
-    @Inject(method = "setSize", at = @At("RETURN"))
+    @Inject(method = "setSize", at = @At("RETURN"), require = 0)
     private void ssca$resized(int size, CallbackInfo ci) {
         OptionalAccessoryBridges.inventoryChanged(this);
     }

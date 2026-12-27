@@ -25,9 +25,7 @@ final class WeightedNbtLootFunction extends ConditionalLootFunction {
             DataPool.createCodec(NbtCompound.CODEC).fieldOf("variants").forGetter(function -> function.variants)
         ).apply(instance, WeightedNbtLootFunction::new));
 
-    private static final LootFunctionType<WeightedNbtLootFunction> TYPE = Registry.register(
-        Registries.LOOT_FUNCTION_TYPE, Identifier.of("ssc_addon", "weighted_nbt"),
-        new LootFunctionType<>(CODEC));
+    static final LootFunctionType<WeightedNbtLootFunction> TYPE = new LootFunctionType<>(CODEC);
 
     private final DataPool<NbtCompound> variants;
 
@@ -36,13 +34,9 @@ final class WeightedNbtLootFunction extends ConditionalLootFunction {
         this.variants = variants;
     }
 
-    static void register() {
-        // Register before resource reload can deserialize loot functions.
-    }
-
-    static Builder<?> builder(DataPool<NbtCompound> variants) {
-        return builder(conditions -> new WeightedNbtLootFunction(conditions, variants));
-    }
+	static Builder<?> builder(DataPool<NbtCompound> variants) {
+	    return builder(conditions -> new WeightedNbtLootFunction(conditions, variants));
+	}
 
     @Override
     public LootFunctionType<WeightedNbtLootFunction> getType() {

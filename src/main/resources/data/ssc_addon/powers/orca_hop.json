@@ -1,0 +1,39 @@
+{
+  "type": "apoli:multiple",
+  "hidden": true,
+  "takeoff": {
+    "type": "apoli:modify_jump",
+    "condition": {
+      "type": "apoli:and",
+      "conditions": [
+        {"type": "apoli:on_block"},
+        {"type": "apoli:creative_flying", "inverted": true},
+        {"type": "apoli:riding", "inverted": true},
+        {"type": "apoli:fluid_height", "fluid": "minecraft:water", "comparison": "<=", "compare_to": 0},
+        {"type": "apoli:fluid_height", "fluid": "minecraft:lava", "comparison": "<=", "compare_to": 0}
+      ]
+    },
+    "entity_action": {
+      "type": "ssc_addon:orca_ground_sound",
+      "landing": false
+    }
+  },
+  "landing": {
+    "type": "apoli:action_on_land",
+    "condition": {
+      "type": "apoli:and",
+      "conditions": [
+        {"type": "apoli:fall_distance", "comparison": ">", "compare_to": 0.45},
+        {"type": "apoli:fall_distance", "comparison": "<", "compare_to": 5},
+        {"type": "apoli:creative_flying", "inverted": true},
+        {"type": "apoli:riding", "inverted": true},
+        {"type": "apoli:fluid_height", "fluid": "minecraft:water", "comparison": "<=", "compare_to": 0},
+        {"type": "apoli:fluid_height", "fluid": "minecraft:lava", "comparison": "<=", "compare_to": 0}
+      ]
+    },
+    "entity_action": {
+      "type": "ssc_addon:orca_ground_sound",
+      "landing": true
+    }
+  }
+}

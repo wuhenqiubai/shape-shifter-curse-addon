@@ -23,11 +23,12 @@ import net.onixary.shapeShifterCurseFabric.ShapeShifterCurseFabric;
 import net.onixary.shapeShifterCurseFabric.config.ClientConfig;
 import net.onixary.shapeShifterCurseFabric.util.UIPositionUtils;
 import org.lwjgl.glfw.GLFW;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.IntConsumer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * HUD 位置与显隐的可视化编辑界面。
@@ -55,6 +56,8 @@ public class BarPositionEditorScreen extends Screen {
         this.applyBlur(delta);
         context.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
     }
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("ssc_addon/hud_position");
 
     private static final Identifier VANILLA_WIDGETS = Identifier.of("minecraft", "textures/gui/widgets.png");
     private static final Identifier VANILLA_ICONS = Identifier.of("minecraft", "textures/gui/icons.png");
@@ -581,7 +584,9 @@ public class BarPositionEditorScreen extends Screen {
             sscCfg.chargeBarPosOffsetX = chX;
             sscCfg.chargeBarPosOffsetY = chY;
             sscCfg.chargeMirrorRight = chRight;
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+            LOGGER.warn("Failed to apply HUD position settings", ignored);
+        }
     }
 
     private void syncAllControls() {
@@ -655,7 +660,9 @@ public class BarPositionEditorScreen extends Screen {
                 if (v < OFFSET_MIN) v = OFFSET_MIN;
                 if (v > OFFSET_MAX) v = OFFSET_MAX;
                 onValid.accept(v);
-            } catch (NumberFormatException ignored) {}
+            } catch (NumberFormatException ignored) {
+                LOGGER.debug("Ignoring malformed numeric HUD setting", ignored);
+            }
         });
         return f;
     }
@@ -665,11 +672,15 @@ public class BarPositionEditorScreen extends Screen {
         applyToConfig();
         try {
             AutoConfig.getConfigHolder(ClientConfig.class).save();
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+            LOGGER.warn("Failed to save client config", ignored);
+        }
         // 同步保存附属 client config（CD 条位置）
         try {
             AutoConfig.getConfigHolder(SSCAddonClientConfig.class).save();
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+            LOGGER.warn("Failed to save SSCA client config", ignored);
+        }
         System.arraycopy(scales,0,scales0,0,scales.length);
         System.arraycopy(shown, 0, shown0, 0, shown.length);
         itType0 = itType; itX0 = itX; itY0 = itY;

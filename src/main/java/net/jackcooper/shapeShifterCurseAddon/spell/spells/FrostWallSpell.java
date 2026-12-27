@@ -16,8 +16,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.SpawnGroup;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
@@ -29,10 +27,10 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.WeakHashMap;
+import net.jackcooper.shapeShifterCurseAddon.ability.NightmareSpookManager;
 
 /**
  * The same row is checked for the local preview, release lock and final placement.
@@ -47,10 +45,6 @@ public final class FrostWallSpell extends Spell {
         FabricEntityTypeBuilder.<FrostWallPillarEntity>create(SpawnGroup.MISC, FrostWallPillarEntity::new)
             .dimensions(FrostWallPillarEntity.SIZE).trackRangeChunks(6)
             .disableSaving().disableSummon().build();
-
-    public static void register() {
-        Registry.register(Registries.ENTITY_TYPE, Identifier.of("ssc_addon", "frost_wall_pillar"), PILLAR);
-    }
 
     public FrostWallSpell() {
         super(Identifier.of("ssc_addon", "frost_wall"), SpellRarity.WHITE);
@@ -113,7 +107,9 @@ public final class FrostWallSpell extends Spell {
                 || DomainManager.blocksAimBoundary(world, feet, feet.add(0, bounds.getLengthY(), 0))
                 || world.getBlockCollisions(null, bounds).iterator().hasNext()
                 || !world.getOtherEntities(null, bounds, entity -> entity.isAlive() && !entity.isSpectator()
-                && (entity instanceof LivingEntity || entity.isCollidable())).isEmpty()) continue;
+                && (entity instanceof LivingEntity || entity.isCollidable())
+                && (!(caster instanceof ServerPlayerEntity server) || !NightmareSpookManager.isIllusion(entity)
+                    || entity.canBeSpectated(server))).isEmpty()) continue;
             positions.add(feet);
         }
         return positions;

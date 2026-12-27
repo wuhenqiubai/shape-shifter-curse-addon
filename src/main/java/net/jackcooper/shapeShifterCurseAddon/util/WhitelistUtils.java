@@ -12,8 +12,10 @@ import net.minecraft.entity.passive.TameableEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-
 import java.util.*;
+import net.jackcooper.shapeShifterCurseAddon.ability.NightmareSpookManager;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 白名单工具类 - 统一判断技能是否应跳过某目标
@@ -23,6 +25,7 @@ import java.util.*;
  * - 关闭：攻击性技能 isProtected → 永远 false；强化类 isBuffTarget → 跳过敌对/Monster/未驯服的 Angerable（蜂/野生狼/北极熊/铁傀儡/末影人/僵尸猪灵等）
  */
 public class WhitelistUtils {
+    private static final Logger LOGGER = LoggerFactory.getLogger("ssc_addon/whitelist");
 
     /** 自定义模式标志 tag：保留给 GUI 显示；实际判定统一遵循“名单空/非空”规则。 */
     public static final String CUSTOM_MODE_TAG = "ssc_allay_wl_mode:custom";
@@ -56,7 +59,9 @@ public class WhitelistUtils {
                 String uuidPart = body.contains(":") ? body.substring(0, body.indexOf(':')) : body;
                 try {
                     result.add(UUID.fromString(uuidPart));
-                } catch (IllegalArgumentException ignored) {}
+                } catch (IllegalArgumentException ignored) {
+                    LOGGER.debug("Ignoring invalid whitelist UUID " + uuidPart, ignored);
+                }
             }
         }
         result.sort(Comparator.comparing(UUID::toString));
@@ -105,11 +110,10 @@ public class WhitelistUtils {
      * 攻击性技能保护判定。返回 true 表示 attacker 的技能应跳过 target。
      */
     public static boolean isProtected(ServerPlayerEntity attacker, LivingEntity target) {
-        if (target == attacker || target instanceof BrainFruitEntity fruit && attacker.getUuid().equals(fruit.owner()))
-            return true;
+        if (target == attacker || target instanceof BrainFruitEntity fruit && attacker.getUuid().equals(fruit.owner())) return true;
 
         if (!SSCAddonConfig.server().whitelistEnabled) {
-            return false;
+            return NightmareSpookManager.isIllusion(target);
         }
 
         return isProtectedByOwner(attacker, target);
@@ -136,8 +140,8 @@ public class WhitelistUtils {
      * The familiar's combat orders always use its owner's friendly list.
      */
     public static boolean isProtectedByOwner(ServerPlayerEntity attacker, LivingEntity target) {
-        if (target == attacker || target instanceof BrainFruitEntity fruit && attacker.getUuid().equals(fruit.owner()))
-            return true;
+        if (NightmareSpookManager.isIllusion(target)) return true;
+        if (target == attacker || target instanceof BrainFruitEntity fruit && attacker.getUuid().equals(fruit.owner())) return true;
         Set<String> tags = attacker.getCommandTags();
         // 默认白名单语义：名单空 → 保护玩家/宠物/召唤物；名单非空 → 仅名单内对象受保护。
         // 注意：生物白名单可能只写入 WHITELIST_MOB_TAG_PREFIX，因此必须一起计入“非空”。
@@ -200,6 +204,7 @@ public class WhitelistUtils {
      * 强化/治疗类技能的目标判定。返回 true 表示 target 应该接收 buff。
      */
     public static boolean isBuffTarget(ServerPlayerEntity caster, LivingEntity target) {
+        if (NightmareSpookManager.isIllusion(target)) return false;
         if (target == caster) return true;
         if (Banishment.separated(caster, target)) return false;
         if (target instanceof BrainFruitEntity fruit && caster.getUuid().equals(fruit.owner())) return true;

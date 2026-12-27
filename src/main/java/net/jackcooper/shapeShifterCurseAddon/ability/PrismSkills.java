@@ -150,7 +150,7 @@ public final class PrismSkills {
         void sync(int left) {
             for (var player : world.getPlayers()) {
                 if (player != owner && player.squaredDistanceTo(lens.center()) > 96*96) continue;
-                if (!ServerPlayNetworking.canSend(player, PEARL)) continue;
+                if (!ChannelPackets.canSend(player, PEARL)) continue;
                 PacketByteBuf buf = PacketByteBufs.create();
                 buf.writeIdentifier(world.getRegistryKey().getValue());
                 buf.writeInt(owner.getId());
@@ -175,7 +175,7 @@ public final class PrismSkills {
         ServerWorld world = player.getServerWorld();
         Vec3d origin = path.get(0).start();
         for (var viewer : PlayerLookup.around(world, origin, 112)) {
-            if (!ServerPlayNetworking.canSend(viewer, FLASH)) continue;
+            if (!ChannelPackets.canSend(viewer, FLASH)) continue;
             PacketByteBuf buf = PacketByteBufs.create();
             buf.writeIdentifier(world.getRegistryKey().getValue());
             buf.writeInt(player.getId());

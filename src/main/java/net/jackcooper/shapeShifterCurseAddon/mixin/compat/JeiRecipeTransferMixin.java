@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * JEI keeps just one handler per menu/category. Leave the registered handler intact for all other recipes.
  */
 @Pseudo
+@SuppressWarnings({"MixinAnnotationTarget", "UnresolvedMixinReference", "InvalidInjectorMethodSignature"})
 @Mixin(targets = "mezz.jei.library.transfer.BasicRecipeTransferHandler", remap = false)
 public abstract class JeiRecipeTransferMixin {
     @Shadow

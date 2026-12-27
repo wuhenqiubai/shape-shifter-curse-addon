@@ -2,7 +2,6 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.WindFields;
@@ -101,7 +100,7 @@ final class WindFieldClient {
                 return false;
             });
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> {
+        AbilityVisualLifecycle.onDisconnect((handler, mc) -> {
             FIELDS.values().forEach(f -> f.end(mc, false));
             FIELDS.clear();
         });

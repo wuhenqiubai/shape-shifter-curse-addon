@@ -1,32 +1,43 @@
 package net.jackcooper.shapeShifterCurseAddon.client.renderer;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.jackcooper.shapeShifterCurseAddon.client.CastingVisualState;
-import net.jackcooper.shapeShifterCurseAddon.client.ExplosionEffects;
-import net.jackcooper.shapeShifterCurseAddon.client.SpellcastClient;
-import net.jackcooper.shapeShifterCurseAddon.client.WrathAimPreview;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
-import net.jackcooper.shapeShifterCurseAddon.spell.ExplosionManager;
-import net.jackcooper.shapeShifterCurseAddon.spell.ExplosionRules;
-import net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.*;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.util.math.RotationAxis;
-import net.minecraft.util.math.Vec3d;
-import org.joml.Matrix4f;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+
+import net.jackcooper.shapeShifterCurseAddon.client.AbilityVisualLifecycle;
+import net.jackcooper.shapeShifterCurseAddon.client.CastingVisualState;
+import net.jackcooper.shapeShifterCurseAddon.client.ExplosionEffects;
+import net.jackcooper.shapeShifterCurseAddon.client.SpellcastClient;
+import net.jackcooper.shapeShifterCurseAddon.client.WrathAimPreview;
+import net.jackcooper.shapeShifterCurseAddon.spell.ExplosionManager;
+import net.jackcooper.shapeShifterCurseAddon.spell.ExplosionRules;
+import net.jackcooper.shapeShifterCurseAddon.spell.FormSpellStyle;
+import net.jackcooper.shapeShifterCurseAddon.util.IrisShadowPassDetector;
+
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.BufferBuilder;
+import net.minecraft.client.render.BufferRenderer;
+import net.minecraft.client.render.GameRenderer;
+import net.minecraft.client.render.Tessellator;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.VertexFormat;
+import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import org.joml.Matrix4f;
 
 /**
  * 爆裂魔法世界视觉渲染器（jackcooper，2026-09-22）：
@@ -34,12 +45,12 @@ import java.util.UUID;
  * 客户端按收包后的世界时间推进演出，无逐粒子网络包：
  * <ol>
  *   <li>地面 2 格红紫法阵（锁点并开始蓄力时出现）；</li>
- *   <li>第 27 秒（T-8s）主题音频起播，同时 0.15 格直径红色 16 棱圆柱光柱以 32 格/秒升至 128 格；</li>
+ *   <li>第 27 秒（T-8s）主题音频起播，同时 红色信标光柱以 32 格/秒升至 128 格；</li>
  *   <li>光柱每经过 12/16/20/24/28/32/36 格高度，浮现半径 8/16/28/8/10/7/12 格法阵；</li>
  *   <li>第 34.1 秒红白球从中心长至 12 格，第 35 秒蓄力完成结算爆炸（纯视觉，类领域壳）；</li>
  *   <li>引爆后本地粒子覆盖直伤范围，服务端独立结算伤害。</li>
  * </ol>
- * 七层空中法阵各用独立几何，脚底及落点共用统一地面图案；粗线条、无文字符文，与离线预览共用几何。
+ * 七层像素阵按光柱高度展开，脚底及落点共用红紫地面阵。
  * 全部视觉开启深度测试，可被方块与实体正常遮挡（2026-09-22 用户改定，弃用穿墙效果）。
  */
 @Environment(EnvType.CLIENT)
@@ -47,31 +58,11 @@ public final class ExplosionRenderer {
 	private static final Map<UUID, View> SEQUENCES = new HashMap<>();
 	private static final Map<UUID,Long> RANGE_SUPPRESSED = new HashMap<>();
 	private static ClientWorld world;
-    private static BufferBuilder BUFFER;
-    private static final SpellMesh[] LAYERS = new SpellMesh[MagicCircleGeometry.layerCount()];
-
-    static {
-        for (int i = 0; i < LAYERS.length; i++) {
-            int layer = i;
-            LAYERS[i] = new SpellMesh(vertices -> CastingCircleRenderer.drawPattern(vertices, new MatrixStack(),
-                ExplosionRules.CIRCLE_RADII[layer], 0, 0, .94f,
-                MagicCircleGeometry.layerStrokes(layer), MagicCircleGeometry.GLOW_COLOR));
-        }
-    }
-
+	private static BufferBuilder BUFFER;
 	/** 只缓存固定单位方向；半径、透明度与顶点提交顺序仍由原渲染流程决定。 */
 	static final class Geometry {
 		static final Sphere SHOCKWAVE = new Sphere(12, 24);
 		static final Sphere BALL = new Sphere(8, 24);
-		static final double[] BEAM_COS = new double[17];
-		static final double[] BEAM_SIN = new double[17];
-		static {
-			for (int i = 0; i <= 16; i++) {
-				double angle = 2 * Math.PI * i / 16;
-				BEAM_COS[i] = Math.cos(angle);
-				BEAM_SIN[i] = Math.sin(angle);
-			}
-		}
 		private Geometry() {}
 	}
 
@@ -104,7 +95,38 @@ public final class ExplosionRenderer {
 		double z(int vertex) { return z[vertex]; }
 	}
 
-    private static Map<UUID, View> readSequences(PacketByteBuf buf) {
+	private static final class View {
+		final Vec3d center;
+		int elapsed;
+        int originalPre,preparation;
+		boolean detonated;
+		int suppressedAt = -1;
+		long receivedAt;
+		/** 包内快照半径（2026-09-27）：服务端起手捕获随 START 包下发；
+		 * 预设 0 = 旧包无此字段，渲染时回退 ExplosionRules 当前值。 */
+		double coreRadius;
+		double outerRadius;
+		final ExplosionEffects effects = new ExplosionEffects();
+		View(Vec3d center, int elapsed, boolean detonated) { this.center = center; this.elapsed = elapsed; this.detonated = detonated; }
+		float realAge(float delta) { return elapsed + Math.max(0, world.getTime() - receivedAt) + delta; }
+		float age(float delta) { return (float)FormSpellStyle.Timing.logical(
+                realAge(delta),originalPre,preparation); }
+		/** 生效核心半径：包值优先，无包值（旧版本包/异常）回退 ExplosionRules.coreRadius()。 */
+		double coreRadius() { return coreRadius > 0 ? coreRadius : ExplosionRules.coreRadius(); }
+		/** 生效外沿半径：包值优先，无包值回退 ExplosionRules.outerRadius()。 */
+		double outerRadius() { return outerRadius > 0 ? outerRadius : ExplosionRules.outerRadius(); }
+	}
+
+	private ExplosionRenderer() {}
+
+	/** The failure event can arrive before the sequence snapshot; both orders stop audio exactly once. */
+	public static void interruptForRange(UUID id,ClientWorld currentWorld,long now) {
+		if(world!=currentWorld){clearSequences();world=currentWorld;}
+		RANGE_SUPPRESSED.put(id,now+ExplosionRules.AFTER_GLOW_TICKS);
+		View view=SEQUENCES.get(id);if(view!=null)view.effects.interrupt(view.center,false);
+	}
+
+	private static Map<UUID, View> readSequences(PacketByteBuf buf) {
 			int count = buf.readVarInt();
 			Map<UUID, View> parsed = new HashMap<>();
 			for (int i = 0; i < count; i++) {
@@ -126,15 +148,6 @@ public final class ExplosionRenderer {
 		return parsed;
 	}
 
-	private ExplosionRenderer() {}
-
-	/** The failure event can arrive before the sequence snapshot; both orders stop audio exactly once. */
-	public static void interruptForRange(UUID id,ClientWorld currentWorld,long now) {
-		if(world!=currentWorld){clearSequences();world=currentWorld;}
-		RANGE_SUPPRESSED.put(id,now+ExplosionRules.AFTER_GLOW_TICKS);
-		View view=SEQUENCES.get(id);if(view!=null)view.effects.interrupt(view.center,false);
-	}
-
 	public static void register() {
 		ChannelPackets.registerClientReceiver(ExplosionManager.START, (client, handler, buf, sender) -> {
 			var dimension = buf.readIdentifier();
@@ -146,102 +159,97 @@ public final class ExplosionRenderer {
 				applySnapshot(parsed, world.getTime());
 			});
 		});
-        ClientPlayConnectionEvents.DISCONNECT
-				.register((handler, client) -> { clearSequences(); world = null; });
-		WorldRenderEventsHolder.register();
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+		AbilityVisualLifecycle.onDisconnect((handler, client) -> { clearSequences(); world = null; });
+		ExplosionWarningRing.register();
+		// Iris composites over LAST. Follow Finality at END only while a shader pack is active.
+		WorldRenderEvents.LAST.register(context -> {
+			if (!IrisShadowPassDetector.isShaderPackInUse()) render(context);
+		});
+		WorldRenderEvents.END.register(context -> {
+			if (IrisShadowPassDetector.isShaderPackInUse()) render(context);
+		});
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			if (client.world != world) { clearSequences(); world = client.world; }
 			if (world == null) return;
 			if(!RANGE_SUPPRESSED.isEmpty())RANGE_SUPPRESSED.values().removeIf(until->world.getTime()>until);
-            if (SEQUENCES.isEmpty()) return;
+			if (SEQUENCES.isEmpty()) return;
 			SEQUENCES.values().removeIf(view -> {
 				if (world.getTime() - view.receivedAt <= 45) return false;
 				view.effects.stop();
 				return true;
 			});
 			for (View view : SEQUENCES.values()) if (view.suppressedAt < 0)
-				view.effects.tick(world, view.center, (int) view.age(0), view.detonated, view.coreRadius(), view.outerRadius());
+				view.effects.tick(world, view.center, (int) view.age(0), view.detonated, view.coreRadius());
 		});
 	}
 
-    private static void applySnapshot(Map<UUID, View> parsed, long receivedAt) {
-        SEQUENCES.entrySet().removeIf(entry -> {
-            if (parsed.containsKey(entry.getKey())) return false;
-            if (!entry.getValue().detonated) entry.getValue().effects.stop();
-            return true;
-        });
-        parsed.forEach((id, incoming) -> {
-            View view = SEQUENCES.computeIfAbsent(id, key -> incoming);
-            view.elapsed = incoming.elapsed;
-            view.originalPre = incoming.originalPre;
-            view.preparation = incoming.preparation;
-            view.detonated = incoming.detonated;
-            view.suppressedAt = incoming.suppressedAt;
-            if (view.suppressedAt >= 0) {
-                view.effects.interrupt(view.center, incoming.elapsed == view.suppressedAt && !RANGE_SUPPRESSED.containsKey(id));
-            }
-            view.receivedAt = receivedAt;
-            // 快照半径同样随包刷新（服务端 reload 后新起手序列会带新值；旧包 0 走回退）
-            if (incoming.coreRadius > 0) view.coreRadius = incoming.coreRadius;
-            if (incoming.outerRadius > 0) view.outerRadius = incoming.outerRadius;
-        });
-    }
+	private static void applySnapshot(Map<UUID, View> parsed, long receivedAt) {
+		SEQUENCES.entrySet().removeIf(entry -> {
+			if (parsed.containsKey(entry.getKey())) return false;
+			if (!entry.getValue().detonated) entry.getValue().effects.stop();
+			return true;
+		});
+		parsed.forEach((id, incoming) -> {
+			View view = SEQUENCES.computeIfAbsent(id, key -> incoming);
+			view.elapsed = incoming.elapsed;
+			view.originalPre = incoming.originalPre;
+			view.preparation = incoming.preparation;
+			view.detonated = incoming.detonated;
+			view.suppressedAt = incoming.suppressedAt;
+			if (view.suppressedAt >= 0) {
+				view.effects.interrupt(view.center, incoming.elapsed == view.suppressedAt && !RANGE_SUPPRESSED.containsKey(id));
+			}
+			view.receivedAt = receivedAt;
+			// 快照半径同样随包刷新（服务端 reload 后新起手序列会带新值；旧包 0 走回退）
+			if (incoming.coreRadius > 0) view.coreRadius = incoming.coreRadius;
+			if (incoming.outerRadius > 0) view.outerRadius = incoming.outerRadius;
+		});
+	}
 
-    private static void clearSequences() {
-        SEQUENCES.values().forEach(view -> view.effects.stop());
-        SEQUENCES.clear();
-        RANGE_SUPPRESSED.clear();
-    }
+	private static void clearSequences() {
+		SEQUENCES.values().forEach(view -> view.effects.stop());
+		SEQUENCES.clear();
+		RANGE_SUPPRESSED.clear();
+	}
 
-    /**
-     * 在世界渲染末阶段绘制；保留深度测试使法阵/光柱/球被地形与实体正常遮挡。
-     */
-    private static final class WorldRenderEventsHolder {
-        static void register() {
-            WorldRenderEvents.LAST
-                .register(ExplosionRenderer::render);
-        }
-    }
-
-    private static boolean hasExplosionCaster(ClientWorld scene) {
-        if (!CastingVisualState.hasVisuals()) return false;
-        for (var player : scene.getPlayers()) {
-            if (player.isAlive() && !player.isSpectator() && CastingVisualState.isExplosion(player.getUuid()))
-                return true;
-        }
-        return false;
-    }
+	private static boolean hasExplosionCaster(ClientWorld scene) {
+		if (!CastingVisualState.hasVisuals()) return false;
+		for (var player : scene.getPlayers()) {
+			if (player.isAlive() && !player.isSpectator() && CastingVisualState.isExplosion(player.getUuid())) return true;
+		}
+		return false;
+	}
 
 	private static void render(WorldRenderContext context) {
 		if (context.world() == null) return;
-        Vec3d selected = SpellcastClient.targetSelectionPreview(context.tickCounter().getTickDelta(true));
-        // 选点指针、施法者法阵和爆炸余辉各自独立，任一存在都要绘制。
-        if (selected == null && (world != context.world() || SEQUENCES.isEmpty())
-            && !hasExplosionCaster(context.world())) return;
-        Vec3d camera = context.camera().getPos();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(false);
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-        try {
-            drawSequences(context, camera, selected);
-        } finally {
-            RenderSystem.depthMask(true);
-            RenderSystem.enableCull();
-            RenderSystem.disableBlend();
+		Vec3d selected = SpellcastClient.targetSelectionPreview(context.tickCounter().getTickDelta(true));
+		// 选点指针、施法者法阵和爆炸余辉各自独立，任一存在都要绘制。
+		if (selected == null && (world != context.world() || SEQUENCES.isEmpty())
+				&& !hasExplosionCaster(context.world())) return;
+		Vec3d camera = context.camera().getPos();
+		RenderSystem.enableBlend();
+		RenderSystem.defaultBlendFunc();
+		RenderSystem.disableCull();
+		RenderSystem.enableDepthTest();
+		RenderSystem.depthMask(false);
+		RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+		try {
+			drawSequences(context, camera, selected);
+		} finally {
+			RenderSystem.depthMask(true);
+			RenderSystem.enableCull();
+			RenderSystem.disableBlend();
 		}
 	}
 
-    private static void flush() {
-        var data = BUFFER.endNullable();
-        if (data != null) BufferRenderer.drawWithGlobalProgram(data);
-    }
+	private static void flush() {
+		var data = BUFFER.endNullable();
+		if (data != null) BufferRenderer.drawWithGlobalProgram(data);
+	}
 
-    private static void drawSequences(WorldRenderContext context, Vec3d camera, Vec3d selected) {
-        BUFFER = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
-        VertexConsumer vertices = BUFFER;
+	private static void drawSequences(WorldRenderContext context, Vec3d camera, Vec3d selected) {
+		BUFFER = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+		VertexConsumer vertices = BUFFER;
 		if (selected != null) {
 			var matrices = context.matrixStack();
 			matrices.push();
@@ -253,69 +261,83 @@ public final class ExplosionRenderer {
 			drawTargetPointer(vertices, matrices.peek().getPositionMatrix());
 			matrices.pop();
 		}
+		flush();
+		var ground = SpellSprites.begin();
 		// Spell ID travels with the shared casting visual state, including other players.
-        if (CastingVisualState.hasVisuals()) for (var player : context.world().getPlayers()) {
+		if (CastingVisualState.hasVisuals()) for (var player : context.world().getPlayers()) {
 			if (!player.isAlive() || player.isSpectator() || !CastingVisualState.isExplosion(player.getUuid())) continue;
 			Vec3d feet = player.getLerpedPos(context.tickCounter().getTickDelta(true));
-			if (feet.squaredDistanceTo(camera) > ExplosionRules.VIEW_RANGE * ExplosionRules.VIEW_RANGE) continue;
+			if (feet.squaredDistanceTo(camera) > ExplosionRules.VIEW_RANGE * ExplosionRules.VIEW_RANGE
+					|| !SpellSprites.visible(context, feet, .025, 2)) continue;
 			var matrices = context.matrixStack();
 			matrices.push();
 			matrices.translate(feet.x - camera.x, feet.y + 0.025 - camera.y, feet.z - camera.z);
 			double rotation = (player.age + context.tickCounter().getTickDelta(true)) * 0.02;
-			float alpha = CastingVisualState.circleAlpha(player.getUuid());
-			CastingCircleRenderer.drawGround(vertices, matrices, 2, 0, rotation, alpha, MagicCircleGeometry.RED_PRIMARY);
+			float alpha = CastingVisualState.circleAlpha(player.getUuid(), context.tickCounter().getTickDelta(true));
+			SpellSprites.ground(ground, matrices, 1.4 + .6 * alpha, 0, rotation, alpha, 0xFF5555);
 			matrices.pop();
 		}
+		SpellSprites.flush(SpellSprites.CIRCLES);
 		if (world == context.world()) for (View view : SEQUENCES.values()) {
-            var listener = MinecraftClient.getInstance().player;
+			var listener = MinecraftClient.getInstance().player;
 			if (listener == null || !ExplosionRules.visualsInRange(listener.squaredDistanceTo(view.center))) continue;
 			float age = view.age(context.tickCounter().getTickDelta(true));
 			var matrices = context.matrixStack();
 			matrices.push();
 			matrices.translate(view.center.x - camera.x, view.center.y - camera.y, view.center.z - camera.z);
+			float elapsed = Math.min(ExplosionRules.EXPLODE_TICKS, age);
+			float since = 0;
 			if (view.suppressedAt >= 0) {
-				renderFinale(matrices, vertices, view.realAge(context.tickCounter().getTickDelta(true)) - view.suppressedAt, view);
-			} else if (!view.detonated) {
-				float elapsed = Math.min(ExplosionRules.EXPLODE_TICKS, age);
-				renderGroundCircle(matrices, vertices, elapsed);
-				renderBeam(matrices, vertices, elapsed);
-				renderLayerCircles(matrices, vertices, elapsed);
-				renderBall(matrices, vertices, elapsed);
-			} else {
-				// 终章（2026-09-22）：爆炸后法阵保持 0.7s，随后自上而下间隔 0.12s 逐个加速上飞并淡出
-				renderFinale(matrices, vertices, age - ExplosionRules.EXPLODE_TICKS, view);
+				elapsed = (float)FormSpellStyle.Timing.logical(view.suppressedAt, view.originalPre, view.preparation);
+				since = Math.max(0, view.realAge(context.tickCounter().getTickDelta(true)) - view.suppressedAt);
+			} else if (view.detonated) {
+				since = Math.max(0, age - ExplosionRules.EXPLODE_TICKS);
 			}
+
+			// Parallel planes above the eye overlap from the top down. Below it, the order is reversed.
+			// Keep the light and explosion separate from the translucent ink.
+			double eye = camera.y - view.center.y;
+			int highest = ExplosionRules.CIRCLE_HEIGHTS.length - 1;
+			double height = ExplosionRules.beamHeight(elapsed);
+			while (highest >= 0 && height < ExplosionRules.CIRCLE_HEIGHTS[highest]) highest--;
+			var warning = view.effects.warning();
+			if (warning != null) warning.render(context, view.center, matrices.peek().getPositionMatrix());
+			renderCircles(context, view.center, elapsed, since, highest, eye, true);
+			if (view.suppressedAt < 0) {
+				if (view.detonated) {
+					if (since < ExplosionRules.SHOCKWAVE_TICKS && visible(context, view.center, view.outerRadius(), 0)) {
+						float fraction = since / ExplosionRules.SHOCKWAVE_TICKS;
+						BUFFER = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+						renderShockwaveSphere(matrices, BUFFER, view.outerRadius() * fraction,
+								ExplosionRules.SHOCKWAVE_ALPHA * (1 - fraction));
+						flush();
+					}
+					// The pressure front ends after six ticks, but the rising cloud lasts for the entire finale.
+					double reach = view.coreRadius() * 1.75;
+					if (since < ExplosionRules.SHOCKWAVE_TICKS) reach = Math.max(reach, view.outerRadius());
+					if (visible(context, view.center, reach, 0))
+						SpellBlast.render(matrices, context.camera(), view.center, since, view.coreRadius(), view.outerRadius());
+				} else {
+					float beamHeight = (float)ExplosionRules.beamRenderHeight(elapsed);
+					if (beamHeight > 0 && visible(context, view.center, .25, beamHeight))
+						SpellBeam.pillar(matrices, (float)ExplosionRules.BEAM_WIDTH / 2, beamHeight, elapsed);
+					if (elapsed > ExplosionRules.BALL_START_TICKS && visible(context, view.center, ExplosionRules.BALL_RADIUS, 0)) {
+						BUFFER = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+						renderBall(matrices, BUFFER, elapsed);
+						flush();
+					}
+				}
+			}
+			renderCircles(context, view.center, elapsed, since, highest, eye, false);
 			matrices.pop();
 		}
-        flush();
 	}
 
-	/** 落点法阵：2 格半径红紫双色，与玩家脚底共用统一图案。 */
-    private static void renderGroundCircle(MatrixStack matrices,
-	                                       VertexConsumer vertices, float elapsed) {
-		float alpha = Math.min(1f, elapsed / 6f);
-		CastingCircleRenderer.drawGround(vertices, matrices, 2.0, 0.025,
-				elapsed * 0.02, alpha, MagicCircleGeometry.RED_PRIMARY);
-	}
-
-	/** 红色光柱：0.15 格直径 16 棱圆柱，从地面到当前渲染高度（爆前 0.3s 向下收缩归零）。 */
-    private static void renderBeam(MatrixStack matrices,
-	                               VertexConsumer vertices, float elapsed) {
-		double height = ExplosionRules.beamRenderHeight(elapsed);
-		if (height <= 0) return;
-		float alpha = 0.9f;
-		double radius = ExplosionRules.BEAM_WIDTH / 2;
-		Matrix4f matrix = matrices.peek().getPositionMatrix();
-		// 16 棱圆柱侧面：相邻棱点连线成四边形，亮红→深红交替增强柱体立体感
-		int sides = 16;
-		for (int i = 0; i < sides; i++) {
-			int color = i % 2 == 0 ? 0xFF5040 : 0xD03020;
-			quad(vertices, matrix,
-					Geometry.BEAM_COS[i] * radius, 0, Geometry.BEAM_SIN[i] * radius,
-					Geometry.BEAM_COS[i + 1] * radius, 0, Geometry.BEAM_SIN[i + 1] * radius,
-					Geometry.BEAM_COS[i + 1] * radius, height, Geometry.BEAM_SIN[i + 1] * radius,
-					Geometry.BEAM_COS[i] * radius, height, Geometry.BEAM_SIN[i] * radius, color, alpha);
-		}
+	private static boolean visible(WorldRenderContext context, Vec3d center, double extent, double height) {
+		if (context.frustum() == null) return true;
+		Box bounds = new Box(center.x - extent, center.y - extent, center.z - extent,
+				center.x + extent, center.y + height + extent, center.z + extent);
+		return bounds.contains(context.camera().getPos()) || context.frustum().isVisible(bounds);
 	}
 
 	// ---- 各阶段渲染 ----
@@ -341,67 +363,44 @@ public final class ExplosionRenderer {
 		}
 	}
 
-	/** 光柱途中七层法阵（各层图案固定，光柱经过后出现，旋转方向交替）。 */
-    private static void renderLayerCircles(MatrixStack matrices,
-	                                       VertexConsumer vertices, float elapsed) {
-		double height = ExplosionRules.beamHeight(elapsed);
-		for (int layer = 0; layer < ExplosionRules.CIRCLE_HEIGHTS.length; layer++) {
-			if (height < ExplosionRules.CIRCLE_HEIGHTS[layer]) break;
-			float appeared = elapsed - (ExplosionRules.SOUND_START_TICKS
-					+ (float) (ExplosionRules.CIRCLE_HEIGHTS[layer] / ExplosionRules.BEAM_BLOCKS_PER_TICK));
-			float grow = Math.min(1f, appeared / 8f);
-			drawMagicCircle(matrices, vertices, ExplosionRules.CIRCLE_HEIGHTS[layer],
-					ExplosionRules.CIRCLE_RADII[layer] * grow,
-                elapsed * (layer % 2 == 0 ? 0.015 : -0.012), grow, layer);
-		}
-	}
-
-	/** 终章（2026-09-22 用户定稿）：爆炸后七层法阵原地保持 0.7s，随后自最上层（36格）向下
-	 * 每隔 0.12s 启动一层，每层 0.5s 内快速加速上飞（0.2s 加速到末速）并线性淡出到消失；
-	 * 末速自上而下 16/14/12/10/7/5/3 格每秒。光柱与红白球在爆炸时已消散，不参与终章。 */
-    private static void renderFinale(MatrixStack matrices,
-	                                 VertexConsumer vertices, float sinceBlast, View view) {
-		if (sinceBlast < 0) return;
-		// 冲击波球（2026-09-22 用户需求）：爆炸瞬间白色半透明球从爆心 0 半径扩张到 64 格，
-		// 0.3s 内完成，透明度 10% 随扩张线性降到 0（与终章保持期重叠，先行消散）。
-		if (view.suppressedAt < 0 && sinceBlast < ExplosionRules.SHOCKWAVE_TICKS) {
-			float progress = sinceBlast / (float) ExplosionRules.SHOCKWAVE_TICKS;
-			// 冲击波球扩张到直伤外沿：读包内快照半径（outerRadius()，包值优先回退 Rules）
-			renderShockwaveSphere(matrices, vertices, view.outerRadius() * progress,
-					ExplosionRules.SHOCKWAVE_ALPHA * (1f - progress));
-		}
-		float frozenAge = view.suppressedAt < 0 ? ExplosionRules.EXPLODE_TICKS
-            : (float) FormSpellStyle.Timing.logical(view.suppressedAt, view.originalPre, view.preparation);
-		double visibleHeight = ExplosionRules.beamHeight(frozenAge);
-		int highest = ExplosionRules.CIRCLE_HEIGHTS.length - 1;
-		while (highest >= 0 && visibleHeight < ExplosionRules.CIRCLE_HEIGHTS[highest]) highest--;
-		for (int layer = 0; layer <= highest; layer++) {
-			float appeared = frozenAge - (ExplosionRules.SOUND_START_TICKS
-					+ (float)(ExplosionRules.CIRCLE_HEIGHTS[layer] / ExplosionRules.BEAM_BLOCKS_PER_TICK));
-			float grow = Math.max(0f, Math.min(1f, appeared / 8f));
-			// 启动时刻：保持期结束（14t）后，自最上层（index 大）向下逐个延迟 0.12s（2.4t）
-			int fromTop = highest - layer;
-			float start = ExplosionRules.FINALE_HOLD_TICKS + fromTop * ExplosionRules.FINALE_STAGGER_TICKS;
-			float since = sinceBlast - start;
-			if (since < 0) {
-				// 保持期：原地满透明度继续旋转
-				drawMagicCircle(matrices, vertices, ExplosionRules.CIRCLE_HEIGHTS[layer],
-                    ExplosionRules.CIRCLE_RADII[layer] * grow, sinceBlast * (layer % 2 == 0 ? 0.015 : -0.012), grow, layer);
+	/** 以相机相对高度划分绘制顺序。每层的展开、停留、错峰升空及淡出仍由同一条时间线决定。 */
+	private static void renderCircles(WorldRenderContext context, Vec3d center, float elapsed, float sinceBlast, int highest,
+	                                  double eye, boolean above) {
+		if (above ? highest < 0 && eye >= .025 : eye < .025) return;
+		var matrices = context.matrixStack();
+		VertexConsumer vertices = null;
+		float clock = elapsed + sinceBlast;
+		// The ground mark is layer -1. On either side the furthest visible plane is submitted first.
+		for (int layer = above ? highest : -1; layer >= -1 && layer <= highest; layer += above ? -1 : 1) {
+			if (layer == -1) {
+				if ((.025 > eye) == above && sinceBlast < 8 && SpellSprites.visible(context, center, .025, 2)) {
+					if (vertices == null) vertices = SpellSprites.begin();
+					float fade = SpellSprites.fade(elapsed / 6) * SpellSprites.fade(1 - sinceBlast / 8);
+					SpellSprites.ground(vertices, matrices, 1.4 + .6 * fade, .025, clock * .02, fade, 0xFF5555);
+				}
 				continue;
 			}
-			float progress = since / (float) ExplosionRules.FINALE_RISE_TICKS;
-			if (progress >= 1f) continue; // 该层已飞完消失
-			// 淡出：上升全程线性降到 0（末尾叠加快淡，避免尾拖影）
-			float alpha = (1f - progress) * grow;
-			double lift = ExplosionRules.finaleLift(fromTop, since);
-			double rotation = (ExplosionRules.EXPLODE_TICKS + since) * (layer % 2 == 0 ? 0.015 : -0.012);
-			drawMagicCircle(matrices, vertices, ExplosionRules.CIRCLE_HEIGHTS[layer] + lift,
-                ExplosionRules.CIRCLE_RADII[layer] * grow, rotation, alpha, layer);
+			int fromTop = highest - layer;
+			float rise = Math.max(0, sinceBlast - ExplosionRules.FINALE_HOLD_TICKS
+					- fromTop * ExplosionRules.FINALE_STAGGER_TICKS);
+			if (rise >= ExplosionRules.FINALE_RISE_TICKS) continue;
+			int base = ExplosionRules.CIRCLE_HEIGHTS[layer];
+			double height = base + ExplosionRules.finaleLift(fromTop, rise);
+			if ((height > eye) != above) continue;
+			float appeared = elapsed - ExplosionRules.SOUND_START_TICKS - (float)(base / ExplosionRules.BEAM_BLOCKS_PER_TICK);
+			float grow = SpellSprites.fade(appeared / 8);
+			double radius = ExplosionRules.CIRCLE_RADII[layer] * grow;
+			if (radius <= .05 || !SpellSprites.visible(context, center, height, radius)) continue;
+			if (vertices == null) vertices = SpellSprites.begin();
+			float alpha = grow * SpellSprites.fade(1 - rise / ExplosionRules.FINALE_RISE_TICKS);
+			SpellSprites.horizontal(vertices, matrices, SpellSprites.AERIAL + layer,
+					radius, height, clock * (layer % 2 == 0 ? .015 : -.012), alpha);
 		}
+		if (vertices != null) SpellSprites.flush(SpellSprites.CIRCLES);
 	}
 
 	/** 冲击波球：白色单色球壳（12 纬度 × 24 经度条带），透明度随扩张递减。 */
-    private static void renderShockwaveSphere(MatrixStack matrices,
+	private static void renderShockwaveSphere(MatrixStack matrices,
 	                                          VertexConsumer vertices, double radius, float alpha) {
 		if (radius <= 0.05 || alpha <= 0f) return;
 		Matrix4f matrix = matrices.peek().getPositionMatrix();
@@ -416,7 +415,7 @@ public final class ExplosionRenderer {
 	}
 
 	/** 爆前红白球：从中心生长至 12 格（类领域壳的简化单壳，红白双色条带）。 */
-    private static void renderBall(MatrixStack matrices,
+	private static void renderBall(MatrixStack matrices,
 	                               VertexConsumer vertices, float elapsed) {
 		float since = elapsed - ExplosionRules.BALL_START_TICKS;
 		if (since <= 0) return;
@@ -434,48 +433,6 @@ public final class ExplosionRenderer {
 					sphere.x(vertex + 2), sphere.y(vertex + 2), sphere.z(vertex + 2),
 					sphere.x(vertex + 3), sphere.y(vertex + 3), sphere.z(vertex + 3), color, alpha);
 		}
-	}
-
-	/** 参考图重绘：粗线圆环与嵌套星形，无文字和装饰符号；红晕与亮色线条分层绘制。 */
-    private static void drawMagicCircle(MatrixStack matrices, VertexConsumer vertices, double height, double radius,
-                                        double rotation, float alpha, int layer) {
-        if (alpha < 1f) {
-            CastingCircleRenderer.drawPattern(vertices, matrices, radius, height, rotation,
-                alpha * .94f, MagicCircleGeometry.layerStrokes(layer), MagicCircleGeometry.GLOW_COLOR);
-            return;
-        }
-        // Fully formed layers only rotate and rise. Flush earlier geometry to keep the blend order.
-        flush();
-        matrices.push();
-        matrices.translate(0, height, 0);
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float) rotation));
-        LAYERS[layer].draw(matrices.peek().getPositionMatrix());
-        matrices.pop();
-        BUFFER = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
-	}
-
-	private static final class View {
-		final Vec3d center;
-		int elapsed;
-        int originalPre,preparation;
-		boolean detonated;
-		int suppressedAt = -1;
-		long receivedAt;
-		/** 包内快照半径（2026-09-27）：服务端起手捕获随 START 包下发；
-		 * 预设 0 = 旧包无此字段，渲染时回退 ExplosionRules 当前值。 */
-		double coreRadius;
-		double outerRadius;
-		final ExplosionEffects effects = new ExplosionEffects();
-		View(Vec3d center, int elapsed, boolean detonated) { this.center = center; this.elapsed = elapsed; this.detonated = detonated; }
-		float realAge(float delta) { return elapsed + Math.max(0, world.getTime() - receivedAt) + delta; }
-
-        float age(float delta) {
-            return (float) FormSpellStyle.Timing.logical(
-                realAge(delta),originalPre,preparation); }
-		/** 生效核心半径：包值优先，无包值（旧版本包/异常）回退 ExplosionRules.coreRadius()。 */
-		double coreRadius() { return coreRadius > 0 ? coreRadius : ExplosionRules.coreRadius(); }
-		/** 生效外沿半径：包值优先，无包值回退 ExplosionRules.outerRadius()。 */
-		double outerRadius() { return outerRadius > 0 ? outerRadius : ExplosionRules.outerRadius(); }
 	}
 
 	// ---- 几何工具 ----

@@ -5,7 +5,7 @@ import net.minecraft.recipe.input.CraftingRecipeInput;
 import net.minecraft.item.*;
 import net.minecraft.recipe.*;
 import net.minecraft.recipe.book.CraftingRecipeCategory;
-import net.minecraft.registry.*;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.world.World;
@@ -14,7 +14,6 @@ import net.minecraft.world.World;
 public final class TestTubeFillingRecipe extends SpecialCraftingRecipe {
     public static final RecipeSerializer<TestTubeFillingRecipe> SERIALIZER = new SpecialRecipeSerializer<>(TestTubeFillingRecipe::new);
     public TestTubeFillingRecipe(CraftingRecipeCategory category) { super(category); }
-    public static void register() { Registry.register(Registries.RECIPE_SERIALIZER, Identifier.of("ssc_addon", "test_tube_filling"), SERIALIZER); }
 
     private int bottleSlot(CraftingRecipeInput input) {
         int bottle = -1, tubes = 0;

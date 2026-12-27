@@ -38,10 +38,14 @@ import net.onixary.shapeShifterCurseFabric.mana.RegManaComponent;
 import net.onixary.shapeShifterCurseFabric.perk.RegPerks;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.PlayerFormComponent;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
-
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import net.jackcooper.shapeShifterCurseAddon.ability.DeerSkills;
+import net.jackcooper.shapeShifterCurseAddon.ability.OcelotTrailPower;
+import net.jackcooper.shapeShifterCurseAddon.ability.EvolutionSkill;
+import net.jackcooper.shapeShifterCurseAddon.power.BatHuntPower;
+import net.onixary.shapeShifterCurseFabric.mana.ManaUtils;
 
 @Environment(EnvType.CLIENT)
 public final class SkillHudCatalog {
@@ -280,6 +284,14 @@ public final class SkillHudCatalog {
         pair("golden_sandstorm_sp", "wither_sand", "form_golden_sandstorm_sp_wither_sand", "brand_detonation", "form_golden_sandstorm_sp_erosion_brand");
         pair("ocelot_nova", "nova_explosion", "form_ocelot_nova_charge", "spirit_leap", "form_ocelot_nova_leap");
         pair("ocelot_wind_spirit", "wind_dash", "form_ocelot_wind_spirit_wind_dash", "wind_claws", "form_ocelot_wind_spirit_claw_buff");
+        FORMS.put("sika_deer_mistveil", List.of(
+                skill("mist_leap", "mist_leap", true),
+                skill("mist_return", "mist_return", false, p -> hasResource(p, DeerSkills.ECHO, 1)),
+                skill("mist_herd", "mist_herd", false, p -> hasMana(p, DeerSkills.HERD_COST))));
+        FORMS.put("sika_deer_crownwood", List.of(
+                skill("crown_roots", "crown_roots", true, p -> hasMana(p, DeerSkills.ROOT_COST)),
+                skill("crown_guard", null, false, p -> hasMana(p, 25.1)),
+                skill("crown_grove", "crown_grove", false, p -> hasMana(p, DeerSkills.GROVE_COST))));
         pair("spider_salticidae", "jump_kill", "form_spider_salticidae_jump_kill", "venom_strike", "form_spider_salticidae_venom");
         pair("wild_cat_nightmare", "nightmare_fear", "form_wild_cat_nightmare_fear", "nightmare_spook", "form_wild_cat_nightmare_spook");
         // 野猫SP：主技能双态图标——隐身中再按主键=破隐+弱点识破，切 weakness_spot；
@@ -303,10 +315,35 @@ public final class SkillHudCatalog {
             // 凝棘：需要身上有环绕冰锥 ≥1（扫本地 FrostThornEntity，DataTracker 同步）
             skill("frost_forge", null, false, SkillHudCatalog::hasHoverThorn)));
         FORMS.put("axolotl_sp", List.of(
-            // 涡流冲击：湿润度（air）≥每发消耗（balance 可调，服务端同源）
-            skill("vortex_impact", "form_axolotl_sp_vortex_charge", true, p -> p.getAir() >= VortexChargeManager.airPerHitForHud(p)),
-            skill("play_dead", "form_axolotl_sp_play_dead_activate", false),
-            skill("water_burst", "form_axolotl_sp_water_ball", false)));
+                // 涡流冲击：湿润度（air）≥每发消耗（balance 可调，服务端同源）
+                skill("vortex_impact", "form_axolotl_sp_vortex_charge", true, p -> p.getAir() >= VortexChargeManager.airPerHitForHud(p)),
+                skill("play_dead", "form_axolotl_sp_play_dead_activate", false),
+                skill("water_burst", "form_axolotl_sp_water_ball", false)));
+        FORMS.put("anubis_wolf_upgrade", List.of(
+                talent(EvolutionSkill.BRAND, true), talent(EvolutionSkill.REAP, false)));
+        FORMS.put("orcafis_baby", List.of(
+                skill("orca_rush", "orca_rush", true),
+                skill("orca_jet", "orca_jet", null, 0, "orca_jet", false),
+                skill("orca_spin", "orca_spin", null, 0, "orca_spin", true)));
+        FORMS.put("sika_deer_upgrade", List.of(
+                skill("sika_deer_scan", null, "shape-shifter-curse:form_sika_deer_3_depth_scan_timer",
+                        60, "sika_deer_scan", true),
+                skill("sika_deer_guard", null, null, 0, "sika_deer_guard", false,
+                        p -> ManaUtils.getPlayerMana(p) > 25 && !p.isUsingItem())));
+        FORMS.put("spider_upgrade", List.of(
+                skill("spider_shot", "shape-shifter-curse:form_spider_3_web_projectile", null, 0, "spider_shot", true,
+                        p -> hasMana(p, 6)),
+                skill("spider_bridge", "shape-shifter-curse:form_spider_3_web_bridge", null, 0, "spider_bridge", false,
+                        p -> hasMana(p, 6))));
+        FORMS.put("ocelot_upgrade", List.of(
+                skill("ocelot_crosswind", OcelotTrailPower.CROSSWIND, null, 0, OcelotTrailPower.CROSSWIND, true),
+                skill("ocelot_return", OcelotTrailPower.RETURN_ID, null, 0, OcelotTrailPower.RETURN, false, player -> {
+                    var cast = SkillCooldownClient.get(OcelotTrailPower.RETURN_ID);
+                    return player.isOnGround() || cast != null && cast.phase() == SkillCastManager.PHASE_ACTIVE;
+                })));
+        FORMS.put("bat_upgrade", List.of(
+                skill("bat_swoop", BatHuntPower.SWOOP, null, 0, BatHuntPower.SWOOP, true, p -> ClientTickCache.canLaunchBat()),
+                skill("bat_echo", BatHuntPower.ECHO, null, 0, BatHuntPower.ECHO, false)));
         FORMS.put("snow_fox_upgrade", List.of(
             skill("frost_spikes", "snow_fox_super_dive", null, 0, "super_dive", true),
             skill("snow_ball", "snow_fox_rolling_charge", null, 0, "rolling_charge", false)));
@@ -340,6 +377,11 @@ public final class SkillHudCatalog {
     private static Skill skill(String icon, String cooldown, boolean primary,
                                Predicate<PlayerEntity> condition) {
         return skill(icon, cooldown, null, 0, null, primary, condition);
+    }
+    private SkillHudCatalog() {}
+
+    private static Skill talent(EvolutionSkill talent, boolean primary) {
+        return skill(talent.node, talent.node, null, 0, talent.node, primary);
     }
 
     private static Identifier powerId(String path) {

@@ -233,7 +233,7 @@ public final class NovaRescue {
         void sync(int remaining) {
             Vec3d pos = target == null ? center : target.getPos();
             for (var observer : PlayerLookup.around(world, pos, 64)) {
-                if (!ServerPlayNetworking.canSend(observer, VISUAL)) continue;
+                if (!ChannelPackets.canSend(observer, VISUAL)) continue;
                 var buf = PacketByteBufs.create();
                 buf.writeIdentifier(world.getRegistryKey().getValue());
                 buf.writeLong(cast);

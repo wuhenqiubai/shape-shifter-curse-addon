@@ -48,7 +48,7 @@ public final class FruitStatusOverlay {
     /** Called AFTER cancellable HEAD gates and argument modifiers, before vanilla merges effects. */
     public static void attempted(LivingEntity target, StatusEffectInstance effect, boolean forced) {
         if (target.getWorld().isClient || MUTATING.get() || effect == null
-                || effect.getEffectType() == SscAddon.BAT_ABSORPTION) return;
+                || effect.getEffectType() == SscAddon.entry(SscAddon.BAT_ABSORPTION)) return;
         Capture capture = CAPTURE.get();
         State tracked = STATES.get(target);
         // Ordinary effects never touch fruit clocks or bookkeeping unless this type is overlaid.

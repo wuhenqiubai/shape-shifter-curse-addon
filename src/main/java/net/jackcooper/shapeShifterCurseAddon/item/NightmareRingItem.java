@@ -8,10 +8,9 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.loot.entry.ItemEntry;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
+import net.minecraft.loot.LootTables;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
 
 import java.util.List;
@@ -27,9 +26,6 @@ import java.util.List;
  */
 public class NightmareRingItem extends AccessoryItem {
 
-	/** 地牢（怪物房间）战利品表 id。 */
-	private static final Identifier DUNGEON_LOOT = Identifier.of("minecraft", "chests/simple_dungeon");
-
 	/** 「恐惧」持续时长增幅（+35%）。 */
 	public static final float FEAR_DURATION_BONUS = 0.35f;
 
@@ -41,10 +37,7 @@ public class NightmareRingItem extends AccessoryItem {
 	 * 注册梦魇戒指到地牢战利品表（15% 概率）。
 	 */
 	public static void registerLootTable() {
-		LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
-			if (!DUNGEON_LOOT.equals(key.getValue())) return;
-            tableBuilder.pool(ChestLootPools.singleItem(ItemEntry.builder(SscAddon.NIGHTMARE_RING), 0.15F));
-		});
+		ChestLootPools.register(SscAddon.NIGHTMARE_RING, 0.15F, LootTables.SIMPLE_DUNGEON_CHEST);
 	}
 
 	/** 佩戴者是否正戴着梦魇戒指（框架无关检测：SSC 抽象层 + Curios 反射兜底，统一走 TrinketUtils.isWearingAuto）。 */

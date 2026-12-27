@@ -19,6 +19,7 @@ import net.minecraft.component.DataComponentTypes;
 
 // Connector/Mojmap 版：注解用 Mojmap 名称，方法体仍按 Yarn 写（Connector 会重映射类常量）。
 @Pseudo
+@SuppressWarnings({"MixinAnnotationTarget", "UnresolvedMixinReference", "InvalidInjectorMethodSignature"})
 @Mixin(targets = "net.minecraft.world.entity.LivingEntity", remap = false)
 abstract class BoughUseConnectorMixin {
     @Unique private int ssca$chargePhase;

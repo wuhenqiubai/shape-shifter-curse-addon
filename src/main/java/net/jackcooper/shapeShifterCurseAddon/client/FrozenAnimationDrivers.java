@@ -16,12 +16,13 @@ import software.bernie.geckolib.animation.Animation;
 import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.model.GeoModel;
-
 import java.lang.ref.WeakReference;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import software.bernie.geckolib.animation.Animation;
+import software.bernie.geckolib.animation.AnimationState;
 
 /** Pauses playback state as well as the rendered pose. No entity age is rewritten. */
 public final class FrozenAnimationDrivers {
@@ -35,7 +36,9 @@ public final class FrozenAnimationDrivers {
     private FrozenAnimationDrivers() {}
     public static void init() {
         ClientEntityEvents.ENTITY_LOAD.register((entity, world) -> {
-            if (entity instanceof LivingEntity living) observeFreeze(living);
+            if (entity instanceof LivingEntity living) {
+                observeFreeze(living);
+            }
         });
         ClientEntityEvents.ENTITY_UNLOAD.register((entity, world) -> {
             if (entity instanceof LivingEntity living) {
@@ -72,12 +75,17 @@ public final class FrozenAnimationDrivers {
         // Orcafis drives both animation controllers from its own synchronized action clock.
         return entity != null && !(entity instanceof OrcafisEntity) && entity.deathTime == 0 && FrozenControl.blocked(entity);
     }
-    public static void sample(Entity entity, float delta) {
-        if (!(entity instanceof LivingEntity living)) return;
-        if (!living.isAlive() || living.deathTime > 0) { CLOCKS.remove(living); return; }
+    static boolean sample(Entity entity, float delta) {
+        if (!(entity instanceof LivingEntity living)) return false;
+        if (!living.isAlive() || living.deathTime > 0) {
+            CLOCKS.remove(living);
+            return false;
+        }
         boolean frozen = paused(living);
+        if (!frozen && CLOCKS.isEmpty()) return false;
         Timeline clock = frozen ? CLOCKS.computeIfAbsent(living, ignored -> new Timeline()) : CLOCKS.get(living);
         if (clock != null) sample(living, delta, clock, frozen);
+        return frozen;
     }
     private static void sample(LivingEntity living, float delta, Timeline clock, boolean frozen) {
         double time = clock.sample(living.age + (double)delta, frozen);

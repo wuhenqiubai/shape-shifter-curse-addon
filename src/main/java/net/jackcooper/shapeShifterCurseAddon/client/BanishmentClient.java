@@ -53,7 +53,7 @@ public final class BanishmentClient {
                 }
             });
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        AbilityVisualLifecycle.onDisconnect((handler, client) -> {
             participants = Map.of();
             dimension = null;
         });

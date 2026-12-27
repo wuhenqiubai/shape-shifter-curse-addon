@@ -1,6 +1,4 @@
 package net.jackcooper.shapeShifterCurseAddon.client;
-
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.jackcooper.shapeShifterCurseAddon.client.hud.CollapsePenaltyClient;
 import net.jackcooper.shapeShifterCurseAddon.network.ChannelPackets;
@@ -65,7 +63,7 @@ final class NeoHudSync {
                 }
             });
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        AbilityVisualLifecycle.onDisconnect((handler, client) -> {
             CollapsePenaltyClient.clear();
             reset(null, null);
             NeoResearchClient.disconnect();

@@ -61,6 +61,7 @@ public final class SpellCastManager {
 		// 不给提示音/红字——与 STUN 沉默处理一致，防变羊期间刷提示
 		if (player.hasStatusEffect(SscAddon.entry(SscAddon.SHEEP_FORM))) return;
 		ItemStack book = getEquippedBook(player);
+		FormCastingStyle.observeBook(player, book);
 		if (book == null || book.isEmpty()) {
 			return;
 		}
@@ -205,6 +206,10 @@ public final class SpellCastManager {
         final ItemStack book=equipped==null?ItemStack.EMPTY:equipped;
         boolean free=fallback!=null,hasBook=!book.isEmpty();
         if(!free&&(!hasBook||slot<0||slot>=SpellbookData.getSlotCount(book)))return false;
+        if (!free) {
+            FormCastingStyle.observeBook(player, book);
+            if (FormCastingStyle.isSwapStabilizing(player)) return false;
+        }
         ItemStack scroll=free?ScrollData.create(fallback.getId().getPath(),1):SpellbookData.getScroll(book,slot);
         Spell spell=ScrollData.getSpell(scroll);
         int level=free?1:ScrollData.getCastLevel(scroll);

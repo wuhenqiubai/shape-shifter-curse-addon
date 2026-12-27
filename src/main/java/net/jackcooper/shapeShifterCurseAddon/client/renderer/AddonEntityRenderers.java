@@ -3,8 +3,13 @@ package net.jackcooper.shapeShifterCurseAddon.client.renderer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
+import net.jackcooper.shapeShifterCurseAddon.client.FrostWallClient;
 import net.jackcooper.shapeShifterCurseAddon.client.SheepFormClientHooks;
 import net.jackcooper.shapeShifterCurseAddon.entity.*;
+import net.jackcooper.shapeShifterCurseAddon.client.StoneGolemClient;
+import net.jackcooper.shapeShifterCurseAddon.entity.SpellBolts;
+import net.jackcooper.shapeShifterCurseAddon.entity.StoneGolemEntity;
+import net.jackcooper.shapeShifterCurseAddon.spell.spells.FrostWallSpell;
 import net.minecraft.client.render.entity.EmptyEntityRenderer;
 import net.minecraft.client.render.entity.FlyingItemEntityRenderer;
 
@@ -55,7 +60,8 @@ public final class AddonEntityRenderers {
         EntityRendererRegistry.register(RegAddonEntities.ORCAFIS_ROCK, OrcafisRockRenderer::new);
         EntityRendererRegistry.register(RegAddonEntities.WEB_MEMBRANE_BULLET, FlyingItemEntityRenderer::new);
         EntityRendererRegistry.register(RegAddonEntities.SPIDER_SWING_BULLET, FlyingItemEntityRenderer::new);
-        EntityRendererRegistry.register(SscAddon.GHOST_CAT_ENTITY, GhostCatRenderer::new);
+        EntityRendererRegistry.register(RegAddonEntities.MIST_DEER, MistDeerRenderer::new);
+		EntityRendererRegistry.register(SscAddon.GHOST_CAT_ENTITY, GhostCatRenderer::new);
         EntityRendererRegistry.register(SscAddon.SPELL_MOONLIGHT_ARROW_ENTITY, MoonlightArrowRenderer::new);
         EntityRendererRegistry.register(SscAddon.SPELL_CURSE_MARK_ENTITY, ctx -> new FlyingItemEntityRenderer<SpellCurseMarkEntity>(ctx, 0.75F, true));
         EntityRendererRegistry.register(SscAddon.LUNAR_SPIRIT_ENTITY, LunarSpiritRenderer::new);
@@ -65,5 +71,9 @@ public final class AddonEntityRenderers {
             SheepFormClientHooks.init(ctx);
             return new FlyingItemEntityRenderer<BeepSheepEntity>(ctx, 0.75F, true);
         });
-    }
+		EntityRendererRegistry.register(FrostWallSpell.PILLAR, FrostWallClient::createRenderer);
+		EntityRendererRegistry.register(SpellBolts.RETURNING_MOON, SpellBoltRenderer::new);
+		EntityRendererRegistry.register(SpellBolts.LIGHT_EATER, SpellBoltRenderer::new);
+		EntityRendererRegistry.register(StoneGolemEntity.TYPE, StoneGolemClient::new);
+	}
 }

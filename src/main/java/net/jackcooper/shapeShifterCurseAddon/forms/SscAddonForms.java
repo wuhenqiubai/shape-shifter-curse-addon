@@ -10,8 +10,10 @@ import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
 import net.onixary.shapeShifterCurseFabric.player_form.forms.Form_Ocelot3;
 import virtuoel.pehkui.api.ScaleData;
 import virtuoel.pehkui.api.ScaleTypes;
-
 import static net.onixary.shapeShifterCurseFabric.player_form.utils.FormUtils.*;
+import net.onixary.shapeShifterCurseFabric.player_form.forms.Form_AnubisWolf3;
+import net.onixary.shapeShifterCurseFabric.player_form.forms.Form_Bat3;
+import net.onixary.shapeShifterCurseFabric.player_form.forms.Form_Spider3;
 
 /**
  * SSCA 全部玩家形态注册（从 SscAddon.registerForms 拆分而来）。
@@ -22,14 +24,20 @@ public final class SscAddonForms {
 	private SscAddonForms() {}
 
 	public static void register() {
-        BoughForm.register();
+	        var sikaDeer = RegPlayerForms.getPlayerForm(FormIdentifiers.SIKA_DEER);
+	        if (sikaDeer != null) DeerForms.register(sikaDeer);
+	        BoughForm.register();
+	        OrcafisBabyForm orcafis = new OrcafisBabyForm(FormIdentifiers.ORCAFIS_BABY);
+	        RegPlayerForms.registerPlayerForm(orcafis);
+	        RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_orcafis_baby"))
+	                .registerForm(1, 12, orcafis));
 
 		Form_Axolotl3 axolotlForm = new Form_Axolotl3(FormIdentifiers.AXOLOTL_SP);
 		axolotlForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		// 美西螈SP为人形不缩放(scale=1.0)，但仍需 RESET 兜底清除变身前残留的缩放值
 		axolotlForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.AXOLOTL, 1.0f));
 		// 与原版共用解锁记录，形态专属的效果替换由 AxolotlSpPerks 处理。
-        axolotlForm.perkTree(RegPerks.T_Axolotl3PerkTree);
+	        axolotlForm.perkTree(RegPerks.T_Axolotl3PerkTree);
 		RegPlayerForms.registerPlayerForm(axolotlForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_axolotl_sp")).registerForm(1, 5, axolotlForm));
 
@@ -53,7 +61,7 @@ public final class SscAddonForms {
 		// 阿澪（Aling）- 特殊形态，基于荧光幼灵（技能完全一致），专属模型/贴图，颜色不可改。复用 Form_AxolotlFluorescent 类。
 		Form_AxolotlFluorescent alingForm = new Form_AxolotlFluorescent(FormIdentifiers.AXOLOTL_ALING);
 		alingForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
-        alingForm.perkTree(RegPerks.T_Axolotl3PerkTree);
+	        alingForm.perkTree(RegPerks.T_Axolotl3PerkTree);
 		alingForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.AXOLOTL_FLUORESCENT, 1.0f));
 		RegPlayerForms.registerPlayerForm(alingForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_axolotl_aling")).registerForm(1, 5, alingForm));
@@ -161,7 +169,7 @@ public final class SscAddonForms {
 		RegPlayerForms.registerPlayerForm(ocelotSpForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_ocelot_wind_spirit")).registerForm(1, 5, ocelotSpForm));
 
-		// 朔望（月髓环豹猫）——与风灵同源，复用原版豹猫 Form_Ocelot3 模型动画，四足兽形；定位九命灵猫（生存/不死），技能待设计
+		// 朔望（进化石豹猫）
 		Form_Ocelot3 ocelotNovaForm = new Form_Ocelot3(FormIdentifiers.OCELOT_NOVA);
 		ocelotNovaForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		// 标记为 FERAL 四足兽体——与风灵同理，触发原版副手→背渲染
@@ -171,6 +179,14 @@ public final class SscAddonForms {
 		ocelotNovaForm.perkTree(RegPerks.T_Ocelot3PerkTree);
 		RegPlayerForms.registerPlayerForm(ocelotNovaForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_ocelot_nova")).registerForm(1, 5, ocelotNovaForm));
+
+		// 进化豹猫先按路线加点，进入风灵或朔望后才加载共享的豹猫 Perk。
+		Form_Ocelot3 evolvedOcelot = new Form_Ocelot3(FormIdentifiers.UPGRADE_OCELOT);
+		evolvedOcelot.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
+		evolvedOcelot.bodyType(PlayerFormBodyType.FERAL);
+		evolvedOcelot.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.OCELOT, 0.6f)).OverwriteEyeScale(0.6f);
+		RegPlayerForms.registerPlayerForm(evolvedOcelot);
+		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_ocelot_upgrade")).registerForm(1, 5, evolvedOcelot));
 
 		// Fallen Allay SP
 		Form_FallenAllaySP fallenAllayForm = new Form_FallenAllaySP(FormIdentifiers.FALLEN_ALLAY_SP);
@@ -192,7 +208,7 @@ public final class SscAddonForms {
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_anubis_wolf_sp")).registerForm(1, 12, anubisWolfForm));
 
 		// Golden Sandstorm SP (金沙岚)
-		Form_GoldenSandstormSP goldenSandstormForm = new Form_GoldenSandstormSP(FormIdentifiers.GOLDEN_SANDSTORM_SP);
+		Form_AnubisWolfSP goldenSandstormForm = new Form_AnubisWolfSP(FormIdentifiers.GOLDEN_SANDSTORM_SP);
 		goldenSandstormForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		goldenSandstormForm.canSneakRush = true;
 		// 金沙岚复用阿努比斯之狼四足模型，缩放与原版 ANUBIS_WOLF_3 一致(scale=0.8, eye_scale=0.6)
@@ -200,6 +216,13 @@ public final class SscAddonForms {
 		goldenSandstormForm.perkTree(RegPerks.T_AnubisWolf3PerkTree);
 		RegPlayerForms.registerPlayerForm(goldenSandstormForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_golden_sandstorm_sp")).registerForm(1, 12, goldenSandstormForm));
+
+		// 起点的技能由进化树控制，进入终阶后才加载共享的蝙蝠 Perk 树。
+		Form_Bat3 evolvedBat = new Form_Bat3(FormIdentifiers.UPGRADE_BAT);
+		evolvedBat.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune, HasSlowFall);
+		evolvedBat.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.BAT, 0.7f)).OverwriteEyeScale(0.7f);
+		RegPlayerForms.registerPlayerForm(evolvedBat);
+		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_bat_upgrade")).registerForm(1, 12, evolvedBat));
 
 		// 吸血蝙蝠（Desmodus）SP形态 - 复用蝙蝠模型/动画，经月髓环在诅咒之月夜进化获得
 		Form_BatDesmodus batDesmodusForm = new Form_BatDesmodus(FormIdentifiers.BAT_DESMODUS);
@@ -212,23 +235,23 @@ public final class SscAddonForms {
 
 		// 月织蛛（Moon Weaver）SP形态 - 复用原版蜘蛛三阶段模型/动画，经月髓环在诅咒之月夜进化获得
 		// 被动与特性完全与原版 spider_3 平齐（爬墙、吐丝、搭桥、毒素免疫、夜视等）
-		Form_SpiderMoonWeaver SpiderMoonWeaverForm = new Form_SpiderMoonWeaver(FormIdentifiers.SPIDER_MOON_WEAVER);
-		SpiderMoonWeaverForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
+		Form_SpiderSP moonWeaver = new Form_SpiderSP(FormIdentifiers.SPIDER_MOON_WEAVER);
+		moonWeaver.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		// 蜘蛛缩放：原版 spider_3（0.9）的 90% → 0.81；眼睛/碰撞箱保持 1.0（NORMAL 体型第一人称不变）
-		SpiderMoonWeaverForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.SPIDER_MOON_WEAVER, 1.0f));
-		SpiderMoonWeaverForm.perkTree(RegPerks.T_Spider3PerkTree);
-		RegPlayerForms.registerPlayerForm(SpiderMoonWeaverForm);
-		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_spider_moon_weaver")).registerForm(1, 12, SpiderMoonWeaverForm));
+		moonWeaver.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.SPIDER_MOON_WEAVER, 1.0f));
+		moonWeaver.perkTree(RegPerks.T_Spider3PerkTree);
+		RegPlayerForms.registerPlayerForm(moonWeaver);
+		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_spider_moon_weaver")).registerForm(1, 12, moonWeaver));
 
 		// 跳蛛（Salticidae）SP形态 - 复用原版蜘蛛三阶段模型/动画，经进化石从 spider_3 进化获得
 		// 与月髓环→月织蛛并行（同源不同道具，不冲突）；被动与特性完全与原版 spider_3 平齐
-		Form_SpiderSalticidae SpiderSalticidaeForm = new Form_SpiderSalticidae(FormIdentifiers.SPIDER_SALTICIDAE);
-		SpiderSalticidaeForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
+		Form_SpiderSP salticidae = new Form_SpiderSP(FormIdentifiers.SPIDER_SALTICIDAE);
+		salticidae.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		// 跳蛛体格：正常（玩家 1.0）的 60% → 0.6（现实中跳蛛体型小巧）；眼睛/碰撞箱保持 1.0
-		SpiderSalticidaeForm.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.SPIDER_SALTICIDAE, 1.0f));
-		SpiderSalticidaeForm.perkTree(RegPerks.T_Spider3PerkTree);
-		RegPlayerForms.registerPlayerForm(SpiderSalticidaeForm);
-		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_spider_salticidae")).registerForm(1, 12, SpiderSalticidaeForm));
+		salticidae.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(FormBodyScales.SPIDER_SALTICIDAE, 1.0f));
+		salticidae.perkTree(RegPerks.T_Spider3PerkTree);
+		RegPlayerForms.registerPlayerForm(salticidae);
+		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_spider_salticidae")).registerForm(1, 12, salticidae));
 
 		// 寄生果蝠 - 原版三阶段蝙蝠使用进化石进化获得，复用蝙蝠模型/动画
 		Form_BatParasiticFruit batParasiticFruitForm = new Form_BatParasiticFruit(FormIdentifiers.BAT_PARASITIC_FRUIT);
@@ -238,6 +261,11 @@ public final class SscAddonForms {
 		batParasiticFruitForm.perkTree(RegPerks.T_Bat3PerkTree);
 		RegPlayerForms.registerPlayerForm(batParasiticFruitForm);
 		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(Identifier.of("ssc_addon", "group_bat_parasitic_fruit")).registerForm(1, 12, batParasiticFruitForm));
+
+		registerEvolutionForm(new Form_AnubisWolf3(FormIdentifiers.UPGRADE_ANUBIS_WOLF),
+				PlayerFormBodyType.FERAL, FormBodyScales.ANUBIS_WOLF, 12);
+		registerEvolutionForm(new Form_Spider3(FormIdentifiers.UPGRADE_SPIDER),
+				PlayerFormBodyType.NORMAL, FormBodyScales.SPIDER, 12);
 
 		// 羊形态（羊了个羊法术专属，2026-09-29 用户定稿）——空壳 NormalForm：不挂任何 power（变羊后
 		// 技能/被动/魔法天然全失效，取代原 isActive 压制方案）；渲染由 SheepFormRenderMixin 画用户提供的
@@ -251,23 +279,34 @@ public final class SscAddonForms {
 		sheepSpellForm.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
 		sheepSpellForm.applyScaleFunc(player -> {
 			// 宽/高：1（不干预渲染比例，模型大小由 SheepFormClientHooks 的 geo 缩放表达）
-            ScaleData width = ScaleTypes.WIDTH.getScaleData(player);
+	            ScaleData width = ScaleTypes.WIDTH.getScaleData(player);
 			width.setScale(1.0F);
 			width.setPersistence(true);
-            ScaleData height = ScaleTypes.HEIGHT.getScaleData(player);
+	            ScaleData height = ScaleTypes.HEIGHT.getScaleData(player);
 			height.setScale(1.0F);
 			height.setPersistence(true);
 			// 眼高：玩家基准 1.62 → 羊 1.235（×0.7623；服务端视线判定/第一人称相机都走这里）
-            ScaleData eye = ScaleTypes.EYE_HEIGHT.getScaleData(player);
+	            ScaleData eye = ScaleTypes.EYE_HEIGHT.getScaleData(player);
 			eye.setScale(1.235F / 1.62F);
 			eye.setPersistence(true);
 			// 碰撞箱高：目标 1.3（基准 1.8；只影响碰撞箱不影响渲染矩阵）
-            ScaleData hitbox = ScaleTypes.HITBOX_HEIGHT.getScaleData(player);
+	            ScaleData hitbox = ScaleTypes.HITBOX_HEIGHT.getScaleData(player);
 			hitbox.setScale(1.3F / 1.8F);
 			hitbox.setPersistence(true);
 		});
 		RegPlayerForms.registerPlayerForm(sheepSpellForm);
 		// 不注册 NormalGroup：无组形态不进随机初始形态池（InitialFormUtils 只从配置 id 池抽，本就不受影响；
 		// 不建组可确保不出现在任何组 UI/随机池）
+	}
+
+	// 起点的主动技能由进化节点授予，终阶才加载各自的 Perk 树。
+	private static void registerEvolutionForm(NormalForm form, PlayerFormBodyType body, float scale, int weight) {
+		form.formFlag(NoInstinct, NoCursedMoonEffect, SpecialForm, InhibitorImmune);
+		form.bodyType(body);
+		float eyeScale = body == PlayerFormBodyType.FERAL ? 0.6f : 1.0f;
+		form.applyScaleFunc(NormalForm.NORMAL_SCALE_FUNC_BUILDER.apply(scale, eyeScale)).OverwriteEyeScale(eyeScale);
+		RegPlayerForms.registerPlayerForm(form);
+		var group = Identifier.of("ssc_addon", "group_" + form.getFormID().getPath());
+		RegPlayerForms.registerPlayerFormGroup(new NormalGroup(group).registerForm(1, weight, form));
 	}
 }

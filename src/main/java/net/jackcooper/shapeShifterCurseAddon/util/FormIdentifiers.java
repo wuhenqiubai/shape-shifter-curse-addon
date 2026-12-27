@@ -3,6 +3,7 @@ package net.jackcooper.shapeShifterCurseAddon.util;
 import net.minecraft.util.Identifier;
 
 public class FormIdentifiers {
+	public static final Identifier ORCAFIS_BABY = Identifier.of("ssc_addon", "orcafis_baby");
 	public static final Identifier BOUGH = Identifier.of("ssc_addon", "bough");
 	// 羊形态（羊了个羊法术专属，2026-09-29 用户定稿）：空壳无 power 形态——变羊=切到它（技能/被动/魔法全失效），
 	// 渲染由 SheepFormRenderMixin 画原版羊模型；仅法术触发，不进选择菜单/进化链
@@ -19,9 +20,12 @@ public class FormIdentifiers {
 	public static final Identifier WILD_CAT_SP = Identifier.of("ssc_addon", "wild_cat_moonlight_phantom");
 	// 食梦魔（Nightmare）——野猫线月髓环进化形态；入梦机制（累计伤害触发 debuff 免疫 + 粉红描边）
 	public static final Identifier WILD_CAT_NIGHTMARE = Identifier.of("ssc_addon", "wild_cat_nightmare");
-	// 风灵（月髓环豹猫）——原版豹猫永久形态 ocelot_3 经月髓环进化获得；注册名 ocelot_wind_spirit
+	public static final Identifier UPGRADE_OCELOT = Identifier.of("ssc_addon", "ocelot_upgrade");
+	public static final Identifier UPGRADE_ANUBIS_WOLF = Identifier.of("ssc_addon", "anubis_wolf_upgrade");
+	public static final Identifier UPGRADE_SPIDER = Identifier.of("ssc_addon", "spider_upgrade");
+	// 风灵（月髓环豹猫）
 	public static final Identifier OCELOT_SP = Identifier.of("ssc_addon", "ocelot_wind_spirit");
-	// 朔望（月髓环豹猫）——与风灵同为原版豹猫 ocelot_3 线；定位：九命灵猫（极限生存/不死）
+	// 朔望（进化石豹猫）
 	public static final Identifier OCELOT_NOVA = Identifier.of("ssc_addon", "ocelot_nova");
 	// 朔望九命资源（0-9，被动死亡触发复活；HUD 用 NineLivesHudRenderer）
 	public static final Identifier OCELOT_NOVA_PAWS = Identifier.of("ssc_addon", "nova_paws");
@@ -56,6 +60,7 @@ public class FormIdentifiers {
 	public static final Identifier SP_SECONDARY_CD = Identifier.of("ssc_addon", "form_sp_secondary_cd");
 	// 阿努比斯之狼SP灵魂能量资源
 	public static final Identifier ANUBIS_WOLF_SP_SOUL_ENERGY = Identifier.of("ssc_addon", "form_anubis_wolf_sp_soul_energy");
+	public static final Identifier UPGRADE_BAT = Identifier.of("ssc_addon", "bat_upgrade");
 	// 吸血蝙蝠SP形态ID
 	public static final Identifier BAT_DESMODUS = Identifier.of("ssc_addon", "bat_desmodus");
 	// 月织蛛SP形态ID（月髓环进化）
@@ -85,6 +90,11 @@ public class FormIdentifiers {
 	public static final Identifier EMPOWER_TICKS = Identifier.of("ssc_addon", "form_empower_state_ticks");
 	public static final Identifier EMPOWER_RING_TICKS = Identifier.of("ssc_addon", "form_empower_state_ring_ticks");
 	public static final Identifier EMPOWER_RING_DURATION = Identifier.of("ssc_addon", "form_empower_state_ring_duration");
+
+	public static final Identifier UPGRADE_SIKA_DEER = Identifier.of("ssc_addon", "sika_deer_upgrade");
+	public static final Identifier SIKA_DEER = Identifier.of("shape-shifter-curse", "sika_deer_3");
+	public static final Identifier MISTVEIL = Identifier.of("ssc_addon", "sika_deer_mistveil");
+	public static final Identifier CROWNWOOD = Identifier.of("ssc_addon", "sika_deer_crownwood");
 
 	private FormIdentifiers() {
 	}

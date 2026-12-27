@@ -77,7 +77,13 @@ public final class AddonItemGroups {
         entries.add(RegAddonItems.NIGHTMARE_RING);
         entries.add(RegAddonItems.FROST_SPINE_COLLAR);
         entries.add(RegAddonItems.VENOM_GLAND);
-        entries.add(RegAddonItems.BLOOD_GARNET);
+    	entries.add(RegAddonItems.MISTBOUND_BELL);
+    	entries.add(RegAddonItems.FROSTTRAIL_RING);
+    	entries.add(RegAddonItems.FIRST_RAIN_AMBER);
+    	entries.add(RegAddonItems.ROOTGUARD_RING);
+    	entries.add(RegAddonItems.TIDEBREATH_PENDANT);
+    	entries.add(RegAddonItems.WAVECHASER_RING);
+    	entries.add(RegAddonItems.BLOOD_GARNET);
         entries.add(RegAddonItems.BLOODLUST_RING);
         entries.add(RegAddonItems.HUMUS_RING);
         entries.add(RegAddonItems.TWIN_POD);
@@ -91,6 +97,7 @@ public final class AddonItemGroups {
         entries.add(SscAddon.ORCAFIS_SPAWN_EGG);
         entries.add(RegAddonItems.ORCAFIS_BAIT);
     	entries.add(RegAddonItems.ORCAFIS_HEART);
+    	entries.add(RegAddonItems.ORCAFIS_EGG);
     	entries.add(RegAddonItems.ORCAFIS_SPINE);
     	entries.add(RegAddonItems.ORCAFIS_MEAT);
     	entries.add(RegAddonItems.COOKED_ORCAFIS_MEAT);

@@ -22,11 +22,11 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.jackcooper.shapeShifterCurseAddon.util.Knockback;
 
 /** Target-bound charge visuals. Casting/payment stays in SpellChannelManager.
  * Each cast has its own ID; interruption removes all pending visual state.
@@ -161,7 +161,7 @@ public final class ExplosionManager {
 		ServerPlayerEntity owner = world.getServer().getPlayerManager().getPlayer(sequence.owner);
 		if (owner != null && owner.getWorld() != world) owner = null;
         var source = ImpactDamageSource.fromCenter(owner == null ? SpellDamageSource.of(world.getDamageSources())
-            : SpellDamageSource.of(world.getDamageSources(), owner), center, sequence.id);
+	    : SpellDamageSource.of(world.getDamageSources(), owner), center, sequence.id);
 		LivingEntity lastHit = null, killed = null;
 		boolean hitBurning = false;
 		int settle = Math.min(DAMAGE_BATCH, sequence.pendingTargets.size());
@@ -187,8 +187,7 @@ public final class ExplosionManager {
 			if (fire > 0 && fire > target.getFireTicks()) SscIgnitedEntityAccessor.setSpellFire(target, fire, owner);
 			Vec3d direction = target.getPos().subtract(center).multiply(1, 0, 1).normalize();
 			double strength = knockbackStrength(sequence, distance);
-			target.addVelocity(direction.x * strength, 0.35 + strength * 0.25, direction.z * strength);
-			target.velocityModified = true;
+			Knockback.add(target, direction.x * strength, 0.35 + strength * 0.25, direction.z * strength);
 		}
 		batch.clear(); // 已结算目标出队（subList.clear 原位移除）
 		if (owner != null && lastHit != null) {

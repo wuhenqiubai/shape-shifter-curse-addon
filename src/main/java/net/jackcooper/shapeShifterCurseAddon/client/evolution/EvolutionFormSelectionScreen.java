@@ -9,15 +9,16 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
-
 import java.util.*;
+import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
 
 /** Shared painted presentation; starting a route and changing jobs keep their own actions. */
 public abstract class EvolutionFormSelectionScreen extends Screen {
     protected static final int PANEL_W = 280, PANEL_H = 210;
     private static final int ICON_SIZE = 48;
 
-    private static final List<String> DISPLAY_ORDER = List.of("familiar_fox", "axolotl", "snow_fox", "bough");
+    private static final List<String> DISPLAY_ORDER = List.of("familiar_fox", "axolotl", "snow_fox", "bough", "bat",
+            "ocelot", "anubis_wolf", "spider", "sika_deer", "orcafis_baby");
     private final List<FormPage> forms = new ArrayList<>();
     private int page;
 
@@ -34,7 +35,9 @@ public abstract class EvolutionFormSelectionScreen extends Screen {
         forms.clear();
         Map<String, EvolutionRoute> routes = new TreeMap<>();
         for (EvolutionRoute route : EvolutionRegistry.CLIENT.all().values()) {
-            if (route.enabled && route.startForm != null) routes.put(route.routeId, route);
+            if (route.enabled && route.startForm != null && RegPlayerForms.getPlayerForm(route.startForm) != null) {
+                routes.put(route.routeId, route);
+            }
         }
         for (String routeId : DISPLAY_ORDER) {
             EvolutionRoute preferred = routes.remove(routeId);

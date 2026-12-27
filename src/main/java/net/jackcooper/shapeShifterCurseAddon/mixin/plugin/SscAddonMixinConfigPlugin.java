@@ -1,8 +1,8 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.plugin;
 
 import net.fabricmc.loader.api.FabricLoader;
+import net.jackcooper.shapeShifterCurseAddon.compat.ConnectorCompat;
 import net.jackcooper.shapeShifterCurseAddon.compat.MixinSelection;
-import net.onixary.shapeShifterCurseFabric.mixin.plugin.MixinConfigPlugin;
 import net.onixary.shapeShifterCurseFabric.util.Accessory.AccessoryPriorityUtils;
 import org.objectweb.asm.tree.ClassNode;
 import org.slf4j.Logger;
@@ -42,6 +42,8 @@ import java.util.Set;
 public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("ssc-addon-mixin");
+    private static final String AZURE_ARMOR_MODELS =
+            "net.jackcooper.shapeShifterCurseAddon.mixin.client.AzureArmorModelFilterMixin";
     private static final String ACCESSORIES_VANILLA_CONSUMER =
             "net.jackcooper.shapeShifterCurseAddon.mixin.client.AccessoriesVanillaVertexConsumerMixin";
     private static final String SODIUM_WRITER = "net/caffeinemc/mods/sodium/api/vertex/buffer/VertexBufferWriter";
@@ -65,11 +67,8 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
         ".BoughEffectInstanceAccessor",
         ".BoughFireBlockAccessor",
         ".BoughProjectileAccessor",
-        ".BoughEffectTickMixin",
-        ".BoughUseMixin",
-        ".BoughBurnTimeMixin"
+        ".BoughUseMixin"
     );
-
 
     @Override
     public void onLoad(String mixinPackage) {
@@ -81,47 +80,20 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
         return null; // 沿用 mixins.json 里声明的编译期 refmap
     }
 
-    /**
-     * 直接复用 SSCU 的检测（FabricLoader + NeoForge ModList 双通道）。
-     */
-    private static boolean isConnectorLoaded() {
-        try {
-            return MixinConfigPlugin.isConnectorLoaded();
-        } catch (Throwable ignored) {
-            return isConnectorRuntime();
-        }
-    }
-
-    /**
-     * 兜底：只认 Sinytra Connector 自己的类。NeoForge/Kilt 等环境也可能提供 FML 类，
-     * 不能拿 NeoForge 类判断 Connector。
-     */
-    private static boolean isConnectorRuntime() {
-        try {
-            Class.forName("org.sinytra.connector.ConnectorEarlyLoader", false, SscAddonMixinConfigPlugin.class.getClassLoader());
-            return true;
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
-    /**
-     * 唯一的 Connector 判定：SSCU 官方检测 + Sinytra 自己的类兜底。
-     * 两份 mixin 配置共用，避免两边判定漂移。
-     */
-    public static boolean isConnector() {
-        return isConnectorLoaded() || isConnectorRuntime();
-    }
-
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        boolean connectorRuntime = isConnector();
+        if (AZURE_ARMOR_MODELS.equals(mixinClassName)) {
+            return FabricLoader.getInstance().getModContainer("azurelibarmor")
+                    .map(mod -> mod.getMetadata().getVersion().getFriendlyString().equals("2.0.6"))
+                    .orElse(false);
+        }
+        boolean connectorRuntime = ConnectorCompat.isConnector();
         for (String suffix : FABRIC_ONLY) {
             if (mixinClassName.endsWith(suffix)) return !connectorRuntime;
         }
         if (ACCESSORIES_VANILLA_CONSUMER.equals(mixinClassName)) {
             var loader = FabricLoader.getInstance();
-            return loader.isModLoaded("accessories") && !loader.isModLoaded("connectormod")
+            return loader.isModLoaded("accessories") && !connectorRuntime
                     && !loader.isModLoaded("sodium")
                     && getClass().getClassLoader().getResource(SODIUM_WRITER + ".class") == null;
         }
@@ -132,18 +104,6 @@ public class SscAddonMixinConfigPlugin implements IMixinConfigPlugin {
     @Override
     public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {
         // 无需处理
-    }
-
-    @Override
-    public List<String> getMixins() {
-        // 这 3 个 Fabric 版 mixin 在 Connector 的静态 patch audit 中会被判失败（safeguard 不经过 shouldApplyMixin），
-        // 因此不放进 mixins.json，仅在非 Connector 运行期动态追加；Connector 用 ssc_addon_connector.mixins.json 的 Mojmap 版本。
-        if (isConnector()) return null;
-        return List.of(
-            "entity.BoughEffectTickMixin",
-            "entity.BoughUseMixin",
-            "entity.BoughBurnTimeMixin"
-        );
     }
 
     @Override

@@ -125,6 +125,7 @@ public final class RegAddonBlocks {
 
     public static final SoulLanternLightBlock SOUL_LANTERN_LIGHT = new SoulLanternLightBlock();
     public static final Block ORCAFIS_BAIT = new OrcafisBaitBlock();
+	public static final OrcafisBedBlock ORCAFIS_BED = new OrcafisBedBlock();
 	public static final Block ORCAFIS_HEAD = new OrcafisHeadBlock();
 	public static final Block ORCAFIS_WALL_HEAD = new OrcafisHeadBlock.Wall();
 	public static final FormFigurineBlock FORM_FIGURINE = new FormFigurineBlock();
@@ -132,7 +133,10 @@ public final class RegAddonBlocks {
 	public static void init() {
         Registry.register(Registries.BLOCK, Identifier.of(NAMESPACE, "soul_lantern_light"), SOUL_LANTERN_LIGHT);
         register("familiar_nest", FAMILIAR_NEST);
-        PocketSpaceBlocks.init();
+		// 口袋空间功能方块（无 BlockItem：创造物品栏不可见、指令调不出、中键取不到）
+		Registry.register(Registries.BLOCK, Identifier.of(NAMESPACE, "pocket_space_floor"), PocketSpaceBlocks.FLOOR);
+		Registry.register(Registries.BLOCK, Identifier.of(NAMESPACE, "pocket_space_bedrock_wall"), PocketSpaceBlocks.BEDROCK_WALL);
+		Registry.register(Registries.BLOCK, Identifier.of(NAMESPACE, "pocket_space_portal"), PocketSpaceBlocks.PORTAL);
 		register("web_membrane", WEB_MEMBRANE);
 		// 燃烧快、蔓延强（蛛丝易燃；数值对齐草 / 树叶级别）
 		FlammableBlockRegistry.getDefaultInstance().add(WEB_MEMBRANE, 60, 100);
@@ -156,16 +160,21 @@ public final class RegAddonBlocks {
 			});
 		}
         Registry.register(Registries.BLOCK, Identifier.of(NAMESPACE, "orcafis_bait"), ORCAFIS_BAIT);
+		Identifier bedId = Identifier.of(NAMESPACE, "orcafis_bed");
+		Registry.register(Registries.BLOCK, bedId, ORCAFIS_BED);
+		Registry.register(Registries.ITEM, bedId, new BlockItem(ORCAFIS_BED, new Item.Settings().maxCount(1)));
+		ORCAFIS_BED.registerSleepEvents();
 		// 两种摆法共用 RegAddonItems 中原有的蛇鲸龙头物品。
 		Registry.register(Registries.BLOCK, Identifier.of(NAMESPACE, "orcafis_head"), ORCAFIS_HEAD);
 		Registry.register(Registries.BLOCK, Identifier.of(NAMESPACE, "orcafis_wall_head"), ORCAFIS_WALL_HEAD);
-		FORM_FIGURINE.register();
+		Registry.register(Registries.BLOCK, Identifier.of(NAMESPACE, "form_figurine"), FORM_FIGURINE);
 		RegAddonBlockEntities.register();
 		// 加入 SSCA 创造物品栏
 		ItemGroupEvents.modifyEntriesEvent(
 				RegistryKey.of(RegistryKeys.ITEM_GROUP, Identifier.of("ssc_addon", "group")))
 				.register(entries -> {
                     entries.add(FAMILIAR_NEST);
+					entries.add(ORCAFIS_BED);
 					entries.add(ENERGY_EXTRACTOR);
 					entries.add(ENERGY_STORAGE_TANK);
 					entries.add(ENERGY_BOTTLER);				entries.add(ENERGY_CONVERTER);					entries.add(POTION_STORAGE_BOX);

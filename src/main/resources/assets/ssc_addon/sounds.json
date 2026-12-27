@@ -1,4 +1,91 @@
 {
+  "bough.call": {
+    "subtitle": "subtitles.ssc_addon.bough.call",
+    "sounds": ["ssc_addon:bough/call_1", "ssc_addon:bough/call_2", "ssc_addon:bough/call_3"]
+  },
+  "bough.root_call": {
+    "subtitle": "subtitles.ssc_addon.bough.root_call",
+    "sounds": ["ssc_addon:bough/root_call_1", "ssc_addon:bough/root_call_2"]
+  },
+  "bough.ambient": {
+    "subtitle": "subtitles.ssc_addon.bough.ambient",
+    "sounds": ["ssc_addon:bough/ambient_1", "ssc_addon:bough/ambient_2"]
+  },
+  "bough.hurt": {
+    "subtitle": "subtitles.ssc_addon.bough.hurt",
+    "sounds": ["ssc_addon:bough/hurt_1", "ssc_addon:bough/hurt_2"]
+  },
+  "orcafis_baby.call": {
+    "subtitle": "subtitles.ssc_addon.orcafis_baby.call",
+    "sounds": ["ssc_addon:orcafis_baby/call_1", "ssc_addon:orcafis_baby/call_2", "ssc_addon:orcafis_baby/call_3"]
+  },
+  "orcafis_baby.dive_call": {
+    "subtitle": "subtitles.ssc_addon.orcafis_baby.dive_call",
+    "sounds": ["ssc_addon:orcafis_baby/dive_call_1", "ssc_addon:orcafis_baby/dive_call_2"]
+  },
+  "orcafis_baby.ambient": {
+    "subtitle": "subtitles.ssc_addon.orcafis_baby.ambient",
+    "sounds": ["ssc_addon:orcafis_baby/ambient_1", "ssc_addon:orcafis_baby/ambient_2"]
+  },
+  "orcafis_baby.hurt": {
+    "subtitle": "subtitles.ssc_addon.orcafis_baby.hurt",
+    "sounds": ["ssc_addon:orcafis_baby/hurt_1", "ssc_addon:orcafis_baby/hurt_2"]
+  },
+  "orcafis.ambient": {
+    "subtitle": "subtitles.ssc_addon.orcafis.ambient",
+    "sounds": ["ssc_addon:orcafis/ambient_1", "ssc_addon:orcafis/ambient_2"]
+  },
+  "orcafis.hurt": {
+    "subtitle": "subtitles.ssc_addon.orcafis.hurt",
+    "sounds": ["ssc_addon:orcafis/hurt_1", "ssc_addon:orcafis/hurt_2"]
+  },
+  "orcafis.death": {
+    "subtitle": "subtitles.ssc_addon.orcafis.death",
+    "sounds": ["ssc_addon:orcafis/death_1"]
+  },
+  "orcafis.snore": {
+    "subtitle": "subtitles.ssc_addon.orcafis.snore",
+    "sounds": ["ssc_addon:orcafis/snore_1", "ssc_addon:orcafis/snore_2"]
+  },
+  "orcafis_baby.slide": { "subtitle": "subtitles.ssc_addon.orcafis_baby.slide", "sounds": [{"name": "ssc_addon:orcafis_baby/slide", "attenuation_distance": 12, "preload": true}] },
+  "orcafis_baby.push": { "subtitle": "subtitles.ssc_addon.orcafis_baby.push", "sounds": [{"name": "ssc_addon:orcafis_baby/push", "attenuation_distance": 16, "preload": true}] },
+  "orcafis_baby.glide": { "subtitle": "subtitles.ssc_addon.orcafis_baby.glide", "sounds": [{"name": "ssc_addon:orcafis_baby/glide", "attenuation_distance": 22, "preload": true}] },
+  "orcafis_baby.slide.wood": { "subtitle": "subtitles.ssc_addon.orcafis_baby.slide", "sounds": [{"name": "ssc_addon:orcafis_baby/slide_wood", "attenuation_distance": 12, "preload": true}] },
+  "orcafis_baby.glide.wood": { "subtitle": "subtitles.ssc_addon.orcafis_baby.glide", "sounds": [{"name": "ssc_addon:orcafis_baby/glide_wood", "attenuation_distance": 22, "preload": true}] },
+  "orcafis_baby.slide.stone": { "subtitle": "subtitles.ssc_addon.orcafis_baby.slide", "sounds": [{"name": "ssc_addon:orcafis_baby/slide_stone", "attenuation_distance": 12, "preload": true}] },
+  "orcafis_baby.glide.stone": { "subtitle": "subtitles.ssc_addon.orcafis_baby.glide", "sounds": [{"name": "ssc_addon:orcafis_baby/glide_stone", "attenuation_distance": 22, "preload": true}] },
+  "orcafis_baby.slide.stone_block": { "subtitle": "subtitles.ssc_addon.orcafis_baby.slide", "sounds": [{"name": "ssc_addon:orcafis_baby/slide_stone_block", "attenuation_distance": 12, "preload": true}] },
+  "orcafis_baby.glide.stone_block": { "subtitle": "subtitles.ssc_addon.orcafis_baby.glide", "sounds": [{"name": "ssc_addon:orcafis_baby/glide_stone_block", "attenuation_distance": 22, "preload": true}] },
+  "orcafis_baby.slide.diamond": { "subtitle": "subtitles.ssc_addon.orcafis_baby.slide", "sounds": [{"name": "ssc_addon:orcafis_baby/slide_diamond", "attenuation_distance": 12, "preload": true}] },
+  "orcafis_baby.glide.diamond": { "subtitle": "subtitles.ssc_addon.orcafis_baby.glide", "sounds": [{"name": "ssc_addon:orcafis_baby/glide_diamond", "attenuation_distance": 22, "preload": true}] },
+  "orcafis_baby.slide.metal": { "subtitle": "subtitles.ssc_addon.orcafis_baby.slide", "sounds": [{"name": "ssc_addon:orcafis_baby/slide_metal", "attenuation_distance": 12, "preload": true}] },
+  "orcafis_baby.glide.metal": { "subtitle": "subtitles.ssc_addon.orcafis_baby.glide", "sounds": [{"name": "ssc_addon:orcafis_baby/glide_metal", "attenuation_distance": 22, "preload": true}] },
+  "orcafis_baby.slide.crystal": { "subtitle": "subtitles.ssc_addon.orcafis_baby.slide", "sounds": [{"name": "ssc_addon:orcafis_baby/slide_crystal", "attenuation_distance": 12, "preload": true}] },
+  "orcafis_baby.glide.crystal": { "subtitle": "subtitles.ssc_addon.orcafis_baby.glide", "sounds": [{"name": "ssc_addon:orcafis_baby/glide_crystal", "attenuation_distance": 22, "preload": true}] },
+  "orcafis_baby.slide.glass": { "subtitle": "subtitles.ssc_addon.orcafis_baby.slide", "sounds": [{"name": "ssc_addon:orcafis_baby/slide_glass", "attenuation_distance": 12, "preload": true}] },
+  "orcafis_baby.glide.glass": { "subtitle": "subtitles.ssc_addon.orcafis_baby.glide", "sounds": [{"name": "ssc_addon:orcafis_baby/glide_glass", "attenuation_distance": 22, "preload": true}] },
+  "orcafis_baby.slide.ice": { "subtitle": "subtitles.ssc_addon.orcafis_baby.slide", "sounds": [{"name": "ssc_addon:orcafis_baby/slide_ice", "attenuation_distance": 12, "preload": true}] },
+  "orcafis_baby.glide.ice": { "subtitle": "subtitles.ssc_addon.orcafis_baby.glide", "sounds": [{"name": "ssc_addon:orcafis_baby/glide_ice", "attenuation_distance": 22, "preload": true}] },
+  "orcafis_baby.slide.sand": { "subtitle": "subtitles.ssc_addon.orcafis_baby.slide", "sounds": [{"name": "ssc_addon:orcafis_baby/slide_sand", "attenuation_distance": 12, "preload": true}] },
+  "orcafis_baby.glide.sand": { "subtitle": "subtitles.ssc_addon.orcafis_baby.glide", "sounds": [{"name": "ssc_addon:orcafis_baby/glide_sand", "attenuation_distance": 22, "preload": true}] },
+  "orcafis_baby.slide.gravel": { "subtitle": "subtitles.ssc_addon.orcafis_baby.slide", "sounds": [{"name": "ssc_addon:orcafis_baby/slide_gravel", "attenuation_distance": 12, "preload": true}] },
+  "orcafis_baby.glide.gravel": { "subtitle": "subtitles.ssc_addon.orcafis_baby.glide", "sounds": [{"name": "ssc_addon:orcafis_baby/glide_gravel", "attenuation_distance": 22, "preload": true}] },
+  "orcafis_baby.slide.soil": { "subtitle": "subtitles.ssc_addon.orcafis_baby.slide", "sounds": [{"name": "ssc_addon:orcafis_baby/slide_soil", "attenuation_distance": 12, "preload": true}] },
+  "orcafis_baby.glide.soil": { "subtitle": "subtitles.ssc_addon.orcafis_baby.glide", "sounds": [{"name": "ssc_addon:orcafis_baby/glide_soil", "attenuation_distance": 22, "preload": true}] },
+  "orcafis_baby.slide.wool": { "subtitle": "subtitles.ssc_addon.orcafis_baby.slide", "sounds": [{"name": "ssc_addon:orcafis_baby/slide_wool", "attenuation_distance": 12, "preload": true}] },
+  "orcafis_baby.glide.wool": { "subtitle": "subtitles.ssc_addon.orcafis_baby.glide", "sounds": [{"name": "ssc_addon:orcafis_baby/glide_wool", "attenuation_distance": 22, "preload": true}] },
+  "orcafis_baby.slide.snow": { "subtitle": "subtitles.ssc_addon.orcafis_baby.slide", "sounds": [{"name": "ssc_addon:orcafis_baby/slide_snow", "attenuation_distance": 12, "preload": true}] },
+  "orcafis_baby.glide.snow": { "subtitle": "subtitles.ssc_addon.orcafis_baby.glide", "sounds": [{"name": "ssc_addon:orcafis_baby/glide_snow", "attenuation_distance": 22, "preload": true}] },
+  "orcafis_baby.slide.mud": { "subtitle": "subtitles.ssc_addon.orcafis_baby.slide", "sounds": [{"name": "ssc_addon:orcafis_baby/slide_mud", "attenuation_distance": 12, "preload": true}] },
+  "orcafis_baby.glide.mud": { "subtitle": "subtitles.ssc_addon.orcafis_baby.glide", "sounds": [{"name": "ssc_addon:orcafis_baby/glide_mud", "attenuation_distance": 22, "preload": true}] },
+  "orcafis_baby.rustle": {
+    "sounds": [
+      {"type": "event", "name": "minecraft:block.azalea_leaves.step", "volume": 0.94},
+      {"type": "event", "name": "minecraft:block.grass.step", "volume": 1.15}
+    ]
+  },
+  "orcafis_baby.land_ram": { "subtitle": "subtitles.ssc_addon.orcafis_baby.land_ram", "sounds": [{"name": "ssc_addon:orcafis_baby/land_ram", "attenuation_distance": 32}] },
+  "bat.swoop": { "subtitle": "subtitles.ssc_addon.bat.swoop", "sounds": [{"name": "minecraft:mob/enderdragon/wings1", "preload": true}] },
   "salticidae.spring": { "subtitle": "subtitles.ssc_addon.salticidae.spring", "sounds": [{"name": "ssc_addon:salticidae/spring", "preload": true}] },
   "salticidae.plunge": { "subtitle": "subtitles.ssc_addon.salticidae.plunge", "sounds": [{"name": "ssc_addon:salticidae/plunge", "preload": true}] },
   "salticidae.bounce": { "subtitle": "subtitles.ssc_addon.salticidae.bounce", "sounds": [{"name": "ssc_addon:salticidae/bounce", "preload": true}] },

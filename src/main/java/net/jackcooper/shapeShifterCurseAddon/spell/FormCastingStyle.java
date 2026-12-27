@@ -1,35 +1,36 @@
 package net.jackcooper.shapeShifterCurseAddon.spell;
 
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.jackcooper.shapeShifterCurseAddon.SscAddon;
 import net.jackcooper.shapeShifterCurseAddon.ability.AnubisWolfSpSoulEnergy;
-import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkManager;
-import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
 import net.jackcooper.shapeShifterCurseAddon.entity.LunarSpiritEntity;
-import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
-import net.jackcooper.shapeShifterCurseAddon.network.SpellbookStatusSync;
 import net.jackcooper.shapeShifterCurseAddon.resource.BarKeys;
 import net.jackcooper.shapeShifterCurseAddon.resource.ResourceBars;
 import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.jackcooper.shapeShifterCurseAddon.util.FormUtils;
+import net.jackcooper.shapeShifterCurseAddon.util.ItemNbt;
 import net.jackcooper.shapeShifterCurseAddon.util.TrinketUtils;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.entity.effect.StatusEffectCategory;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.jackcooper.shapeShifterCurseAddon.ability.MancianimaMarkManager;
+import net.jackcooper.shapeShifterCurseAddon.balance.BalanceReader;
+import net.jackcooper.shapeShifterCurseAddon.event.PlayerSessionCleanup;
+import net.jackcooper.shapeShifterCurseAddon.network.SpellbookStatusSync;
+import net.minecraft.entity.decoration.ArmorStandEntity;
+import net.minecraft.entity.effect.StatusEffectCategory;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 
 /**
  * 形态施法流派系统（jackcooper，2026-09-17）：把「形态能量条 ↔ 书法术值」从割裂的两套资源
@@ -57,8 +58,8 @@ public final class FormCastingStyle {
 	private FormCastingStyle() {}
 
 	// 阶段 5：两参数运行时从 balance 快照读取（systems.casting_style；快照未初始化回退默认常量）
-    private static final BalanceReader BAL =
-        new BalanceReader("systems.casting_style");
+	private static final BalanceReader BAL =
+			new BalanceReader("systems.casting_style");
 
 	/** 书基础自然回复（每秒，2026-09-19 用户定稿：基础 3，每升一级 +1，即 Lv1=3/Lv2=4/Lv3=5；
 	 * 回息法阵每级 +20% 可叠加）。默认值；运行时从 balance 快照读取。 */
@@ -69,8 +70,14 @@ public final class FormCastingStyle {
 	public static final int REGEN_DELAY_TICKS = 140;
 	/** 每玩家最后施法耗蓝时刻（游戏 tick；服务器重启重置——重启即重新计 7 秒，可接受）。 */
 	private static final Map<UUID, Long> LAST_SPEND_TICK = new ConcurrentHashMap<>();
-	/** 每玩家：上次佩戴的书 UUID（换书检测）。 */
-    private static final Map<UUID, UUID> LAST_BOOK_ID = new ConcurrentHashMap<>();
+
+	/** 渐进扣费及正常释放时记录时刻；充能、回能和返还不计。 */
+	public static void markManaSpend(ServerPlayerEntity player) {
+		if (player != null) {
+			LAST_SPEND_TICK.put(player.getUuid(), player.getWorld().getTime());
+			SpellbookStatusSync.sync(player);
+		}
+	}
 
 	public static int naturalRegenDelayTicks() { return BAL.i("regen_delay_ticks", REGEN_DELAY_TICKS); }
 
@@ -95,29 +102,23 @@ public final class FormCastingStyle {
 		return last == null ? 0 : last + naturalRegenDelayTicks();
 	}
 
-	/** 渐进扣费及正常释放时记录时刻；充能、回能和返还不计。 */
-	public static void markManaSpend(ServerPlayerEntity player) {
-		if (player != null) {
-			LAST_SPEND_TICK.put(player.getUuid(), player.getWorld().getTime());
-            SpellbookStatusSync.sync(player);
-		}
-	}
-
-	/** 无活动施法且距上次耗蓝已过延迟时，允许基础自然回复。 */
-	private static boolean canRegenerate(ServerPlayerEntity player) {
-		int delay = naturalRegenDelayTicks();
-		Long last = LAST_SPEND_TICK.get(player.getUuid());
-        return SpellCastingRules.naturalRegenAllowed(NeoLegacyCasting.isCasting(player),
-				last == null ? delay : player.getWorld().getTime() - last, delay);
-	}
-
 	/** 美西螈「潮汐」：在水中/雨中施法耗蓝 ×0.85（SP 与进化美西螈同享，用户定稿）。 */
-    public static int applyTidalDiscount(PlayerEntity player, FormationElement element, int manaCost) {
+	public static int applyTidalDiscount(PlayerEntity player, FormationElement element, int manaCost) {
 		if (manaCost <= 0) {
 			return manaCost;
 		}
 		float multiplier = tidalCostMultiplier(player);
 		return multiplier == 1f ? manaCost : Math.max(1, Math.round(manaCost * multiplier));
+	}
+
+	/** Shared by named-spell integer costs and blueprint fractional C quotes; previews never pay. */
+	public static float tidalCostMultiplier(PlayerEntity player) {
+		if (player != null && (FormUtils.isForm(player, FormIdentifiers.AXOLOTL_SP)
+				|| FormUtils.isForm(player, FormIdentifiers.UPGRADE_AXOLOTL))
+			&& (player.isSubmergedInWater() || player.getWorld().hasRain(player.getBlockPos()))) {
+			return 0.85f;
+		}
+		return 1f;
 	}
 
 	/** 蝙蝠「血契」配套：月华治愈效果 +25%（吸血蝙蝠主题；由 LunarMendSpell 调用）。 */
@@ -164,20 +165,10 @@ public final class FormCastingStyle {
 				(element == FormationElement.FIRE ? target.getFireTicks() > 0 : hasHarmfulEffect(target)));
 	}
 
-	/** Shared by named-spell integer costs and blueprint fractional C quotes; previews never pay. */
-    public static float tidalCostMultiplier(PlayerEntity player) {
-		if (player != null && (FormUtils.isForm(player, FormIdentifiers.AXOLOTL_SP)
-				|| FormUtils.isForm(player, FormIdentifiers.UPGRADE_AXOLOTL))
-			&& (player.isSubmergedInWater() || player.getWorld().hasRain(player.getBlockPos()))) {
-			return 0.85f;
-		}
-		return 1f;
-	}
-
 	public static void onSpellHit(ServerPlayerEntity caster, LivingEntity target,
 	                              FormationElement element, UUID castId, boolean conditionBeforeHit) {
 		if (caster == null || target == null || !caster.isAlive()
-            || target instanceof ArmorStandEntity) {
+				|| target instanceof ArmorStandEntity) {
 			return;
 		}
 		SpellCastingRules.RefundBudget budget = REFUND_BUDGET.find(caster.getUuid(), castId,
@@ -215,11 +206,11 @@ public final class FormCastingStyle {
 		if (element == FormationElement.FIRE && FormUtils.isForm(caster, FormIdentifiers.GOLDEN_SANDSTORM_SP)) {
 			if (killed) {
 				if (enterWindow(caster)) {
-                    NeoLegacyCasting.restore(caster, budget.grant(0.5f));
+					NeoLegacyCasting.restore(caster, budget.grant(0.5f));
 				}
 			} else if (conditionBeforeHit) {
 				if (enterWindow(caster)) {
-                    NeoLegacyCasting.restore(caster, budget.grant(0.2f));
+					NeoLegacyCasting.restore(caster, budget.grant(0.2f));
 				}
 			}
 			return;
@@ -227,16 +218,27 @@ public final class FormCastingStyle {
 		// 堕灵「噬咒」：诅咒系命中已带负面效果的目标返 25% 耗蓝（配合诅咒标记连招；受单次预算封顶）
 		if (element == FormationElement.CURSE && FormUtils.isForm(caster, FormIdentifiers.FALLEN_ALLAY_SP)) {
 			if (conditionBeforeHit && enterWindow(caster)) {
-                NeoLegacyCasting.restore(caster, budget.grant(0.25f));
+				NeoLegacyCasting.restore(caster, budget.grant(0.25f));
 			}
 			return;
 		}
 		// 食梦魔「噬梦」：虚无系命中返 50% 本次耗蓝（用户定稿；受单次预算 ≤50% 封顶，防 AOE 多目标膨胀）
 		if (element == FormationElement.VOID && FormUtils.isForm(caster, FormIdentifiers.WILD_CAT_NIGHTMARE)) {
 			if (enterWindow(caster)) {
-                NeoLegacyCasting.restore(caster, budget.grant(0.5f));
+				NeoLegacyCasting.restore(caster, budget.grant(0.5f));
 			}
 		}
+	}
+
+	/** 目标是否带任意负面状态效果（噬咒判定用）。 */
+	public static boolean hasHarmfulEffect(LivingEntity target) {
+		if (WrathMark.isActive(target)) return true;
+		for (var instance : target.getStatusEffects()) {
+			if (instance.getEffectType().value().getCategory() == StatusEffectCategory.HARMFUL) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** 进入防重窗：窗口外更新时间戳返回 true；窗口内返回 false。 */
@@ -249,30 +251,6 @@ public final class FormCastingStyle {
 		HIT_REFUND_WINDOW.put(player.getUuid(), now);
 		return true;
 	}
-
-	/** 目标是否带任意负面状态效果（噬咒判定用）。 */
-	public static boolean hasHarmfulEffect(LivingEntity target) {
-		if (WrathMark.isActive(target)) return true;
-		for (var instance : target.getStatusEffects()) {
-            if (instance.getEffectType().value().getCategory() == StatusEffectCategory.HARMFUL) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	/** 防重窗与预算窗口清理：玩家退出时移除（防长期驻留；ConcurrentHashMap 量级小，保留亦可，此处顺手清）。 */
-	public static void clearPlayer(ServerPlayerEntity player) {
-		if (player != null) {
-			HIT_REFUND_WINDOW.remove(player.getUuid());
-			LAST_SPEND_TICK.remove(player.getUuid());
-			clearRefundBudget(player);
-			LAST_HURT_TICK.remove(player.getUuid());
-			LAST_BOOK_ID.remove(player.getUuid());
-			CAST_BAN_UNTIL.remove(player.getUuid());
-		}
-	}
-
 	/**
 	 * 寄生果蝠「播种」：潜行右键魔法书消耗 1 种子 = 回 10 书法术值（专属性率，不走通用 5:1；
 	 * 种子条上限 10，1 种子=10 书当量与其它形态体感相当）。由 MoonDustSpellbookItem.use 调用。
@@ -289,18 +267,42 @@ public final class FormCastingStyle {
 		if (!ResourceBars.consume(player, BarKeys.SEED, 1)) {
 			return false;
 		}
-        int added = NeoLegacyCasting.restore(player, 10);
+		int added = NeoLegacyCasting.restore(player, 10);
 		if (added <= 0) {
 			// 书已满：退回种子（不白耗）
 			ResourceBars.gain(player, BarKeys.SEED, 1);
 			return false;
 		}
 		// 个人操作反馈音：仅自己可闻（复用包内工具方法）
-        MancianimaMarkManager.playSoundToPlayer(
-            player, SoundEvents.BLOCK_AZALEA_LEAVES_PLACE, 0.8f, 1.4f);
-        player.sendMessage(Text.translatable("message.ssc_addon.spellbook.seed_sow",
+		MancianimaMarkManager.playSoundToPlayer(
+				player, SoundEvents.BLOCK_AZALEA_LEAVES_PLACE, 0.8f, 1.4f);
+		player.sendMessage(Text.translatable("message.ssc_addon.spellbook.seed_sow",
 				added), true);
 		return true;
+	}
+
+	/** 防重窗与预算窗口清理：玩家退出时移除（防长期驻留；ConcurrentHashMap 量级小，保留亦可，此处顺手清）。 */
+	public static void clearPlayer(ServerPlayerEntity player) {
+		if (player != null) {
+			HIT_REFUND_WINDOW.remove(player.getUuid());
+			LAST_SPEND_TICK.remove(player.getUuid());
+			clearRefundBudget(player);
+			LAST_HURT_TICK.remove(player.getUuid());
+			LAST_BOOK_ID.remove(player.getUuid());
+			CAST_BAN_UNTIL.remove(player.getUuid());
+		}
+	}
+	/**
+	 * 风灵「风行」：空间系成功施放返 15% 耗蓝（施放即返，不要求命中；施法成功处调用）。
+	 */
+	public static void onSpellCast(ServerPlayerEntity caster, FormationElement element, int manaCost) {
+		if (element == FormationElement.SPACE && manaCost > 0
+				&& FormUtils.isForm(caster, FormIdentifiers.OCELOT_SP)) {
+			ItemStack book = SpellCastManager.getEquippedBook(caster);
+			if (book != null && !book.isEmpty()) {
+				NeoLegacyCasting.restore(caster, Math.round(manaCost * 0.15f));
+			}
+		}
 	}
 
 	// ==================== 换书稳定期（阶段 C / 计划书 §15.2，已拍板） ====================
@@ -310,60 +312,41 @@ public final class FormCastingStyle {
 	/** 战斗中换书后的施法封禁期（tick）：稳定期内书无法施法（准备阶段换书不受影响）。 */
 	public static final int SWAP_STABILIZE_TICKS = 60;
 
-	/** 每玩家：受击时刻（世界时间；hurtTime 每轮询刷新）。 */
 	private static final Map<UUID, Long> LAST_HURT_TICK = new ConcurrentHashMap<>();
-
-	/**
-	 * 风灵「风行」：空间系成功施放返 15% 耗蓝（施放即返，不要求命中；施法成功处调用）。
-	 */
-	public static void onSpellCast(ServerPlayerEntity caster, FormationElement element, int manaCost) {
-		if (element == FormationElement.SPACE && manaCost > 0
-				&& FormUtils.isForm(caster, FormIdentifiers.OCELOT_SP)) {
-			ItemStack book = SpellCastManager.getEquippedBook(caster);
-			if (book != null && !book.isEmpty()) {
-                NeoLegacyCasting.restore(caster, Math.round(manaCost * 0.15f));
-			}
-		}
-	}
-	/** 每玩家：施法封禁截止（世界时间；0 = 无封禁）。 */
+	private static final Map<UUID, UUID> LAST_BOOK_ID = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> CAST_BAN_UNTIL = new ConcurrentHashMap<>();
 
-	/**
-	 * 换书稳定期逻辑（每秒 tick 内调用）：检测受击（hurtTime>0 即刷新受击时刻）与换书
-	 * （书 UUID 变化），战斗窗口内换书 → 封施法 SWAP_STABILIZE_TICKS。判定全部服务端，多人天然一致。
-	 */
-	private static void tickSwapStabilizer(ServerPlayerEntity player) {
+	/** Called only after damage was accepted. The first hit also fixes the book at the start of combat. */
+	static void onDamaged(ServerPlayerEntity player) {
 		long now = player.getWorld().getTime();
-		// 受击检测：hurtTime 持续 10t，每秒轮询必命中
-		if (player.hurtTime > 0) {
-			LAST_HURT_TICK.put(player.getUuid(), now);
+		Long previous = LAST_HURT_TICK.get(player.getUuid());
+		if (previous == null || now - previous > COMBAT_SWAP_WINDOW_TICKS) {
+			observeBook(player, SpellCastManager.getEquippedBook(player));
 		}
-		ItemStack book = SpellCastManager.getEquippedBook(player);
-        UUID bookId = null;
-		if (book != null && !book.isEmpty()) {
-			// 书实例 UUID：首检测时生成并持久化到书 NBT（此后稳定；书挪槽不变，换书才变）
-            NbtCompound nbt = net.jackcooper.shapeShifterCurseAddon.util.ItemNbt.getOrNew(book);
-			if (!nbt.containsUuid("ID")) {
-                nbt.putUuid("ID", UUID.randomUUID());
-			}
-			bookId = nbt.getUuid("ID");
-			net.jackcooper.shapeShifterCurseAddon.util.ItemNbt.set(book, nbt);
+		LAST_HURT_TICK.put(player.getUuid(), now);
+	}
+
+	/** Check the effective slot after equipment commits and again on the authoritative cast path. */
+	public static void observeBook(ServerPlayerEntity player, ItemStack book) {
+		UUID owner = player.getUuid();
+		long now = player.getWorld().getTime();
+		Long lastHurt = LAST_HURT_TICK.get(owner);
+		boolean inCombat = lastHurt != null && now >= lastHurt && now - lastHurt <= COMBAT_SWAP_WINDOW_TICKS;
+		if (book == null || book.isEmpty()) {
+			// An empty slot between removing A and equipping B must not erase A's identity.
+			if (!inCombat) LAST_BOOK_ID.remove(owner);
+			return;
 		}
-        UUID prev = LAST_BOOK_ID.get(player.getUuid());
-		if (prev != null && bookId != null && !prev.equals(bookId)) {
-			// 换书发生：在战斗窗口内 → 封施法
-			Long lastHurt = LAST_HURT_TICK.get(player.getUuid());
-			boolean inCombat = lastHurt != null && now - lastHurt <= COMBAT_SWAP_WINDOW_TICKS;
-			if (inCombat) {
-				CAST_BAN_UNTIL.put(player.getUuid(), now + SWAP_STABILIZE_TICKS);
-                player.sendMessage(Text.translatable(
-                    "message.ssc_addon.spellbook.swap_stabilizing").formatted(Formatting.YELLOW), true);
-			}
-		}
-		if (bookId != null) {
-			LAST_BOOK_ID.put(player.getUuid(), bookId);
-		} else {
-			LAST_BOOK_ID.remove(player.getUuid());
+		NbtCompound nbt = ItemNbt.getOrNew(book);
+		if (!nbt.containsUuid("ID")) nbt.putUuid("ID", UUID.randomUUID());
+		UUID next = nbt.getUuid("ID");
+		ItemNbt.set(book, nbt);
+		UUID previous = LAST_BOOK_ID.put(owner, next);
+		if (inCombat && previous != null && !previous.equals(next)) {
+			CAST_BAN_UNTIL.put(owner, now + SWAP_STABILIZE_TICKS);
+			SpellbookStatusSync.sync(player);
+			player.sendMessage(Text.translatable("message.ssc_addon.spellbook.swap_stabilizing")
+					.formatted(Formatting.YELLOW), true);
 		}
 	}
 
@@ -386,22 +369,22 @@ public final class FormCastingStyle {
 			}
 			REFUND_BUDGET.expire(server.getOverworld().getTime());
 			for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-				tickSwapStabilizer(player);
+				observeBook(player, SpellCastManager.getEquippedBook(player));
 				tickSustainStyles(player, server.getTicks());
 			}
 		});
 		// 血契：血值每 +1 → 书法术值 +1（BarTrigger 挂蝙蝠血条；下降不触发；施法期间暂停）
 		BarKeys.BAT_BLOOD.addTrigger((player, oldV, newV, max) -> {
-            if (newV > oldV && !NeoLegacyCasting.isCasting(player)) {
+			if (newV > oldV && !NeoLegacyCasting.isCasting(player)) {
 				ItemStack book = SpellCastManager.getEquippedBook(player);
 				if (book != null && !book.isEmpty()) {
-                    NeoLegacyCasting.restore(player, newV - oldV);
+					NeoLegacyCasting.restore(player, newV - oldV);
 				}
 			}
 		});
 		// 玩家退出：清防重窗残留
-        PlayerSessionCleanup.register((handler, server) -> clearPlayer(handler.player));
-        ServerLifecycleEvents.SERVER_STOPPED
+		PlayerSessionCleanup.register((handler, server) -> clearPlayer(handler.player));
+		ServerLifecycleEvents.SERVER_STOPPED
 				.register(server -> REFUND_BUDGET.clear());
 	}
 
@@ -421,13 +404,13 @@ public final class FormCastingStyle {
 		// 活动施法及耗蓝后 7 秒内不回复；月相、共生等流派回复不受此限。
 		// Natural recovery is settled once by NeoRuntime with this book multiplier.
 		// 施法期间书能量不回复（2026-09-23 用户定稿，同回能法阵）：保证整次施法净消耗与报价一致
-        boolean casting = NeoLegacyCasting.isCasting(player);
+		boolean casting = NeoLegacyCasting.isCasting(player);
 		// 月相（朔望）：书自然回复，无能量体系的纯书流派
 		if (!casting && FormUtils.isForm(player, FormIdentifiers.OCELOT_NOVA)) {
 			if (player.getWorld().isNight()) {
-                NeoLegacyCasting.restore(player, 1);                       // 夜间 1/s
+				NeoLegacyCasting.restore(player, 1);                       // 夜间 1/s
 			} else if (serverTicks % 100 == 0) {
-                NeoLegacyCasting.restore(player, 1);                       // 白天 0.2/s
+				NeoLegacyCasting.restore(player, 1);                       // 白天 0.2/s
 			}
 			return;
 		}
@@ -448,7 +431,7 @@ public final class FormCastingStyle {
 			}
 			count = Math.min(count, 3); // 回蓝计数上限 3 只（实体上限另计：契约容量 6）
 			if (count > 0) {
-                NeoLegacyCasting.restore(player, count);
+				NeoLegacyCasting.restore(player, count);
 			}
 		}
 	}

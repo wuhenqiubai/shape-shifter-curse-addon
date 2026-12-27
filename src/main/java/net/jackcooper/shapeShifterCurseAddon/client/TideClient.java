@@ -2,7 +2,6 @@ package net.jackcooper.shapeShifterCurseAddon.client;
 
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.jackcooper.shapeShifterCurseAddon.ability.TideShield;
@@ -88,7 +87,7 @@ public final class TideClient {
                 fx.age = duration - left;
             });
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ACTIVE.clear());
+        AbilityVisualLifecycle.onDisconnect((handler, client) -> ACTIVE.clear());
         ClientTickEvents.END_WORLD_TICK.register(world -> {
             if (!ACTIVE.isEmpty()) ACTIVE.values().removeIf(fx -> fx.world != world || fx.tick());
         });

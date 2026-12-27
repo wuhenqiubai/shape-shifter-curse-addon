@@ -15,10 +15,11 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
 import org.jetbrains.annotations.Nullable;
+import net.jackcooper.shapeShifterCurseAddon.power.BatHuntPower;
 
 /**
  * 客户端每 tick 数据缓存（jackcooper，2026-09-23）：把「不逐帧变化、但被 HUD 每帧查询」
- * 的三类重查询收敛到 END_CLIENT_TICK 刷新一次，渲染帧只读缓存值：
+ * 的重查询收敛到每 tick 最多一次，渲染帧复用缓存值：
  * <ul>
  *   <li>佩戴魔法书 ItemStack（{@link #equippedBook()}，含 null 负缓存）——原每帧全饰品扫描 +
  *       Curios 反射链（{@link SpellcastClient#getEquippedBook} 同源复用）；</li>
@@ -41,6 +42,8 @@ public final class ClientTickCache {
     private static boolean wearingSeaCrystal;
     private static boolean wearingBlueFire;
 	private static boolean hoverCountRead;
+	private static boolean launchRead;
+	private static boolean batCanLaunch;
 	private static int hoverThornCount;
 	/** 荧光幼灵/阿澪：潮汐球拴人剩余占比（-1 无拴人球；每 tick 扫一次，避免 HUD 每帧实体盒扫描）。 */
 	private static double tidalTetherFraction = -1.0;
@@ -65,20 +68,23 @@ public final class ClientTickCache {
         wearingSeaCrystal = wearingBlueFire = false;
         var equipment = DualAccessoryEquipment.effective(client.player);
         for (int i = 0; i < equipment.size(); i++) {
-            ItemStack stack = equipment.get(i).stack();
-            if (equippedBook == null && stack.isOf(SscAddon.MOON_DUST_SPELLBOOK)) equippedBook = stack;
-            if (stack.isOf(SscAddon.SEA_CRYSTAL_PENDANT)) wearingSeaCrystal = true;
-            if (stack.isOf(SscAddon.BLUE_FIRE_AMULET)) wearingBlueFire = true;
-        }
+	    ItemStack stack = equipment.get(i).stack();
+	    if (equippedBook == null && stack.isOf(SscAddon.MOON_DUST_SPELLBOOK)) equippedBook = stack;
+	    if (stack.isOf(SscAddon.SEA_CRYSTAL_PENDANT)) wearingSeaCrystal = true;
+	    if (stack.isOf(SscAddon.BLUE_FIRE_AMULET)) wearingBlueFire = true;
+	}
 		// 寒棘狐数据在对应 HUD 首次读取时查询，其他形态不遍历实体。
 		hoverThornCount = 0;
         hoverCountRead = false;
+		launchRead = false;
 		// 荧光幼灵/阿澪：潮汐球拴人剩余（仅拴人阶段；分母 = 拴人总时长，阿澪 +20% 与服务端同源）
 		tidalTetherFraction = -1.0;
-        var form = client.player.getComponent(RegPlayerFormComponent.PLAYER_FORM).nowForm;
+		// 没有球时省去整片区域遍历。有球时沿用原查询时点、空间顺序与放逐筛选。
+		if (!ClientAxolotlEntities.hasTidalOrbs(client.world)) return;
+		var form = client.player.getComponent(RegPlayerFormComponent.PLAYER_FORM).nowForm;
 		var formId = form == null ? null : form.getFormID();
         boolean tidalForm = FormIdentifiers.AXOLOTL_FLUORESCENT.equals(formId)
-            || FormIdentifiers.AXOLOTL_ALING.equals(formId);
+	    || FormIdentifiers.AXOLOTL_ALING.equals(formId);
 		if (tidalForm) {
             var orbs = client.world.getEntitiesByClass(TidalOrbEntity.class,
 					client.player.getBoundingBox().expand(64.0),
@@ -96,9 +102,10 @@ public final class ClientTickCache {
 		cachedWorld = null;
 		cachedPlayer = null;
 		equippedBook = null;
-        wearingSeaCrystal = wearingBlueFire = false;
-        hoverCountRead = false;
+		wearingSeaCrystal = wearingBlueFire = false;
+		hoverCountRead = false;
 		hoverThornCount = 0;
+		launchRead = false;
 		tidalTetherFraction = -1.0;
 	}
 
@@ -114,6 +121,17 @@ public final class ClientTickCache {
 		ensureFresh();
         return item == SscAddon.SEA_CRYSTAL_PENDANT && wearingSeaCrystal
             || item == SscAddon.BLUE_FIRE_AMULET && wearingBlueFire;
+	}
+
+	/** 仅供本地冲刺 HUD 使用。吸附能力的查询结果不可替代服务端起掠判定。 */
+	public static boolean canLaunchBat() {
+		ensureFresh();
+		if (cachedPlayer == null) return false;
+		if (!launchRead) {
+			batCanLaunch = BatHuntPower.canLaunch(cachedPlayer);
+			launchRead = true;
+		}
+		return batCanLaunch;
 	}
 
 	/** 寒棘狐环绕冰锥是否存在（凝棘门槛）。 */

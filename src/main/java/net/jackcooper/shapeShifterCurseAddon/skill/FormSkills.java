@@ -47,7 +47,6 @@ public final class FormSkills implements EntityComponentInitializer {
     }
 
     public static void register() {
-        Registry.register(Registries.SCREEN_HANDLER, ID, SCREEN);
         ChannelPackets.registerGlobalReceiver(ID, (server, player, handler, buf, sender) -> {
             if (buf.isReadable()) return;
             server.execute(() -> open(player, null));

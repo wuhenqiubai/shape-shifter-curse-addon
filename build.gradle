@@ -165,10 +165,14 @@ dependencies {
 }
 
 processResources {
+    def revision = providers.gradleProperty('ssca_source_revision').getOrElse('')
+    def repository = providers.gradleProperty('ssca_source_repository').getOrElse('https://github.com/wuhenqiubai/shape-shifter-curse-addon')
+    def sourceUrl = revision ? "${repository}/archive/${revision}.zip" : repository
     inputs.property "version", project.version
+    inputs.property "sourceUrl", sourceUrl
 
     filesMatching("fabric.mod.json") {
-        expand "version": project.version
+        expand version: project.version, sourceUrl: sourceUrl
     }
 
     filesMatching("META-INF/neoforge.mods.toml") {
@@ -205,7 +209,12 @@ tasks.named('remapJar') {
     }
 }
 
+tasks.named('sourcesJar') {
+    from('LICENSE', 'THIRD-PARTY-NOTICES.md')
+}
+
 jar {
+    from('THIRD-PARTY-NOTICES.md')
     from("LICENSE") {
         rename { "${it}_${project.base.archivesName.get()}"}
     }
@@ -219,6 +228,13 @@ sourceSets {
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
         runtimeClasspath += sourceSets.main.runtimeClasspath
     }
+}
+
+tasks.register('generateSpellEffects', JavaExec) {
+    classpath = sourceSets.assetGenerator.runtimeClasspath
+    mainClass = 'net.jackcooper.shapeShifterCurseAddon.client.SpellEffectAssets'
+    args file('src/main/resources/assets/ssc_addon/textures/effect').absolutePath
+    systemProperty 'java.awt.headless', 'true'
 }
 
 [generateSlottedAssets: '--layout-only', generateRuneGlyphs: '--runes-only'].each { taskName, mode ->

@@ -25,10 +25,10 @@
     "modrinth": "https://modrinth.com/mod/shape-shifter-curse-addon",
     "curseforge": "https://www.curseforge.com/minecraft/mc-mods/shape-shifter-curse-addon",
     "homepage": "https://shape-shifter-curse-addon.readthedocs.io/zh-cn/latest/",
-    "sources": "https://github.com/wuhenqiubai/shape-shifter-curse-addon",
+    "sources": "${sourceUrl}",
     "issues": "https://github.com/wuhenqiubai/shape-shifter-curse-addon/issues"
   },
-  "license": "AGPL-3.0-or-later",
+  "license": "LicenseRef-AGPLNC-1.0",
   "icon": "assets/ssc_addon/icon.png",
   "environment": "*",
   "entrypoints": {
@@ -104,6 +104,8 @@
     "cardinal-components": [
       "ssc_addon:axolotl_tail_flint",
       "ssc_addon:snow_fox_motion",
+      "ssc_addon:orca_motion",
+      "ssc_addon:orcafis_incubation",
       "ssc_addon:instinct_anchor",
       "ssc_addon:eye_whites",
       "ssc_addon:pending_figurine",

@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin({EntityActions.class, StackingStatusEffectPower.class, ApplyEffectPower.class, EatEntityPower.class,
     VirtualTotemPower.class, WebBullet.class, AnubisWolfMinionEntity.class, EntangledEffectUtils.class})
+@SuppressWarnings({"MixinAnnotationTarget", "UnresolvedMixinReference", "InvalidInjectorMethodSignature"})
 abstract class PowerEffectApplicationMixin {
     // These powers construct each outgoing dose, including in synthetic lambdas and delayed projectile hits.
     // SSC ApplyEffectPower returns a previously saved instance verbatim when it removes its own effect.

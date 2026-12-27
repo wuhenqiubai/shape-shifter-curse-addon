@@ -89,6 +89,7 @@ public final class SlottedResearchManager {
             state.putIntArray("Problems", evaluated.problems().stream().flatMapToInt(p -> IntStream.of(p.first(), p.second())).filter(v -> v >= 0).distinct().toArray());
         }
         state.putIntArray("Meanings",meanings);state.putIntArray("Schools",schools);
+        if (!ChannelPackets.canSend(player, FormationResearchNetworking.STATE)) return;
         if(action==OPEN||action==COMPLETE)state.put("UnlockedReferences",UnlockedSpellReferences.write(knowledge,world,level));
         var packet=PacketByteBufs.create();packet.writeVarInt(syncId);packet.writeNbt(state);packet.writeString(Text.Serialization.toJsonString(text(key,arguments), player.getWorld().getRegistryManager()));
         packet.writeBoolean(key.equals("valid")||key.equals("completed"));packet.writeVarInt(-1);packet.writeVarInt(-1);packet.writeVarInt(0);

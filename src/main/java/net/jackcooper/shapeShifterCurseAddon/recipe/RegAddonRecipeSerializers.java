@@ -48,7 +48,8 @@ public final class RegAddonRecipeSerializers {
         register("moon_ring_altar", MOON_RING_ALTAR);
         register("infinite_energy_potion_crafting", INFINITE_ENERGY_POTION_SERIALIZER);
         register("venom_gland_crafting", VENOM_GLAND_SERIALIZER);
-    }
+		Registry.register(Registries.RECIPE_SERIALIZER, Identifier.of("ssc_addon", "test_tube_filling"), TestTubeFillingRecipe.SERIALIZER);
+	}
 
     private static void register(String id, RecipeSerializer<?> serializer) {
         Registry.register(Registries.RECIPE_SERIALIZER, Identifier.of("ssc_addon", id), serializer);

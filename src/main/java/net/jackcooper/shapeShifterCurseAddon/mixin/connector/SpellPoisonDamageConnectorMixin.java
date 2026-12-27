@@ -15,6 +15,7 @@ import java.util.UUID;
 
 // Connector/Mojmap 版：注解字符串用 Mojmap 描述，方法体仍按 Yarn 写（Connector 会重映射类常量）。
 @Pseudo
+@SuppressWarnings({"MixinAnnotationTarget", "UnresolvedMixinReference", "InvalidInjectorMethodSignature"})
 @Mixin(targets = "net.minecraft.world.effect.PoisonMobEffect", remap = false)
 abstract class SpellPoisonDamageConnectorMixin {
     @WrapOperation(method = "applyEffectTick", at = @At(value = "INVOKE",

@@ -18,11 +18,11 @@ public abstract class ControlledEffectInterruptionMixin {
     @Inject(method = "addStatusEffect(Lnet/minecraft/entity/effect/StatusEffectInstance;Lnet/minecraft/entity/Entity;)Z",
             at = @At("RETURN"))
     private void ssca$interruptOnControl(StatusEffectInstance effect, Entity source, CallbackInfoReturnable<Boolean> cir) {
-        if (cir.getReturnValueZ() && effect.getEffectType() == SscAddon.FROZEN) {
+        if (cir.getReturnValueZ() && effect.getEffectType() == SscAddon.entry(SscAddon.FROZEN)) {
             FrozenControl.applied((LivingEntity) (Object) this);
         }
-        if (cir.getReturnValueZ() && (effect.getEffectType() == SscAddon.STUN
-                || effect.getEffectType() == SscAddon.PLAYING_DEAD
+        if (cir.getReturnValueZ() && (effect.getEffectType() == SscAddon.entry(SscAddon.STUN)
+                || effect.getEffectType() == SscAddon.entry(SscAddon.PLAYING_DEAD)
                 || effect.getEffectType() == RegOtherStatusEffects.ENTANGLED_FULL_EFFECT)
                 && (Object) this instanceof ServerPlayerEntity player) ControlledAbilityInterruption.interrupt(player);
     }

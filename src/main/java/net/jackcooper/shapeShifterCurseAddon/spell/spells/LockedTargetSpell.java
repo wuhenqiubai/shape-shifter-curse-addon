@@ -47,6 +47,7 @@ public abstract class LockedTargetSpell extends Spell {
                 boolean allowed = SpellRegistry.get(spellId) instanceof LockedTargetSpell spell
                         && entity instanceof LivingEntity living && spell.eligible(player, living)
                     && player.squaredDistanceTo(living) <= Math.pow(spell.baseRange * 1.6, 2);
+                if (!ChannelPackets.canSend(player, AIM_CHECK)) return;
                 var reply = PacketByteBufs.create();
                 reply.writeVarInt(sequence);
                 reply.writeBoolean(allowed);

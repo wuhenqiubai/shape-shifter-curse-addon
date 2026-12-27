@@ -1,5 +1,6 @@
 package net.jackcooper.shapeShifterCurseAddon.mixin.player;
 
+import net.jackcooper.shapeShifterCurseAddon.util.FormIdentifiers;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.PlayerEntityRenderer;
@@ -9,6 +10,7 @@ import net.minecraft.entity.player.PlayerModelPart;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.PlayerFormComponent;
 import net.onixary.shapeShifterCurseFabric.player_form.utils.RegPlayerFormComponent;
+import net.onixary.shapeShifterCurseFabric.util.FormTextureUtils;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -16,6 +18,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PlayerEntityRenderer.class)
 public class SscPlayerEntityRendererMixin {
+
+	// SSC 1.10.3 compensates only its own group. From 1.10.4 the inherited flag handles it.
+	@Inject(method = "scale(Lnet/minecraft/client/network/AbstractClientPlayerEntity;Lnet/minecraft/client/util/math/MatrixStack;F)V",
+			at = @At("TAIL"))
+	private void ssca$scaleDeer(AbstractClientPlayerEntity player, MatrixStack matrices, float delta, CallbackInfo ci) {
+		var form = FormTextureUtils.getPlayerForm_Render(player);
+		var id = form.getFormID();
+		if ((FormIdentifiers.UPGRADE_SIKA_DEER.equals(id) || FormIdentifiers.MISTVEIL.equals(id)
+				|| FormIdentifiers.CROWNWOOD.equals(id)) && !form.getFormFlag().contains("no_vanilla_scale_modify")) {
+			float scale = 1.0f / 0.9375f;
+			matrices.scale(scale, scale, scale);
+		}
+	}
 
 	// TODO(Ravel): target method render with the signature not found
 // Inject before super.render() to ensure setModelPose has run, but modify visibility before Main Model renders.

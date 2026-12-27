@@ -16,8 +16,6 @@ import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.entity.projectile.ProjectileUtil;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
@@ -36,10 +34,11 @@ import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 月尘魔法·冰锥投射物（jackcooper）。
@@ -48,7 +47,8 @@ import java.util.UUID;
  * 与雪狐 SP 的 {@link FrostBallEntity} 无关（不施加霜降、无护符分裂、无追踪），
  * 供魔法书「冰锥」魔法独立使用，保持低耦合。默认白名单：主人在线且目标受保护则不伤害。</p>
  */
-public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingItemEntity {
+public class SpellFrostSpikeEntity extends SpellProjectileEntity implements FlyingItemEntity {
+	private static final Logger LOGGER = LoggerFactory.getLogger("ssc_addon/spell_frost_spike");
 
 	private static final double SPEED = 0.75;        // 15 格/秒
 	private static final double MAX_DISTANCE = 50.0; // 最大飞行距离
@@ -63,7 +63,6 @@ public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingIte
 			DataTracker.registerData(SpellFrostSpikeEntity.class, TrackedDataHandlerRegistry.INTEGER);
 
 	private Vec3d startPos;
-	private int ticksAlive = 0;
 	private float damage = 6.0f;
 
 	/** 命中发放的经验赏金（×10 整数；exp_mode 1/2 挂起部分由施法时装入，NBT 持久化跨 tick；齐射均分后每枚持有份额）。 */
@@ -72,7 +71,7 @@ public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingIte
 	/** 剩余可命中敌人数（含当前；0 = 命中即碎，单发冰锥默认；齐射按等级注入 2+等级-1）。 */
 	private int pierceRemaining = 0;
 	/** 已命中过的实体 UUID（穿刺期防同一目标被多 tick 重复判定）。 */
-    private final List<UUID> piercedTargets = new ArrayList<>();
+	private final List<UUID> piercedTargets = new ArrayList<>();
 	/** 本 tick 命中为「穿刺穿过」的信号旗（onEntityHit 置位 → onCollision 跳过销毁）。 */
 	private boolean passThroughHit = false;
 
@@ -145,38 +144,14 @@ public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingIte
 	}
 
 	@Override
+	double flightRange() {
+		return maxDistance();
+	}
+
+	@Override
 	public void tick() {
 		super.tick();
-        if(this.isRemoved())return;
-		ticksAlive++;
-
-		// 无重力匀速移动
-		Vec3d velocity = this.getVelocity();
-        boolean limited = ((FormSpellStyle.HomingProjectile) this).ssca$hasRangeLimit();
-        // Check the segment before moving so a nearby wall also stops the first tick.
-		HitResult hitResult = ProjectileUtil.getCollision(this, this::canHit);
-        this.setPosition(this.getPos().add(velocity));
-		if (hitResult.getType() != HitResult.Type.MISS) {
-			this.onCollision(hitResult);
-		}
-		if (this.isRemoved()) {
-			return;
-		}
-
-		// 超距 / 超时自毁（仅服务端权威）：客户端实体经网络包构造，startPos 恒为 (0,0,0)，
-		// 若双端执行会在离原点 50 格外第一 tick 就误删客户端实体 → 模型永不显示（只剩服务端粒子）。
-		// 客户端实体的消失由服务端 discard 后的 tracker 移除包驱动，天然多人同步。
-		if (!this.getWorld().isClient) {
-			double maxDistance = maxDistance();
-			if (!limited && startPos != null && this.squaredDistanceTo(startPos) > maxDistance * maxDistance) {
-				this.discard();
-				return;
-			}
-			if (ticksAlive > 100) { // 5 秒超时
-				this.discard();
-				return;
-			}
-		}
+		if (!advanceFlight(startPos)) return;
 
 		// 飞行拖尾粒子（服务端撒，天然多人同步）
 		if (this.getWorld() instanceof ServerWorld serverWorld) {
@@ -274,6 +249,7 @@ public class SpellFrostSpikeEntity extends ProjectileEntity implements FlyingIte
 				try {
                     this.piercedTargets.add(UUID.fromString(pierced.getString(i)));
 				} catch (IllegalArgumentException ignored) {
+					LOGGER.debug("Ignoring invalid pierced target UUID", ignored);
 				}
 			}
 		}

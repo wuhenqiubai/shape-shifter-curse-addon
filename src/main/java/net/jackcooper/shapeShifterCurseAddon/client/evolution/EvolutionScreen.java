@@ -37,13 +37,15 @@ public class EvolutionScreen extends Screen {
     }
     private static final int INK = EvolutionInk.INK, ROW_GAP = 44, BOUNDARY_GAP = 11;
     private static final float LABEL_SCALE = .8f;
-    private static final int LABEL_LINE_HEIGHT = 8, LABEL_INSET = 6, SCROLLBAR_WIDTH = 7;
+    private static final int LABEL_LINE_HEIGHT = 8, LABEL_INSET = 5, SCROLLBAR_WIDTH = 7;
     private final Screen parent;
     private EvolutionRoute displayedRoute;
     private EvolutionTreePlan plan;
     private BoughEvolutionPage bough;
     private List<EvolutionNode> ordered = List.of();
     private final Map<Integer, Integer> rowTops = new HashMap<>();
+    private record Label(List<OrderedText> lines, int width) {}
+    private final Map<EvolutionNode, Label> labels = new HashMap<>();
     private String selectedId, waitingId;
     private static int nextRequest;
     private int waitingRequest;
@@ -149,19 +151,26 @@ public class EvolutionScreen extends Screen {
         minDepth = ordered.stream().mapToInt(n -> n.col).min().orElse(0);
         minLane = ordered.stream().mapToInt(n -> n.row).min().orElse(0);
         maxLane = ordered.stream().mapToInt(n -> n.row).max().orElse(0);
-        plan = new EvolutionTreePlan(ordered.stream().map(n -> new EvolutionTreePlan.Node(n.id, n.col, n.row, n.cost, n.autoUnlock, n.prereqs)).toList(),
+        plan = new EvolutionTreePlan(ordered.stream().map(n -> new EvolutionTreePlan.Node(n.id, n.col, n.row,
+                        n.cost, n.autoUnlock, n.prereqs, current.purchasePrerequisites(n))).toList(),
                 current != null && current.branchChoiceLevel > 0 ? current.getBranchNodeIds() : List.of());
         if (current == null || current.getNode(selectedId) == null) {
             EvolutionComponent comp = component();
             if (bough != null && comp != null && comp.getEvoLevel() == 0) {
                 selectedId = current.getBaseNodeId();
-            } else selectedId = ordered.stream().filter(n -> !n.autoUnlock && comp != null && !current.isUnlocked(comp, n) && current.canChoose(comp, n) && preMet(comp, n))
+            } else selectedId = ordered.stream().filter(n -> !n.autoUnlock && comp != null && !current.isUnlocked(comp, n) && current.canChoose(comp, n, creative()) && preMet(comp, n))
                     .map(n -> n.id).findFirst().orElse(ordered.isEmpty() ? null : ordered.get(0).id);
         }
         treeScroll = detailScroll = 0;
     }
     private void layoutRows() {
         rowTops.clear();
+        labels.clear();
+        for (EvolutionNode node : ordered) {
+            List<OrderedText> lines = textRenderer.wrapLines(Text.literal(shortName(node)), labelWidth(node));
+            int widest = lines.stream().mapToInt(textRenderer::getWidth).max().orElse(0);
+            labels.put(node, new Label(lines, widest));
+        }
         int top = 8;
         int bottomPadding = BOUNDARY_GAP + 10;
         int[] depths = ordered.stream().mapToInt(n -> n.col).distinct().sorted().toArray();
@@ -202,14 +211,11 @@ public class EvolutionScreen extends Screen {
     private int labelWidth(EvolutionNode node) {
         return Math.max(1, (int)((cardWidthLimit(node) - 4 - LABEL_INSET * 2) / LABEL_SCALE));
     }
-    private List<OrderedText> labelLines(EvolutionNode node) {
-        return textRenderer.wrapLines(Text.literal(shortName(node)), labelWidth(node));
-    }
-    private int labelHeight(EvolutionNode node) { return labelLines(node).size() * LABEL_LINE_HEIGHT; }
+    private int labelHeight(EvolutionNode node) { return labels.get(node).lines().size() * LABEL_LINE_HEIGHT; }
     private int cardHeight(EvolutionNode node) { return nodeSize(node) + labelHeight(node) + 15; }
     private Box nodeCard(EvolutionNode n) {
         int size = nodeSize(n);
-        int label = labelLines(n).stream().mapToInt(textRenderer::getWidth).max().orElse(0);
+        int label = labels.get(n).width();
         int w = Math.max(size + 8, (int)Math.ceil(label * LABEL_SCALE) + 4 + LABEL_INSET * 2);
         return new Box(cx(n) - w / 2, cy(n) - size / 2 - 4, w, cardHeight(n));
     }
@@ -227,7 +233,7 @@ public class EvolutionScreen extends Screen {
         // This intersects with the tree viewport's existing scissor and restores it afterwards.
         ctx.enableScissor(content.x, content.y, content.right(), content.bottom());
         try {
-            List<OrderedText> lines = labelLines(node);
+            List<OrderedText> lines = labels.get(node).lines();
             for (int i = 0; i < lines.size(); i++) {
                 OrderedText line = lines.get(i);
                 ctx.getMatrices().push();
@@ -243,14 +249,21 @@ public class EvolutionScreen extends Screen {
     }
     private String shortName(EvolutionNode n) { return tr(n.nameKey).replace("技能：", ""); }
     private static String clean(Text text) { return Objects.requireNonNullElse(Formatting.strip(text.getString()), ""); }
-    private boolean preMet(EvolutionComponent comp, EvolutionNode n) { return EvolutionSelection.prerequisitesMet(comp, n, Set.of()); }
+    private boolean preMet(EvolutionComponent comp, EvolutionNode n) {
+        return EvolutionSelection.prerequisitesMet(comp, displayedRoute.purchasePrerequisites(n), Set.of());
+    }
     private boolean selectingRoute(EvolutionComponent comp, EvolutionNode n) {
         return comp != null && !comp.isOnSscaRoute() && !comp.isJobChanging() && displayedRoute != null && Objects.equals(displayedRoute.getBaseNodeId(), n.id);
     }
+    static boolean creative() {
+        var player = MinecraftClient.getInstance().player;
+        return player != null && player.isCreative();
+    }
+
     private boolean canBuy(EvolutionComponent comp, EvolutionNode n) {
         return n != null && waitingId == null && comp != null && (selectingRoute(comp, n)
                 || comp.isOnSscaRoute() && !comp.isJobChanging() && !n.autoUnlock && !displayedRoute.isUnlocked(comp, n)
-                && displayedRoute.canChoose(comp, n) && preMet(comp, n) && comp.getPoints() >= n.cost);
+                && displayedRoute.canChoose(comp, n, creative()) && preMet(comp, n) && comp.getPoints() >= n.pointCost(creative()));
     }
     @Override public void tick() {
         long now = Util.getMeasuringTimeMs();
@@ -458,7 +471,8 @@ public class EvolutionScreen extends Screen {
         ctx.getMatrices().pop();
         EvolutionInk.line(ctx, details.x, detailBody.y - 5, details.right(), detailBody.y - 5);
         List<OrderedText> lines = new ArrayList<>();
-        if (displayedRoute.isBranchChoice(node) && comp.getEvoLevel() < displayedRoute.branchChoiceLevel) {
+        if (!creative() && !displayedRoute.isUnlocked(comp, node) && displayedRoute.isBranchChoice(node)
+                && comp.getEvoLevel() < displayedRoute.branchChoiceLevel) {
             Text warning = Text.translatable("evolution.ssc_addon.paper.level_shortfall", comp.getEvoLevel(), displayedRoute.branchChoiceLevel)
                     .formatted(Formatting.DARK_RED);
             lines.addAll(textRenderer.wrapLines(warning, Math.max(1, details.w - 7)));
@@ -472,8 +486,18 @@ public class EvolutionScreen extends Screen {
             if (pre != null) addLines(lines, (comp.isUnlocked(id) ? "+ " : "- ") + shortName(pre));
         }
         if (node.autoUnlock && !node.branch.isEmpty()) addLines(lines, tr("evolution.ssc_addon.paper.auto_level", displayedRoute.autoBranchLevel));
-        if (displayedRoute.isBranchChoice(node)) addLines(lines, tr("evolution.ssc_addon.paper.branch_choice", displayedRoute.branchChoiceLevel));
-        if (!preMet(comp, node)) addLines(lines, tr("evolution.ssc_addon.paper.all_prerequisites"));
+        if (displayedRoute.isBranchChoice(node)) addLines(lines, creative()
+                ? tr("evolution.ssc_addon.paper.creative_branch")
+                : tr("evolution.ssc_addon.paper.branch_choice", displayedRoute.branchChoiceLevel));
+        if (!displayedRoute.isUnlocked(comp, node) && !preMet(comp, node)) {
+            // 旧档可能已拥有最后一招，但尚未补齐合流前的另一侧。
+            if (EvolutionSelection.prerequisitesMet(comp, node, Set.of())) {
+                for (String id : displayedRoute.purchasePrerequisites(node)) {
+                    if (!comp.isUnlocked(id)) addLines(lines, "- " + shortName(displayedRoute.getNode(id)));
+                }
+            }
+            addLines(lines, tr("evolution.ssc_addon.paper.all_prerequisites"));
+        }
         if (comp.isJobChanging()) addLines(lines, tr("evolution.ssc_addon.paper.job_changing"));
         detailContentHeight = lines.size() * 11;
         clampScroll();
@@ -492,7 +516,7 @@ public class EvolutionScreen extends Screen {
             OrderedText line = costLabel.get(i);
             ctx.drawText(textRenderer, line, confirm.x + (confirm.w - textRenderer.getWidth(line)) / 2, confirm.y - 35 + i * 10, INK, false);
         }
-        centerText(ctx, comp.getPoints() + " / " + node.cost, confirm.x + confirm.w / 2, confirm.y - 13);
+        centerText(ctx, comp.getPoints() + " / " + node.pointCost(creative()), confirm.x + confirm.w / 2, confirm.y - 13);
         String label = purchaseLabel(comp,node);
         button(ctx, confirm, label, canBuy(comp, node), confirm.contains(mx, my));
     }
@@ -502,9 +526,10 @@ public class EvolutionScreen extends Screen {
                 : waitingId != null ? tr("evolution.ssc_addon.paper.waiting")
                 : selectingRoute(comp, node) ? tr("evolution.ssc_addon.paper.start_route")
                 : node.autoUnlock ? tr("evolution.ssc_addon.paper.automatic")
-                : displayedRoute.isBranchChoice(node) && !displayedRoute.canChoose(comp, node)
+                : displayedRoute.isBranchChoice(node) && !displayedRoute.canChoose(comp, node, creative())
                 ? (comp.getBranch().isEmpty() ? tr("evolution.ssc_addon.paper.need_level", displayedRoute.branchChoiceLevel) : tr("evolution.ssc_addon.paper.other_branch"))
                 : !preMet(comp, node) ? tr("evolution.ssc_addon.paper.need_prerequisites")
+                : creative() ? tr("evolution.ssc_addon.paper.creative_free")
                 : comp.getPoints() < node.cost ? tr("evolution.ssc_addon.paper.need_points") : tr("evolution.ssc_addon.screen.confirm");
     }
 

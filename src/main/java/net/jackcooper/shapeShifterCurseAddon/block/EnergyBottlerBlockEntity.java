@@ -148,12 +148,12 @@ public class EnergyBottlerBlockEntity extends BlockEntity
 		}
 		if (filled != be.filledSlotsLastTick) {
 			be.filledSlotsLastTick = filled;
-			be.syncItemsToClient();
+			be.sendData();
 		}
 	}
 
 	/** 服务端：把全部槽位 ItemStack 发给客户端（BE 数据包，走 readNbt 更新镜像）。 */
-	private void syncItemsToClient() {
+	private void sendData() {
 		if (world != null && !world.isClient) {
 			world.updateListeners(pos, getCachedState(), getCachedState(), Block.NOTIFY_LISTENERS);
 		}
@@ -216,7 +216,7 @@ public class EnergyBottlerBlockEntity extends BlockEntity
         List<EnergyNetworkMember> members = networkCache == null ? null : networkCache.resolve(world);
         if (members == null) {
             members = EnergyNetwork.collectAdjacent(world, pos, Direction.DOWN);
-            networkCache = new EnergyNetwork.Cache(world, members);
+            networkCache = new EnergyNetwork.Cache(world, pos, members);
         }
         return members;
     }

@@ -62,16 +62,13 @@ public final class SpellcastClient {
 	public static void register() {
         ChannelPackets.registerClientReceiver(SharedSpellCooldowns.SYNC, (client, handler, buf, sender) -> {
 			var snapshot = buf.readNbt();
-            client.execute(() -> {
-                if (client.getNetworkHandler() == handler) SharedSpellCooldowns.applyClientSnapshot(snapshot);
-            });
+	    client.execute(() -> {
+	        if (client.getNetworkHandler() == handler) SharedSpellCooldowns.applyClientSnapshot(snapshot);
+	    });
 		});
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> SharedSpellCooldowns.applyClientSnapshot(null));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            if (client.getNetworkHandler() == null || client.getNetworkHandler() == handler)
-                SharedSpellCooldowns.applyClientSnapshot(null);
-        });
-        SpellCastHud.register();
+		AbilityVisualLifecycle.onDisconnect((handler, client) -> SharedSpellCooldowns.applyClientSnapshot(null));
+		SpellCastHud.register();
 		ClientTickEvents.END_CLIENT_TICK.register(SpellcastClient::onClientTick);
         WrathAimPreview.register();
 	}
