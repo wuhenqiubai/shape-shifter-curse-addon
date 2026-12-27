@@ -125,7 +125,6 @@ dependencies {
     modImplementation "com.zigythebird.playeranim:PlayerAnimationLibFabric:${project.pal_version}"
 
     modImplementation "software.bernie.geckolib:geckolib-fabric-${project.minecraft_version}:${project.geckolib_version}"
-    modImplementation "maven.modrinth:additionalentityattributes:2.0.2+1.21.1"
     modImplementation "dev.emi:trinkets:${project.trinkets_version}"
 
     // Pehkui（碰撞箱缩放，原版 SSC 已依赖；附属用于幽雾化形碰撞箱缩放，替代 mixin）

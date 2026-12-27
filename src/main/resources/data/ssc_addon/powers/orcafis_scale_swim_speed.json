@@ -1,0 +1,8 @@
+{
+  "type": "apoli:modify_swim_speed",
+  "modifier": {
+    "name": "Orcafis scale swim speed",
+    "value": 0.2,
+    "operation": "multiply_total"
+  }
+}
