@@ -223,7 +223,6 @@
       "client.BrainFruitViewMixin",
       "client.ClawCrosshairMixin",
       "client.ConnectionProtocolTransitionMixin",
-      "client.ConnectorMoistureHudVisibilityMixin",
       "client.ConnectorSpellbookHudLayerMixin",
       "client.ControlledApoliClientMixin",
       "client.CountdownResourceMixin",

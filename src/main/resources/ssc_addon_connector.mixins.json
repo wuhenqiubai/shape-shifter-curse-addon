@@ -26,6 +26,7 @@
     "DecorationParticleManagerConnectorMixin",
     "FigurineAudioManagerAccessorConnectorMixin",
     "FrozenFormRootBoneConnectorMixin",
+    "MoistureHudVisibilityConnectorMixin",
     "PlayerEntityModelAccessorConnectorMixin"
   ],
   "injectors": {
